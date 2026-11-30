@@ -29,12 +29,14 @@ SUMMARIES = {
         "/css/r.html": {"s": "P", "c": [0, 0]},
         "/css/s.html": {"s": "F", "c": [0, 0]},
         "/wasm/w.any.js": {"s": "O", "c": [5, 6]},
+        "/encoding/e.html": {"s": "O", "c": [3, 3]},
     },
     "servo": {
         "/dom/a.html": {"s": "O", "c": [4, 8]},
         "/dom/b.html": {"s": "O", "c": [1, 2]},
         "/css/r.html": {"s": "P", "c": [0, 0]},
         "/css/s.html": {"s": "P", "c": [0, 0]},
+        "/encoding/e.html": {"s": "O", "c": [1, 3]},
     },
 }
 
@@ -43,27 +45,40 @@ OK           7/10    /dom/a.html
 TIMEOUT      3/4     /dom/b.html  Test timed out
 PASS         0/0     /css/r.html
 FAIL         0/0     /css/s.html
+OK           2/3     /encoding/e.html
 OK           1/1     /url/not-in-the-suite.html
 
-5 tests: 1 FAIL, 2 OK, 1 PASS, 1 TIMEOUT; 11/15 subtests pass
+6 tests: 1 FAIL, 3 OK, 1 PASS, 1 TIMEOUT; 13/18 subtests pass
+"""
+
+CSS = """\
+PASS         0/0     /css/r.html
+PASS         0/0     /css/s.html
+
+2 tests: 2 PASS; 0/0 subtests pass
 """
 
 META = {"date": "2026-11-30", "version": "v0.2.7", "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3"}
+CSS_META = {"date": "2026-12-01", "area": "css", "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3"}
 
 SECTION = """\
 | | Chrome | Servo | **light** |
 |---|---|---|---|
-| **Total** | 85.0%<br>17 / 20 | 35.0%<br>7 / 20 | **50.0%**<br>**10 / 20** |
+| **Total** | 85.0%<br>17 / 20 | 35.0%<br>7 / 20 | **55.0%**<br>**11 / 20** |
 | dom | 91.7%<br>11 / 12 | 41.7%<br>5 / 12 | **75.0%**<br>**9 / 12** |
 | wasm | 83.3%<br>5 / 6 | 0.0%<br>0 / 6 | **0.0%**<br>**0 / 6** |
-| css | 50.0%<br>1 / 2 | 100.0%<br>2 / 2 | **50.0%**<br>**1 / 2** |
+| encoding | 100.0%<br>3 / 3 | 33.3%<br>1 / 3 | **66.7%**<br>**2 / 3** |
+| css | 50.0%<br>1 / 2 | 100.0%<br>2 / 2 | **100.0%**<br>**2 / 2** |
 
 Runs: Chrome 158.0.1 and Servo 0.8.0-461f99fc5 on wpt `67903cd5`, 28 November 2026
-([wpt.fyi](https://wpt.fyi/results/?run_id=11&run_id=12)); light v0.2.7 on wpt `d6179d36`, 30 November 2026.
+([wpt.fyi](https://wpt.fyi/results/?run_id=11&run_id=12)); light v0.2.7 on wpt `d6179d36`, 30 November 2026, its `css`
+row from all of `css`, 1 December 2026.
 
 Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of these
-runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's subset
-covers 14 of the suite's 20 subtests."""
+runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's runs cover
+14 of the 20 subtests of the Total. The Total leaves out `encoding`, as Blitz's page does: its 3 subtests, most of
+them one a character of the Japanese, Korean and Chinese legacy encodings, are as many as all the other areas
+together."""
 
 
 class TableTest(unittest.TestCase):
@@ -83,9 +98,19 @@ class TableTest(unittest.TestCase):
             f.write(LIGHT)
         with open(os.path.join(self.dir.name, "2026-11-30.json"), "w") as f:
             json.dump(META, f)
+        self.css = os.path.join(self.dir.name, "css-2026-12-01.txt")
+        with open(self.css, "w") as f:
+            f.write(CSS)
+        with open(os.path.join(self.dir.name, "css-2026-12-01.json"), "w") as f:
+            json.dump(CSS_META, f)
 
     def test_section(self):
-        self.assertEqual(table.section(self.light, self.runs), SECTION)
+        self.assertEqual(table.section(self.runs, [self.light, self.css]), SECTION)
+
+    def test_subset_alone(self):
+        section = table.section(self.runs, [self.light])
+        self.assertIn("| css | 50.0%<br>1 / 2 | 100.0%<br>2 / 2 | **50.0%**<br>**1 / 2** |", section)
+        self.assertIn("| **Total** | 85.0%<br>17 / 20 | 35.0%<br>7 / 20 | **50.0%**<br>**10 / 20** |", section)
 
     def test_readme(self):
         readme = os.path.join(self.dir.name, "README.md")

@@ -1,11 +1,14 @@
 """light's web-platform-tests score beside other engines', area by area, as a Markdown table.
 
-  table.py fetch DIR                   the latest aligned master runs of the other engines, from wpt.fyi, into DIR
-  table.py render RESULTS DIR [README] the table from light's dated result (RESULTS, a summary.py output with its
-                                       .json beside it) and the runs in DIR; written between the README's markers
+  table.py fetch DIR                       the latest aligned master runs of the other engines, from wpt.fyi, into DIR
+  table.py render DIR README RESULTS...    the table from the runs in DIR and light's results (each a summary.py
+                                           output with its .json beside it), written between the README's markers,
+                                           or printed when README is -
 
-Every engine is scored against the whole suite: an area's total is the subtests the suite has there, the most any of
-the runs counts for each test, and a test without subtests counts as one, passed when its status is PASS.
+light's first result is its dated run of the subset; each one after it is a run of one whole area, whose tests stand
+in for the subset's. Every engine is scored against the whole suite: an area's total is the subtests the suite has
+there, the most any of the runs counts for each test, and a test without subtests counts as one, passed when its
+status is PASS. The Total leaves out the areas of OUT_OF_TOTAL, as Blitz's page does.
 """
 
 import datetime
@@ -22,6 +25,7 @@ ENGINES = [("chrome", "Chrome"), ("firefox", "Firefox"), ("safari", "Safari"), (
 RUNS_API = "https://wpt.fyi/api/runs"
 BEGIN = "<!-- wpt table: task wpt:table -->"
 END = "<!-- end of wpt table -->"
+OUT_OF_TOTAL = ("encoding",)
 LINE = re.compile(r"^(\S+)\s+(\d+)/(\d+)\s+(/\S+)")
 
 
@@ -90,9 +94,14 @@ def listed(names):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def section(light_path, runs_path):
+def section(runs_path, light_paths):
     runs, results = load_runs(runs_path)
-    light, meta = load_light(light_path)
+    light, meta = load_light(light_paths[0])
+    whole = []
+    for path in light_paths[1:]:
+        more, more_meta = load_light(path)
+        light.update(more)
+        whole.append(more_meta)
     engines = [(browser, name) for browser, name in ENGINES if browser in runs]
 
     suite = defaultdict(int)
@@ -112,7 +121,9 @@ def section(light_path, runs_path):
         return f"| {label} | " + " | ".join(cells) + " |"
 
     lines = ["| | " + " | ".join(name for _, name in engines) + " | **light** |", "|---" * (len(columns) + 1) + "|"]
-    lines.append(row("**Total**", sum(totals.values()), lambda browser: sum(passed[browser].values())))
+    counted_areas = [name for name in areas if name not in OUT_OF_TOTAL]
+    total = sum(totals[name] for name in counted_areas)
+    lines.append(row("**Total**", total, lambda browser: sum(passed[browser][name] for name in counted_areas)))
     for name in areas:
         lines.append(row(name, totals[name], lambda browser, name=name: passed[browser][name]))
 
@@ -123,16 +134,24 @@ def section(light_path, runs_path):
         groups[(run["full_revision_hash"][:8], day(run["time_start"]))].append(f"{name} {version}")
     ids = "&".join(f"run_id={runs[browser]['id']}" for browser, _ in engines if "id" in runs[browser])
     others = "; ".join(f"{listed(names)} on wpt `{revision}`, {date}" for (revision, date), names in groups.items())
-    covered = sum(suite[test] for test in light if test in suite)
+    covered = sum(suite[test] for test in light if test in suite and area(test) not in OUT_OF_TOTAL)
+    wholes = "".join(f", its `{more['area']}` row from all of `{more['area']}`, {day(more['date'])}" for more in whole)
     runs_line = (
         f"Runs: {others} ([wpt.fyi](https://wpt.fyi/results/{'?' + ids if ids else ''})); light {meta['version']} on "
-        f"wpt `{meta['wpt'][:8]}`, {day(meta['date'])}."
+        f"wpt `{meta['wpt'][:8]}`, {day(meta['date'])}{wholes}."
     )
     scoring = (
         f"Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of "
         f"these runs counts, a test without subtests counting as one), so what light does not run counts as failed; "
-        f"light's subset covers {covered:,} of the suite's {sum(totals.values()):,} subtests."
+        f"light's runs cover {covered:,} of the {total:,} subtests of the Total."
     )
+    out = [name for name in OUT_OF_TOTAL if name in totals]
+    if out:
+        scoring += (
+            f" The Total leaves out {listed([f'`{name}`' for name in out])}, as Blitz's page does: its "
+            f"{sum(totals[name] for name in out):,} subtests, most of them one a character of the Japanese, Korean and "
+            f"Chinese legacy encodings, are as many as all the other areas together."
+        )
     return "\n\n".join(["\n".join(lines)] + [textwrap.fill(text, 118, break_long_words=False) for text in (runs_line, scoring)])
 
 
@@ -147,10 +166,10 @@ def write_readme(path, text):
 def main(args):
     if args[0] == "fetch":
         fetch(args[1])
-    elif len(args) > 3:
-        write_readme(args[3], section(args[1], args[2]))
+    elif args[2] == "-":
+        print(section(args[1], args[3:]))
     else:
-        print(section(args[1], args[2]))
+        write_readme(args[2], section(args[1], args[3:]))
 
 
 if __name__ == "__main__":
