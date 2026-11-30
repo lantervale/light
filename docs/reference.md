@@ -103,9 +103,9 @@ What does not, in short:
 
 light runs a subset of the [web-platform-tests](https://web-platform-tests.org) (`task wpt`): `dom/`,
 `domxpath/`, `url/`, `domparsing/` and `IndexedDB/` whole, and parts of `html`, `css`, `encoding` and `fetch`, but the
-tests that need what light does not have. On 20 November 2026, 2,876 of those 6,791 tests passed whole, and 147,240
-of their 204,204 subtests ([the result](#the-result-of-20-november-2026)): a figure of this subset, not of the
-web-platform-tests.
+tests that need what light does not have. On 30 November 2026, 4,057 of those 6,791 tests passed whole, and 160,953
+of their 204,191 subtests ([the result](#the-result-of-30-november-2026)): a figure of this subset, not of the
+web-platform-tests. The [README](../README.md#web-platform-tests) scores it against the whole suite, beside other engines.
 
 The full lists are below: [What it does not do](#what-it-does-not-do) and
 [Limits of its JavaScript](#limits-of-its-javascript).
@@ -1125,7 +1125,7 @@ What does not:
     upgrade it blocks waits (`blocked` is told as the standard says).
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
     `getAll()` (later drafts), `storage.getDirectory()`. Of the `IndexedDB/` directory of the web platform tests,
-    172 of the 229 tests in a window pass ([the result](#the-result-of-20-november-2026)).
+    172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
 - **Scrolling** from a script (`scrollTo`, `scrollX`…), `IntersectionObserver` and `ResizeObserver`
   (each tells once, as if everything were in view), and the observers of performance.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
@@ -1249,30 +1249,31 @@ meet. A missing API is one cause wherever it fails; the others are counted per d
 make pass, then by the subtests it fails; `triage.md` shows the first 60 (`-top`), with their directories, three
 tests each and a guess of where the fix lives, and `triage.json` holds them all.
 
-#### The result of 20 November 2026
+#### The result of 30 November 2026
 
-`task wpt` on light `c02bb21` with this subset, ember `3f64950` and web-platform-tests `d6179d3` (the commit
-`wpt.lock` pins), on macOS 26.6 (arm64), took 81 minutes, `.wpt/` already set up. A test passes when its harness is
-OK and every subtest passes, or, for a reference test, when it matches its reference:
+`task wpt` on light `1d974ac` (v0.2.7) with this subset, ember v0.1.0 (`a737cf1`, the version light's `go.mod`
+pins) and web-platform-tests `d6179d3` (the commit `wpt.lock` pins), on macOS 26.6 (arm64), took 75 minutes, `.wpt/`
+already set up. A test passes when its harness is OK and every subtest passes, or, for a reference test, when it
+matches its reference:
 
 | Directory | Tests passed | Subtests passed |
 |---|---|---|
-| `dom` | 408 / 566 | 61,233 / 63,966 |
+| `dom` | 413 / 566 | 61,215 / 63,964 |
 | `domxpath` | 30 / 35 | 1,158 / 1,171 |
-| `html` | 560 / 1,686 | 67,946 / 74,690 |
-| `css` | 1,621 / 3,876 | 7,115 / 34,893 |
+| `html` | 678 / 1,686 | 68,734 / 74,687 |
+| `css` | 2,678 / 3,876 | 20,055 / 34,885 |
 | `url` | 8 / 50 | 3,341 / 10,185 |
-| `encoding` | 12 / 68 | 3,605 / 12,843 |
+| `encoding` | 13 / 68 | 3,608 / 12,843 |
 | `domparsing` | 22 / 97 | 422 / 2,644 |
 | `fetch` | 29 / 133 | 856 / 1,683 |
 | `IndexedDB` | 172 / 229 | 1,245 / 1,601 |
 | `cors` | 9 / 26 | 254 / 414 |
 | `console` | 3 / 12 | 38 / 56 |
 | `hr-time` | 2 / 13 | 27 / 58 |
-| **Total** | **2,876 / 6,791 (42%)** | **147,240 / 204,204 (72.1%)** |
+| **Total** | **4,057 / 6,791 (60%)** | **160,953 / 204,191 (78.8%)** |
 
-Of the 6,791 tests, 4,044 script tests ran to the end (OK), 1,446 reference tests passed and 960 failed, 149 tests
-stopped on an error and 192 timed out; a test that times out counts the subtests it reached. Read the figures for
+Of the 6,791 tests, 4,045 script tests ran to the end (OK), 1,911 reference tests passed and 525 failed, 149 tests
+stopped on an error and 161 timed out; a test that times out counts the subtests it reached. Read the figures for
 what they are:
 
 - They are this subset's, not a pass rate of the web-platform-tests: twelve directories, most of them in part.
@@ -1294,14 +1295,17 @@ what they are:
   where light's WebDriver stops answering after the click on an image button in a frame and the runner has to
   restart light.
 - Subtests weigh unevenly: the nine `html/dom/reflection-*` tests are 59,722 of them, a few `dom/ranges` tests
-  thousands each, `url/` and `encoding/` tables thousands more. Without `html/dom/reflection-*`, 87,518 of
-  144,482 subtests pass (60.6%).
+  thousands each, `url/` and `encoding/` tables thousands more. Without `html/dom/reflection-*`, 101,231 of
+  144,469 subtests pass (70.1%).
 
-The figures, the commits and the command are kept in `tools/wpt/results/2026-11-20.json`, and the line a test of
-that run in `tools/wpt/results/2026-11-20.txt`. To run it again, check out those commits (ember beside light in the
-workspace) and run `task wpt`; a new dated result goes beside it.
+The figures, the commits and the command are kept in `tools/wpt/results/2026-11-30.json`, and the line a test of
+that run in `tools/wpt/results/2026-11-30.txt`. To run it again, check out that light and run `GOWORK=off task wpt`
+(the ember its `go.mod` pins); a new dated result goes beside it, and `task wpt:table` puts the latest in the
+README's table. If another program holds port 8000, a `.wpt/wpt/config.json` gives the tests' servers others
+(`{"ports": {"http": [8010, 8001], …}}`, every port of `wptrunner`'s list).
 
-Earlier: on 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
+Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and 147,240 of 204,204 subtests passed
+(`tools/wpt/results/2026-11-20.json`). On 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
 `domxpath/` and 24 other tests (`tools/wpt/results/2026-11-19.json`).
 
 The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 400 MB, 510 MB with

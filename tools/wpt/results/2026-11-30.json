@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-30",
+  "started": "2026-11-30T18:13:03Z",
+  "finished": "2026-11-30T19:28:13Z",
+  "light": "1d974acc234f5559fe97b50237487a53ab638633",
+  "version": "v0.2.7",
+  "ember": "a737cf1b31eac3f43b703242e522b25c3172f108",
+  "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3",
+  "machine": "macOS 26.6.2, arm64, Go 1.27.0, light built with -tags v8 on ember v0.1.0 (light's go.mod pin), hidden (EMBER_HIDDEN=1); wpt's http port moved to 8010, 8000 being taken, by a .wpt/wpt/config.json",
+  "command": "GOWORK=off EMBER_WGPU_LIB=<ember's libwgpu_native.dylib, wgpu-native v29.0.0.0> task wpt",
+  "subset": "tools/wpt/subset.txt",
+  "test_passed": "a script test whose harness is OK and every subtest PASS, a reference test that is PASS",
+  "listed_not_run": [
+    "/domxpath/variables-in-expression-crash.html",
+    "/domxpath/xpath-evaluate-crash.html"
+  ],
+  "listed_not_run_why": "crash tests: light's product for wptrunner runs only testharness and reftest",
+  "directories": {
+    "console": {
+      "tests": 12,
+      "tests_passed": 3,
+      "subtests": 56,
+      "subtests_passed": 38
+    },
+    "cors": {
+      "tests": 26,
+      "tests_passed": 9,
+      "subtests": 414,
+      "subtests_passed": 254
+    },
+    "css": {
+      "tests": 3876,
+      "tests_passed": 2678,
+      "subtests": 34885,
+      "subtests_passed": 20055
+    },
+    "dom": {
+      "tests": 566,
+      "tests_passed": 413,
+      "subtests": 63964,
+      "subtests_passed": 61215
+    },
+    "domparsing": {
+      "tests": 97,
+      "tests_passed": 22,
+      "subtests": 2644,
+      "subtests_passed": 422
+    },
+    "domxpath": {
+      "tests": 35,
+      "tests_passed": 30,
+      "subtests": 1171,
+      "subtests_passed": 1158
+    },
+    "encoding": {
+      "tests": 68,
+      "tests_passed": 13,
+      "subtests": 12843,
+      "subtests_passed": 3608
+    },
+    "fetch": {
+      "tests": 133,
+      "tests_passed": 29,
+      "subtests": 1683,
+      "subtests_passed": 856
+    },
+    "hr-time": {
+      "tests": 13,
+      "tests_passed": 2,
+      "subtests": 58,
+      "subtests_passed": 27
+    },
+    "html": {
+      "tests": 1686,
+      "tests_passed": 678,
+      "subtests": 74687,
+      "subtests_passed": 68734
+    },
+    "IndexedDB": {
+      "tests": 229,
+      "tests_passed": 172,
+      "subtests": 1601,
+      "subtests_passed": 1245
+    },
+    "url": {
+      "tests": 50,
+      "tests_passed": 8,
+      "subtests": 10185,
+      "subtests_passed": 3341
+    }
+  },
+  "total": {
+    "tests": 6791,
+    "tests_passed": 4057,
+    "subtests": 204191,
+    "subtests_passed": 160953
+  },
+  "total_without_html_dom_reflection": {
+    "tests": 6782,
+    "tests_passed": 4048,
+    "subtests": 144469,
+    "subtests_passed": 101231
+  }
+}
