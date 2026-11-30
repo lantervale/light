@@ -1,0 +1,100 @@
+import json
+import os
+import tempfile
+import unittest
+
+import table
+
+RUNS = [
+    {
+        "id": 11,
+        "browser_name": "chrome",
+        "browser_version": "158.0.1",
+        "full_revision_hash": "67903cd58bad06f6eb145dd58c5ff2822b5204b8",
+        "time_start": "2026-11-28T03:28:40.898Z",
+    },
+    {
+        "id": 12,
+        "browser_name": "servo",
+        "browser_version": "Servo 0.8.0-461f99fc5",
+        "full_revision_hash": "67903cd58bad06f6eb145dd58c5ff2822b5204b8",
+        "time_start": "2026-11-28T01:00:00.000Z",
+    },
+]
+
+SUMMARIES = {
+    "chrome": {
+        "/dom/a.html": {"s": "O", "c": [9, 10]},
+        "/dom/b.html": {"s": "O", "c": [2, 2]},
+        "/css/r.html": {"s": "P", "c": [0, 0]},
+        "/css/s.html": {"s": "F", "c": [0, 0]},
+        "/wasm/w.any.js": {"s": "O", "c": [5, 6]},
+    },
+    "servo": {
+        "/dom/a.html": {"s": "O", "c": [4, 8]},
+        "/dom/b.html": {"s": "O", "c": [1, 2]},
+        "/css/r.html": {"s": "P", "c": [0, 0]},
+        "/css/s.html": {"s": "P", "c": [0, 0]},
+    },
+}
+
+LIGHT = """\
+OK           7/10    /dom/a.html
+TIMEOUT      3/4     /dom/b.html  Test timed out
+PASS         0/0     /css/r.html
+FAIL         0/0     /css/s.html
+OK           1/1     /url/not-in-the-suite.html
+
+5 tests: 1 FAIL, 2 OK, 1 PASS, 1 TIMEOUT; 11/15 subtests pass
+"""
+
+META = {"date": "2026-11-30", "version": "v0.2.7", "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3"}
+
+SECTION = """\
+| | Chrome | Servo | **light** |
+|---|---|---|---|
+| **Total** | 85.0%<br>17 / 20 | 35.0%<br>7 / 20 | **50.0%**<br>**10 / 20** |
+| dom | 91.7%<br>11 / 12 | 41.7%<br>5 / 12 | **75.0%**<br>**9 / 12** |
+| wasm | 83.3%<br>5 / 6 | 0.0%<br>0 / 6 | **0.0%**<br>**0 / 6** |
+| css | 50.0%<br>1 / 2 | 100.0%<br>2 / 2 | **50.0%**<br>**1 / 2** |
+
+Runs: Chrome 158.0.1 and Servo 0.8.0-461f99fc5 on wpt `67903cd5`, 28 November 2026
+([wpt.fyi](https://wpt.fyi/results/?run_id=11&run_id=12)); light v0.2.7 on wpt `d6179d36`, 30 November 2026.
+
+Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of these
+runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's subset
+covers 14 of the suite's 20 subtests."""
+
+
+class TableTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        runs = os.path.join(self.dir.name, "runs")
+        os.mkdir(runs)
+        with open(os.path.join(runs, "runs.json"), "w") as f:
+            json.dump(RUNS, f)
+        for browser, summary in SUMMARIES.items():
+            with open(os.path.join(runs, browser + ".json"), "w") as f:
+                json.dump(summary, f)
+        self.runs = runs
+        self.light = os.path.join(self.dir.name, "2026-11-30.txt")
+        with open(self.light, "w") as f:
+            f.write(LIGHT)
+        with open(os.path.join(self.dir.name, "2026-11-30.json"), "w") as f:
+            json.dump(META, f)
+
+    def test_section(self):
+        self.assertEqual(table.section(self.light, self.runs), SECTION)
+
+    def test_readme(self):
+        readme = os.path.join(self.dir.name, "README.md")
+        with open(readme, "w") as f:
+            f.write(f"# light\n\n{table.BEGIN}\nold\n{table.END}\n\nAfter.\n")
+        table.write_readme(readme, SECTION)
+        with open(readme) as f:
+            self.assertEqual(f.read(), f"# light\n\n{table.BEGIN}\n{SECTION}\n{table.END}\n\nAfter.\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

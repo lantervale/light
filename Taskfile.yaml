@@ -142,3 +142,21 @@ tasks:
     desc: Group the failures of the last task wpt run by cause, ranked by the tests each would make pass alone (tools/wpttriage); triage.json and triage.md go beside its report
     cmds:
       - go run ./tools/wpttriage -report "{{.WPT_OUT}}/wptreport.json" -json "{{.WPT_OUT}}/triage.json" -md "{{.WPT_OUT}}/triage.md"
+
+  wpt:table:
+    desc: Rebuild the README's web-platform-tests table from light's latest dated result (tools/wpt/results, or RESULTS=) and the other engines' latest wpt.fyi runs, fetched into .wpt/fyi (FETCH=1 fetches them again)
+    vars:
+      LATEST:
+        sh: ls tools/wpt/results/*.txt | tail -1
+      RESULTS: '{{.RESULTS | default .LATEST}}'
+    cmds:
+      - test -z "{{.FETCH}}" -a -f .wpt/fyi/runs.json || python3 tools/wpt/table.py fetch .wpt/fyi
+      - python3 tools/wpt/table.py render "{{.RESULTS}}" .wpt/fyi README.md
+
+  wpt:test:
+    desc: Test the web-platform-tests scripts of tools/wpt (Python's own unittest, no network)
+    dir: tools/wpt
+    env:
+      PYTHONDONTWRITEBYTECODE: 1
+    cmds:
+      - python3 -m unittest -q
