@@ -877,7 +877,8 @@ and `outerHTML` written as browsers write them, selectors, forms' values), which
 React 18); events with
 capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
 `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
-sizes; stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
+sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
+list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
 `new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; messages (`MessageChannel` and its ports, a port sent through a port,
