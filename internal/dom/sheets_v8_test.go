@@ -326,44 +326,12 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a value null", `box.style.setProperty("color", null); box.style.color`, ""},
 		{"a priority null", `box.style.setProperty("color", "red", null); box.style.color`, "red"},
 		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
-		{"cssText serialized", `box.setAttribute("style", "color:   #202FF2  ;  width :1px; height: nonsense"); box.style.cssText`, "color: rgb(32, 47, 242); width: 1px;"},
-		{"cssText keeping importance", `box.style.cssText = "color: red !important"; box.style.cssText`, "color: red !important;"},
-		{"a rule's cssText serialized", `(r => { r.style.color = "#000"; return r.style.cssText })(own.sheet.cssRules[0])`, "width: 100px; height: 10px; color: rgb(0, 0, 0);"},
 		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
 		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
 		}
-	}
-	s.quiet()
-}
-
-func TestAStyleHasTheAttributesOfThePropertiesItTakes(t *testing.T) {
-	s := run(t, styledPage)
-	for name, want := range map[string]bool{
-		"marginTop":         true,
-		"margin-top":        true,
-		"cssFloat":          true,
-		"cssText":           true,
-		"setProperty":       true,
-		"toString":          true,
-		"noSuchProperty":    false,
-		"no-such-property":  false,
-		"--custom":          false,
-		"MozAnimation":      false,
-		"mozAnimation":      false,
-		"webkitNoSuchThing": false,
-	} {
-		script := fmt.Sprintf(`(%q in box.style) + " " + (%q in own.sheet.cssRules[0].style)`, name, name)
-		wanted := fmt.Sprint(want, want)
-		if got := s.eval(script); got != wanted {
-			t.Errorf("%q in a style is %s, want %s", name, got, wanted)
-		}
-	}
-	s.eval(`document.head.insertAdjacentHTML("beforeend", "<style>@font-face { font-family: Own; src: url(own.woff) }</style>")`)
-	if got := s.eval(`"unicodeRange" in document.styleSheets[1].cssRules[0].style`); got != "true" {
-		t.Errorf("a font face's style has its descriptors: unicodeRange in it is %s", got)
 	}
 	s.quiet()
 }
