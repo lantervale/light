@@ -91,15 +91,67 @@ func (r *reader) spaced(before string, star bool) (bool, bool, error) {
 // unspaced reports whether n is an element of no namespace.
 func unspaced(n *html.Node, _ matcher) bool { return n.Namespace == web.NoNamespace }
 
-// anyAttribute is the attribute of n of a local name in any namespace,
-// and whether it has one.
-func anyAttribute(n *html.Node, local string) (string, bool) {
+// attributeValues are the values of n's attribute name: of the one in
+// no namespace, or of those of every namespace with that local name.
+func attributeValues(n *html.Node, name string, every bool) []string {
+	var values []string
 	for _, a := range n.Attr {
-		if _, _, name := web.AttrName(a); name == local {
-			return a.Val, true
+		_, _, local := web.AttrName(a)
+		if every && local == name || !every && a.Key == name && !web.Namespaced(a) {
+			values = append(values, a.Val)
 		}
 	}
-	return "", false
+	return values
+}
+
+// caselessAttrs are the attributes whose values a selector compares
+// whatever their ASCII case on an HTML element of an HTML document,
+// without the s flag: HTML's list.
+//
+//nolint:gochecknoglobals // a table
+var caselessAttrs = setOf("accept accept-charset align alink axis bgcolor charset checked clear codetype color " +
+	"compact declare defer dir direction disabled enctype face frame hreflang http-equiv lang language link media " +
+	"method multiple nohref noresize noshade nowrap readonly rel rev rules scope scrolling selected shape target " +
+	"text type valign valuetype vlink")
+
+// uncommented is a selector without its comments, those in its strings
+// kept; one between two letters of a name splits it.
+func uncommented(src string) string {
+	var b strings.Builder
+	var quote byte
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		switch {
+		case quote != 0 && c == '\\' && i+1 < len(src):
+			b.WriteByte(c)
+			i++
+			b.WriteByte(src[i])
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+			b.WriteByte(c)
+		case c == '"' || c == '\'':
+			quote = c
+			b.WriteByte(c)
+		case c == '/' && strings.HasPrefix(src[i:], "/*"):
+			end := strings.Index(src[i+2:], "*/")
+			if end < 0 {
+				return b.String()
+			}
+			i += end + 3
+			if i+1 < len(src) && b.Len() > 0 && nameByte(b.String()[b.Len()-1]) && nameByte(src[i+1]) {
+				b.WriteByte(0x01)
+			}
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+func nameByte(c byte) bool {
+	return c == '-' || c == '_' || c >= 0x80 || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // pseudoElements are the pseudo-elements a selector may name: none is

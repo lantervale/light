@@ -245,3 +245,49 @@ func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing
 		}
 	}
 }
+
+func TestAttributeSelectorsMatchWithTheCaseCSSSays(t *testing.T) {
+	element := func(attrs ...html.Attribute) *html.Node {
+		return &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div, Attr: attrs}
+	}
+	plain := func(key, value string) html.Attribute { return html.Attribute{Key: key, Val: value} }
+	spaced := func(space, key, value string) html.Attribute {
+		return html.Attribute{Namespace: space, Key: key, Val: value}
+	}
+	inHTML := matcher{}
+	inXML := matcher{xml: func(*html.Node) bool { return true }}
+	for _, c := range []struct {
+		selector string
+		n        *html.Node
+		m        matcher
+		want     bool
+	}{
+		{"[foo='bar'] /* a comment */", element(plain("foo", "bar")), inHTML, true},
+		{"[foo='bar'/* a comment */i]", element(plain("foo", "BAR")), inHTML, true},
+		{"[foo='/* no comment */']", element(plain("foo", "/* no comment */")), inHTML, true},
+		{"[foo='bar' i]", element(plain("foo", "BAR")), inHTML, true},
+		{"[foo='ä' i]", element(plain("foo", "Ä")), inHTML, false},
+		{"[foo='bar' s]", element(plain("foo", "bar")), inHTML, true},
+		{"[foo='bar' S]", element(plain("foo", "BAR")), inHTML, false},
+		{"[foo='bar']", element(plain("foo", "BAR")), inHTML, false},
+		{"[align='left']", element(plain("align", "LEFT")), inHTML, true},
+		{"[align='left' s]", element(plain("align", "LEFT")), inHTML, false},
+		{"[align='left']", element(plain("align", "LEFT")), inXML, false},
+		{"[*|foo='bar' i]", element(plain("foo", "x"), spaced("a", "foo", "x"), spaced("b", "foo", "BAR")), inHTML, true},
+		{"[*|foo='bar' s]", element(plain("foo", "x"), spaced("b", "foo", "BAR")), inHTML, false},
+	} {
+		parsed, err := parseSelectors(c.selector)
+		if err != nil {
+			t.Errorf("%s: %v", c.selector, err)
+			continue
+		}
+		if got := parsed.matches(c.n, c.m); got != c.want {
+			t.Errorf("%s matches %v: %v, want %v", c.selector, c.n.Attr, got, c.want)
+		}
+	}
+	for _, selector := range []string{"[foo='bar' x]", "[foo='bar' i i]", "[foo='bar' is]", "[foo s]", "/* only */"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}

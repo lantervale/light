@@ -29,6 +29,8 @@ type matcher struct {
 	target func(*html.Node) bool
 	// document reports whether a node is a document, not a fragment.
 	document func(*html.Node) bool
+	// xml reports whether a node is of a document read by XML's rules.
+	xml func(*html.Node) bool
 	// scope is the element :scope stands for.
 	scope *html.Node
 	// shown reports whether the page as shown puts an element in a
@@ -175,8 +177,10 @@ type reader struct {
 
 // parseSelectors reads a selector list such as "nav > .item, #main".
 func parseSelectors(src string) (selectors, error) {
-	r := &reader{src: strings.ReplaceAll(strings.Trim(src, " \t\n\f\r"),
-		"\x00", string(utf8.RuneError))}
+	text := uncommented(src)
+	text = strings.Trim(text, " \t\n\f\r")
+	text = strings.ReplaceAll(text, "\x00", string(utf8.RuneError))
+	r := &reader{src: text}
 	list, err := r.list()
 	if err == nil && r.at < len(r.src) {
 		err = errSelector
@@ -377,7 +381,7 @@ func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
 		op += string(r.peek())
 		r.at++
 	}
-	value, fold := "", false
+	value, flag := "", ""
 	if op != "" {
 		r.space()
 		quoted := r.peek() == '"' || r.peek() == '\''
@@ -385,25 +389,23 @@ func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
 			return nil, errSelector
 		}
 		r.space()
-		if c := r.peek(); c == 'i' || c == 'I' {
-			fold = true
-			r.at++
-			r.space()
-		}
+		flag = strings.ToLower(r.ident())
+		r.space()
 	}
 	compare, known := comparisons()[op]
-	if name == "" || !known || !r.ended(']') {
+	if name == "" || !known || flag != "" && flag != "i" && flag != "s" || !r.ended(']') {
 		return nil, errSelector
 	}
-	return func(n *html.Node, _ matcher) bool {
-		got, has := attribute(n, name)
-		if every {
-			got, has = anyAttribute(n, name)
+	folded := lowerASCII(value)
+	caseless := flag == "" && caselessAttrs[name]
+	return func(n *html.Node, m matcher) bool {
+		fold := flag == "i" || caseless && n.Namespace == "" && (m.xml == nil || !m.xml(n))
+		for _, got := range attributeValues(n, name, every) {
+			if fold && compare(lowerASCII(got), folded) || !fold && compare(got, value) {
+				return true
+			}
 		}
-		if fold {
-			got, value = strings.ToLower(got), strings.ToLower(value)
-		}
-		return has && compare(got, value)
+		return false
 	}, nil
 }
 
