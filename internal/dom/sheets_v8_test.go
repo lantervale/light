@@ -326,6 +326,9 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a value null", `box.style.setProperty("color", null); box.style.color`, ""},
 		{"a priority null", `box.style.setProperty("color", "red", null); box.style.color`, "red"},
 		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
+		{"cssText serialized", `box.setAttribute("style", "color:   #202FF2  ;  width :1px; height: nonsense"); box.style.cssText`, "color: rgb(32, 47, 242); width: 1px;"},
+		{"cssText keeping importance", `box.style.cssText = "color: red !important"; box.style.cssText`, "color: red !important;"},
+		{"a rule's cssText serialized", `(r => { r.style.color = "#000"; return r.style.cssText })(own.sheet.cssRules[0])`, "width: 100px; height: 10px; color: rgb(0, 0, 0);"},
 		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
 		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
 	} {

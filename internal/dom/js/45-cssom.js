@@ -99,7 +99,7 @@ const ruleStyle = (rule, read, write, checked) => {
   return new Proxy({}, {
     get(_, name) {
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return read().trim();
+      if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return rule;
       if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));

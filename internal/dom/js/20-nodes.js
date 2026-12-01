@@ -780,6 +780,19 @@ const styleHas = (target, name) => {
   }
   return styleAttributes.get(name);
 };
+// cssTextOf is a style's declarations as the CSSOM serializes them, each
+// value as it reads, those its property does not take left out.
+const cssTextOf = (style) => {
+  const parts = [];
+  for (const [name, value] of style.map) {
+    const mark = marked(value) ? " !important" : "";
+    const declaration = style.checked ? declared(name, unmarked(value)) : [unmarked(value)];
+    if (declaration === null) continue;
+    parts.push(`${name}: ${declaration[0]}${mark};`);
+  }
+
+  return parts.join(" ");
+};
 const styleMethods = {
   getPropertyValue(style, name) {
     const property = kebab(String(name));
@@ -856,7 +869,7 @@ const styleOf = (element) => {
   proxy = new Proxy({}, {
     get(_, name) {
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return element.getAttribute("style") || "";
+      if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return null;
       if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
