@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -25,6 +26,12 @@ type scriptsOf struct {
 	forced map[*html.Node]bool
 	// running is the script element whose script runs.
 	running *html.Node
+	// batches counts the insertions under way of more than one node, a
+	// fragment's or a move, and pending the script elements to prepare
+	// once the outermost ends: a script runs after the whole of what is
+	// put in the page with it.
+	batches int
+	pending []*html.Node
 }
 
 // isScript reports whether n is a script element, of HTML or of SVG.
@@ -61,6 +68,12 @@ func childText(n *html.Node) string {
 // type that is no script's.
 func (r *Runtime) prepare(n *html.Node) {
 	if r.closed || !isScript(n) || r.ran[n] {
+		return
+	}
+	if r.scripts.batches > 0 {
+		if !slices.Contains(r.scripts.pending, n) {
+			r.scripts.pending = append(r.scripts.pending, n)
+		}
 		return
 	}
 	src, external := srcOf(n)
@@ -211,4 +224,30 @@ func (r *Runtime) scriptAttr(n *html.Node, name string, had bool) {
 	case !had && (name == "src" && n.Namespace == "" || name == "href" && n.Namespace == svgSpace):
 		r.prepare(n)
 	}
+}
+
+// batch begins an insertion of several nodes, given 1, or ends it: given
+// 0 the script elements it touched are prepared, given -1, for a move,
+// they are not, as moving a node runs no script.
+func (r *Runtime) batch(a arguments) (any, error) {
+	switch a.number(0) {
+	case 1:
+		r.scripts.batches++
+		return nothing()
+	case -1:
+		r.scripts.batches--
+		if r.scripts.batches == 0 {
+			r.scripts.pending = nil
+		}
+		return nothing()
+	}
+	if r.scripts.batches--; r.scripts.batches > 0 {
+		return nothing()
+	}
+	pending := r.scripts.pending
+	r.scripts.pending = nil
+	for _, n := range pending {
+		r.prepare(n)
+	}
+	return nothing()
 }

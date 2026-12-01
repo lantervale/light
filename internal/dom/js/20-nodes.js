@@ -396,7 +396,12 @@ const insert = (parent, child, before, replaced = null) => {
     const parts = kidsOf(child);
     if (!parts.length) return child;
     const previousSibling = watching ? (before ? before.previousSibling : parent.lastChild) : null;
-    hushing(() => { for (const one of parts) insert(parent, one, before); });
+    host("batch", 1);
+    try {
+      hushing(() => { for (const one of parts) insert(parent, one, before); });
+    } finally {
+      host("batch", 0);
+    }
     if (watching) {
       observed({ type: "childList", target: child, addedNodes: [], removedNodes: parts });
       if (!hushed) {
@@ -643,7 +648,12 @@ const parentMethods = {
     if (!(node instanceof Element || node instanceof CharacterData)) refuse("Only an element or text is moved.");
     if (this instanceof Document) admit(this, node, before, node.parentNode === this ? node : null);
     if (before === node) before = node.nextSibling;
-    insert(this, node, before);
+    host("batch", 1);
+    try {
+      insert(this, node, before);
+    } finally {
+      host("batch", -1);
+    }
   },
   querySelector(selector) { return wrap(host("query", this[REF], String(selector), false)); },
   querySelectorAll(selector) { return wrapAll(host("query", this[REF], String(selector), true)); },
