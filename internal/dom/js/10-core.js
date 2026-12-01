@@ -362,8 +362,35 @@ class MessageEvent extends Event {
     this.ports = Object.freeze(Array.from(ports));
   }
 }
-class TransitionEvent extends Event {}
-class AnimationEvent extends Event {}
+// timedEvent is what an event of an animation or a transition is made
+// with: the name it is of under nameKey, its elapsed time and its
+// pseudo-element, each with its default.
+const timedEvent = (init, nameKey) => {
+  const given = dictionary(init);
+  const name = given[nameKey] === undefined ? "" : String(given[nameKey]);
+  const elapsed = given.elapsedTime === undefined ? 0 : finite(given.elapsedTime);
+  const pseudo = given.pseudoElement === undefined ? "" : String(given.pseudoElement);
+
+  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo };
+};
+class TransitionEvent extends Event {
+  constructor(...args) {
+    super(...args);
+    Object.assign(eventStates.get(this), timedEvent(args[1], "propertyName"));
+  }
+  get propertyName() { return eventState(this).propertyName; }
+  get elapsedTime() { return eventState(this).elapsedTime; }
+  get pseudoElement() { return eventState(this).pseudoElement; }
+}
+class AnimationEvent extends Event {
+  constructor(...args) {
+    super(...args);
+    Object.assign(eventStates.get(this), timedEvent(args[1], "animationName"));
+  }
+  get animationName() { return eventState(this).animationName; }
+  get elapsedTime() { return eventState(this).elapsedTime; }
+  get pseudoElement() { return eventState(this).pseudoElement; }
+}
 class WheelEvent extends MouseEvent {
   constructor(type, init) {
     super(type, init = dictionary(init));
