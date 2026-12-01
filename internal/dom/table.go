@@ -64,6 +64,9 @@ func (r *Runtime) table() map[string]op {
 		"clientBox":    r.of(r.clientBox),
 		"laid":         r.on(r.laid),
 		"reveal":       r.on(r.reveal),
+		"scrolled":     r.on(r.scrolled),
+		"scrollTo":     r.on(r.scrollTo),
+		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,
 		// the window (window.go)
 		"viewport":   r.viewport,
