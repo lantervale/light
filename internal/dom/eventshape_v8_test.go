@@ -20,6 +20,15 @@ func TestAnEventShowsWhatItIsThroughItsInterface(t *testing.T) {
 			thrown(() => new Event("x", 5)), thrown(() => new Event()), new CustomEvent("c").detail,
 			new CustomEvent("c", { detail: 4 }).detail, new UIEvent("u").view].join() })()`,
 			"x,,true,false,false,isTrusted,true,false,function,true,TypeError,false,TypeError,TypeError,,4,"},
+		{"events of animations and transitions carry their name, elapsed time and pseudo-element, read only",
+			`(() => { const a = new AnimationEvent("a", { animationName: null, elapsedTime: [0.5], pseudoElement: "::after" }),
+			t = new TransitionEvent("t", { propertyName: "color", elapsedTime: true }), blank = new AnimationEvent("b", null);
+			a.animationName = "x"; a.elapsedTime = 9; return [a.animationName, a.elapsedTime, a.pseudoElement,
+			t.propertyName, t.elapsedTime, t.pseudoElement === "", blank.animationName === "", blank.elapsedTime,
+			new TransitionEvent("u").propertyName === "", thrown(() => new AnimationEvent("x", { elapsedTime: NaN })),
+			thrown(() => new TransitionEvent("x", { elapsedTime: "s" })), thrown(() => new AnimationEvent()),
+			new AnimationEvent("x") instanceof Event, "elapsedTime" in AnimationEvent.prototype].join() })()`,
+			"null,0.5,::after,color,1,true,true,0,true,TypeError,TypeError,TypeError,true,true"},
 		{"an event goes down to its target and back, and is clean after", `(() => { const seen = [], e =
 			new Event("x", { bubbles: true, cancelable: true }), note = (at) => (ev) => seen.push(at + ev.eventPhase +
 			ev.currentTarget.nodeName + ev.composedPath().length + (window.event === ev));
