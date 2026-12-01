@@ -44,7 +44,8 @@ const idlFinished = (name, Class, row, heirs) => {
   };
   // What is iterable and answers by index is walked by the functions
   // an array is walked by, themselves.
-  const walked = row.ops && "entries" in row.ops ? ["entries", "keys", "values", "forEach"] : [];
+  // An iterable of pairs walks its own entries.
+  const walked = row.ops && "entries" in row.ops && !row.pairs ? ["entries", "keys", "values", "forEach"] : [];
   for (const key of walked) {
     Object.defineProperty(proto, key,
       { value: Array.prototype[key], writable: true, enumerable: true, configurable: true });

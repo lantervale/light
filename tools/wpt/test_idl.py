@@ -20,5 +20,17 @@ class PartialInterfaces(unittest.TestCase):
         self.assertEqual(merged, {"ops": {"splitText": 1}})
 
 
+class Iterables(unittest.TestCase):
+    def test_an_iterable_of_pairs_is_marked(self):
+        rows = idl.table("interface Map {\n  iterable<USVString, sequence<Value>>;\n};")
+
+        self.assertTrue(rows["Map"]["pairs"])
+
+    def test_an_iterable_of_values_is_not(self):
+        rows = idl.table("interface List {\n  iterable<Value>;\n};")
+
+        self.assertNotIn("pairs", rows["List"])
+
+
 if __name__ == "__main__":
     unittest.main()

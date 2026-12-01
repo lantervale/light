@@ -89,5 +89,5 @@ const IDL = {
   CSSUnparsedValue: {"ops":{"entries":0,"keys":0,"values":0,"forEach":1},"attrs":{"length":0},"length":1},
   CSSVariableReferenceValue: {"attrs":{"variable":0,"fallback":0},"length":1},
   StylePropertyMap: {"ops":{"set":1,"append":1,"delete":1,"clear":0}},
-  StylePropertyMapReadOnly: {"ops":{"entries":0,"keys":0,"values":0,"forEach":1,"get":1,"getAll":1,"has":1},"attrs":{"size":0}},
+  StylePropertyMapReadOnly: {"ops":{"entries":0,"keys":0,"values":0,"forEach":1,"get":1,"getAll":1,"has":1},"attrs":{"size":0},"pairs":true},
 };
