@@ -601,7 +601,11 @@ func resolved(name, value string, fonts fontSizes) string {
 // declaration of a sheet written for browsers.
 func supports(a arguments) (any, error) {
 	decls, warns := css.ParseInline(a.text(0)+": "+a.text(1), css.Browser())
-	return len(decls) == 1 && len(warns) == 0, nil
+	if len(decls) != 1 || len(warns) != 0 {
+		return false, nil
+	}
+
+	return !decls[0].Important, nil
 }
 
 // supportsWhen answers CSS.supports(condition), as an @supports rule

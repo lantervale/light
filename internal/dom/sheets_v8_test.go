@@ -284,6 +284,30 @@ func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 }
 
 //nolint:lll // a script is one line of its table
+func TestAStyleKeepsOnlyTheValuesItsPropertyTakes(t *testing.T) {
+	s := run(t, styledPage+`<style>@font-face { font-family: Own; src: url(own.woff) }</style>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a value the property takes", `box.style.width = "120px"; box.style.width`, "120px"},
+		{"one it does not take keeps the last", `box.style.width = "red"; box.style.width`, "120px"},
+		{"a function it cannot be", `box.style.borderLeftWidth = "min(1px, 2%)"; box.style.borderLeftWidth`, ""},
+		{"setProperty", `box.style.setProperty("color", "12px"); box.style.getPropertyValue("color")`, ""},
+		{"a value set as important", `box.style.color = "red !important"; box.style.color`, ""},
+		{"an unknown property", `box.style.setProperty("no-such-thing", "1"); box.style.getPropertyValue("no-such-thing")`, ""},
+		{"a shorthand", `box.style.margin = "1px 2px"; box.style.margin`, "1px 2px"},
+		{"a custom property keeps any value", `box.style.setProperty("--any", "{ } 12 red"); box.style.getPropertyValue("--any")`, "{ } 12 red"},
+		{"an element out of the page", `(e => { e.style.width = "red"; return e.style.width })(document.createElement("div"))`, ""},
+		{"a rule's style", `(r => { r.style.width = "nonsense"; return r.style.width })(own.sheet.cssRules[0])`, "100px"},
+		{"a font face keeps its descriptors", `(r => { r.style.setProperty("font-display", "swap"); return r.style.getPropertyValue("font-display") })(document.styleSheets[1].cssRules[0])`, "swap"},
+		{"CSS.supports refuses important", `CSS.supports("color", "red !important")`, "false"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
 func TestSheetsScriptsMakeAreAdopted(t *testing.T) {
 	s := run(t, styledPage+`<script>
 		var made = new CSSStyleSheet();
