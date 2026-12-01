@@ -118,9 +118,42 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 	}
 }
 
+func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
+	root := family(t)
+	view := matcher{scope: root}
+	for selector, want := range map[string]string{
+		"li:has(+ .chosen)":             "one",
+		"li:has(~ #four)":               "one two three",
+		"header:has(+ ul > .chosen)":    "head",
+		"header:has(~ p span)":          "head",
+		"li:has(~ :is(#one + .chosen))": "one",
+		"li:has(+ li input, > a)":       "two",
+		"ul:has(> .chosen a, + p)":      "list",
+		"li:has(.item)":                 "",
+		"div:has(> ul .chosen)":         "root",
+		"p:has(~ x-gauge)":              "para empty",
+		"#one:has(~ :not(.item))":       "one",
+	} {
+		parsed, err := parseSelectors(selector)
+		if err != nil {
+			t.Errorf("%s: %v", selector, err)
+			continue
+		}
+		var got []string
+		each(root, func(n *html.Node) {
+			if parsed.matches(n, view) {
+				got = append(got, idOf(n))
+			}
+		})
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s matches %q, want %q", selector, strings.Join(got, " "), want)
+		}
+	}
+}
+
 func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 	for _, selector := range []string{"", "li >", "> li", "li:unheard-of", "[a=", "li::unheard-of", "#", ".", "li,,p",
-		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)"} {
+		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)
 		}
