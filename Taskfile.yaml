@@ -21,14 +21,17 @@ env:
   CGO_CXXFLAGS: -nostdinc++
 
 vars:
-  # web-platform-tests are cloned into .wpt/wpt (ignored by git) at the commit wpt.lock pins, with only the folders
-  # tools/wpt/sparse.txt names; WPT_OUT is where a run's report goes.
-  WPT: .wpt/wpt
+  # web-platform-tests are cloned into .wpt/wpt (ignored by git), or the folder WPT_DIR names, which runs of several
+  # worktrees can share, at the commit wpt.lock pins, with only the folders tools/wpt/sparse.txt names; WPT_OUT is
+  # where a run's report goes, WPT_PORTS the ports its servers take (tools/wpt/wptports.py) and WPT_PROCESSES how
+  # many lights it runs at once.
+  WPT: '{{.WPT_DIR | default ".wpt/wpt"}}'
   WPT_PIN:
     sh: cat wpt.lock
   WPT_SETUP:
     sh: echo "$(cat wpt.lock) $(cat tools/wpt/sparse.txt tools/wpt/pyproject.toml | shasum | cut -c1-12)"
   WPT_OUT: '{{.WPT_OUT | default ".wpt/results"}}'
+  WPT_PROCESSES: '{{.WPT_PROCESSES | default 1}}'
 
 tasks:
   run:
@@ -108,12 +111,12 @@ tasks:
       - goreleaser build --snapshot --clean --single-target --id light-{{OS}}
 
   wpt:setup:
-    desc: Fetch web-platform-tests at the commit wpt.lock pins into .wpt (ignored by git) - a shallow clone of the folders in tools/wpt/sparse.txt, its own Python virtualenv with its requirements, and light's product for its runner (tools/wpt)
+    desc: Fetch web-platform-tests at the commit wpt.lock pins into .wpt/wpt (ignored by git) or WPT_DIR - a shallow clone of the folders in tools/wpt/sparse.txt, its manifest, its own Python virtualenv with its requirements, and light's product for its runner (tools/wpt)
     set: [errexit, pipefail]
     status:
-      - test "$(cat .wpt/setup 2>/dev/null)" = "{{.WPT_SETUP}}"
+      - test "$(cat "{{.WPT}}/.light-setup" 2>/dev/null)" = "{{.WPT_SETUP}}"
     cmds:
-      - rm -f .wpt/setup
+      - rm -f "{{.WPT}}/.light-setup"
       - test -d "{{.WPT}}/.git" || { git init -q "{{.WPT}}" && git -C "{{.WPT}}" remote add origin https://github.com/web-platform-tests/wpt; }
       - git -C "{{.WPT}}" sparse-checkout set --cone $(cat tools/wpt/sparse.txt)
       - git -C "{{.WPT}}" cat-file -e "{{.WPT_PIN}}^{commit}" 2>/dev/null || git -C "{{.WPT}}" fetch -q --depth 1 --filter=blob:none origin "{{.WPT_PIN}}"
@@ -121,10 +124,12 @@ tasks:
       # wpt makes its virtualenv (.wpt/wpt/_venv3) and installs its requirements there the first time it is asked anything.
       - python3 "{{.WPT}}/wpt" run --help > /dev/null
       - '"{{.WPT}}/_venv3/bin/pip" --disable-pip-version-check install -q -e tools/wpt'
-      - echo "{{.WPT_SETUP}}" > .wpt/setup
+      # The manifest is made once here, so that runs sharing the clone only read it.
+      - python3 "{{.WPT}}/wpt" manifest --no-download
+      - echo "{{.WPT_SETUP}}" > "{{.WPT}}/.light-setup"
 
   wpt:
-    desc: Run the web-platform-tests of tools/wpt/subset.txt (or those given - task wpt -- /dom/nodes/Node-contains.html) against light with its JavaScript engine, hidden, one at a time; the report goes to WPT_OUT (.wpt/results)
+    desc: Run the web-platform-tests of tools/wpt/subset.txt (or those given - task wpt -- /dom/nodes/Node-contains.html) against light with its JavaScript engine, hidden, in WPT_PROCESSES lights at once (1); the report goes to WPT_OUT (.wpt/results)
     deps: [wpt:setup]
     env:
       EMBER_HIDDEN: 1
@@ -132,11 +137,26 @@ tasks:
       - go build -tags v8 -o .wpt/light ./cmd/light
       - mkdir -p "{{.WPT_OUT}}"
       - >-
-        python3 "{{.WPT}}/wpt" run --no-manifest-download --no-install-fonts --processes 1 --no-pause-after-test
+        python3 "{{.WPT}}/wpt" run --no-manifest-update --no-install-fonts --processes {{.WPT_PROCESSES}} --no-pause-after-test
         --no-fail-on-unexpected --no-restart-on-unexpected --binary .wpt/light
         --log-wptreport "{{.WPT_OUT}}/wptreport.json" --log-raw "{{.WPT_OUT}}/raw.log" --log-grouped -
         light {{.CLI_ARGS | default "--include-file tools/wpt/subset.txt"}} < /dev/null
       - python3 tools/wpt/summary.py "{{.WPT_OUT}}/wptreport.json" | tee "{{.WPT_OUT}}/summary.txt"
+
+  wpt:css:
+    desc: Run directories of css (task wpt:css -- css-color css-values) as task wpt does, on the ember beside light, and say what they gain or lose against light's last run of all of css (tools/wpt/results/whole); the report goes to WPT_OUT (.wpt/css)
+    vars:
+      BASELINE:
+        sh: ls tools/wpt/results/whole/css-*.txt | tail -1
+      DIRS: '{{range splitList " " .CLI_ARGS}}{{if .}}css/{{trimPrefix "css/" (trim .) | trimSuffix "/"}} {{end}}{{end}}'
+    cmds:
+      - 'test -n "{{.DIRS}}" || { echo "name the directories of css, as in task wpt:css -- css-color css-values"; exit 1; }'
+      - task: wpt
+        vars:
+          WPT_OUT: '{{.WPT_OUT | default ".wpt/css"}}'
+          CLI_ARGS: '{{range splitList " " (trim .DIRS)}}/{{.}}/ {{end}}'
+      - test -f .wpt/fyi/runs.json || python3 tools/wpt/table.py fetch .wpt/fyi
+      - python3 tools/wpt/lane.py .wpt/fyi "{{.BASELINE}}" "{{.WPT_OUT | default ".wpt/css"}}/summary.txt" {{.DIRS}}
 
   wpt:triage:
     desc: Group the failures of the last task wpt run by cause, ranked by the tests each would make pass alone (tools/wpttriage); triage.json and triage.md go beside its report

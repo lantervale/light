@@ -1316,8 +1316,8 @@ README's table in place of the subset's tests of that area. All of `css/` ran fr
 scored against the whole suite, 76,834 of `css`'s 227,047 subtests (33.8%)
 (`tools/wpt/results/whole/css-2026-11-30.json`).
 
-The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 400 MB, 510 MB with
-the light it builds):
+The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 630 MB with all of
+`css/`, 740 MB with the light it builds):
 
 - `.wpt/wpt`: a shallow clone of `github.com/web-platform-tests/wpt` at the commit `wpt.lock` pins, with only the
   folders `tools/wpt/sparse.txt` names. A test of another folder needs its folder there first, and what it loads.
@@ -1332,6 +1332,32 @@ certificates (`.wpt/wpt/tools/certs/cacert.pem`), so neither `/etc/hosts` nor th
 refuses a product it does not know until `/etc/hosts` names its servers; the product skips that one check for light.
 
 To move to a newer commit, write it in `wpt.lock`; `rm -rf .wpt` removes everything.
+
+#### Runs side by side
+
+Several runs can go at once on one machine, from one worktree or several:
+
+- **Ports.** `WPT_PORTS=N`, from 1 to 9, gives a run's servers a hundred ports of their own from 20000 + 100 N
+  (`tools/wpt/wptports.py`), over wpt's and `config.json`'s. Runs with different numbers never share a port; the
+  WebDriver port of each light is free already.
+- **One clone.** `WPT_DIR` names the clone to use in place of `.wpt/wpt`. `WPT_DIR=<folder> task wpt:setup` sets
+  one up, once, with its manifest; the other worktrees then only read it and skip the setup. About 630 MB, against as
+  much again for each worktree of its own. The clone's virtualenv runs light's product from
+  the worktree that set it up, so a change to `tools/wpt` is run from there. A run still builds its light in its
+  own `.wpt/light` and writes its report in its own `WPT_OUT`.
+- **Processes.** `WPT_PROCESSES=N` runs N lights at once, each with its own WebDriver, its own tests one at a
+  time. All of `css/css-display` (266 tests) takes 88 s with one and 43 s with four, with the same results. Two
+  such runs at once, on `WPT_PORTS` 2 and 3, gave each the result it gives alone.
+
+`task wpt:css -- css-color css-values` runs those directories of `css/` on the ember beside light (through
+`go.work`) and holds them to the last run of all of `css` (`tools/wpt/results/whole`). It prints the subtests they
+gain or lose, `css`'s score with them in place of the baseline's, and each test that passes fewer subtests than in
+the baseline, or no longer passes, or did not run. An ember worktree without its WebGPU library (`task wgpu` in
+it) needs `EMBER_WGPU_LIB` pointing at one of the same version (`internal/wgpu/include/VERSION`).
+
+A reference test's pictures are kept by `wptrunner` for one run only: each page it shoots is kept by its address and
+size until the run ends, so a reference that many tests share is drawn once. light draws the references too, so a
+picture is only good for the light that drew it; nothing is kept between runs.
 
 ### Under the hood
 
