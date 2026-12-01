@@ -1,0 +1,50 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import "testing"
+
+//nolint:lll // a script is one line of its table
+func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
+	s := run(t, `<head><style>#ruled { width: 10px; --accent: red }</style></head>
+		<body style="margin: 0"><div id="box" style="width: 50px; height: auto; transform: translate(10px, 0) rotate(45deg)">box</div>
+		<div id="ruled"></div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a length read", `(v => v.constructor.name + " " + v)(box.attributeStyleMap.get("width"))`, "CSSUnitValue 50px"},
+		{"a keyword read", `(v => v.constructor.name + " " + v.value)(box.attributeStyleMap.get("height"))`, "CSSKeywordValue auto"},
+		{"a transform read", `(v => v.constructor.name + " " + v.length + " " + v[1].constructor.name)(box.attributeStyleMap.get("transform"))`, "CSSTransformValue 2 CSSRotate"},
+		{"a property not set", `String(box.attributeStyleMap.get("color")) + " " + box.attributeStyleMap.has("color")`, "undefined false"},
+		{"what CSS has not", `(() => { try { box.attributeStyleMap.get("lemon") } catch (e) { return e.name } })()`, "TypeError"},
+		{"the map is the element's own", `box.attributeStyleMap === box.attributeStyleMap`, "true"},
+		{"a length written", `box.attributeStyleMap.set("width", CSS.px(30)); box.style.width`, "30px"},
+		{"a negative length is wrapped", `box.attributeStyleMap.set("width", CSS.px(-3)); box.style.width + " " + box.attributeStyleMap.get("width").constructor.name`, "calc(-3px) CSSMathSum"},
+		{"a number where a length goes", `(() => { try { box.attributeStyleMap.set("width", CSS.number(0)) } catch (e) { return e.name } })()`, "TypeError"},
+		{"a time where a length goes", `(() => { try { box.attributeStyleMap.set("width", CSS.s(1)) } catch (e) { return e.name } })()`, "TypeError"},
+		{"a CSS-wide keyword", `box.attributeStyleMap.set("width", new CSSKeywordValue("inherit")); box.style.width`, "inherit"},
+		{"a string", `box.attributeStyleMap.set("width", "calc(1px + 2em)"); box.attributeStyleMap.get("width").constructor.name`, "CSSMathSum"},
+		{"a var() reference", `box.attributeStyleMap.set("width", new CSSUnparsedValue([new CSSVariableReferenceValue("--w")])); box.attributeStyleMap.get("width").constructor.name`, "CSSUnparsedValue"},
+		{"a list where one value goes", `(() => { try { box.attributeStyleMap.set("width", CSS.px(1), CSS.px(2)) } catch (e) { return e.name } })()`, "TypeError"},
+		{"a list appended", `box.attributeStyleMap.set("transition-duration", CSS.s(1)); box.attributeStyleMap.append("transition-duration", CSS.ms(2)); box.attributeStyleMap.getAll("transition-duration").join("|")`, "1s|2ms"},
+		{"a property deleted", `box.attributeStyleMap.delete("height"); box.style.height === ""`, "true"},
+		{"the properties walked", `[...box.attributeStyleMap.keys()].join()`, "width,transform,transition-duration"},
+		{"an entry", `(([name, values]) => name + " " + values.length)([...box.attributeStyleMap][0])`, "width 1"},
+		{"the size", `box.attributeStyleMap.size`, "3"},
+		{"cleared", `box.attributeStyleMap.clear(); box.attributeStyleMap.size + " " + (box.getAttribute("style") || "")`, "0 "},
+		{"var() appended", `(() => { try { box.attributeStyleMap.append("transition-duration", "var(--d)") } catch (e) { return e.name } })()`, "TypeError"},
+		{"a keyword among values", `(() => { try { box.attributeStyleMap.set("transition-duration", "1s", "inherit") } catch (e) { return e.name } })()`, "TypeError"},
+		{"a bare zero length", `CSSStyleValue.parse("width", "0").unit + " " + CSSStyleValue.parse("line-height", "0").unit`, "px number"},
+		{"an empty custom property", `(() => { try { CSSStyleValue.parse("--foo", "") } catch (e) { return e.name } })()`, "TypeError"},
+		{"a value of another property", `(() => { try { box.attributeStyleMap.set("height", CSSStyleValue.parse("width", "1px 2px")) } catch (e) { return e.name } })()`, "TypeError"},
+		{"a computed length", `String(ruled.computedStyleMap().get("width"))`, "10px"},
+		{"a rule's declarations", `(m => String(m.get("width")) + " " + m.get("--accent").constructor.name)(document.styleSheets[0].cssRules[0].styleMap)`, "10px CSSUnparsedValue"},
+		{"a rule written", `document.styleSheets[0].cssRules[0].styleMap.set("width", CSS.px(20)); ruled.getBoundingClientRect().width`, "20"},
+		{"a value parsed", `(v => v.constructor.name + " " + v)(CSSStyleValue.parse("width", "calc(1% + 2em)"))`, "CSSMathSum calc(1% + 2em)"},
+		{"a value parsed that the property refuses", `(() => { try { CSSStyleValue.parse("width", "red") } catch (e) { return e.name } })()`, "TypeError"},
+		{"a list parsed", `CSSStyleValue.parseAll("transition-duration", "1s, 2s").length`, "2"},
+		{"a value that has no object", `Object.getPrototypeOf(CSSStyleValue.parse("margin", "1px 2px")) === CSSStyleValue.prototype`, "true"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
