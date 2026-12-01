@@ -789,21 +789,6 @@ const datasetOf = (element) => {
   return proxy;
 };
 
-class DOMRect {
-  constructor(x = 0, y = 0, width = 0, height = 0) {
-    this.x = x; this.y = y; this.width = width; this.height = height;
-  }
-  get left() { return this.x; }
-  get top() { return this.y; }
-  get right() { return this.x + this.width; }
-  get bottom() { return this.y + this.height; }
-  toJSON() {
-    return { x: this.x, y: this.y, width: this.width, height: this.height, top: this.top, left: this.left,
-      right: this.right, bottom: this.bottom };
-  }
-}
-const DOMRectReadOnly = DOMRect;
-
 // ---- elements
 
 class Element extends Node {
@@ -914,7 +899,9 @@ class Element extends Node {
   getBoundingClientRect() { return new DOMRect(...host("box", this[REF])); }
   getClientRects() {
     const rect = this.getBoundingClientRect();
-    return rect.width || rect.height ? [rect] : [];
+    const rects = rect.width || rect.height ? [rect] : [];
+
+    return rectList(rects);
   }
   get clientWidth() { return this === document.documentElement ? window.innerWidth : Math.round(host("box", this[REF])[2]); }
   get clientHeight() { return this === document.documentElement ? window.innerHeight : Math.round(host("box", this[REF])[3]); }

@@ -1,6 +1,6 @@
 // ---- what the standards' Web IDL says of light's interfaces
 //
-// Written by tools/wpt/idl.py from: dom. Of each interface: the
+// Written by tools/wpt/idl.py from: dom, geometry. Of each interface: the
 // arguments each operation needs (ops), its attributes (attrs),
 // its static members (statics), its constants (consts), the
 // arguments its constructor needs (length) and the members a
@@ -44,4 +44,12 @@ const IDL = {
   XPathNSResolver: {},
   XPathResult: {"ops":{"iterateNext":0,"snapshotItem":1},"attrs":{"resultType":0,"numberValue":0,"stringValue":0,"booleanValue":0,"singleNodeValue":0,"invalidIteratorState":0,"snapshotLength":0},"consts":{"ANY_TYPE":0,"NUMBER_TYPE":1,"STRING_TYPE":2,"BOOLEAN_TYPE":3,"UNORDERED_NODE_ITERATOR_TYPE":4,"ORDERED_NODE_ITERATOR_TYPE":5,"UNORDERED_NODE_SNAPSHOT_TYPE":6,"ORDERED_NODE_SNAPSHOT_TYPE":7,"ANY_UNORDERED_NODE_TYPE":8,"FIRST_ORDERED_NODE_TYPE":9}},
   XSLTProcessor: {"ops":{"importStylesheet":1,"transformToFragment":2,"transformToDocument":1,"setParameter":3,"getParameter":2,"removeParameter":2,"clearParameters":0,"reset":0}},
+  DOMMatrix: {"ops":{"multiplySelf":0,"preMultiplySelf":0,"translateSelf":0,"scaleSelf":0,"scale3dSelf":0,"rotateSelf":0,"rotateFromVectorSelf":0,"rotateAxisAngleSelf":0,"skewXSelf":0,"skewYSelf":0,"invertSelf":0,"setMatrixValue":1},"attrs":{"a":0,"b":0,"c":0,"d":0,"e":0,"f":0,"m11":0,"m12":0,"m13":0,"m14":0,"m21":0,"m22":0,"m23":0,"m24":0,"m31":0,"m32":0,"m33":0,"m34":0,"m41":0,"m42":0,"m43":0,"m44":0},"statics":{"fromMatrix":0,"fromFloat32Array":1,"fromFloat64Array":1}},
+  DOMMatrixReadOnly: {"ops":{"translate":0,"scale":0,"scaleNonUniform":0,"scale3d":0,"rotate":0,"rotateFromVector":0,"rotateAxisAngle":0,"skewX":0,"skewY":0,"multiply":0,"flipX":0,"flipY":0,"inverse":0,"transformPoint":0,"toFloat32Array":0,"toFloat64Array":0,"toString":0,"toJSON":0},"attrs":{"a":0,"b":0,"c":0,"d":0,"e":0,"f":0,"m11":0,"m12":0,"m13":0,"m14":0,"m21":0,"m22":0,"m23":0,"m24":0,"m31":0,"m32":0,"m33":0,"m34":0,"m41":0,"m42":0,"m43":0,"m44":0,"is2D":0,"isIdentity":0},"statics":{"fromMatrix":0,"fromFloat32Array":1,"fromFloat64Array":1}},
+  DOMPoint: {"attrs":{"x":0,"y":0,"z":0,"w":0},"statics":{"fromPoint":0}},
+  DOMPointReadOnly: {"ops":{"matrixTransform":0,"toJSON":0},"attrs":{"x":0,"y":0,"z":0,"w":0},"statics":{"fromPoint":0}},
+  DOMQuad: {"ops":{"getBounds":0,"toJSON":0},"attrs":{"p1":0,"p2":0,"p3":0,"p4":0},"statics":{"fromRect":0,"fromQuad":0}},
+  DOMRect: {"attrs":{"x":0,"y":0,"width":0,"height":0},"statics":{"fromRect":0}},
+  DOMRectList: {"ops":{"item":1},"attrs":{"length":0}},
+  DOMRectReadOnly: {"ops":{"toJSON":0},"attrs":{"x":0,"y":0,"width":0,"height":0,"top":0,"right":0,"bottom":0,"left":0},"statics":{"fromRect":0}},
 };
