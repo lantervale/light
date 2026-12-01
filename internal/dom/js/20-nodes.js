@@ -1002,10 +1002,10 @@ class Element extends Node {
 
     return rectList(rects);
   }
-  get clientWidth() { return this === document.documentElement ? window.innerWidth : Math.round(host("box", this[REF])[2]); }
-  get clientHeight() { return this === document.documentElement ? window.innerHeight : Math.round(host("box", this[REF])[3]); }
-  get clientLeft() { return 0; }
-  get clientTop() { return 0; }
+  get clientWidth() { return this === document.documentElement ? window.innerWidth : clientPart(this, 2); }
+  get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
+  get clientLeft() { return clientPart(this, 0); }
+  get clientTop() { return clientPart(this, 1); }
   get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : this.clientWidth; }
   get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : this.clientHeight; }
   get scrollTop() { return scrolls(this) ? window.scrollY : 0; }
@@ -1027,6 +1027,10 @@ class Element extends Node {
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
 const scrolls = (element) => element === document.documentElement || element === document.body;
+// clientPart is one of an element's left border, top border, padding
+// box width and height, in whole px, as CSSOM View's client attributes
+// read them.
+const clientPart = (element, at) => Math.round(host("clientBox", element[REF])[at]);
 // tagged are the elements under a node of a name, as it is written in
 // a document of XML and in lower case for HTML's, or of a local name
 // in a namespace.
