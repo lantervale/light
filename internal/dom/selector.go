@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -33,6 +34,8 @@ type matcher struct {
 	xml func(*html.Node) bool
 	// scope is the element :scope stands for.
 	scope *html.Node
+	// anchor is the element the :has() being matched tests.
+	anchor *html.Node
 	// shown reports whether the page as shown puts an element in a
 	// pseudo-class only the pointer, the keys and the pickers set
 	// (shownStates).
@@ -108,6 +111,16 @@ func (c compound) matches(n *html.Node, m matcher) bool {
 		}
 	}
 	return true
+}
+
+// subsequent is the element after n among its parent's.
+func subsequent(n *html.Node) *html.Node {
+	for c := n.NextSibling; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode {
+			return c
+		}
+	}
+	return nil
 }
 
 // previous is the element before n among its parent's.
@@ -514,30 +527,62 @@ func (r *reader) nested(negated bool) (func(*html.Node, matcher) bool, error) {
 	return func(n *html.Node, m matcher) bool { return list.matches(n, m) != negated }, nil
 }
 
-// has reads :has()'s relative selectors: a descendant, or with a
-// leading ">" a child.
+// has reads :has()'s relative selectors, each led by its combinator,
+// a descendant when none: each is a complex selector whose first
+// compound is the element :has() tests.
 func (r *reader) has() (func(*html.Node, matcher) bool, error) {
-	r.space()
-	child := r.peek() == '>'
-	if child {
+	var relative selectors
+	reachesSiblings := false
+	for {
+		r.space()
+		combinator := byte(' ')
+		lead := r.peek()
+		if lead == '>' || lead == '+' || lead == '~' {
+			combinator = lead
+			r.at++
+			r.space()
+		}
+		c, err := r.complex()
+		if err != nil {
+			return nil, err
+		}
+		c.compounds = slices.Insert(c.compounds, 0, anchored)
+		c.combinators = slices.Insert(c.combinators, 0, combinator)
+		relative = append(relative, c)
+		if combinator == '+' || combinator == '~' {
+			reachesSiblings = true
+		}
+		r.space()
+		if r.peek() != ',' {
+			break
+		}
 		r.at++
 	}
-	list, err := r.list()
-	if err != nil {
-		return nil, err
-	}
 	return func(n *html.Node, m matcher) bool {
-		if child {
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				if list.matches(c, m) {
-					return true
-				}
-			}
+		m.anchor = n
+		found := func(d *html.Node) bool { return relative.matches(d, m) }
+		if !walk(n, func(d *html.Node) bool { return !found(d) }) {
+			return true
+		}
+		if !reachesSiblings {
 			return false
 		}
-		return !walk(n, func(d *html.Node) bool { return !list.matches(d, m) })
+		for s := subsequent(n); s != nil; s = subsequent(s) {
+			if found(s) || !walk(s, func(d *html.Node) bool { return !found(d) }) {
+				return true
+			}
+		}
+		return false
 	}, nil
 }
+
+// anchored is the compound a relative selector starts from: the
+// element :has() tests.
+//
+//nolint:gochecknoglobals // a compound no selector writes
+var anchored = compound{tests: []func(*html.Node, matcher) bool{
+	func(n *html.Node, m matcher) bool { return n == m.anchor },
+}}
 
 // nth reads an+b, odd or even, and counts among the siblings, those of
 // the element's tag only when typed, from the last when last.
