@@ -199,3 +199,22 @@ func TestHeadingTakesLevelsAsIntegers(t *testing.T) {
 		}
 	}
 }
+
+func TestAPseudoElementEndsItsSelector(t *testing.T) {
+	for _, selector := range []string{"::before", "foo.bar[baz]::before", "p:before", "::before:hover",
+		"::file-selector-button:is(:hover)", "::before::marker", "::after::marker", "::slotted(:hover)",
+		"::part(foo):hover", "::part(foo)::before", "::part(foo):focus::after", ":is(p::after)"} {
+		if _, err := parseSelectors(selector); err != nil {
+			t.Errorf("%s: %v", selector, err)
+		}
+	}
+	for _, selector := range []string{"::before *", "::after > p", "::before.a", "::before#id", "::before[a]",
+		"::before::before", "::marker::before", "::before::placeholder", "::file-selector-button::before",
+		"::slotted(foo):hover", "::slotted(foo):first-child", "::slotted(foo) + ::slotted(bar)",
+		"::part(foo):first-child", "::part(foo):has(li)", "::part(foo)::before:focus-within.a", ":not(::before)",
+		"p::before:first-child", "::part(foo) + ::part(bar)"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}
