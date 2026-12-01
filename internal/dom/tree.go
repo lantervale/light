@@ -338,9 +338,7 @@ func (r *Runtime) settle(entered []*html.Node) {
 }
 
 func (r *Runtime) remove(n *html.Node, _ arguments) (any, error) {
-	parent := n.Parent
 	r.tree.Remove(n)
-	r.prepare(parent)
 	return nothing()
 }
 

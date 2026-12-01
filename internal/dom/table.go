@@ -22,6 +22,7 @@ func (r *Runtime) table() map[string]op {
 		"createText":    r.createText,
 		"createComment": r.createComment,
 		"insert":        r.of(r.insert),
+		"batch":         r.batch,
 		opRemove:        r.of(r.remove),
 		"clone":         r.of(r.clone),
 		"content":       r.of(r.content),

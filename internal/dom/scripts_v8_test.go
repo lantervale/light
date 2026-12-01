@@ -122,3 +122,35 @@ func TestAScriptMovedToAnotherDocumentRunsInNeither(t *testing.T) {
 	h.answer(t, "https://site.test/moved.js", `seen.push("ran")`)
 	s.frames("the load", func() bool { return s.eval(`seen.join()`) == "load" })
 }
+
+func TestScriptsOfAFragmentRunOnceAllOfItIsInThePage(t *testing.T) {
+	s := run(t, `<div id="box"></div><script id="empty"></script><script>var seen = [];
+		const fragment = document.createDocumentFragment();
+		for (const id of ["one", "two"]) {
+			const script = fragment.appendChild(document.createElement("script"));
+			script.textContent = "seen.push('" + id + " sees ' + document.scripts.length)";
+		}
+		box.append(fragment);
+		const parts = document.createDocumentFragment();
+		parts.append("seen.push('whole');\n", document.createElement("b"), "seen.push('end')");
+		empty.appendChild(parts);</script>`)
+	if got := s.eval(`seen.join()`); got != "one sees 4,two sees 4,whole,end" {
+		t.Errorf("the page saw %q", got)
+	}
+	s.quiet()
+}
+
+func TestNoScriptRunsOnARemovalOrAMove(t *testing.T) {
+	s := run(t, `<script id="empty"></script><script>var seen = [];
+		const off = document.createElement("script"); off.type = "0"; off.textContent = "seen.push('removal')";
+		document.body.append(off);
+		const b = off.appendChild(document.createElement("b"));
+		off.type = ""; b.remove();
+		const text = document.body.appendChild(document.createTextNode("seen.push('move')"));
+		empty.moveBefore(text, null);
+		seen.push("done");</script>`)
+	if got := s.eval(`seen.join()`); got != "done" {
+		t.Errorf("the page saw %q", got)
+	}
+	s.quiet()
+}
