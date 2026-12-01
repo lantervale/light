@@ -73,6 +73,8 @@ def read(member, into):
     if member == "stringifier" or member.startswith("stringifier attribute"):
         into["ops"].setdefault("toString", 0)
     if member.startswith("iterable<"):
+        if len(arguments(member[len("iterable<"):-1])) == 2:
+            into["pairs"] = True
         for name, count in (("entries", 0), ("keys", 0), ("values", 0), ("forEach", 1)):
             into["ops"].setdefault(name, count)
         return
