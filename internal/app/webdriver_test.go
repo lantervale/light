@@ -328,6 +328,24 @@ func TestANavigationEndsOnceThePicturesOfThePageShow(t *testing.T) {
 	}
 }
 
+// A page whose sheet hides its root lays out no box at all, and has
+// loaded all the same: WPT's not-default-ns-001 hides it by *|*:not(div).
+func TestANavigationEndsOnAPageThatHidesItsRoot(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<style>html { display: none; }</style><div>hidden</div>`))
+	}))
+	t.Cleanup(srv.Close)
+	d := drive(t)
+	d.begin(`{"alwaysMatch":{"timeouts":{"pageLoad":2000}}}`)
+
+	d.open(srv.URL + "/")
+
+	if d.session().pages[srv.URL+"/"] == nil {
+		t.Fatal("Navigate To answered before the page was shown")
+	}
+}
+
 func TestAPageThatFailsOrNeverEndsIsAnErrorAndLightGoesOn(t *testing.T) {
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

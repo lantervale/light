@@ -405,8 +405,9 @@ func (d *Driver) landing(s *Screen, tab *tabs.Tab, wait webdriver.Load) step {
 
 // arrived reports whether the page tab is at has loaded as far as the
 // strategy asks: fetched and built, and for a page whose scripts run,
-// its document complete, or interactive for "eager". A page that
-// failed is an error.
+// its document complete, or interactive for "eager". A page without
+// scripts has loaded once laid out, or once its root is hidden, which
+// lays out no box at all. A page that failed is an error.
 func (s *Screen) arrived(tab *tabs.Tab, strategy string) (bool, error) {
 	session, address := s.sessionOf(tab), shownBy(tab.Current())
 	if session.loads[address] != nil || session.pending != nil {
@@ -421,8 +422,12 @@ func (s *Screen) arrived(tab *tabs.Tab, strategy string) (bool, error) {
 	case page.Doc == nil:
 		return true, nil
 	case !s.scripting() || !page.Scripted():
-		_, laid := page.Doc.BoxOf(page.Doc.HTML())
-		return laid && !page.PicturesLoading(), nil
+		root := page.Doc.HTML()
+		_, laid := page.Doc.BoxOf(root)
+		display, _ := page.Doc.ComputedValue(root, "display")
+		hidden := display == "none"
+
+		return (laid || hidden) && !page.PicturesLoading(), nil
 	}
 	live := session.scripts
 	if live == nil || live.page != page || live.rt.Closed() {
