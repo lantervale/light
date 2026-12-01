@@ -94,15 +94,16 @@ The honest, full list is in the reference: [what works and what does not](docs/r
 
 light runs a subset of the [web-platform-tests](https://web-platform-tests.org): parts of `dom`, `html`, `css`,
 `url`, `encoding`, `fetch`, `IndexedDB` and a few more ([what and why](docs/reference.md#web-platform-tests)).
-Here it is beside other engines, area by area. `task wpt:table` rebuilds this table from light's latest dated result
-and the other engines' latest runs on [wpt.fyi](https://wpt.fyi).
+Here it is beside other engines, area by area. `task wpt:table` rebuilds this table from light's latest dated result,
+its runs of a whole area (`tools/wpt/results/whole`, whose rows replace the subset's) and the other engines' latest
+runs on [wpt.fyi](https://wpt.fyi).
 
 <!-- wpt table: task wpt:table -->
 | | Chrome | Firefox | Safari | Ladybird | Servo | **light** |
 |---|---|---|---|---|---|---|
-| **Total** | 97.0%<br>2,240,908 / 2,310,024 | 94.8%<br>2,188,839 / 2,310,024 | 93.0%<br>2,147,924 / 2,310,024 | 95.4%<br>2,202,862 / 2,310,024 | 88.2%<br>2,037,329 / 2,310,024 | **7.1%**<br>**162,859 / 2,310,024** |
+| **Total** | 94.1%<br>1,088,767 / 1,157,608 | 89.6%<br>1,036,700 / 1,157,608 | 86.0%<br>995,526 / 1,157,608 | 90.8%<br>1,050,763 / 1,157,608 | 76.5%<br>885,482 / 1,157,608 | **18.5%**<br>**214,256 / 1,157,608** |
 | encoding | 100.0%<br>1,152,141 / 1,152,416 | 100.0%<br>1,152,139 / 1,152,416 | 100.0%<br>1,152,398 / 1,152,416 | 100.0%<br>1,152,099 / 1,152,416 | 100.0%<br>1,151,847 / 1,152,416 | **0.3%**<br>**3,612 / 1,152,416** |
-| css | 92.7%<br>210,410 / 227,047 | 85.0%<br>192,917 / 227,047 | 85.4%<br>193,809 / 227,047 | 90.0%<br>204,453 / 227,047 | 52.8%<br>119,886 / 227,047 | **9.6%**<br>**21,825 / 227,047** |
+| css | 92.7%<br>210,410 / 227,047 | 85.0%<br>192,917 / 227,047 | 85.4%<br>193,809 / 227,047 | 90.0%<br>204,453 / 227,047 | 52.8%<br>119,886 / 227,047 | **33.8%**<br>**76,834 / 227,047** |
 | wasm | 99.7%<br>191,830 / 192,317 | 99.8%<br>191,998 / 192,317 | 97.7%<br>187,933 / 192,317 | 99.7%<br>191,658 / 192,317 | 99.6%<br>191,573 / 192,317 | **0.0%**<br>**0 / 192,317** |
 | html | 96.3%<br>155,743 / 161,733 | 93.7%<br>151,467 / 161,733 | 92.7%<br>149,977 / 161,733 | 94.3%<br>152,452 / 161,733 | 86.7%<br>140,191 / 161,733 | **42.6%**<br>**68,868 / 161,733** |
 | editing | 92.6%<br>108,694 / 117,408 | 95.3%<br>111,832 / 117,408 | 89.9%<br>105,554 / 117,408 | 98.1%<br>115,181 / 117,408 | 80.4%<br>94,452 / 117,408 | **0.0%**<br>**0 / 117,408** |
@@ -370,11 +371,13 @@ and the other engines' latest runs on [wpt.fyi](https://wpt.fyi).
 Runs: Chrome 158.0.8127.88, Firefox 161.0, Safari 27.2 (22625.2.8.11.9), Ladybird 1.0-736901d3792 and Servo
 0.8.0-461f99fc5 on wpt `67903cd5`, 28 November 2026
 ([wpt.fyi](https://wpt.fyi/results/?run_id=6294115172745216&run_id=4902741223407616&run_id=5117232561258496&run_id=6041863153516544&run_id=5400211447611392));
-light v0.2.7 on wpt `d6179d36`, 30 November 2026.
+light v0.2.7 on wpt `d6179d36`, 30 November 2026, its `css` row from all of `css`, 30 November 2026.
 
 Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of these
-runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's subset
-covers 210,914 of the suite's 2,310,024 subtests.
+runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's runs cover
+385,014 of the 1,157,608 subtests of the Total. The Total leaves out `encoding`, as Blitz's page does: its 1,152,416
+subtests, most of them one a character of the Japanese, Korean and Chinese legacy encodings, are as many as all the
+other areas together.
 <!-- end of wpt table -->
 
 ## Go further

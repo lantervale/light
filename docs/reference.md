@@ -1308,6 +1308,14 @@ Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and
 (`tools/wpt/results/2026-11-20.json`). On 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
 `domxpath/` and 24 other tests (`tools/wpt/results/2026-11-19.json`).
 
+A whole area is also run once in a while, apart from the subset, its result kept in `tools/wpt/results/whole/` with
+the area in its name, so that `task wpt:table` does not take it for the latest dated result and puts it in the
+README's table in place of the subset's tests of that area. All of `css/` ran from 30 November to 1 December 2026
+(light `4b2733f`, the same ember and web-platform-tests, 4 h 52 min, `GOWORK=off WPT_OUT=.wpt/css-full task wpt --
+--include-file` a file holding `/css/`): 17,642 of 34,492 tests passed whole, 61,424 of their 180,214 subtests;
+scored against the whole suite, 76,834 of `css`'s 227,047 subtests (33.8%)
+(`tools/wpt/results/whole/css-2026-11-30.json`).
+
 The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 400 MB, 510 MB with
 the light it builds):
 
