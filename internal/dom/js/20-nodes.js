@@ -1044,15 +1044,29 @@ class Element extends Node {
   get clientTop() { return clientPart(this, 1); }
   get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : clientPart(this, 4); }
   get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : clientPart(this, 5); }
-  get scrollTop() { return scrolls(this) ? window.scrollY : 0; }
-  set scrollTop(y) { if (scrolls(this)) window.scrollTo(window.scrollX, y); }
-  get scrollLeft() { return scrolls(this) ? window.scrollX : 0; }
-  set scrollLeft(x) { if (scrolls(this)) window.scrollTo(x, window.scrollY); }
+  get scrollTop() { return scrolls(this) ? window.scrollY : host("scrolled", this[REF])[1]; }
+  set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
+  get scrollLeft() { return scrolls(this) ? window.scrollX : host("scrolled", this[REF])[0]; }
+  set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
-  scrollTo(...args) { if (scrolls(this)) window.scrollTo(...args); }
+  scrollTo(...args) {
+    if (scrolls(this)) {
+      window.scrollTo(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, this.scrollLeft, this.scrollTop);
+    host("scrollTo", this[REF], x, y);
+  }
   scroll(...args) { this.scrollTo(...args); }
-  scrollBy() { /* an element of a page does not scroll by script */ }
+  scrollBy(...args) {
+    if (scrolls(this)) {
+      window.scrollBy(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, 0, 0);
+    host("scrollBy", this[REF], x, y);
+  }
   attachShadow() { throw new DOMException("light has no shadow trees.", "NotSupportedError"); }
   get shadowRoot() { return null; }
   animate(keyframes, options) { return animateElement(this, keyframes, options); }
@@ -1063,6 +1077,23 @@ class Element extends Node {
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
 const scrolls = (element) => element === document.documentElement || element === document.body;
+// scrollOffset is where a script's scrollTo or scrollBy arguments
+// take an element, as two numbers or a ScrollToOptions: what they leave
+// out stays at left and top, what is not a finite number is 0.
+const scrollOffset = (args, left, top) => {
+  const finite = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+  const [first, second] = args;
+  if (args.length >= 2) return [finite(first), finite(second)];
+
+  const options = first ?? {};
+  const x = options.left === undefined ? left : finite(options.left);
+  const y = options.top === undefined ? top : finite(options.top);
+
+  return [x, y];
+};
 // clientPart is one of an element's left border, top border, client
 // width and height and scrolling width and height, in whole px, as
 // CSSOM View's client and scroll attributes read them.

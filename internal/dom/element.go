@@ -210,6 +210,38 @@ func (r *Runtime) laid(n *ui.Node, _ arguments) (any, error) {
 	return shown, nil
 }
 
+// scrolled is how far n's content is scrolled, in px: its scrollLeft
+// and scrollTop, 0 for an element that scrolls nothing.
+func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	at := r.doc.Scroll(n)
+
+	return []float32{at.X, at.Y}, nil
+}
+
+// scrollTo scrolls n's content to the offset a script gave, kept within
+// what n scrolls, as element.scrollTo and scrollLeft's setter do.
+func (r *Runtime) scrollTo(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	to := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.SetScroll(n, to)
+
+	return nothing()
+}
+
+// scrollBy scrolls n's content by what a script gave, as
+// element.scrollBy does.
+func (r *Runtime) scrollBy(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	by := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.ScrollBy(n, by)
+
+	return nothing()
+}
+
 func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {
 	if r.connected(n) {
 		r.doc.ScrollIntoView(n)

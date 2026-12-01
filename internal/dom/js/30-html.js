@@ -52,12 +52,25 @@ const offsetParentOf = (element) => {
   }
   return null;
 };
+// scrolledAbove is how far the elements from an element's parent up to
+// until, that one included, scroll their content along an axis: what
+// its box moved by on the page, which its offset does not.
+const scrolledAbove = (element, until, axis) => {
+  let scrolled = 0;
+  for (let ancestor = element.parentElement; ancestor && !scrolls(ancestor); ancestor = ancestor.parentElement) {
+    scrolled += host("scrolled", ancestor[REF])[axis];
+    if (ancestor === until) break;
+  }
+
+  return scrolled;
+};
 // offsetFrom is an element's offsetLeft (axis 0) or offsetTop (axis 1):
 // from its offset parent's padding edge, or from the page where that
-// parent is the body or there is none.
+// parent is the body or there is none, whatever the elements between
+// them scrolled.
 const offsetFrom = (element, axis) => {
-  const at = host("box", element[REF])[axis];
   const parent = offsetParentOf(element);
+  const at = host("box", element[REF])[axis] + scrolledAbove(element, parent, axis);
   if (parent === null || parent === document.body) return Math.round(at + (axis ? window.scrollY : window.scrollX));
   const side = axis ? "border-top-width" : "border-left-width";
   const border = parseFloat(computedStyle(parent).getPropertyValue(side)) || 0;

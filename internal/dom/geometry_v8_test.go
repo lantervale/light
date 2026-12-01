@@ -72,3 +72,24 @@ func TestAnElementsClientAreaIsItsPaddingBox(t *testing.T) {
 		}
 	}
 }
+
+//nolint:lll // a script is one line of its table
+func TestAnElementScrollsByScript(t *testing.T) {
+	s := run(t, `<body style="margin: 0">
+		<div id="scroller" style="overflow: scroll; width: 50px; height: 50px; position: relative"><div id="far" style="margin-top: 100px; width: 200px; height: 300px"></div></div>
+		<div id="flat" style="width: 50px; height: 50px"></div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"scrollTop and scrollLeft set", `scroller.scrollTop = 40; scroller.scrollLeft = 30; [scroller.scrollLeft, scroller.scrollTop].join()`, "30,40"},
+		{"kept within what it scrolls", `scroller.scrollTop = 1000; scroller.scrollTop`, "350"},
+		{"scrollTo with numbers", `scroller.scrollTo(5, 6); [scroller.scrollLeft, scroller.scrollTop].join()`, "5,6"},
+		{"scrollTo with options keeps what they leave out", `scroller.scrollTo({ top: 20 }); [scroller.scrollLeft, scroller.scrollTop].join()`, "5,20"},
+		{"scrollBy", `scroller.scrollBy({ left: 10, top: -5 }); [scroller.scrollLeft, scroller.scrollTop].join()`, "15,15"},
+		{"not a number is 0", `scroller.scrollTo(NaN, Infinity); [scroller.scrollLeft, scroller.scrollTop].join()`, "0,0"},
+		{"an offset does not move with its parent's scrolling", `scroller.scrollTo(0, 60); far.offsetTop + " " + scroller.scrollTop`, "100 60"},
+		{"an element that scrolls nothing", `flat.scrollTop = 20; flat.scrollTop`, "0"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
