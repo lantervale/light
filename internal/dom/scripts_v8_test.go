@@ -154,3 +154,20 @@ func TestNoScriptRunsOnARemovalOrAMove(t *testing.T) {
 	}
 	s.quiet()
 }
+
+func TestAScriptMovedToAKinRunsInNeitherOnceItsDocumentClosed(t *testing.T) {
+	h := &held{waiting: map[string]func(dom.Response){}}
+	kin, hold := dom.NewKin("https://site.test"), &dom.Hold{}
+	f := &family{tab: &tab{closed: map[int]bool{}}, frames: 1, fetch: h.fetch}
+	top := f.joins(t, kin, hold, 1, `<body><script>window.seen = [];
+		const moved = document.createElement("script"); moved.src = "/moved.js";
+		moved.onload = moved.onerror = (e) => seen.push(e.type); document.body.appendChild(moved);</script>`)
+	frame := f.joins(t, kin, hold, 2, `<body>`)
+	top.gives(t, [2]string{`frames[0].document.body.appendChild(moved) === moved`, "true"})
+	frame.rt.Close()
+	h.answer(t, "https://site.test/moved.js", `seen.push("ran")`)
+	for range 5 {
+		top.rt.Frame()
+	}
+	top.gives(t, [2]string{`seen.join()`, ""})
+}
