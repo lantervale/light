@@ -9,6 +9,8 @@ touched.
 
 import sys
 
+import wptports
+from wptrunner import environment
 from wptrunner.browsers.base import WebDriverBrowser, get_timeout_multiplier, require_arg
 from wptrunner.executors import executor_kwargs as base_executor_kwargs
 from wptrunner.executors.executorwebdriver import (
@@ -83,8 +85,28 @@ def without_hosts_file():
     run.check_environ = check_environ
 
 
+def with_own_ports():
+    """The tests' servers take the ports WPT_PORTS gives (wptports), over
+    those of wpt and of its config.json, so that runs on one machine never
+    share one."""
+    build = environment.TestEnvironment.build_config
+    if getattr(build, "light", False):
+        return
+
+    def build_config(self):
+        config = build(self)
+        own = wptports.from_environment()
+        if own:
+            config.ports = own
+        return config
+
+    build_config.light = True
+    environment.TestEnvironment.build_config = build_config
+
+
 def get_product():
     without_hosts_file()
+    with_own_ports()
     return Product(
         name=NAME,
         browser_classes={None: LightBrowser},

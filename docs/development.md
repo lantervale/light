@@ -72,6 +72,7 @@ task lint             # golangci-lint, without and with the v8 tag (after task g
 task model:build      # light-model, the helper that runs the model, into dist/ (its own Go module)
 task model:test       # its vet and tests
 task wpt              # the web-platform-tests of tools/wpt/subset.txt (see "Web platform tests")
+task wpt:css          # css's directories named after --, on the ember beside light, against all of css's last run
 task wpt:triage       # the failures of the last task wpt grouped by cause, ranked by the tests each unlocks
 task wpt:table        # the README's table: light's latest dated result and whole-area runs beside wpt.fyi's
 task wpt:test         # the tests of the Python scripts of tools/wpt
