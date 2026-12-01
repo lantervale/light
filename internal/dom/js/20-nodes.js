@@ -757,6 +757,42 @@ const declaredNames = (style) => {
   }
   return Array.from(names);
 };
+// styleProperty is the property an attribute of a style names: itself
+// when dashed, else its camel case undone, webkit's prefix the one that
+// may start in lower case.
+const styleProperty = (name) => {
+  if (name.includes("-")) return name;
+  const dashed = name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  return /^webkit[A-Z]/.test(name) ? "-" + dashed : dashed;
+};
+// styleHas reports a style holding the attribute: the interface's own
+// names, and a property the browser supports.
+const styleNames = ["cssText", "cssFloat", "length", "parentRule"];
+const styleAttributes = new Map();
+const styleHas = (target, name) => {
+  if (typeof name !== "string") return Reflect.has(target, name);
+  if (Reflect.has(target, name) || name in styleMethods || styleNames.includes(name)) return true;
+  if (/^\d+$/.test(name)) return true;
+  if (name.startsWith("--")) return false;
+  if (!styleAttributes.has(name)) {
+    const supported = host("supports", styleProperty(name), "inherit");
+    styleAttributes.set(name, supported);
+  }
+  return styleAttributes.get(name);
+};
+// cssTextOf is a style's declarations as the CSSOM serializes them, each
+// value as it reads, those its property does not take left out.
+const cssTextOf = (style) => {
+  const parts = [];
+  for (const [name, value] of style.map) {
+    const mark = marked(value) ? " !important" : "";
+    const declaration = style.checked ? declared(name, unmarked(value)) : [unmarked(value)];
+    if (declaration === null) continue;
+    parts.push(`${name}: ${declaration[0]}${mark};`);
+  }
+
+  return parts.join(" ");
+};
 const styleMethods = {
   getPropertyValue(style, name) {
     const property = kebab(String(name));
@@ -833,7 +869,7 @@ const styleOf = (element) => {
   proxy = new Proxy({}, {
     get(_, name) {
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return element.getAttribute("style") || "";
+      if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return null;
       if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
@@ -852,7 +888,7 @@ const styleOf = (element) => {
       view((s) => styleMethods.setProperty(s, name, value));
       return true;
     },
-    has(_, name) { return typeof name === "string"; },
+    has: styleHas,
     ownKeys() { return view((s) => declaredNames(s)); },
     getOwnPropertyDescriptor(_, name) {
       return { value: view((s) => styleMethods.getPropertyValue(s, name)), enumerable: true, configurable: true, writable: true };
