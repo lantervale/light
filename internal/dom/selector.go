@@ -443,6 +443,8 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 		test, err = r.nth(strings.Contains(name, "last"), strings.Contains(name, "type"))
 	case "lang":
 		test, err = r.lang()
+	case "heading":
+		test, err = r.heading()
 	default:
 		err = errSelector
 	}
@@ -575,7 +577,8 @@ func states() map[string]func(*html.Node, matcher) bool {
 	all := map[string]func(*html.Node, matcher) bool{
 		"first-child": nth(false, false), "last-child": nth(true, false), "only-child": only(false),
 		"first-of-type": nth(false, true), "last-of-type": nth(true, true), "only-of-type": only(true),
-		"empty": empty,
+		"empty":   empty,
+		"heading": func(n *html.Node, _ matcher) bool { return headingTag(n) > 0 },
 		"root": func(n *html.Node, m matcher) bool {
 			return n.Parent != nil && n.Parent.Type == html.DocumentNode && (m.document == nil || m.document(n.Parent))
 		},
