@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/content"
@@ -399,6 +400,9 @@ func (b *builder) element(n *html.Node) *ui.Node {
 	if n.DataAtom == atom.Iframe && n.Namespace == "" {
 		return b.frame(n)
 	}
+	if n.DataAtom == atom.Canvas && n.Namespace == "" {
+		return b.canvas(n)
+	}
 	e := b.make(n.Data)
 	if b.tree != nil {
 		b.count++
@@ -423,6 +427,19 @@ func (b *builder) frame(n *html.Node) *ui.Node {
 	}
 	b.attributes(n, e)
 	b.frames.add(e)
+	return e
+}
+
+// canvas is the canvas element of n, blank as a canvas no script draws
+// on, of its width and height attributes' size: what n holds is for
+// browsers that draw no canvas.
+func (b *builder) canvas(n *html.Node) *ui.Node {
+	e := ui.Canvas(func(*twod.Canvas) {})
+	if b.tree != nil {
+		b.count++
+		b.tree.keep(n, e)
+	}
+	b.attributes(n, e)
 	return e
 }
 
