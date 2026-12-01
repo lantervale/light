@@ -318,25 +318,26 @@ func (r *Runtime) sheetOps() {
 		}
 	}
 	for name, do := range map[string]op{
-		"sheet":         r.of(r.sheetOfNode),
-		"sheets":        r.sheetList,
-		"sheetState":    r.sheetState,
-		"sheetRules":    named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
-		"insertRule":    named(r.insertRule),
-		"deleteRule":    named(r.deleteRule),
-		"setRule":       named(r.setRule),
-		"replaceSheet":  named(r.replaceSheet),
-		"disableSheet":  named(r.disableSheet),
-		"setSheetMedia": named(r.setSheetMedia),
-		"newSheet":      r.newSheet,
-		"adoptSheets":   r.adoptSheets,
-		"shownSrc":      r.on(shownSrc),
-		"computed":      r.on(r.computed),
-		"computedStyle": r.on(r.computedStyle),
-		"supports":      supports,
-		"supportsWhen":  supportsWhen,
-		"declare":       declare,
-		"longhandsOf":   longhandsOf,
+		"sheet":            r.of(r.sheetOfNode),
+		"sheets":           r.sheetList,
+		"sheetState":       r.sheetState,
+		"sheetRules":       named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
+		"insertRule":       named(r.insertRule),
+		"deleteRule":       named(r.deleteRule),
+		"setRule":          named(r.setRule),
+		"replaceSheet":     named(r.replaceSheet),
+		"disableSheet":     named(r.disableSheet),
+		"setSheetMedia":    named(r.setSheetMedia),
+		"newSheet":         r.newSheet,
+		"adoptSheets":      r.adoptSheets,
+		"shownSrc":         r.on(shownSrc),
+		"computed":         r.on(r.computed),
+		"computedStyle":    r.on(r.computedStyle),
+		"supports":         supports,
+		"supportsWhen":     supportsWhen,
+		"declare":          declare,
+		"longhandsOf":      longhandsOf,
+		"registerProperty": r.registerProperty,
 	} {
 		r.ops[name] = do
 	}
@@ -643,6 +644,31 @@ func rgbOf(digits string) string {
 	alpha := float64(channel(6)) / 255
 
 	return "rgba(" + rgb + ", " + strconv.FormatFloat(alpha, 'g', 3, 64) + ")"
+}
+
+// registerProperty answers CSS.registerProperty(definition) with the
+// definition's name, syntax, inherits and initial value: a name already
+// registered is an InvalidModificationError, a definition ui refuses a
+// SyntaxError.
+func (r *Runtime) registerProperty(a arguments) (any, error) {
+	def := css.PropertyDefinition{
+		Name:     a.text(0),
+		Syntax:   a.text(1),
+		Inherits: a.flag(2),
+		Initial:  a.text(3),
+	}
+
+	taken := slices.ContainsFunc(r.doc.RegisteredProperties(), func(d css.PropertyDefinition) bool {
+		return d.Name == def.Name
+	})
+	if taken {
+		return nil, errors.New("InvalidModificationError: " + def.Name + " is already registered")
+	}
+	if err := r.doc.RegisterProperty(def); err != nil {
+		return nil, errors.New("SyntaxError: " + err.Error())
+	}
+
+	return nothing()
 }
 
 // supports answers CSS.supports(property, value): whether ui keeps the

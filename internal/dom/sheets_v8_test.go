@@ -322,6 +322,9 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a shorthand removed", `box.style.removeProperty("margin"); box.style.marginBottom + "|" + box.style.length`, "|1"},
 		{"a custom property as written", `box.style.setProperty("--Any", "  {a}  b "); box.style.getPropertyValue("--Any")`, "{a}  b"},
 		{"a priority other than important", `box.style.setProperty("width", "7px", "urgent"); box.style.width`, ""},
+		{"a value undefined", `box.style.color = "white"; box.style.setProperty("color", undefined); box.style.color`, "white"},
+		{"a value null", `box.style.setProperty("color", null); box.style.color`, ""},
+		{"a priority null", `box.style.setProperty("color", "red", null); box.style.color`, "red"},
 		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
 		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
 		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
@@ -513,6 +516,27 @@ func TestAComputedStyleWorksItsMathFunctionsOut(t *testing.T) {
 		t.Errorf("the computed style reads %q", got)
 	}
 	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
+func TestCustomPropertiesAreRegisteredByScripts(t *testing.T) {
+	s := run(t, `<body style="margin: 0"><div id="box">box</div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a length's initial value", `CSS.registerProperty({ name: "--size", syntax: "<length>", inherits: false, initialValue: "calc(1in + 4px)" }); getComputedStyle(box).getPropertyValue("--size")`, "100px"},
+		{"a value set computes as its type", `box.style.setProperty("--size", "2em"); getComputedStyle(box).getPropertyValue("--size")`, "32px"},
+		{"the universal syntax by default", `CSS.registerProperty({ name: "--any", inherits: true }); getComputedStyle(box).getPropertyValue("--any")`, ""},
+		{"a name registered twice", `try { CSS.registerProperty({ name: "--size", inherits: false, initialValue: "1px", syntax: "<length>" }) } catch (e) { e.name }`, "InvalidModificationError"},
+		{"no custom property name", `try { CSS.registerProperty({ name: "size", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"a syntax that does not parse", `try { CSS.registerProperty({ name: "--bad", syntax: "<lemon>", inherits: false, initialValue: "1" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no initial value for a typed syntax", `try { CSS.registerProperty({ name: "--bare", syntax: "<length>", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"an initial value that depends on the element", `try { CSS.registerProperty({ name: "--em", syntax: "<length>", inherits: false, initialValue: "1em" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no inherits", `try { CSS.registerProperty({ name: "--loose" }) } catch (e) { e.name }`, "TypeError"},
+		{"no definition", `try { CSS.registerProperty() } catch (e) { e.name }`, "TypeError"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
 }
 
 //nolint:lll // a script is one line of its table
