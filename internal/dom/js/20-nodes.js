@@ -689,10 +689,11 @@ const declarations = (text) => {
   take(text.length);
   return out;
 };
-// declared is how a style keeps the value for the property: null when
+// declared is how a style reads the value for the property: null when
 // the property does not take it, else the value serialized and the
 // longhands it sets, each a name and its value. A custom property keeps
-// any value, as written.
+// any value, as written. A style keeps the value as written, so the
+// cascade computes from every digit of it.
 const declared = (property, value) => {
   if (property.startsWith("--")) {
     const written = value.trim();
@@ -761,8 +762,12 @@ const styleMethods = {
     const property = kebab(String(name));
     const by = holder(style, property);
     if (by === undefined) return "";
-    if (by === property) return unmarked(style.map.get(by));
-    return longhandValue(style.map, by, property);
+    if (by !== property) return longhandValue(style.map, by, property);
+
+    const written = unmarked(style.map.get(by));
+    if (!style.checked) return written;
+    const declaration = declared(property, written);
+    return declaration === null ? written : declaration[0];
   },
   getPropertyPriority(style, name) {
     const by = holder(style, kebab(String(name)));
@@ -787,7 +792,7 @@ const styleMethods = {
     for (const longhand of longhands) {
       if (longhand !== property) style.map.delete(longhand);
     }
-    style.map.set(property, declaration[0] + mark);
+    style.map.set(property, text.trim() + mark);
     style.write();
     return undefined;
   },
