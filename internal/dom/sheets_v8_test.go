@@ -512,3 +512,24 @@ func TestAComputedStyleWorksItsMathFunctionsOut(t *testing.T) {
 	}
 	s.quiet()
 }
+
+//nolint:lll // a script is one line of its table
+func TestCustomPropertiesAreRegisteredByScripts(t *testing.T) {
+	s := run(t, `<body style="margin: 0"><div id="box">box</div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a length's initial value", `CSS.registerProperty({ name: "--size", syntax: "<length>", inherits: false, initialValue: "calc(1in + 4px)" }); getComputedStyle(box).getPropertyValue("--size")`, "100px"},
+		{"a value set computes as its type", `box.style.setProperty("--size", "2em"); getComputedStyle(box).getPropertyValue("--size")`, "32px"},
+		{"the universal syntax by default", `CSS.registerProperty({ name: "--any", inherits: true }); getComputedStyle(box).getPropertyValue("--any")`, ""},
+		{"a name registered twice", `try { CSS.registerProperty({ name: "--size", inherits: false, initialValue: "1px", syntax: "<length>" }) } catch (e) { e.name }`, "InvalidModificationError"},
+		{"no custom property name", `try { CSS.registerProperty({ name: "size", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"a syntax that does not parse", `try { CSS.registerProperty({ name: "--bad", syntax: "<lemon>", inherits: false, initialValue: "1" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no initial value for a typed syntax", `try { CSS.registerProperty({ name: "--bare", syntax: "<length>", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"an initial value that depends on the element", `try { CSS.registerProperty({ name: "--em", syntax: "<length>", inherits: false, initialValue: "1em" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no inherits", `try { CSS.registerProperty({ name: "--loose" }) } catch (e) { e.name }`, "TypeError"},
+		{"no definition", `try { CSS.registerProperty() } catch (e) { e.name }`, "TypeError"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
