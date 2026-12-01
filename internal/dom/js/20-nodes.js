@@ -689,6 +689,9 @@ const declarations = (text) => {
   take(text.length);
   return out;
 };
+// declarable is whether a style takes the value for the property: a
+// custom property takes any.
+const declarable = (property, value) => property.startsWith("--") || host("supports", property, value);
 const styleMethods = {
   getPropertyValue(style, name) {
     const value = style.map.get(kebab(String(name)));
@@ -699,7 +702,10 @@ const styleMethods = {
   },
   setProperty(style, name, value, priority) {
     if (value === null || value === undefined || value === "") return styleMethods.removeProperty(style, name);
-    style.map.set(kebab(String(name)), String(value) + (priority ? " !important" : ""));
+    const property = kebab(String(name));
+    const text = String(value);
+    if (style.checked && !declarable(property, text)) return undefined;
+    style.map.set(property, text + (priority ? " !important" : ""));
     style.write();
     return undefined;
   },
@@ -725,6 +731,7 @@ const styleOf = (element) => {
     const map = style.map;
     return read({
       map,
+      checked: true,
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
         if (text) element.setAttribute("style", text);

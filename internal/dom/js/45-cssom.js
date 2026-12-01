@@ -85,11 +85,14 @@ define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES
 
 // ruleStyle is the declarations of a rule as scripts write them:
 // rule.style.color, rule.style.setProperty(…), rule.style.cssText.
-const ruleStyle = (rule, read, write) => {
+// A checked one holds properties, whose values it checks; a font
+// face's holds descriptors.
+const ruleStyle = (rule, read, write, checked) => {
   const view = (act) => {
     const map = declarations(read());
     return act({
       map,
+      checked,
       write() { write(Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ")); },
     });
   };
@@ -119,7 +122,7 @@ class CSSStyleRule extends CSSRule {
   get style() {
     if (!this._style) {
       this._style = ruleStyle(this, () => cssBlock(this._text)[1] || "",
-        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`));
+        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`), true);
     }
     return this._style;
   }
