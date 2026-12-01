@@ -565,19 +565,63 @@ func (r *Runtime) fontSizes(n *ui.Node, name string) fontSizes {
 	return fontSizes{em: px(of), rem: px(r.doc.HTML())}
 }
 
-var hexColour = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+var hexToken = regexp.MustCompile(`#[0-9a-fA-F]+`)
 
 // resolved is a computed value as a browser's getComputedStyle writes
-// it: its math functions worked out and a colour given in hexadecimal
-// as rgb() or rgba(), but a custom property's, which stays as written.
+// it: its math functions worked out and each colour given in
+// hexadecimal as rgb() or rgba(), but a custom property's, which stays
+// as written.
 func resolved(name, value string, fonts fontSizes) string {
 	if strings.HasPrefix(name, "--") {
 		return value
 	}
-	if value = worked(name, value, fonts); !hexColour.MatchString(value) {
-		return value
+	value = worked(name, value, fonts)
+
+	return rgbColours(value)
+}
+
+// rgbColours is value with each hex colour in it, alone, in a list, in a
+// shorthand or in a function, written as rgb() or rgba(): a # in a url()
+// or a string is no colour, and stays.
+func rgbColours(value string) string {
+	var out strings.Builder
+	last := 0
+	for _, at := range hexToken.FindAllStringIndex(value, -1) {
+		start, end := at[0], at[1]
+		if !isHexColour(value, start, end) {
+			continue
+		}
+		out.WriteString(value[last:start])
+		out.WriteString(rgbOf(value[start+1 : end]))
+		last = end
 	}
-	digits := value[1:]
+	out.WriteString(value[last:])
+
+	return out.String()
+}
+
+// isHexColour reports value[start:end], a # and hex digits, a colour of
+// its own: three, four, six or eight digits, between the value's start
+// or end, a space, a comma, a slash or a parenthesis, and not a url()'s.
+func isHexColour(value string, start, end int) bool {
+	digits := end - start - 1
+	if digits != 3 && digits != 4 && digits != 6 && digits != 8 {
+		return false
+	}
+	if start > 0 && !strings.ContainsRune(" \t\n,/(", rune(value[start-1])) {
+		return false
+	}
+	if end < len(value) && !strings.ContainsRune(" \t\n,/)", rune(value[end])) {
+		return false
+	}
+	before := strings.ToLower(value[:start])
+
+	return !strings.HasSuffix(before, "url(")
+}
+
+// rgbOf writes the hex digits of a colour as rgb(), or rgba() when they
+// give an alpha below 255.
+func rgbOf(digits string) string {
 	if len(digits) <= 4 {
 		var wide strings.Builder
 		for _, c := range digits {
@@ -594,7 +638,9 @@ func resolved(name, value string, fonts fontSizes) string {
 	if len(digits) == 6 || channel(6) == 255 {
 		return "rgb(" + rgb + ")"
 	}
-	return "rgba(" + rgb + ", " + strconv.FormatFloat(float64(channel(6))/255, 'g', 3, 64) + ")"
+	alpha := float64(channel(6)) / 255
+
+	return "rgba(" + rgb + ", " + strconv.FormatFloat(alpha, 'g', 3, 64) + ")"
 }
 
 // supports answers CSS.supports(property, value): whether ui keeps the
