@@ -217,12 +217,14 @@ func (r *reader) names() bool {
 // hostClass is :host, the shadow host's pseudo-class.
 const hostClass = "host"
 
-// unshadowed reads the selectors :host(), :host-context() and
-// :has-slotted() are given: light has no shadow trees, so they match
-// nothing.
+// unshadowed reads the compound selector :host(), :host-context() and
+// :has-slotted() are given, one alone: light has no shadow trees, so
+// they match nothing.
 func (r *reader) unshadowed() (func(*html.Node, matcher) bool, error) {
 	r.compounds++
-	_, err := r.list()
+	r.space()
+	_, err := r.compound()
+	r.space()
 	r.compounds--
 	if err != nil {
 		return nil, err
