@@ -100,8 +100,9 @@ const ruleStyle = (rule, read, write, checked) => {
     get(_, name) {
       if (typeof name !== "string") return undefined;
       if (name === "cssText") return read().trim();
-      if (name === "length") return declarations(read()).size;
+      if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return rule;
+      if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
       if (name in styleMethods) return (...args) => view((s) => styleMethods[name](s, ...args));
       return view((s) => styleMethods.getPropertyValue(s, name === "cssFloat" ? "float" : name));
     },

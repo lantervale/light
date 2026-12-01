@@ -689,33 +689,119 @@ const declarations = (text) => {
   take(text.length);
   return out;
 };
-// declarable is whether a style takes the value for the property: a
-// custom property takes any.
-const declarable = (property, value) => property.startsWith("--") || host("supports", property, value);
+// declared is how a style keeps the value for the property: null when
+// the property does not take it, else the value serialized and the
+// longhands it sets, each a name and its value. A custom property keeps
+// any value, as written.
+const declared = (property, value) => {
+  if (property.startsWith("--")) {
+    const written = value.trim();
+    return [written, [[property, written]]];
+  }
+  return host("declare", property, value);
+};
+// longhandsOf are the longhands a shorthand sets, null for a longhand.
+const shorthandLonghands = new Map();
+const longhandsOf = (property) => {
+  if (property.startsWith("--")) return null;
+  if (!shorthandLonghands.has(property)) shorthandLonghands.set(property, host("longhandsOf", property));
+  return shorthandLonghands.get(property);
+};
+const unmarked = (value) => value.replace(/\s*!important$/, "");
+const marked = (value) => /!important$/.test(value);
+// covered are the longhands a declaration of the property sets.
+const covered = (property) => longhandsOf(property) || [property];
+// holder is the declaration of a style that sets the property: its own,
+// or else the last shorthand that sets it; a style that holds
+// descriptors has only its own.
+const holder = (style, property) => {
+  if (style.map.has(property)) return property;
+  if (!style.checked) return undefined;
+  const names = Array.from(style.map.keys()).reverse();
+  return names.find((name) => (longhandsOf(name) || []).includes(property));
+};
+// longhandValue is the value the shorthand's declaration in the map
+// gives the longhand.
+const longhandValue = (map, shorthand, longhand) => {
+  const declaration = declared(shorthand, unmarked(map.get(shorthand)));
+  if (declaration === null) return "";
+  const pair = declaration[1].find(([name]) => name === longhand);
+  return pair === undefined ? "" : pair[1];
+};
+// split stands each shorthand of the map, but the property itself, that
+// sets one of the longhands as the longhands it sets, in its place.
+const split = (map, property, longhands) => {
+  const entries = Array.from(map);
+  map.clear();
+  for (const [name, value] of entries) {
+    const sets = longhandsOf(name) || [];
+    const overlaps = name !== property && sets.some((longhand) => longhands.includes(longhand));
+    if (!overlaps) {
+      map.set(name, value);
+      continue;
+    }
+    const mark = marked(value) ? " !important" : "";
+    const declaration = declared(name, unmarked(value));
+    const pairs = declaration === null ? [] : declaration[1];
+    for (const [longhand, part] of pairs) map.set(longhand, part + mark);
+  }
+};
+// declaredNames are the properties a style sets: a shorthand's
+// longhands, each property once.
+const declaredNames = (style) => {
+  const names = new Set();
+  for (const name of style.map.keys()) {
+    const sets = style.checked ? covered(name) : [name];
+    for (const longhand of sets) names.add(longhand);
+  }
+  return Array.from(names);
+};
 const styleMethods = {
   getPropertyValue(style, name) {
-    const value = style.map.get(kebab(String(name)));
-    return value === undefined ? "" : value.replace(/\s*!important$/, "");
+    const property = kebab(String(name));
+    const by = holder(style, property);
+    if (by === undefined) return "";
+    if (by === property) return unmarked(style.map.get(by));
+    return longhandValue(style.map, by, property);
   },
   getPropertyPriority(style, name) {
-    return /!important$/.test(style.map.get(kebab(String(name))) || "") ? "important" : "";
+    const by = holder(style, kebab(String(name)));
+    return by !== undefined && marked(style.map.get(by)) ? "important" : "";
   },
-  setProperty(style, name, value, priority) {
+  setProperty(style, name, value, priority = "") {
     if (value === null || value === undefined || value === "") return styleMethods.removeProperty(style, name);
     const property = kebab(String(name));
     const text = String(value);
-    if (style.checked && !declarable(property, text)) return undefined;
-    style.map.set(property, text + (priority ? " !important" : ""));
+    const important = String(priority).toLowerCase();
+    if (important !== "" && important !== "important") return undefined;
+    const mark = important ? " !important" : "";
+    if (!style.checked) {
+      style.map.set(property, text + mark);
+      style.write();
+      return undefined;
+    }
+    const declaration = declared(property, text);
+    if (declaration === null) return undefined;
+    const longhands = covered(property);
+    split(style.map, property, longhands);
+    for (const longhand of longhands) {
+      if (longhand !== property) style.map.delete(longhand);
+    }
+    style.map.set(property, declaration[0] + mark);
     style.write();
     return undefined;
   },
   removeProperty(style, name) {
-    const old = styleMethods.getPropertyValue(style, name);
-    style.map.delete(kebab(String(name)));
+    const property = kebab(String(name));
+    const old = styleMethods.getPropertyValue(style, property);
+    const longhands = style.checked ? covered(property) : [property];
+    if (style.checked) split(style.map, property, longhands);
+    style.map.delete(property);
+    for (const longhand of longhands) style.map.delete(longhand);
     style.write();
     return old;
   },
-  item(style, i) { return Array.from(style.map.keys())[i] || ""; },
+  item(style, i) { return declaredNames(style)[i] || ""; },
 };
 // styleOf is an element's style attribute as scripts write it:
 // el.style.color, el.style.setProperty(…), el.style.cssText.
@@ -743,8 +829,9 @@ const styleOf = (element) => {
     get(_, name) {
       if (typeof name !== "string") return undefined;
       if (name === "cssText") return element.getAttribute("style") || "";
-      if (name === "length") return style.map.size;
+      if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return null;
+      if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
       if (name in styleMethods) return (...args) => view((s) => styleMethods[name](s, ...args));
       if (name === "cssFloat") name = "float";
       return view((s) => styleMethods.getPropertyValue(s, name));
@@ -761,7 +848,7 @@ const styleOf = (element) => {
       return true;
     },
     has(_, name) { return typeof name === "string"; },
-    ownKeys() { return Array.from(style.map.keys()); },
+    ownKeys() { return view((s) => declaredNames(s)); },
     getOwnPropertyDescriptor(_, name) {
       return { value: view((s) => styleMethods.getPropertyValue(s, name)), enumerable: true, configurable: true, writable: true };
     },

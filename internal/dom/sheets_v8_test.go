@@ -308,6 +308,30 @@ func TestAStyleKeepsOnlyTheValuesItsPropertyTakes(t *testing.T) {
 }
 
 //nolint:lll // a script is one line of its table
+func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
+	s := run(t, styledPage)
+	for _, c := range []struct{ name, script, want string }{
+		{"a value serialized", `box.style.color = "#FFF"; box.style.color`, "rgb(255, 255, 255)"},
+		{"a shorthand's longhand", `box.style.placeItems = "normal left"; box.style.alignItems + "|" + box.style.justifyItems`, "normal|left"},
+		{"the shorthand itself", `box.style.placeItems`, "normal left"},
+		{"a longhand set over its shorthand", `box.style.justifyItems = "center"; box.style.placeItems + "|" + box.style.alignItems + "|" + box.style.justifyItems`, "|normal|center"},
+		{"a shorthand set over its longhands", `box.style.margin = "1px 2px"; box.style.marginLeft = "3px"; box.style.margin = "4px"; box.style.marginLeft`, "4px"},
+		{"a logical shorthand", `box.style.marginInline = "5px 6px"; box.style.marginInlineEnd`, "6px"},
+		{"the longhands counted", `box.style.cssText = "margin: 1px; color: red"; box.style.length + " " + box.style[0] + " " + box.style[4]`, "5 margin-top color"},
+		{"a shorthand's longhand removed", `box.style.removeProperty("margin-top"); box.style.margin + "|" + box.style.marginBottom`, "|1px"},
+		{"a shorthand removed", `box.style.removeProperty("margin"); box.style.marginBottom + "|" + box.style.length`, "|1"},
+		{"a custom property as written", `box.style.setProperty("--Any", "  {a}  b "); box.style.getPropertyValue("--Any")`, "{a}  b"},
+		{"a priority other than important", `box.style.setProperty("width", "7px", "urgent"); box.style.width`, ""},
+		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
 func TestSheetsScriptsMakeAreAdopted(t *testing.T) {
 	s := run(t, styledPage+`<script>
 		var made = new CSSStyleSheet();
