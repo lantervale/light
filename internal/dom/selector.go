@@ -53,6 +53,8 @@ type complexSelector struct {
 type compound struct {
 	tag   string
 	tests []func(n *html.Node, m matcher) bool
+	// element is the pseudo-element the compound ends with, "" for none.
+	element string
 }
 
 func (s selectors) matches(n *html.Node, m matcher) bool {
@@ -159,6 +161,13 @@ func space(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r'
 type reader struct {
 	src string
 	at  int
+	// depth counts the selector lists being read inside another's
+	// pseudo-classes, where no pseudo-element may stand.
+	depth int
+	// element is the pseudo-element of the compound being read, "" for
+	// none yet, and classes counts the pseudo-classes read after it.
+	element string
+	classes int
 }
 
 // parseSelectors reads a selector list such as "nav > .item, #main".
@@ -217,7 +226,12 @@ func (r *reader) complex() (complexSelector, error) {
 		}
 		c.compounds = append(c.compounds, one)
 		spaced := r.space()
-		switch next := r.peek(); {
+		next := r.peek()
+		combined := next == '>' || next == '+' || next == '~' || spaced && next != 0 && next != ',' && next != ')'
+		if combined && one.element != "" {
+			return c, errSelector
+		}
+		switch {
 		case next == '>' || next == '+' || next == '~':
 			r.at++
 			r.space()
@@ -230,7 +244,21 @@ func (r *reader) complex() (complexSelector, error) {
 	}
 }
 
+// compound reads a compound selector, noting the pseudo-element it ends
+// with apart from that of the compound it stands in.
 func (r *reader) compound() (compound, error) {
+	outer := r.element
+	outerClasses := r.classes
+	r.element = ""
+	r.classes = 0
+	c, err := r.compoundTests()
+	c.element = r.element
+	r.element = outer
+	r.classes = outerClasses
+	return c, err
+}
+
+func (r *reader) compoundTests() (compound, error) {
 	var c compound
 	start := r.at
 	star := r.peek() == '*'
@@ -293,6 +321,9 @@ func (r *reader) name() string {
 
 // simple reads one test of a compound, nil at its end.
 func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
+	if next := r.peek(); r.element != "" && (next == '#' || next == '.' || next == '[') {
+		return nil, errSelector
+	}
 	switch r.peek() {
 	case '#':
 		r.at++
@@ -420,16 +451,28 @@ func (r *reader) value() string {
 // pseudo reads a pseudo-class after its colon.
 func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 	name := strings.ToLower(r.ident())
+	legacy := r.peek() != '(' && pseudoElements()[name]
+	if legacy {
+		if !r.enters(name) {
+			return nil, errSelector
+		}
+		return func(*html.Node, matcher) bool { return false }, nil
+	}
+	if r.element != "" && !r.follows(name) {
+		return nil, errSelector
+	}
+	if r.element != "" {
+		r.classes++
+	}
 	if r.peek() != '(' {
 		if test, known := states()[name]; known {
 			return test, nil
 		}
-		if pseudoElements()[name] {
-			return func(*html.Node, matcher) bool { return false }, nil
-		}
 		return nil, errSelector
 	}
 	r.at++
+	r.depth++
+	defer func() { r.depth-- }()
 	var test func(*html.Node, matcher) bool
 	var err error
 	switch name {

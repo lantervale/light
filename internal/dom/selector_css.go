@@ -114,6 +114,9 @@ func pseudoElements() map[string]bool {
 // pseudoElement reads a pseudo-element after its two colons.
 func (r *reader) pseudoElement() (func(*html.Node, matcher) bool, error) {
 	name := strings.ToLower(r.ident())
+	if !r.enters(name) {
+		return nil, errSelector
+	}
 	never := func(*html.Node, matcher) bool { return false }
 	if r.peek() != '(' {
 		if _, known := pseudoElements()[name]; !known {
@@ -122,11 +125,14 @@ func (r *reader) pseudoElement() (func(*html.Node, matcher) bool, error) {
 		return never, nil
 	}
 	r.at++
-	if name != "slotted" && name != "part" && name != "highlight" {
+	if name != slottedElement && name != partElement && name != "highlight" {
 		return nil, errSelector
 	}
-	if name == "slotted" {
-		if _, err := r.list(); err != nil {
+	if name == slottedElement {
+		r.depth++
+		_, err := r.list()
+		r.depth--
+		if err != nil {
 			return nil, err
 		}
 	} else if r.space(); r.ident() == "" {
@@ -136,6 +142,86 @@ func (r *reader) pseudoElement() (func(*html.Node, matcher) bool, error) {
 		return nil, errSelector
 	}
 	return never, nil
+}
+
+// enters reports whether the pseudo-element name may stand where the
+// reader is, and has it the compound's: not inside another selector's
+// pseudo-class, after no pseudo-element or one that may have it.
+func (r *reader) enters(name string) bool {
+	if r.depth > 0 {
+		return false
+	}
+	before := r.element
+	var may bool
+	switch {
+	case highlights[name]:
+		may = before == "" || before == partElement
+	case before == "":
+		may = true
+	case before == partElement:
+		may = slices.Contains(partElements, name)
+	case before == slottedElement:
+		may = slices.Contains(treeElements, name)
+	case slices.Contains(markedElements, before):
+		may = name == "marker" && r.classes == 0
+	}
+	if may {
+		r.element = name
+		r.classes = 0
+	}
+	return may
+}
+
+// follows reports whether the pseudo-class name may follow the
+// compound's pseudo-element: those of user action after most, none
+// that reads the tree after a ::part(), none after a ::slotted() or a
+// highlight but one :current or :not(:current) after ::search-text.
+func (r *reader) follows(name string) bool {
+	switch {
+	case r.element == partElement:
+		return !slices.Contains(treeClasses, name)
+	case r.element == "search-text":
+		current := name == "current" && r.peek() != '('
+		notCurrent := name == "not" && strings.HasPrefix(r.src[r.at:], "(:current)")
+		return r.classes == 0 && (current || notCurrent)
+	case r.element == slottedElement || highlights[r.element]:
+		return false
+	}
+	return slices.Contains(userActions, name)
+}
+
+const (
+	partElement    = "part"
+	slottedElement = "slotted"
+)
+
+//nolint:gochecknoglobals // tables
+var (
+	// highlights are the highlight pseudo-elements: one stands alone or
+	// after a ::part().
+	highlights = setOf("spelling-error grammar-error target-text search-text")
+	// treeElements are the pseudo-elements that stand in the tree, and
+	// markedElements those that may have a ::marker.
+	treeElements   = strings.Fields("before after marker placeholder file-selector-button")
+	markedElements = strings.Fields("before after")
+	// partElements are the pseudo-elements a ::part() may have.
+	partElements = strings.Fields("before after marker placeholder file-selector-button first-line first-letter selection")
+	// treeClasses are the pseudo-classes that read the tree, which no
+	// ::part() may have.
+	treeClasses = strings.Fields("first-child last-child only-child nth-child nth-last-child first-of-type " +
+		"last-of-type only-of-type nth-of-type nth-last-of-type empty root has host host-context has-slotted scope")
+	// userActions are the pseudo-classes of user action, which most
+	// pseudo-elements may have, with :is() and :where() of them.
+	userActions = strings.Fields("hover active focus focus-visible focus-within is where")
+)
+
+// setOf is the set of the words of s.
+func setOf(s string) map[string]bool {
+	set := map[string]bool{}
+	for _, word := range strings.Fields(s) {
+		set[word] = true
+	}
+	return set
 }
 
 // lang reads :lang()'s languages: an element matches one that its own
