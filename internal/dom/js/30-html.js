@@ -90,11 +90,25 @@ const listedControls = "button, fieldset, input, object, output, select, textare
 class HTMLAnchorElement extends HTMLElement {
   toString() { return this.href; }
 }
+// A link's parts read its href and, but its origin, set it: the part
+// changed in the URL its href makes, nothing done while it makes none.
 for (const part of ["protocol", "host", "hostname", "port", "pathname", "search", "hash", "origin"]) {
   Object.defineProperty(HTMLAnchorElement.prototype, part, {
     get() {
       const parsed = host("url", this.getAttribute("href") || "", document.baseURI);
       return parsed ? parsed[part] : "";
+    },
+    set(value) {
+      const href = this.getAttribute("href");
+      if (part === "origin" || href === null) return;
+      let url;
+      try {
+        url = new URL(href, document.baseURI);
+      } catch {
+        return;
+      }
+      url[part] = value;
+      this.setAttribute("href", url.href);
     },
     configurable: true, enumerable: true,
   });

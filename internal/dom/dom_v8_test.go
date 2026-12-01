@@ -73,6 +73,11 @@ func TestScriptsReadAndChangeThePage(t *testing.T) {
 			"site.test,/x,1,#h"},
 		{"a URL keeps the brackets of its path", `(u => { u.pathname = "/[locale]/a%2Fb"; return u.pathname + " " +
 			new URL("/[id]?x=1", location.href).pathname })(new URL("https://site.test/"))`, "/[locale]/a%2Fb /[id]"},
+		{"a link's parts set its href", `(a => { a.href = "img/b.png?x=1";
+			a.pathname = "/other/" + a.pathname.split("/").pop(); a.search = "?y=2"; a.hash = "top";
+			a.host = "cdn.test:8080"; const set = a.href; a.removeAttribute("href");
+			a.pathname = "/nothing"; return set + " " + a.getAttribute("href") })(document.createElement("a"))`,
+			"https://cdn.test:8080/other/b.png?y=2#top null"},
 		{"a media feature named alone", `[matchMedia("(prefers-reduced-motion)").matches, matchMedia("(hover)").matches,
 			matchMedia("(min-width)").matches].join()`, "false,true,false"},
 		{"URLSearchParams", `(p => { p.append("c", "a b"); return p.toString() })(new URLSearchParams("a=1"))`, "a=1&c=a+b"},
