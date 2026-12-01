@@ -108,6 +108,7 @@ func pseudoElements() map[string]bool {
 	return map[string]bool{
 		"before": true, "after": true, "first-line": true, "first-letter": true, "marker": false,
 		"placeholder": false, "selection": false, "backdrop": false, "file-selector-button": false,
+		"spelling-error": false, "grammar-error": false, "target-text": false, "search-text": false,
 	}
 }
 
@@ -128,20 +129,64 @@ func (r *reader) pseudoElement() (func(*html.Node, matcher) bool, error) {
 	if name != slottedElement && name != partElement && name != "highlight" {
 		return nil, errSelector
 	}
-	if name == slottedElement {
+	switch name {
+	case slottedElement:
 		r.depth++
 		_, err := r.list()
 		r.depth--
 		if err != nil {
 			return nil, err
 		}
-	} else if r.space(); r.ident() == "" {
-		return nil, errSelector
+	case partElement:
+		if !r.names() {
+			return nil, errSelector
+		}
+	default:
+		if r.space(); r.ident() == "" {
+			return nil, errSelector
+		}
 	}
 	if !r.ended(')') {
 		return nil, errSelector
 	}
 	return never, nil
+}
+
+// names reads the one or more names ::part() is given, separated by
+// white space.
+func (r *reader) names() bool {
+	count := 0
+	for r.space(); r.ident() != ""; r.space() {
+		count++
+	}
+	return count > 0
+}
+
+// hostClass is :host, the shadow host's pseudo-class.
+const hostClass = "host"
+
+// unshadowed reads the selectors :host(), :host-context() and
+// :has-slotted() are given: light has no shadow trees, so they match
+// nothing.
+func (r *reader) unshadowed() (func(*html.Node, matcher) bool, error) {
+	r.compounds++
+	_, err := r.list()
+	r.compounds--
+	if err != nil {
+		return nil, err
+	}
+	return func(*html.Node, matcher) bool { return false }, nil
+}
+
+// state reads the custom state :state() is given: light has no custom
+// elements with states, so it matches nothing.
+func (r *reader) state() (func(*html.Node, matcher) bool, error) {
+	r.space()
+	if r.ident() == "" {
+		return nil, errSelector
+	}
+	r.space()
+	return func(*html.Node, matcher) bool { return false }, nil
 }
 
 // enters reports whether the pseudo-element name may stand where the

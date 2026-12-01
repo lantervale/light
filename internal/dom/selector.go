@@ -168,6 +168,9 @@ type reader struct {
 	// none yet, and classes counts the pseudo-classes read after it.
 	element string
 	classes int
+	// compounds counts the pseudo-classes being read that take compound
+	// selectors only, with no combinator.
+	compounds int
 }
 
 // parseSelectors reads a selector list such as "nav > .item, #main".
@@ -228,7 +231,7 @@ func (r *reader) complex() (complexSelector, error) {
 		spaced := r.space()
 		next := r.peek()
 		combined := next == '>' || next == '+' || next == '~' || spaced && next != 0 && next != ',' && next != ')'
-		if combined && one.element != "" {
+		if combined && (one.element != "" || r.compounds > 0) {
 			return c, errSelector
 		}
 		switch {
@@ -488,6 +491,10 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 		test, err = r.lang()
 	case "heading":
 		test, err = r.heading()
+	case hostClass, "host-context", "has-slotted":
+		test, err = r.unshadowed()
+	case "state":
+		test, err = r.state()
 	default:
 		err = errSelector
 	}
@@ -629,6 +636,7 @@ func states() map[string]func(*html.Node, matcher) bool {
 		"focus":   func(n *html.Node, m matcher) bool { return m.focused != nil && m.focused(n) },
 		"target":  func(n *html.Node, m matcher) bool { return m.target != nil && m.target(n) },
 		"visited": never, "autofill": never, "-webkit-autofill": never,
+		hostClass: never, "has-slotted": never, "current": never, "past": never, "future": never,
 	}
 	for _, pseudo := range shownStates {
 		all[pseudo] = func(n *html.Node, m matcher) bool { return m.shown != nil && m.shown(n, pseudo) }
