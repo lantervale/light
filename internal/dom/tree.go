@@ -521,6 +521,7 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 		said:     r.validity,
 		target:   r.targeted,
 		document: func(n *html.Node) bool { return n == r.tree.Root() || r.docs[n] != nil },
+		xml:      r.xmlOf,
 		scope:    scope,
 		shown: func(n *html.Node, pseudo string) bool {
 			u := r.tree.Node(n)
