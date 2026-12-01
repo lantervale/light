@@ -452,6 +452,26 @@ Object.defineProperty(Document.prototype, "adoptedStyleSheets", {
 CSS.supports = (property, value) => (value === undefined
   ? host("supportsWhen", String(property)) : host("supports", String(property), String(value)));
 
+// registerProperty reads its PropertyDefinition as WebIDL does, members
+// in the order of their names, then has ui register it.
+CSS.registerProperty = function registerProperty(definition) {
+  if (arguments.length < 1) throw new TypeError("CSS.registerProperty needs a definition.");
+  if (definition !== undefined && definition !== null && typeof definition !== "object" && typeof definition !== "function") {
+    throw new TypeError("A property definition is a dictionary.");
+  }
+  const given = definition ?? {};
+
+  const inherits = given.inherits;
+  if (inherits === undefined) throw new TypeError("A property definition needs inherits.");
+  const initialValue = given.initialValue;
+  const name = given.name;
+  if (name === undefined) throw new TypeError("A property definition needs a name.");
+  const syntax = given.syntax;
+
+  const initial = initialValue === undefined ? null : String(initialValue);
+  host("registerProperty", String(name), syntax === undefined ? "*" : String(syntax), Boolean(inherits), initial);
+};
+
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
