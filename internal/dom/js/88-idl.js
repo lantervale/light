@@ -1,6 +1,6 @@
 // ---- what the standards' Web IDL says of light's interfaces
 //
-// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om. Of each interface: the
+// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om, css-properties-values-api. Of each interface: the
 // arguments each operation needs (ops), its attributes (attrs),
 // its static members (statics), its constants (consts), the
 // arguments its constructor needs (length) and the members a
@@ -90,4 +90,5 @@ const IDL = {
   CSSVariableReferenceValue: {"attrs":{"variable":0,"fallback":0},"length":1},
   StylePropertyMap: {"ops":{"set":1,"append":1,"delete":1,"clear":0}},
   StylePropertyMapReadOnly: {"ops":{"entries":0,"keys":0,"values":0,"forEach":1,"get":1,"getAll":1,"has":1},"attrs":{"size":0},"pairs":true},
+  CSSPropertyRule: {"attrs":{"name":0,"syntax":0,"inherits":0,"initialValue":0}},
 };

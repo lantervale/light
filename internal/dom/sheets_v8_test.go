@@ -514,3 +514,24 @@ func TestAComputedStyleWorksItsMathFunctionsOut(t *testing.T) {
 	}
 	s.quiet()
 }
+
+//nolint:lll // a script is one line of its table
+func TestAnAtPropertyRuleIsACSSPropertyRule(t *testing.T) {
+	s := run(t, `<head><style>
+		@property --size { initial-value: 0px; inherits: true; syntax: "<length>"; }
+		@property --bare { }
+		@property --tab\9 tab { syntax: "I\\ dent|none"; inherits: FALSE; initial-value: I\ dent; }
+	</style></head><body></body>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"its class", `document.styleSheets[0].cssRules[0].constructor.name + " " + document.styleSheets[0].cssRules[0].type`, "CSSPropertyRule 0"},
+		{"its descriptors", `(r => [r.name, r.syntax, r.inherits, r.initialValue].join("|"))(document.styleSheets[0].cssRules[0])`, "--size|<length>|true|0px"},
+		{"its text in the order of the descriptors", `document.styleSheets[0].cssRules[0].cssText`, `@property --size { syntax: "<length>"; inherits: true; initial-value: 0px; }`},
+		{"descriptors missing", `(r => [r.syntax, r.inherits, r.initialValue, r.cssText].join("|"))(document.styleSheets[0].cssRules[1])`, `*|true||@property --bare { syntax: "*"; inherits: true; }`},
+		{"escapes read", `(r => JSON.stringify([r.name, r.syntax, r.inherits]))(document.styleSheets[0].cssRules[2])`, `["--tab\ttab","I\\ dent|none",false]`},
+		{"escapes written", `document.styleSheets[0].cssRules[2].cssText`, `@property --tab\9 tab { syntax: "I\\ dent|none"; inherits: false; initial-value: I\ dent; }`},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
