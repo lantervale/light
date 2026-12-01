@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -155,6 +156,45 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	b := n.Box()
 	return []float32{b.X, b.Y, b.W, b.H}, nil
+}
+
+// replaced are the elements whose box is a replaced element's, which
+// keeps its size inline.
+//
+//nolint:gochecknoglobals,exhaustive // the replaced elements, not every element there is
+var replaced = map[atom.Atom]bool{
+	atom.Img: true, atom.Video: true, atom.Canvas: true, atom.Iframe: true, atom.Embed: true, atom.Object: true,
+	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
+}
+
+// clientBox is what CSSOM View's clientLeft, clientTop, clientWidth
+// and clientHeight read of an element, in px: the widths of its left
+// and top borders and the size of its padding box. A table's is its
+// border box, with no border, as browsers read it. All are 0 for an
+// inline box that is not a replaced element's, or one not laid out.
+func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
+	n := r.shown(element)
+	r.fresh()
+	r.reflow(n)
+	none := []float32{0, 0, 0, 0}
+
+	boxes, laid := r.doc.BoxesOf(n)
+	if !laid {
+		return none, nil
+	}
+	display, _ := r.doc.ComputedValue(n, "display")
+	if display == "inline" && !replaced[element.DataAtom] {
+		return none, nil
+	}
+
+	zoom := r.doc.Zoom()
+	if display == "table" || display == "inline-table" {
+		return []float32{0, 0, boxes.Border.W / zoom, boxes.Border.H / zoom}, nil
+	}
+	left := (boxes.Padding.X - boxes.Border.X) / zoom
+	top := (boxes.Padding.Y - boxes.Border.Y) / zoom
+
+	return []float32{left, top, boxes.Padding.W / zoom, boxes.Padding.H / zoom}, nil
 }
 
 // laid reports whether n is laid out: shown, whatever its size.

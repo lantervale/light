@@ -61,6 +61,7 @@ func (r *Runtime) table() map[string]op {
 		"activate":     r.on(r.activated),
 		submit:         r.on(r.submitForm),
 		"box":          r.on(r.box),
+		"clientBox":    r.of(r.clientBox),
 		"laid":         r.on(r.laid),
 		"reveal":       r.on(r.reveal),
 		"at":           r.at,

@@ -47,3 +47,24 @@ func TestTheGeometryInterfacesAreThoseOfTheirModule(t *testing.T) {
 		}
 	}
 }
+
+//nolint:lll // a script is one line of its table
+func TestAnElementsClientAreaIsItsPaddingBox(t *testing.T) {
+	s := run(t, `<body style="margin: 0">
+		<div id="box" style="width: 100px; height: 50px; padding: 5px; border: solid; border-width: 3px 7px 1px 2px">box</div>
+		<span id="text" style="border: 4px solid">text</span>
+		<img id="pic" style="width: 20px; height: 10px; border: 4px solid">
+		<div id="gone" style="display: none; border: 4px solid"></div>
+		<table id="grid" style="width: 20px; height: 30px; border: 8px solid; padding: 1px"><tr><td></td></tr></table>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a block's padding box and borders", `[box.clientWidth, box.clientHeight, box.clientLeft, box.clientTop].join()`, "110,60,2,3"},
+		{"an inline box", `[text.clientWidth, text.clientHeight, text.clientLeft, text.clientTop].join()`, "0,0,0,0"},
+		{"a replaced element inline", `[pic.clientWidth, pic.clientHeight, pic.clientLeft, pic.clientTop].join()`, "20,10,4,4"},
+		{"a table's border box", `(r => [grid.clientWidth === Math.round(r.width), grid.clientHeight === Math.round(r.height), grid.clientLeft, grid.clientTop].join())(grid.getBoundingClientRect())`, "true,true,0,0"},
+		{"no box", `[gone.clientWidth, gone.clientHeight, gone.clientLeft, gone.clientTop].join()`, "0,0,0,0"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
