@@ -318,6 +318,29 @@ func TestSheetsScriptsMakeAreAdopted(t *testing.T) {
 	s.quiet()
 }
 
+func TestASheetWhoseElementLeftThePageKeepsItsRules(t *testing.T) {
+	s := run(t, styledPage+`<script>
+		var made = document.createElement("style");
+		made.textContent = "#box { width: 200px }";
+		document.head.append(made);
+		var left = made.sheet;
+		made.remove();</script>`)
+	s.wide(100, "the element removed")
+	for _, c := range []struct{ name, script, want string }{
+		{"its rules", `left.cssRules.length + " " + left.cssRules[0].selectorText`, "1 #box"},
+		{"no owner", `String(left.ownerNode)`, "null"},
+		{"a rule inserted", `left.insertRule("#box { width: 300px }", 1); left.cssRules[1].style.width`, "300px"},
+		{"a rule deleted", `left.deleteRule(0); left.cssRules.length + " " + left.cssRules[0].style.width`, "1 300px"},
+		{"not the page's", `[...document.styleSheets].includes(left)`, "false"},
+		{"the element's sheet is another", `document.head.append(made); made.sheet !== left`, "true"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.wide(200, "the element put back, with its own text")
+}
+
 // TestStyledComponentsRulesAreApplied does what styled-components does
 // as a page starts: a style element in the head, its sheet read back,
 // then a rule inserted for each component, hundreds of them, each at

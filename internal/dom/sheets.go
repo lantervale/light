@@ -50,6 +50,9 @@ type sheet struct {
 	// off is whether a script disabled it, adopted whether the page
 	// uses one a script made.
 	off, adopted bool
+	// left is set for the sheet of an element that left the page: scripts
+	// still read and change it, and the page no longer uses it.
+	left bool
 }
 
 func newSheets() sheets {
@@ -225,11 +228,23 @@ func (r *Runtime) unlinking(st *sheet) {
 	}
 }
 
-// drop forgets the sheet of an element that left the page.
+// drop parts the sheet of an element that left the page from it: the
+// page no longer uses its rules, which scripts holding it still read and
+// change, as a browser keeps them; a link's sheet on its way is
+// forgotten.
 func (r *Runtime) drop(st *sheet) {
-	r.unlink(st)
+	kept := st.has
+	r.unlinking(st)
 	delete(r.sheets.by, st.owner)
-	delete(r.sheets.ids, st.id)
+	if kept == nil {
+		delete(r.sheets.ids, st.id)
+		return
+	}
+	st.has = r.doc.AddSheet(kept.Text(), ui.From(kept.From()), ui.Media(kept.Media()))
+	st.has.SetDisabled(true)
+	kept.Remove()
+	st.owner = nil
+	st.left = true
 }
 
 // reorder puts the Document's sheets of the page's elements in the
@@ -406,7 +421,7 @@ func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
 
 func (r *Runtime) disableSheet(st *sheet, a arguments) (any, error) {
 	st.off = a.flag(1)
-	st.has.SetDisabled(st.off || st.owner == nil && !st.adopted)
+	st.has.SetDisabled(st.off || st.left || st.owner == nil && !st.adopted)
 	return nothing()
 }
 
@@ -432,7 +447,7 @@ func (r *Runtime) adoptSheets(a arguments) (any, error) {
 	var adopted []*sheet
 	for _, id := range ids {
 		number, _ := id.(float64)
-		if st := r.sheets.ids[int(number)]; st != nil && st.owner == nil && !slices.Contains(adopted, st) {
+		if st := r.sheets.ids[int(number)]; st != nil && st.owner == nil && !st.left && !slices.Contains(adopted, st) {
 			adopted = append(adopted, st)
 		}
 	}
