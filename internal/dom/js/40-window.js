@@ -459,15 +459,17 @@ class MediaQueryList extends EventTarget {
 }
 withHandlers(MediaQueryList.prototype, ["change"]);
 
-// computed is the style of an element as ui computed it: every
-// property after the cascade, a width and a height as laid out. An
-// element ui has not styled yet answers by what light knows of it: what
-// its style attribute says, and whether and how wide it is laid out.
-const computedStyle = (element) => {
+// computed is the style of an element, or of its pseudo-element pseudo,
+// as ui computed it: every property after the cascade, a width and a
+// height as laid out. An element ui has not styled yet answers by what
+// light knows of it: what its style attribute says, and whether and how
+// wide it is laid out.
+const computedStyle = (element, pseudo) => {
   const own = declarations(element.getAttribute("style") || "");
+  const of = pseudo == null ? "" : String(pseudo);
   const value = (name) => {
     name = kebab(String(name));
-    const computed = host("computed", element[REF], name);
+    const computed = host("computed", element[REF], name, of);
     if (computed !== null) return computed;
     const [, , width, height] = host("box", element[REF]);
     const laid = host("laid", element[REF]);

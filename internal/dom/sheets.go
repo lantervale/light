@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -474,12 +475,15 @@ func (r *Runtime) adoptSheets(a arguments) (any, error) {
 }
 
 // computed is one property of an element's computed style as scripts
-// read it, null for an element ui has not styled or a name it does not
-// compute.
+// read it, or of its pseudo-element named without colons, null for an
+// element ui has not styled or a name it does not compute.
 func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	name := a.text(1)
+	if value, ok := r.computedPseudo(n, a.text(2), name); ok {
+		return value, nil
+	}
 	value, ok := r.doc.ComputedValue(n, name)
 	if !ok {
 		return nothing()
@@ -490,6 +494,55 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 		}
 	}
 	return resolved(name, value, r.fontSizes(n, name)), nil
+}
+
+// computedPseudo is one property of the computed style of the
+// pseudo-element getComputedStyle names, "" for one it names wrong, and
+// false for none or where ui computes none of it: a shorthand, a custom
+// property, a highlight, which a script reads on n itself.
+func (r *Runtime) computedPseudo(n *ui.Node, pseudo, name string) (string, bool) {
+	if pseudo == "" {
+		return "", false
+	}
+	named, ok := pseudoNamed(pseudo)
+	if !ok {
+		return "", true
+	}
+	value, ok := r.doc.ComputedPseudoValue(n, named, name)
+	if !ok {
+		return "", false
+	}
+	fonts := r.fontSizes(n, "")
+	return resolved(name, value, fonts), true
+}
+
+// pseudoNamed is the pseudo-element text names, without its colons: two,
+// or one for the old four; a highlight takes its name in parentheses.
+// False for text naming none.
+func pseudoNamed(text string) (string, bool) {
+	text = strings.ToLower(text)
+	legacy := strings.TrimPrefix(text, ":")
+	if pseudoElements()[legacy] && legacy != text && !strings.HasPrefix(legacy, ":") {
+		return legacy, true
+	}
+	name, ok := strings.CutPrefix(text, "::")
+	if !ok {
+		return "", false
+	}
+	if _, known := pseudoElements()[name]; known {
+		return name, true
+	}
+	inner, ok := strings.CutPrefix(name, "highlight(")
+	inner, closed := strings.CutSuffix(inner, ")")
+	if ok && closed && inner != "" && strings.IndexFunc(inner, notNameRune) < 0 {
+		return name, true
+	}
+	return "", false
+}
+
+// notNameRune reports whether c may not be in a CSS name.
+func notNameRune(c rune) bool {
+	return c != '-' && c != '_' && c < 0x80 && !unicode.IsLetter(c) && !unicode.IsDigit(c)
 }
 
 // reflow has ui style and lay the page out at once, as a browser does

@@ -267,6 +267,33 @@ func TestComputedStylesAreThoseUIComputed(t *testing.T) {
 	s.quiet()
 }
 
+//nolint:lll // a script is one line of its table
+func TestAPseudoElementsComputedStyleIsItsOwn(t *testing.T) {
+	s := run(t, `<head><style>
+		body { color: #336699; font-size: 20px; }
+		#item::marker { font-size: 1.5em; color: rgb(0, 100, 200); position: absolute; }
+		#item::first-line { background-color: rgb(10, 20, 30); }
+		#item::before { content: "a"; padding-left: 3px; }
+		</style></head><body><ul><li id="item">item</li></ul>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a property ::marker takes", `getComputedStyle(item, "::marker").fontSize`, "30px"},
+		{"a colour, as rgb()", `getComputedStyle(item, "::marker").color`, "rgb(0, 100, 200)"},
+		{"a property ::marker does not take", `getComputedStyle(item, "::marker").position`, "static"},
+		{"an inherited property", `getComputedStyle(item, "::first-line").color`, "rgb(51, 102, 153)"},
+		{"one colon for the old four", `getComputedStyle(item, ":first-line").backgroundColor`, "rgb(10, 20, 30)"},
+		{"by getPropertyValue", `getComputedStyle(item, "::before").getPropertyValue("padding-left")`, "3px"},
+		{"what ui computes on the element alone", `getComputedStyle(item, "::first-line").getPropertyValue("--none") + getComputedStyle(item, "::first-line").margin`, "0px"},
+		{"a pseudo-element named wrong", `["::marker:", ":marker", "::highlight()", "::nothing", "before"].map(p => getComputedStyle(item, p).color).join()`, ",,,,"},
+		{"a highlight", `getComputedStyle(item, "::highlight(mark)").color`, "rgb(51, 102, 153)"},
+		{"no pseudo-element", `getComputedStyle(item, null).position + " " + getComputedStyle(item, "").fontSize`, "static 20px"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
 func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s := run(t, styledPage+`<style>.wide { width: 300px !important } .box.on { min-height: 44px }</style>`)
 	s.eval(`box.style.width = "150px"`)

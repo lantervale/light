@@ -97,7 +97,7 @@ define(window, {
   open() { host("log", "warn", "light opens no window for a script"); return null; },
   postMessage,
   matchMedia: (query) => new MediaQueryList(query),
-  getComputedStyle: (element) => computedStyle(element),
+  getComputedStyle: (element, pseudo) => computedStyle(element, pseudo),
   getSelection: () => selection,
   scrollTo(x, y) {
     if (x && typeof x === "object") [x, y] = [x.left === undefined ? window.scrollX : x.left, x.top === undefined ? window.scrollY : x.top];
