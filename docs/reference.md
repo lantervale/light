@@ -1316,11 +1316,12 @@ Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and
 
 A whole area is also run once in a while, apart from the subset, its result kept in `tools/wpt/results/whole/` with
 the area in its name, so that `task wpt:table` does not take it for the latest dated result and puts it in the
-README's table in place of the subset's tests of that area. All of `css/` ran from 30 November to 1 December 2026
-(light `4b2733f`, the same ember and web-platform-tests, 4 h 52 min, `GOWORK=off WPT_OUT=.wpt/css-full task wpt --
---include-file` a file holding `/css/`): 17,642 of 34,492 tests passed whole, 61,424 of their 180,214 subtests;
-scored against the whole suite, 76,834 of `css`'s 227,047 subtests (33.8%)
-(`tools/wpt/results/whole/css-2026-11-30.json`).
+README's table in place of the subset's tests of that area. All of `css/` ran on 1 December 2026 (light `4de14b5`,
+ember `caa8c4d` beside it through `go.work`, the same web-platform-tests, 4 h 15 min in three lights at once,
+`GOMAXPROCS=2 WPT_PORTS=9 WPT_PROCESSES=3 task wpt -- --timeout-multiplier 3 /css/` while other runs shared the
+machine): 19,100 of 34,492 tests passed whole, 129,891 of their 193,679 subtests; scored against the whole suite,
+145,588 of `css`'s 227,047 subtests (64.1%) (`tools/wpt/results/whole/css-2026-12-01.json`). Its first run, from 30
+November to 1 December 2026 on light `4b2733f`, scored 76,834 (33.8%).
 
 The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 630 MB with all of
 `css/`, 740 MB with the light it builds):
