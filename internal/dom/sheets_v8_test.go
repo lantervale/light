@@ -323,6 +323,8 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a custom property as written", `box.style.setProperty("--Any", "  {a}  b "); box.style.getPropertyValue("--Any")`, "{a}  b"},
 		{"a priority other than important", `box.style.setProperty("width", "7px", "urgent"); box.style.width`, ""},
 		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
+		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
+		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
