@@ -774,10 +774,10 @@ const styleMethods = {
     return by !== undefined && marked(style.map.get(by)) ? "important" : "";
   },
   setProperty(style, name, value, priority = "") {
-    if (value === null || value === undefined || value === "") return styleMethods.removeProperty(style, name);
+    const text = value === null ? "" : String(value);
+    if (text === "") return styleMethods.removeProperty(style, name);
     const property = kebab(String(name));
-    const text = String(value);
-    const important = String(priority).toLowerCase();
+    const important = priority === null ? "" : String(priority).toLowerCase();
     if (important !== "" && important !== "important") return undefined;
     const mark = important ? " !important" : "";
     if (!style.checked) {
