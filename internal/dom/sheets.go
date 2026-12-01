@@ -335,6 +335,8 @@ func (r *Runtime) sheetOps() {
 		"computedStyle": r.on(r.computedStyle),
 		"supports":      supports,
 		"supportsWhen":  supportsWhen,
+		"declare":       declare,
+		"longhandsOf":   longhandsOf,
 	} {
 		r.ops[name] = do
 	}
@@ -600,12 +602,51 @@ func resolved(name, value string, fonts fontSizes) string {
 // supports answers CSS.supports(property, value): whether ui keeps the
 // declaration of a sheet written for browsers.
 func supports(a arguments) (any, error) {
-	decls, warns := css.ParseInline(a.text(0)+": "+a.text(1), css.Browser())
-	if len(decls) != 1 || len(warns) != 0 {
-		return false, nil
+	_, ok := declaration(a.text(0), a.text(1))
+
+	return ok, nil
+}
+
+// declaration is the property declared with the value, as a style
+// attribute declares it; false when the property does not take it.
+func declaration(property, value string) (css.Declaration, bool) {
+	decls, warns := css.ParseInline(property+": "+value, css.Browser())
+	if len(decls) != 1 || len(warns) != 0 || decls[0].Important {
+		return css.Declaration{}, false
 	}
 
-	return !decls[0].Important, nil
+	return decls[0], true
+}
+
+// declare is a declaration as el.style keeps it: its value serialized
+// and the longhands it sets, each a name and its value; null when the
+// property does not take the value.
+func declare(a arguments) (any, error) {
+	declared, ok := declaration(a.text(0), a.text(1))
+	if !ok {
+		return nothing()
+	}
+	longhands := []any{}
+	for _, longhand := range declared.Longhands() {
+		pair := []any{longhand.Name, longhand.Value}
+		longhands = append(longhands, pair)
+	}
+
+	return []any{declared.Specified(), longhands}, nil
+}
+
+// longhandsOf are the longhands a shorthand sets; null for a longhand.
+func longhandsOf(a arguments) (any, error) {
+	names := css.LonghandsOf(a.text(0))
+	if names == nil {
+		return nothing()
+	}
+	out := make([]any, 0, len(names))
+	for _, name := range names {
+		out = append(out, name)
+	}
+
+	return out, nil
 }
 
 // supportsWhen answers CSS.supports(condition), as an @supports rule
