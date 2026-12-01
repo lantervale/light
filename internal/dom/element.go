@@ -167,16 +167,17 @@ var replaced = map[atom.Atom]bool{
 	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
 }
 
-// clientBox is what CSSOM View's clientLeft, clientTop, clientWidth
-// and clientHeight read of an element, in px: the widths of its left
-// and top borders and the size of its padding box. A table's is its
-// border box, with no border, as browsers read it. All are 0 for an
-// inline box that is not a replaced element's, or one not laid out.
+// clientBox is what CSSOM View's client and scroll sizes read of an
+// element, in px: the widths of its left and top borders, its padding
+// box less its scrollbars, and its scrolling area, its scrollable
+// overflow and at least that padding box. A table's are its border box,
+// with no border, as browsers read it. All are 0 for an inline box that
+// is not a replaced element's, or one not laid out.
 func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	n := r.shown(element)
 	r.fresh()
 	r.reflow(n)
-	none := []float32{0, 0, 0, 0}
+	none := []float32{0, 0, 0, 0, 0, 0}
 
 	boxes, laid := r.doc.BoxesOf(n)
 	if !laid {
@@ -189,12 +190,16 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 
 	zoom := r.doc.Zoom()
 	if display == "table" || display == "inline-table" {
-		return []float32{0, 0, boxes.Border.W / zoom, boxes.Border.H / zoom}, nil
+		width := boxes.Border.W / zoom
+		height := boxes.Border.H / zoom
+		return []float32{0, 0, width, height, width, height}, nil
 	}
 	left := (boxes.Padding.X - boxes.Border.X) / zoom
 	top := (boxes.Padding.Y - boxes.Border.Y) / zoom
+	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar).Scale(1 / zoom)
+	scrolling := boxes.Scrollable.Scale(1 / zoom)
 
-	return []float32{left, top, boxes.Padding.W / zoom, boxes.Padding.H / zoom}, nil
+	return []float32{left, top, client.X, client.Y, max(scrolling.X, client.X), max(scrolling.Y, client.Y)}, nil
 }
 
 // laid reports whether n is laid out: shown, whatever its size.
@@ -203,6 +208,38 @@ func (r *Runtime) laid(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	_, shown := r.doc.BoxOf(n)
 	return shown, nil
+}
+
+// scrolled is how far n's content is scrolled, in px: its scrollLeft
+// and scrollTop, 0 for an element that scrolls nothing.
+func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	at := r.doc.Scroll(n)
+
+	return []float32{at.X, at.Y}, nil
+}
+
+// scrollTo scrolls n's content to the offset a script gave, kept within
+// what n scrolls, as element.scrollTo and scrollLeft's setter do.
+func (r *Runtime) scrollTo(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	to := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.SetScroll(n, to)
+
+	return nothing()
+}
+
+// scrollBy scrolls n's content by what a script gave, as
+// element.scrollBy does.
+func (r *Runtime) scrollBy(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	by := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.ScrollBy(n, by)
+
+	return nothing()
 }
 
 func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {

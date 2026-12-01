@@ -55,13 +55,38 @@ func TestAnElementsClientAreaIsItsPaddingBox(t *testing.T) {
 		<span id="text" style="border: 4px solid">text</span>
 		<img id="pic" style="width: 20px; height: 10px; border: 4px solid">
 		<div id="gone" style="display: none; border: 4px solid"></div>
+		<div id="framed" style="width: 80px; height: 80px; padding: 1px 4px 8px 16px; border: solid; border-width: 1px 50px 40px 4px; overflow: hidden"><div style="margin: -100px; width: 300px; height: 300px"></div></div>
+		<div id="bars" style="width: 80px; height: 80px; overflow: scroll"></div>
 		<table id="grid" style="width: 20px; height: 30px; border: 8px solid; padding: 1px"><tr><td></td></tr></table>`)
 	for _, c := range []struct{ name, script, want string }{
 		{"a block's padding box and borders", `[box.clientWidth, box.clientHeight, box.clientLeft, box.clientTop].join()`, "110,60,2,3"},
 		{"an inline box", `[text.clientWidth, text.clientHeight, text.clientLeft, text.clientTop].join()`, "0,0,0,0"},
 		{"a replaced element inline", `[pic.clientWidth, pic.clientHeight, pic.clientLeft, pic.clientTop].join()`, "20,10,4,4"},
 		{"a table's border box", `(r => [grid.clientWidth === Math.round(r.width), grid.clientHeight === Math.round(r.height), grid.clientLeft, grid.clientTop].join())(grid.getBoundingClientRect())`, "true,true,0,0"},
+		{"what overflows past the padding box", `[framed.scrollWidth, framed.scrollHeight, framed.clientWidth, framed.clientHeight].join()`, "216,201,100,89"},
+		{"light's overlay scrollbars take no room", `[bars.clientWidth, bars.clientHeight, bars.scrollWidth, bars.scrollHeight].join()`, "80,80,80,80"},
 		{"no box", `[gone.clientWidth, gone.clientHeight, gone.clientLeft, gone.clientTop].join()`, "0,0,0,0"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
+
+//nolint:lll // a script is one line of its table
+func TestAnElementScrollsByScript(t *testing.T) {
+	s := run(t, `<body style="margin: 0">
+		<div id="scroller" style="overflow: scroll; width: 50px; height: 50px; position: relative"><div id="far" style="margin-top: 100px; width: 200px; height: 300px"></div></div>
+		<div id="flat" style="width: 50px; height: 50px"></div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"scrollTop and scrollLeft set", `scroller.scrollTop = 40; scroller.scrollLeft = 30; [scroller.scrollLeft, scroller.scrollTop].join()`, "30,40"},
+		{"kept within what it scrolls", `scroller.scrollTop = 1000; scroller.scrollTop`, "350"},
+		{"scrollTo with numbers", `scroller.scrollTo(5, 6); [scroller.scrollLeft, scroller.scrollTop].join()`, "5,6"},
+		{"scrollTo with options keeps what they leave out", `scroller.scrollTo({ top: 20 }); [scroller.scrollLeft, scroller.scrollTop].join()`, "5,20"},
+		{"scrollBy", `scroller.scrollBy({ left: 10, top: -5 }); [scroller.scrollLeft, scroller.scrollTop].join()`, "15,15"},
+		{"not a number is 0", `scroller.scrollTo(NaN, Infinity); [scroller.scrollLeft, scroller.scrollTop].join()`, "0,0"},
+		{"an offset does not move with its parent's scrolling", `scroller.scrollTo(0, 60); far.offsetTop + " " + scroller.scrollTop`, "100 60"},
+		{"an element that scrolls nothing", `flat.scrollTop = 20; flat.scrollTop`, "0"},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)

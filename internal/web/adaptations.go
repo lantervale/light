@@ -199,7 +199,7 @@ func linked(n *html.Node) bool {
 var dropped = map[atom.Atom]bool{
 	atom.Head: true, atom.Script: true, atom.Style: true, atom.Link: true, atom.Meta: true,
 	atom.Template: true, atom.Object: true,
-	atom.Embed: true, atom.Video: true, atom.Audio: true, atom.Canvas: true, atom.Dialog: true,
+	atom.Embed: true, atom.Video: true, atom.Audio: true, atom.Dialog: true,
 }
 
 func droppedNames() []string {

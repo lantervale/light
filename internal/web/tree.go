@@ -324,7 +324,7 @@ func hidden(n *html.Node) bool {
 // holds reports whether ui shows the children of n under what it has
 // of n.
 func (t *Tree) holds(n *html.Node) bool {
-	return n.Type == html.ElementNode && !pictured(n) && n.DataAtom != atom.Iframe &&
+	return n.Type == html.ElementNode && !pictured(n) && n.DataAtom != atom.Iframe && n.DataAtom != atom.Canvas &&
 		(t.drawn(n) || t.shown[n] == t.doc.Body() || t.shown[n] == t.doc.HTML())
 }
 

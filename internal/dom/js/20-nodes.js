@@ -56,7 +56,9 @@ const objectOf = (ref, tag) => {
   if (colon < 0) return new (classOf(tag))(token, ref, tag);
   if (colon === 0) return new HTMLUnknownElement(token, ref, tag.slice(1));
   const namespace = tag.slice(0, colon);
-  return new (namespace === "svg" ? SVGElement : Element)(token, ref, tag.slice(colon + 1), namespace);
+  const local = tag.slice(colon + 1);
+  const Class = namespace === "svg" ? svgClassOf(local) : Element;
+  return new Class(token, ref, local, namespace);
 };
 
 const wrap = (ref) => {
@@ -757,6 +759,42 @@ const declaredNames = (style) => {
   }
   return Array.from(names);
 };
+// styleProperty is the property an attribute of a style names: itself
+// when dashed, else its camel case undone, webkit's prefix the one that
+// may start in lower case.
+const styleProperty = (name) => {
+  if (name.includes("-")) return name;
+  const dashed = name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  return /^webkit[A-Z]/.test(name) ? "-" + dashed : dashed;
+};
+// styleHas reports a style holding the attribute: the interface's own
+// names, and a property the browser supports.
+const styleNames = ["cssText", "cssFloat", "length", "parentRule"];
+const styleAttributes = new Map();
+const styleHas = (target, name) => {
+  if (typeof name !== "string") return Reflect.has(target, name);
+  if (Reflect.has(target, name) || name in styleMethods || styleNames.includes(name)) return true;
+  if (/^\d+$/.test(name)) return true;
+  if (name.startsWith("--")) return false;
+  if (!styleAttributes.has(name)) {
+    const supported = host("supports", styleProperty(name), "inherit");
+    styleAttributes.set(name, supported);
+  }
+  return styleAttributes.get(name);
+};
+// cssTextOf is a style's declarations as the CSSOM serializes them, each
+// value as it reads, those its property does not take left out.
+const cssTextOf = (style) => {
+  const parts = [];
+  for (const [name, value] of style.map) {
+    const mark = marked(value) ? " !important" : "";
+    const declaration = style.checked ? declared(name, unmarked(value)) : [unmarked(value)];
+    if (declaration === null) continue;
+    parts.push(`${name}: ${declaration[0]}${mark};`);
+  }
+
+  return parts.join(" ");
+};
 const styleMethods = {
   getPropertyValue(style, name) {
     const property = kebab(String(name));
@@ -833,7 +871,7 @@ const styleOf = (element) => {
   proxy = new Proxy({}, {
     get(_, name) {
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return element.getAttribute("style") || "";
+      if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return null;
       if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
@@ -852,7 +890,7 @@ const styleOf = (element) => {
       view((s) => styleMethods.setProperty(s, name, value));
       return true;
     },
-    has(_, name) { return typeof name === "string"; },
+    has: styleHas,
     ownKeys() { return view((s) => declaredNames(s)); },
     getOwnPropertyDescriptor(_, name) {
       return { value: view((s) => styleMethods.getPropertyValue(s, name)), enumerable: true, configurable: true, writable: true };
@@ -1006,17 +1044,31 @@ class Element extends Node {
   get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
   get clientLeft() { return clientPart(this, 0); }
   get clientTop() { return clientPart(this, 1); }
-  get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : this.clientWidth; }
-  get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : this.clientHeight; }
-  get scrollTop() { return scrolls(this) ? window.scrollY : 0; }
-  set scrollTop(y) { if (scrolls(this)) window.scrollTo(window.scrollX, y); }
-  get scrollLeft() { return scrolls(this) ? window.scrollX : 0; }
-  set scrollLeft(x) { if (scrolls(this)) window.scrollTo(x, window.scrollY); }
+  get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : clientPart(this, 4); }
+  get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : clientPart(this, 5); }
+  get scrollTop() { return scrolls(this) ? window.scrollY : host("scrolled", this[REF])[1]; }
+  set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
+  get scrollLeft() { return scrolls(this) ? window.scrollX : host("scrolled", this[REF])[0]; }
+  set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
-  scrollTo(...args) { if (scrolls(this)) window.scrollTo(...args); }
+  scrollTo(...args) {
+    if (scrolls(this)) {
+      window.scrollTo(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, this.scrollLeft, this.scrollTop);
+    host("scrollTo", this[REF], x, y);
+  }
   scroll(...args) { this.scrollTo(...args); }
-  scrollBy() { /* an element of a page does not scroll by script */ }
+  scrollBy(...args) {
+    if (scrolls(this)) {
+      window.scrollBy(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, 0, 0);
+    host("scrollBy", this[REF], x, y);
+  }
   attachShadow() { throw new DOMException("light has no shadow trees.", "NotSupportedError"); }
   get shadowRoot() { return null; }
   animate(keyframes, options) { return animateElement(this, keyframes, options); }
@@ -1027,9 +1079,26 @@ class Element extends Node {
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
 const scrolls = (element) => element === document.documentElement || element === document.body;
-// clientPart is one of an element's left border, top border, padding
-// box width and height, in whole px, as CSSOM View's client attributes
-// read them.
+// scrollOffset is where a script's scrollTo or scrollBy arguments
+// take an element, as two numbers or a ScrollToOptions: what they leave
+// out stays at left and top, what is not a finite number is 0.
+const scrollOffset = (args, left, top) => {
+  const finite = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+  const [first, second] = args;
+  if (args.length >= 2) return [finite(first), finite(second)];
+
+  const options = first ?? {};
+  const x = options.left === undefined ? left : finite(options.left);
+  const y = options.top === undefined ? top : finite(options.top);
+
+  return [x, y];
+};
+// clientPart is one of an element's left border, top border, client
+// width and height and scrolling width and height, in whole px, as
+// CSSOM View's client and scroll attributes read them.
 const clientPart = (element, at) => Math.round(host("clientBox", element[REF])[at]);
 // tagged are the elements under a node of a name, as it is written in
 // a document of XML and in lower case for HTML's, or of a local name

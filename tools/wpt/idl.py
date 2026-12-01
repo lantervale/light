@@ -1,20 +1,22 @@
 """Writes the table light's prelude finishes its interfaces from.
 
-Reads the Web IDL of standards (the pinned clone's interfaces/NAME.idl)
-and prints, for each interface, what a page can observe of it without
-calling anything: how many arguments each operation needs, which
-members are attributes, its constants, and the members a `with` block
-leaves out.
+Reads the Web IDL of standards (the pinned clone's interfaces/NAME.idl,
+or WPT_DIR's) and prints, for each interface, what a page can observe of
+it without calling anything: the interface it inherits, how many
+arguments each operation needs, which members are attributes and which
+of them an SVG animated value of what kind, its constants, and the
+members a `with` block leaves out.
 
     python3 tools/wpt/idl.py dom > internal/dom/js/88-idl.js
 """
 
 import json
+import os
 import pathlib
 import re
 import sys
 
-CLONE = pathlib.Path(__file__).resolve().parents[2] / ".wpt" / "wpt" / "interfaces"
+CLONE = pathlib.Path(os.environ.get("WPT_DIR") or pathlib.Path(__file__).resolve().parents[2] / ".wpt" / "wpt") / "interfaces"
 SKIPPED = {"Window"}
 
 
@@ -80,10 +82,13 @@ def read(member, into):
         return
     static = member.startswith("static ")
     member = re.sub(r"^(static|stringifier|inherit) ", "", member)
-    attribute = re.match(r"^(?:readonly )?attribute .*?(\w+)$", member)
+    attribute = re.match(r"^(?:readonly )?attribute (.*?)\s*(\w+)$", member)
     if attribute:
-        into["statics" if static else "attrs"].setdefault(attribute.group(1), 0)
-        name = attribute.group(1)
+        name = attribute.group(2)
+        into["statics" if static else "attrs"].setdefault(name, 0)
+        animated = re.match(r"^SVGAnimated(\w+)$", attribute.group(1))
+        if animated:
+            into["animated"][name] = animated.group(1)
     else:
         operation = re.match(r"^(?:(?:getter|setter|deleter) )?.*?(\w+)\((.*)\)$", member)
         if not operation:
@@ -98,12 +103,15 @@ def read(member, into):
 def table(source):
     source = re.sub(r"//[^\n]*|/\*.*?\*/", "", source, flags=re.S)
     found, includes = {}, []
-    blank = lambda: {"ops": {}, "attrs": {}, "statics": {}, "consts": {}, "unscopables": []}
-    pattern = r"(?:\[[^\]]*\]\s*)?(partial\s+)?(callback\s+)?interface\s+(mixin\s+)?(\w+)\s*(?::\s*\w+\s*)?\{(.*?)\n\};"
+    blank = lambda: {"ops": {}, "attrs": {}, "statics": {}, "consts": {}, "animated": {}, "unscopables": []}
+    pattern = (r"(?:\[[^\]]*\]\s*)?(partial\s+)?(callback\s+)?interface\s+(mixin\s+)?(\w+)\s*"
+               r"(?::\s*(\w+)\s*)?\{(.*?)\n\};")
     for match in re.finditer(pattern, source, flags=re.S):
         into = found.setdefault(match.group(4), blank())
         into["mixin"] = bool(match.group(3))
-        for member in members(match.group(5)):
+        if match.group(5):
+            into["parent"] = match.group(5)
+        for member in members(match.group(6)):
             read(member, into)
         if match.group(2):
             into["ops"] = {}
@@ -111,7 +119,7 @@ def table(source):
         includes.append(match.groups())
     for name, mixin in includes:
         if name in found and mixin in found:
-            for kind in ("ops", "attrs", "statics", "consts"):
+            for kind in ("ops", "attrs", "statics", "consts", "animated"):
                 for key, value in found[mixin][kind].items():
                     found[name][kind].setdefault(key, value)
             found[name]["unscopables"] += found[mixin]["unscopables"]
@@ -145,7 +153,9 @@ def main():
     print("// ---- what the standards' Web IDL says of light's interfaces")
     print("//")
     print(f"// Written by tools/wpt/idl.py from: {', '.join(sys.argv[1:])}. Of each interface: the")
+    print("// interface it inherits (parent), the")
     print("// arguments each operation needs (ops), its attributes (attrs),")
+    print("// the kind of SVG animated value of those that are one (animated),")
     print("// its static members (statics), its constants (consts), the")
     print("// arguments its constructor needs (length) and the members a")
     print("// with block leaves out (unscopables).")
