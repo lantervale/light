@@ -336,6 +336,35 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 	s.quiet()
 }
 
+func TestAStyleHasTheAttributesOfThePropertiesItTakes(t *testing.T) {
+	s := run(t, styledPage)
+	for name, want := range map[string]bool{
+		"marginTop":         true,
+		"margin-top":        true,
+		"cssFloat":          true,
+		"cssText":           true,
+		"setProperty":       true,
+		"toString":          true,
+		"noSuchProperty":    false,
+		"no-such-property":  false,
+		"--custom":          false,
+		"MozAnimation":      false,
+		"mozAnimation":      false,
+		"webkitNoSuchThing": false,
+	} {
+		script := fmt.Sprintf(`(%q in box.style) + " " + (%q in own.sheet.cssRules[0].style)`, name, name)
+		wanted := fmt.Sprint(want, want)
+		if got := s.eval(script); got != wanted {
+			t.Errorf("%q in a style is %s, want %s", name, got, wanted)
+		}
+	}
+	s.eval(`document.head.insertAdjacentHTML("beforeend", "<style>@font-face { font-family: Own; src: url(own.woff) }</style>")`)
+	if got := s.eval(`"unicodeRange" in document.styleSheets[1].cssRules[0].style`); got != "true" {
+		t.Errorf("a font face's style has its descriptors: unicodeRange in it is %s", got)
+	}
+	s.quiet()
+}
+
 //nolint:lll // a script is one line of its table
 func TestSheetsScriptsMakeAreAdopted(t *testing.T) {
 	s := run(t, styledPage+`<script>

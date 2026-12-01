@@ -112,7 +112,7 @@ const ruleStyle = (rule, read, write, checked) => {
       else view((s) => styleMethods.setProperty(s, name === "cssFloat" ? "float" : name, value));
       return true;
     },
-    has(_, name) { return typeof name === "string"; },
+    has: checked ? styleHas : (_, name) => typeof name === "string",
   });
 };
 
