@@ -283,10 +283,70 @@ class CSSImportRule extends CSSRule {
   get styleSheet() { return null; }
 }
 
+// cssUnescaped is an identifier or a string's content as CSS reads its
+// escapes: a backslash before up to six hex digits and one white space
+// is that code point, before anything else that character.
+const cssUnescaped = (text) => text.replace(/\\([0-9a-fA-F]{1,6})[ \t\n]?|\\([\s\S])/g, (_, hex, other) => {
+  if (other !== undefined) return other;
+  const point = parseInt(hex, 16);
+  const kept = point === 0 || (point >= 0xd800 && point <= 0xdfff) || point > 0x10ffff;
+  return String.fromCodePoint(kept ? 0xfffd : point);
+});
+
+// escapedPoint is a control character as CSSOM serializes it: its code
+// point in hex and a space.
+const escapedPoint = (c) => "\\" + c.codePointAt(0).toString(16) + " ";
+
+// cssIdentifierText is a custom property's name as CSSOM serializes an
+// identifier: control characters by their code point, what an
+// identifier cannot hold behind a backslash.
+const cssIdentifierText = (name) => Array.from(name, (c) => {
+  if (c === "\0") return "�";
+  if (/[\x01-\x1f\x7f]/.test(c)) return escapedPoint(c);
+  if (c.codePointAt(0) >= 0x80 || /[-_0-9a-zA-Z]/.test(c)) return c;
+  return "\\" + c;
+}).join("");
+
+// cssStringText is text as CSSOM serializes a string: in double quotes,
+// a quote and a backslash behind a backslash, control characters by
+// their code point.
+const cssStringText = (text) => {
+  const inside = Array.from(text, (c) => {
+    if (c === "\0") return "�";
+    if (/[\x01-\x1f\x7f]/.test(c)) return escapedPoint(c);
+    if (c === '"' || c === "\\") return "\\" + c;
+    return c;
+  });
+
+  return `"${inside.join("")}"`;
+};
+
+// CSSPropertyRule is an @property rule: its descriptors as written, a
+// missing syntax the universal one, a missing inherits true, as the
+// rule reads them.
+class CSSPropertyRule extends CSSRule {
+  get name() { return cssUnescaped(cssBlock(this._text)[0].replace(/^@property\s*/i, "")); }
+  get syntax() {
+    const written = this._descriptors().get("syntax");
+    const string = /^(["'])([\s\S]*)\1$/.exec(written || "");
+    return string ? cssUnescaped(string[2]) : "*";
+  }
+  get inherits() { return (this._descriptors().get("inherits") || "").toLowerCase() !== "false"; }
+  get initialValue() { return this._descriptors().get("initial-value") ?? null; }
+  get cssText() {
+    const parts = [`syntax: ${cssStringText(this.syntax)};`, `inherits: ${this.inherits};`];
+    const initial = this.initialValue;
+    if (initial !== null) parts.push(`initial-value: ${initial};`);
+
+    return `@property ${cssIdentifierText(this.name)} { ${parts.join(" ")} }`;
+  }
+  _descriptors() { return declarations(cssBlock(this._text)[1] || ""); }
+}
+
 const atRules = {
   media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
-  "position-try": CSSPositionTryRule,
+  "position-try": CSSPositionTryRule, property: CSSPropertyRule,
 };
 const ruleOf = (text, sheet, parent) => {
   const at = /^@([\w-]+)/.exec(text);
@@ -475,5 +535,5 @@ CSS.registerProperty = function registerProperty(definition) {
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
-  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors,
+  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
 });
