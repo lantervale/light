@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "area": "css",
+  "started": "2026-12-01T08:15:45Z",
+  "finished": "2026-12-01T12:31:12Z",
+  "light": "4de14b596e0b712473d57424d14ae58af71979ab",
+  "version": "v0.2.7-58-g4de14b5",
+  "ember": "caa8c4df6c8e1cbab4acba2e0ef2a53fde0c9bf1",
+  "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3",
+  "machine": "macOS 26.6.2, arm64, Go 1.27.0, light built with -tags v8 on ember's main beside it (go.work), hidden (EMBER_HIDDEN=1), at the display's scale (2x), while other runs shared the machine",
+  "command": "GOMAXPROCS=2 WPT_PORTS=9 WPT_PROCESSES=3 EMBER_WGPU_LIB=<ember's libwgpu_native.dylib, wgpu-native v29.0.0.0> task wpt -- --timeout-multiplier 3 /css/",
+  "subset": "/css/, every test of the area",
+  "test_passed": "a script test whose harness is OK and every subtest PASS, a reference test that is PASS",
+  "statuses": {
+    "CRASH": 9,
+    "ERROR": 464,
+    "FAIL": 9988,
+    "OK": 7613,
+    "PASS": 15708,
+    "TIMEOUT": 710
+  },
+  "total": {
+    "tests": 34492,
+    "tests_passed": 19100,
+    "subtests": 193679,
+    "subtests_passed": 129891
+  }
+}
