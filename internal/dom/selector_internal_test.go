@@ -218,3 +218,30 @@ func TestAPseudoElementEndsItsSelector(t *testing.T) {
 		}
 	}
 }
+
+func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing.T) {
+	root := family(t)
+	for _, selector := range []string{":host", ":host(.a)", ":host(:is(div .foo))", ":not(:host)", ":host-context(div)",
+		":has-slotted", ":has-slotted(div.a)", ":state(--foo)", ":state(checked)", "::part(foo bar)",
+		"::part(inner):state(bar)::after", "::spelling-error", "::grammar-error", "::target-text", "div ::search-text",
+		"::search-text:current", "::search-text:not(:current)", "::part(foo)::target-text"} {
+		parsed, err := parseSelectors(selector)
+		if err != nil {
+			t.Errorf("%s: %v", selector, err)
+			continue
+		}
+		each(root, func(n *html.Node) {
+			if parsed.matches(n, matcher{scope: root}) && selector != ":not(:host)" {
+				t.Errorf("%s matches #%s", selector, idOf(n))
+			}
+		})
+	}
+	for _, selector := range []string{":host(", ":host()", ":state()", ":state(1)", ":has-slotted()", "::part()",
+		"::search-text(x)", "::spelling-error(x)", ":host-context()", "::search-text:past", "::search-text.a",
+		"::search-text:current:hover", "::spelling-error div", "::before::search-text", ":has-slotted(div > span)",
+		":host(:not(.a .b))", "::slotted(foo):state(foo)", "my-input::after:state(foo)", ":not(::search-text)"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}
