@@ -505,6 +505,8 @@ class Document extends Node {
   get visibilityState() { return this[PAGE] ? "visible" : "hidden"; }
   get fullscreenElement() { return null; }
   get styleSheets() { return []; }
+  get timeline() { return documentTimeline; }
+  getAnimations() { return animationsOf(null); }
   get fonts() {
     const ready = Promise.resolve();
     return { ready, status: "loaded", load: () => Promise.resolve([]), check: () => true, addEventListener() {}, forEach() {} };

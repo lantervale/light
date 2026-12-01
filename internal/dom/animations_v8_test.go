@@ -1,0 +1,77 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import "testing"
+
+const grows = `<!DOCTYPE html><style>#d { width: 80px; height: 10px }</style><body><div id="d"></div>`
+
+const widthOfD = `document.getElementById("d").getBoundingClientRect().width`
+
+func TestAnAnimationAScriptPausesShowsWhereItsTimeIs(t *testing.T) {
+	s := run(t, grows)
+	state := s.eval(`(() => { const d = document.getElementById("d");
+		const fade = d.animate([{ width: "0px" }, { width: "200px" }], { duration: 100000, fill: "forwards" });
+		fade.pause(); fade.currentTime = 25000; window.fade = fade;
+		const timing = fade.effect.getComputedTiming();
+		return [fade.playState, fade.currentTime, timing.progress, timing.activeDuration, timing.fill,
+			d.getAnimations().length, document.getAnimations()[0] === fade, fade instanceof Animation,
+			fade.effect instanceof KeyframeEffect, fade.effect.target === d].join() })()`)
+	s.layout()
+	quarter := s.eval(widthOfD)
+
+	s.eval(`fade.cancel()`)
+	s.layout()
+	cancelled := s.eval(widthOfD)
+	after := s.eval(`[fade.playState, fade.currentTime, document.getElementById("d").getAnimations().length].join()`)
+
+	if want := "paused,25000,0.25,100000,forwards,1,true,true,true,true"; state != want {
+		t.Errorf("a paused animation:\n got %s\nwant %s", state, want)
+	}
+	if quarter != "50" {
+		t.Errorf("a quarter of the way is %s wide, want 50", quarter)
+	}
+	if cancelled != "80" {
+		t.Errorf("cancelled, the element is %s wide, want its own 80", cancelled)
+	}
+	if want := "idle,,0"; after != want {
+		t.Errorf("a cancelled animation: got %s, want %s", after, want)
+	}
+	s.quiet()
+}
+
+func TestAnAnimationsKeyframesAreReadAsScriptsWriteThem(t *testing.T) {
+	s := run(t, grows)
+	got := s.eval(`(() => { const d = document.getElementById("d"),
+		thrown = (run) => { try { run(); return "none" } catch (e) { return e.name } };
+		const frames = new KeyframeEffect(d, { opacity: [0, 0.5, 1], marginLeft: "4px" }).getKeyframes();
+		return [frames.length, frames.map((f) => f.computedOffset).join(" "), frames[1].opacity, frames[2].marginLeft,
+			frames[0].composite, thrown(() => d.animate([{ opacity: 0, offset: 0.8 }, { opacity: 1, offset: 0.2 }])),
+			thrown(() => d.animate({ opacity: [0, 1] }, { duration: -1 })),
+			thrown(() => d.animate({ opacity: [0, 1] }, { easing: "wobbly" })),
+			new KeyframeEffect(d, null, 2000).getTiming().duration].join() })()`)
+
+	if want := "3,0 0.5 1,0.5,4px,auto,TypeError,TypeError,TypeError,2000"; got != want {
+		t.Errorf("keyframes and timing:\n got %s\nwant %s", got, want)
+	}
+	s.quiet()
+}
+
+func TestAnAnimationFinishesAndTellsOfIt(t *testing.T) {
+	s := run(t, grows)
+	s.eval(`(() => { const d = document.getElementById("d");
+		const fade = d.animate({ width: ["0px", "100px"] }, { duration: 1000, fill: "forwards" });
+		window.seen = []; fade.onfinish = (e) => seen.push("onfinish " + e.currentTime);
+		fade.finished.then(() => seen.push("finished " + fade.playState)); fade.finish() })()`)
+	s.frames("the finish told", func() bool { return s.eval(`seen.length`) == "2" })
+	s.layout()
+	filled := s.eval(widthOfD)
+
+	if got, want := s.eval(`seen.sort().join()`), "finished finished,onfinish 1000"; got != want {
+		t.Errorf("told %s, want %s", got, want)
+	}
+	if filled != "100" {
+		t.Errorf("filled forwards, the element is %s wide, want 100", filled)
+	}
+	s.quiet()
+}

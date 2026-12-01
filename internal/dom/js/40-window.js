@@ -162,6 +162,7 @@ const tick = (time, budget) => {
     running = 0;
   }
   const until = Date.now() + budget;
+  stepAnimations(time);
   const due = Array.from(timers).filter(([, t]) => t.at <= time).sort((a, b) => a[1].at - b[1].at || a[1].order - b[1].order);
   for (const [id, timer] of due) {
     if (!timers.has(id)) continue;
