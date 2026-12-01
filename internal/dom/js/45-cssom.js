@@ -50,7 +50,8 @@ const cssBlock = (text) => {
     if (quote) {
       if (c === "\\") i++;
       else if (c === quote) quote = "";
-    } else if (c === '"' || c === "'") quote = c;
+    } else if (c === "\\") i++;
+    else if (c === '"' || c === "'") quote = c;
     else if (c === "{") return [text.slice(0, i).trim(), text.slice(i + 1, text.lastIndexOf("}"))];
   }
   return [text.trim(), null];
@@ -199,6 +200,76 @@ class CSSFontFaceRule extends CSSRule {
       (body) => this._changed(`@font-face { ${body} }`));
   }
 }
+// tryProperties are the properties an @position-try rule takes: the
+// insets, the margins, the sizes, the self-alignment, position-anchor and
+// position-area. It drops every other.
+const tryProperties = new Set([
+  "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+  "margin-block", "margin-block-start", "margin-block-end",
+  "margin-inline", "margin-inline-start", "margin-inline-end",
+  "inset", "top", "left", "right", "bottom",
+  "inset-block", "inset-block-start", "inset-block-end",
+  "inset-inline", "inset-inline-start", "inset-inline-end",
+  "width", "height", "min-width", "max-width", "min-height", "max-height",
+  "block-size", "min-block-size", "max-block-size",
+  "inline-size", "min-inline-size", "max-inline-size",
+  "place-self", "align-self", "justify-self",
+  "position-anchor", "position-area",
+]);
+
+// tryDeclarations is the text of an @position-try rule's block with only
+// the declarations it takes, none of them !important.
+const tryDeclarations = (text) => {
+  const taken = Array.from(declarations(text))
+    .filter(([name, value]) => tryProperties.has(name) && !/!\s*important$/i.test(value));
+  const written = taken.map(([name, value]) => `${name}: ${value};`);
+  return written.join(" ");
+};
+
+class CSSPositionTryDescriptors {}
+
+// tryStyle is the declarations of an @position-try rule as scripts write
+// them: those it takes, read and set by their names and camel case
+// names; the others are not there.
+const tryStyle = (rule, read, write) => {
+  const style = ruleStyle(rule, () => tryDeclarations(read()), (body) => write(tryDeclarations(body)));
+  const takes = (name) => tryProperties.has(kebab(name));
+
+  return new Proxy(Object.create(CSSPositionTryDescriptors.prototype), {
+    get(_, name) {
+      if (typeof name !== "string") return undefined;
+      if (name === "setProperty") {
+        return (property, ...rest) => (takes(String(property)) ? style.setProperty(property, ...rest) : undefined);
+      }
+      if (name in styleMethods || name === "cssText" || name === "length" || name === "parentRule") return style[name];
+      return takes(name) ? style[name] : undefined;
+    },
+    set(_, name, value) {
+      if (typeof name !== "string") return true;
+      if (name === "cssText" || takes(name)) style[name] = value;
+      return true;
+    },
+    has(_, name) { return typeof name === "string" && takes(name); },
+  });
+};
+
+class CSSPositionTryRule extends CSSRule {
+  get name() { return cssBlock(this._text)[0].replace(/^@position-try\s*/i, ""); }
+  get cssText() {
+    const [head, body] = cssBlock(this._text);
+    const kept = tryDeclarations(body || "");
+    const inside = kept ? ` ${kept} ` : " ";
+    return `${head} {${inside}}`;
+  }
+  get style() {
+    if (!this._style) {
+      this._style = tryStyle(this, () => cssBlock(this._text)[1] || "",
+        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`));
+    }
+    return this._style;
+  }
+}
+
 class CSSImportRule extends CSSRule {
   get type() { return IMPORT_RULE; }
   get href() {
@@ -211,6 +282,7 @@ class CSSImportRule extends CSSRule {
 const atRules = {
   media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
+  "position-try": CSSPositionTryRule,
 };
 const ruleOf = (text, sheet, parent) => {
   const at = /^@([\w-]+)/.exec(text);
@@ -379,5 +451,5 @@ CSS.supports = (property, value) => (value === undefined
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
-  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule,
+  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors,
 });
