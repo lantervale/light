@@ -722,12 +722,23 @@ func longhandsOf(a arguments) (any, error) {
 }
 
 // supportsWhen answers CSS.supports(condition), as an @supports rule
-// of a sheet written for browsers would.
+// of a sheet written for browsers would: the condition as written, or
+// else in parentheses, as a declaration is written alone.
 func supportsWhen(a arguments) (any, error) {
 	condition := strings.TrimSpace(a.text(0))
-	if !strings.HasPrefix(condition, "(") && !strings.Contains(condition, "(") {
-		return false, nil
+	if supportsHolds(condition) {
+		return true, nil
+	}
+
+	return supportsHolds("(" + condition + ")"), nil
+}
+
+// supportsHolds is whether an @supports rule of the condition applies.
+func supportsHolds(condition string) bool {
+	if !strings.Contains(condition, "(") {
+		return false
 	}
 	sheet, _ := css.Parse("", "@supports "+condition+" { a { color: red } }", css.Browser())
-	return len(sheet.Rules) == 1, nil
+
+	return len(sheet.Rules) == 1
 }
