@@ -272,7 +272,8 @@ func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing
 	for _, selector := range []string{":host(", ":host()", ":state()", ":state(1)", ":has-slotted()", "::part()",
 		"::search-text(x)", "::spelling-error(x)", ":host-context()", "::search-text:past", "::search-text.a",
 		"::search-text:current:hover", "::spelling-error div", "::before::search-text", ":has-slotted(div > span)",
-		":host(:not(.a .b))", "::slotted(foo):state(foo)", "my-input::after:state(foo)", ":not(::search-text)"} {
+		":host(:not(.a .b))", "::slotted(foo):state(foo)", "my-input::after:state(foo)", ":not(::search-text)",
+		":host(.a, .b)", ":host-context(.a, .b)", ":has-slotted(.a, .b)"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)
 		}
