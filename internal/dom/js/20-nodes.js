@@ -920,11 +920,8 @@ class Element extends Node {
   scrollBy() { /* an element of a page does not scroll by script */ }
   attachShadow() { throw new DOMException("light has no shadow trees.", "NotSupportedError"); }
   get shadowRoot() { return null; }
-  animate() {
-    const done = Promise.resolve();
-    return { finished: done, ready: done, cancel() {}, finish() {}, play() {}, pause() {}, addEventListener() {} };
-  }
-  getAnimations() { return []; }
+  animate(keyframes, options) { return animateElement(this, keyframes, options); }
+  getAnimations() { return animationsOf(this); }
   setPointerCapture() {}
   releasePointerCapture() {}
   hasPointerCapture() { return false; }

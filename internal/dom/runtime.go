@@ -211,6 +211,8 @@ type Runtime struct {
 	tree  *web.Tree
 	ops   map[string]op
 	began time.Time
+	// animations are those scripts run (animations.go).
+	animations animations
 
 	handles
 	// selectors are the selectors read so far.
@@ -303,6 +305,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.sheetOps()
 	r.fontOps()
 	r.geometryOps()
+	r.animationOps()
 	r.seedSheets()
 	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
 		Resolve: r.specified, Kin: host.Kin.name(), Beside: host.Kin.beside()}))

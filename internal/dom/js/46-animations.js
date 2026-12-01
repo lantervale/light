@@ -1,0 +1,505 @@
+// ---- animations: Web Animations, their effects ui's, their time kept here
+
+// timelineTime is the document timeline's time: the frame's, in
+// milliseconds since the page began.
+let timelineTime = now();
+// liveAnimations are the animations that may still move or show.
+const liveAnimations = new Set();
+
+class AnimationTimeline {
+  constructor(key) {
+    if (key !== token) illegal();
+  }
+  get currentTime() { return timelineTime; }
+}
+class DocumentTimeline extends AnimationTimeline {
+  constructor(options) {
+    super(token);
+    this._origin = Number(dictionary(options).originTime) || 0;
+  }
+  get currentTime() { return timelineTime - this._origin; }
+}
+const documentTimeline = new DocumentTimeline();
+
+class AnimationPlaybackEvent extends Event {
+  constructor(...args) {
+    super(...args);
+    const given = dictionary(args[1]);
+    const state = eventStates.get(this);
+    state.currentTime = given.currentTime === undefined ? null : given.currentTime;
+    state.timelineTime = given.timelineTime === undefined ? null : given.timelineTime;
+  }
+  get currentTime() { return eventState(this).currentTime; }
+  get timelineTime() { return eventState(this).timelineTime; }
+}
+
+// cssName is the CSS name of a property as a keyframe names it.
+const cssName = (key) => {
+  if (key.startsWith("--")) return key;
+  if (key === "cssFloat") return "float";
+  if (key === "cssOffset") return "offset";
+
+  return key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+};
+const KEYFRAME_KEYS = new Set(["offset", "easing", "composite"]);
+
+// keyframeList is the keyframes a script gave, as a list of objects
+// whether it gave a list or an object of lists by property.
+const keyframeList = (given) => {
+  if (given === null || given === undefined) return [];
+  if (typeof given !== "object") throw new TypeError("Keyframes are an object or a list of objects.");
+  if (typeof given[Symbol.iterator] === "function") {
+    return Array.from(given, (frame) => ({ ...dictionary(frame) }));
+  }
+
+  const longest = Math.max(0, ...Object.values(given).map((values) => (Array.isArray(values) ? values.length : 1)));
+  const frames = Array.from({ length: longest }, () => ({}));
+  for (const [key, values] of Object.entries(given)) {
+    const list = Array.isArray(values) ? values : [values];
+    list.forEach((value, i) => {
+      const at = list.length === 1 ? longest - 1 : i;
+      frames[at][key] = value;
+    });
+  }
+
+  return frames;
+};
+
+// spacedOffsets fills the offsets keyframes lack, evenly between those
+// they have, the first at 0 and the last at 1.
+const spacedOffsets = (frames) => {
+  const offsets = frames.map((frame) => (frame.offset === undefined || frame.offset === null ? null : Number(frame.offset)));
+  for (const offset of offsets) {
+    if (offset !== null && !(offset >= 0 && offset <= 1)) throw new TypeError("A keyframe's offset is from 0 to 1.");
+  }
+  if (offsets.length > 1 && offsets[0] === null) offsets[0] = 0;
+  if (offsets.length && offsets[offsets.length - 1] === null) offsets[offsets.length - 1] = 1;
+
+  let known = 0;
+  for (let i = 1; i < offsets.length; i++) {
+    if (offsets[i] === null) continue;
+    const step = (offsets[i] - offsets[known]) / (i - known);
+    for (let j = known + 1; j < i; j++) offsets[j] = offsets[known] + step * (j - known);
+    if (offsets[i] < offsets[known]) throw new TypeError("Keyframes' offsets do not go down.");
+    known = i;
+  }
+
+  return offsets;
+};
+
+// processedKeyframes are a script's keyframes as KeyframeEffect keeps
+// them: offset, computedOffset, easing, composite and each property's
+// value as text.
+const processedKeyframes = (given) => {
+  const frames = keyframeList(given);
+  const offsets = spacedOffsets(frames);
+
+  return frames.map((frame, i) => {
+    const kept = {
+      offset: frame.offset === undefined ? null : frame.offset,
+      computedOffset: offsets[i],
+      easing: frame.easing === undefined ? "linear" : String(frame.easing),
+      composite: frame.composite === undefined ? "auto" : String(frame.composite),
+    };
+    for (const key of Object.keys(frame)) {
+      if (!KEYFRAME_KEYS.has(key) && frame[key] !== undefined) kept[key] = String(frame[key]);
+    }
+
+    return kept;
+  });
+};
+
+// keyframesSent are an effect's keyframes as ui takes them.
+const keyframesSent = (frames) => frames.map((frame) => {
+  const declarations = Object.keys(frame)
+    .filter((key) => !KEYFRAME_KEYS.has(key) && key !== "computedOffset")
+    .map((key) => `${cssName(key)}: ${frame[key]}`)
+    .join("; ");
+
+  return {
+    offset: frame.computedOffset,
+    easing: frame.easing,
+    composite: frame.composite === "auto" ? "" : frame.composite,
+    declarations,
+  };
+});
+
+const PLAY_DIRECTIONS = ["normal", "reverse", "alternate", "alternate-reverse"];
+const PLAY_FILLS = ["none", "forwards", "backwards", "both", "auto"];
+
+// timingOf is a script's timing, a number of milliseconds or an object,
+// over the defaults.
+const timingOf = (options, base) => {
+  const given = typeof options === "number" || options === undefined && base === undefined
+    ? { duration: options === undefined ? "auto" : options }
+    : dictionary(options);
+  const timing = { ...(base || {
+    delay: 0, endDelay: 0, fill: "auto", iterationStart: 0, iterations: 1, duration: "auto", direction: "normal",
+    easing: "linear",
+  }) };
+
+  for (const key of ["delay", "endDelay", "iterationStart"]) {
+    if (given[key] !== undefined) timing[key] = finite(given[key]);
+  }
+  if (given.iterations !== undefined) {
+    const iterations = Number(given.iterations);
+    if (Number.isNaN(iterations) || iterations < 0) throw new TypeError("An animation's iterations are a number not below 0.");
+    timing.iterations = iterations;
+  }
+  if (given.duration !== undefined && given.duration !== "auto") {
+    const duration = Number(given.duration);
+    if (Number.isNaN(duration) || duration < 0 || typeof given.duration === "string") {
+      throw new TypeError("An animation's duration is a number not below 0, or auto.");
+    }
+    timing.duration = duration;
+  }
+  if (given.direction !== undefined) {
+    if (!PLAY_DIRECTIONS.includes(String(given.direction))) throw new TypeError("Not a direction of an animation.");
+    timing.direction = String(given.direction);
+  }
+  if (given.fill !== undefined) {
+    if (!PLAY_FILLS.includes(String(given.fill))) throw new TypeError("Not a fill of an animation.");
+    timing.fill = String(given.fill);
+  }
+  if (given.easing !== undefined) {
+    const easing = String(given.easing);
+    if (!host("supports", "animation-timing-function", easing)) throw new TypeError(`'${easing}' is not an easing.`);
+    timing.easing = easing;
+  }
+
+  return timing;
+};
+
+// lengths are how long an effect's timing runs: its duration, active
+// duration and end time.
+const lengthsOf = (timing) => {
+  const duration = timing.duration === "auto" ? 0 : timing.duration;
+  const active = duration === 0 || timing.iterations === 0 ? 0 : duration * timing.iterations;
+  const end = Math.max(timing.delay + active + timing.endDelay, 0);
+
+  return { duration, active, end };
+};
+
+class AnimationEffect {
+  constructor(key) {
+    if (key !== token) illegal();
+  }
+  getTiming() {
+    return { ...this._timing };
+  }
+  getComputedTiming() {
+    const { duration, active, end } = lengthsOf(this._timing);
+    const local = this._animation ? this._animation.currentTime : null;
+    const fill = this._timing.fill === "auto" ? "none" : this._timing.fill;
+
+    return {
+      ...this._timing, fill, duration, activeDuration: active, endTime: end, localTime: local,
+      ...progressAt(this._timing, local),
+    };
+  }
+  updateTiming(options) {
+    this._timing = timingOf(options === undefined ? {} : options, this._timing);
+    if (this._animation) this._animation._resend();
+  }
+}
+
+// progressAt is an effect's progress and current iteration at a local
+// time, both null where it has no effect.
+const progressAt = (timing, local) => {
+  const none = { progress: null, currentIteration: null };
+  if (local === null) return none;
+
+  const { duration, active } = lengthsOf(timing);
+  const fill = timing.fill === "auto" ? "none" : timing.fill;
+  const activeTime = local - timing.delay;
+  let overall;
+  if (activeTime < 0) {
+    if (fill !== "backwards" && fill !== "both") return none;
+    overall = timing.iterationStart;
+  } else if (activeTime >= active) {
+    if (fill !== "forwards" && fill !== "both") return none;
+    overall = timing.iterationStart + timing.iterations;
+  } else {
+    overall = timing.iterationStart + (duration === 0 ? 0 : activeTime / duration);
+  }
+
+  let iteration = Math.floor(overall);
+  let simple = overall - iteration;
+  if (simple === 0 && activeTime >= active && overall !== 0) {
+    simple = 1;
+    iteration -= 1;
+  }
+
+  return { progress: simple, currentIteration: iteration };
+};
+
+class KeyframeEffect extends AnimationEffect {
+  constructor(target, keyframes, options) {
+    super(token);
+    if (target instanceof KeyframeEffect) {
+      this._target = target._target;
+      this._frames = target._frames.map((frame) => ({ ...frame }));
+      this._timing = { ...target._timing };
+      this._composite = target._composite;
+    } else {
+      if (target !== null && !(target instanceof Element)) throw new TypeError("An effect's target is an element or null.");
+      this._target = target;
+      this._frames = processedKeyframes(keyframes);
+      this._timing = timingOf(options);
+      this._composite = typeof options === "object" && options && options.composite !== undefined
+        ? String(options.composite) : "replace";
+    }
+    this._animation = null;
+  }
+  get target() { return this._target; }
+  set target(element) {
+    this._target = element;
+    if (this._animation) this._animation._resend();
+  }
+  get pseudoElement() { return null; }
+  get composite() { return this._composite; }
+  set composite(value) {
+    this._composite = String(value);
+    if (this._animation) this._animation._resend();
+  }
+  getKeyframes() {
+    return this._frames.map((frame) => ({ ...frame }));
+  }
+  setKeyframes(keyframes) {
+    this._frames = processedKeyframes(keyframes);
+    if (this._animation) this._animation._resend();
+  }
+}
+
+const settled = () => {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  promise.catch(() => {});
+
+  return { promise, resolve, reject };
+};
+
+class Animation extends EventTarget {
+  constructor(effect = null, timeline = documentTimeline) {
+    super();
+    this._effect = null;
+    this._timeline = timeline;
+    this._start = null;
+    this._hold = null;
+    this._rate = 1;
+    this._paused = false;
+    this._sent = 0;
+    this._wasFinished = false;
+    this._ready = settled();
+    this._ready.resolve(this);
+    this._finished = settled();
+    this.id = "";
+    this.onfinish = null;
+    this.oncancel = null;
+    this.onremove = null;
+    this.effect = effect;
+  }
+  get effect() { return this._effect; }
+  set effect(effect) {
+    if (this._effect) this._effect._animation = null;
+    this._effect = effect;
+    if (effect) {
+      if (effect._animation) effect._animation.effect = null;
+      effect._animation = this;
+    }
+    this._resend();
+  }
+  get timeline() { return this._timeline; }
+  get ready() { return this._ready.promise; }
+  get finished() { return this._finished.promise; }
+  get playbackRate() { return this._rate; }
+  set playbackRate(rate) {
+    const current = this.currentTime;
+    this._rate = Number(rate);
+    if (current !== null) this.currentTime = current;
+  }
+  updatePlaybackRate(rate) { this.playbackRate = rate; }
+  get startTime() { return this._start; }
+  set startTime(time) {
+    this._start = time === null ? null : Number(time);
+    if (this._start !== null) {
+      this._hold = null;
+      this._paused = false;
+    }
+    this._update();
+  }
+  get currentTime() {
+    if (this._hold !== null) return this._hold;
+    if (this._start === null || !this._timeline || this._timeline.currentTime === null) return null;
+
+    return (this._timeline.currentTime - this._start) * this._rate;
+  }
+  set currentTime(time) {
+    if (time === null) {
+      if (this.currentTime !== null) throw new TypeError("An animation's current time cannot be unset.");
+      return;
+    }
+    const at = Number(time);
+    if (this._paused || this._start === null || this._rate === 0) {
+      this._hold = at;
+    } else {
+      this._start = this._timeline.currentTime - at / this._rate;
+    }
+    this._update();
+  }
+  get playState() {
+    const current = this.currentTime;
+    if (current === null) return "idle";
+    if (this._paused) return "paused";
+    if (this._ended(current)) return "finished";
+
+    return "running";
+  }
+  get pending() { return false; }
+  get replaceState() { return "active"; }
+  persist() {}
+  commitStyles() {}
+  play() {
+    const current = this.currentTime;
+    const end = this._end();
+    if (this._rate > 0 && (current === null || current < 0 || current >= end)) this._hold = 0;
+    else if (this._rate < 0 && (current === null || current <= 0 || current > end)) this._hold = end;
+    else if (current === null) this._hold = 0;
+    else this._hold = current;
+    this._paused = false;
+    this._start = this._timeline.currentTime - this._hold / (this._rate || 1);
+    this._hold = this._rate === 0 ? this._hold : null;
+    if (this._wasFinished) {
+      this._finished = settled();
+      this._wasFinished = false;
+    }
+    liveAnimations.add(this);
+    this._update();
+  }
+  pause() {
+    if (this._paused) return;
+    let current = this.currentTime;
+    if (current === null) current = this._rate < 0 ? this._end() : 0;
+    this._hold = current;
+    this._start = null;
+    this._paused = true;
+    liveAnimations.add(this);
+    this._update();
+  }
+  finish() {
+    if (this._rate === 0 || this._rate > 0 && this._end() === Infinity) {
+      throw new DOMException("The animation cannot finish.", "InvalidStateError");
+    }
+    this._paused = false;
+    this._hold = null;
+    this._start = this._timeline.currentTime - (this._rate > 0 ? this._end() : 0) / this._rate;
+    this._update();
+  }
+  reverse() {
+    this._rate = -this._rate;
+    this.play();
+  }
+  cancel() {
+    if (this.playState === "idle") return;
+    this._finished.reject(new DOMException("The animation was cancelled.", "AbortError"));
+    this._finished = settled();
+    this._ready = settled();
+    this._ready.resolve(this);
+    this._start = null;
+    this._hold = null;
+    this._paused = false;
+    this._wasFinished = false;
+    this._withdraw();
+    liveAnimations.delete(this);
+    this._tell("cancel", null);
+  }
+  _end() {
+    return this._effect ? lengthsOf(this._effect._timing).end : 0;
+  }
+  _ended(current) {
+    return this._rate > 0 && current >= this._end() || this._rate < 0 && current <= 0;
+  }
+  _tell(type, current) {
+    const event = new AnimationPlaybackEvent(type, { currentTime: current, timelineTime: this._timeline.currentTime });
+    const handler = this["on" + type];
+    queueMicrotask(() => {
+      this.dispatchEvent(event);
+      if (typeof handler === "function") handler.call(this, event);
+    });
+  }
+  // _update shows the effect where the animation is now, and tells of
+  // its finish once it reaches it.
+  _update() {
+    const current = this.currentTime;
+    this._show(current);
+    const done = current !== null && !this._paused && this._ended(current);
+    if (done && !this._wasFinished) {
+      this._wasFinished = true;
+      this._finished.resolve(this);
+      this._tell("finish", current);
+    }
+    if (!done && this._wasFinished) {
+      this._wasFinished = false;
+      this._finished = settled();
+    }
+  }
+  _show(current) {
+    const effect = this._effect;
+    if (!effect || !effect._target) return;
+    if (!this._sent) {
+      const timing = { ...effect._timing };
+      const sent = {
+        duration: lengthsOf(timing).duration, delay: timing.delay, iterations: timing.iterations === Infinity ? 0 : timing.iterations,
+        infinite: timing.iterations === Infinity, direction: timing.direction, fill: timing.fill === "auto" ? "none" : timing.fill,
+        easing: timing.easing, composite: effect._composite,
+      };
+      this._sent = host("animate", effect._target[REF], JSON.stringify(keyframesSent(effect._frames)), JSON.stringify(sent));
+    }
+    host("seekAnimation", this._sent, current);
+  }
+  _withdraw() {
+    if (this._sent) host("removeAnimation", this._sent);
+    this._sent = 0;
+  }
+  // _resend gives ui the effect again, after a change of it.
+  _resend() {
+    this._withdraw();
+    if (this.currentTime !== null) this._show(this.currentTime);
+  }
+  // _shows reports whether the animation still shows on its target.
+  _shows() {
+    const current = this.currentTime;
+    if (current === null || !this._effect) return false;
+    if (!this._ended(current)) return true;
+
+    return progressAt(this._effect._timing, current).progress !== null;
+  }
+}
+
+// stepAnimations moves the running animations to the frame's time.
+const stepAnimations = (time) => {
+  timelineTime = time;
+  for (const animation of liveAnimations) {
+    if (animation.playState === "idle") {
+      liveAnimations.delete(animation);
+      continue;
+    }
+    if (!animation._paused) animation._update();
+  }
+};
+
+// animateElement is element.animate(): an animation of a new effect on
+// element, playing.
+const animateElement = (element, keyframes, options) => {
+  const effect = new KeyframeEffect(element, keyframes, options);
+  const animation = new Animation(effect, documentTimeline);
+  if (options && typeof options === "object" && options.id !== undefined) animation.id = String(options.id);
+  animation.play();
+
+  return animation;
+};
+
+// animationsOf are the animations showing on element, or on every
+// element for null, oldest first.
+const animationsOf = (element) => Array.from(liveAnimations).filter((animation) => animation._shows()
+  && (element === null || animation._effect._target === element));
