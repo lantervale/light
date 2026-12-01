@@ -17,7 +17,7 @@ class PartialInterfaces(unittest.TestCase):
 
         merged = idl.merge({}, dom["Text"])
 
-        self.assertEqual(merged, {"ops": {"splitText": 1}})
+        self.assertEqual(merged, {"ops": {"splitText": 1}, "parent": "CharacterData"})
 
 
 class Iterables(unittest.TestCase):
@@ -30,6 +30,47 @@ class Iterables(unittest.TestCase):
         rows = idl.table("interface List {\n  iterable<Value>;\n};")
 
         self.assertNotIn("pairs", rows["List"])
+
+
+SOURCE = """
+interface SVGFEBlendElement : SVGElement {
+  const unsigned short SVG_FEBLEND_MODE_NORMAL = 1;
+  [SameObject] readonly attribute SVGAnimatedString in1;
+  [SameObject] readonly attribute SVGAnimatedEnumeration mode;
+};
+
+interface mixin SVGFilterPrimitiveStandardAttributes {
+  [SameObject] readonly attribute SVGAnimatedLength x;
+  [SameObject] readonly attribute SVGAnimatedString result;
+};
+
+SVGFEBlendElement includes SVGFilterPrimitiveStandardAttributes;
+
+interface Plain {
+  attribute DOMString name;
+};
+"""
+
+
+
+class SVGFilters(unittest.TestCase):
+    def test_an_interface_says_its_parent(self):
+        row = idl.table(SOURCE)["SVGFEBlendElement"]
+
+        self.assertEqual("SVGElement", row["parent"])
+
+    def test_an_svg_animated_attribute_says_its_kind_mixins_included(self):
+        row = idl.table(SOURCE)["SVGFEBlendElement"]
+
+        want = {"in1": "String", "mode": "Enumeration", "x": "Length", "result": "String"}
+        self.assertEqual(want, row["animated"])
+
+    def test_an_interface_of_no_animated_value_and_no_parent_says_neither(self):
+        row = idl.table(SOURCE)["Plain"]
+
+        self.assertNotIn("animated", row)
+        self.assertNotIn("parent", row)
+
 
 
 if __name__ == "__main__":

@@ -56,7 +56,9 @@ const objectOf = (ref, tag) => {
   if (colon < 0) return new (classOf(tag))(token, ref, tag);
   if (colon === 0) return new HTMLUnknownElement(token, ref, tag.slice(1));
   const namespace = tag.slice(0, colon);
-  return new (namespace === "svg" ? SVGElement : Element)(token, ref, tag.slice(colon + 1), namespace);
+  const local = tag.slice(colon + 1);
+  const Class = namespace === "svg" ? svgClassOf(local) : Element;
+  return new Class(token, ref, local, namespace);
 };
 
 const wrap = (ref) => {
