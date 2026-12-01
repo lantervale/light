@@ -122,10 +122,24 @@ def table(source):
     return out
 
 
+def merge(known, row):
+    """Adds the members of a partial interface to those already read."""
+    out = dict(known)
+    for key, value in row.items():
+        if isinstance(value, dict):
+            out[key] = {**out.get(key, {}), **value}
+        elif isinstance(value, list):
+            out[key] = out.get(key, []) + value
+        else:
+            out[key] = value
+    return out
+
+
 def main():
     merged = {}
     for name in sys.argv[1:]:
-        merged.update(table((CLONE / f"{name}.idl").read_text()))
+        for interface, row in table((CLONE / f"{name}.idl").read_text()).items():
+            merged[interface] = merge(merged.get(interface, {}), row)
     print("// ---- what the standards' Web IDL says of light's interfaces")
     print("//")
     print(f"// Written by tools/wpt/idl.py from: {', '.join(sys.argv[1:])}. Of each interface: the")
