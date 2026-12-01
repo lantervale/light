@@ -2,6 +2,7 @@ package dom
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -163,6 +164,68 @@ func (r *reader) lang() (func(*html.Node, matcher) bool, error) {
 		}
 		return false
 	}, nil
+}
+
+// deepestHeading is the deepest level a heading can be.
+const deepestHeading = 9
+
+// heading reads :heading()'s levels, integers separated by commas: an
+// element matches when it is a heading of one of them.
+func (r *reader) heading() (func(*html.Node, matcher) bool, error) {
+	end := strings.IndexByte(r.src[r.at:], ')')
+	if end < 0 {
+		return nil, errSelector
+	}
+	var levels []int
+	for _, part := range strings.Split(r.src[r.at:r.at+end], ",") {
+		level, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil {
+			return nil, errSelector
+		}
+		levels = append(levels, level)
+	}
+	r.at += end
+	return func(n *html.Node, _ matcher) bool {
+		return headingTag(n) > 0 && slices.Contains(levels, headingLevel(n))
+	}, nil
+}
+
+// headingTag is the level n's tag gives an HTML heading, h1 to h6; 0
+// for another element.
+func headingTag(n *html.Node) int {
+	if n.Namespace != "" || len(n.Data) != 2 || n.Data[0] != 'h' {
+		return 0
+	}
+	level := int(n.Data[1] - '0')
+	if level < 1 || level > 6 {
+		return 0
+	}
+	return level
+}
+
+// headingLevel is the level of the heading n, as HTML has it: its tag's,
+// plus the headingoffset of n and of each element above it up to the
+// nearest one with headingreset, that one included, at most 9.
+func headingLevel(n *html.Node) int {
+	level := headingTag(n)
+	for e := n; e != nil && e.Type == html.ElementNode; e = e.Parent {
+		level += headingOffset(e)
+		if _, reset := attribute(e, "headingreset"); reset {
+			break
+		}
+	}
+	return min(level, deepestHeading)
+}
+
+// headingOffset is e's headingoffset attribute as a number from 0 to 9,
+// 0 without one or for one that is no integer.
+func headingOffset(e *html.Node) int {
+	value, _ := attribute(e, "headingoffset")
+	offset, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil {
+		return 0
+	}
+	return max(0, min(offset, deepestHeading))
 }
 
 // language is the language of n: the nearest lang it or what it is in
