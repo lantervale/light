@@ -138,8 +138,11 @@ func (r *Runtime) prepare(n *html.Node) {
 
 // ours reports whether the script element n is still of the page's
 // document: one moved to another document once prepared runs in
-// neither.
-func (r *Runtime) ours(n *html.Node) bool { return r.keeper(n) == r && r.home(n) == nil }
+// neither, nor here once that document closed.
+func (r *Runtime) ours(n *html.Node) bool {
+	kept := r.keeps[n]
+	return (kept == nil || kept == r) && r.home(n) == nil
+}
 
 // awaited is the turn of a dynamic script the load waits for: among
 // those that run in order, or on its own.

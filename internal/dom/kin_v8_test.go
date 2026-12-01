@@ -18,6 +18,8 @@ import (
 type family struct {
 	*tab
 	frames int
+	// fetch answers what the documents ask for, nothing when nil.
+	fetch func(dom.Request, func(dom.Response)) func()
 }
 
 func (*family) Parent(int) int { return 1 }
@@ -85,7 +87,7 @@ func (f *family) joins(t *testing.T, kin *dom.Kin, hold *dom.Hold, self int, bod
 			}
 		},
 		Ask:  func(dom.Question) bool { return true },
-		Hold: hold, Kin: kin, Self: self, Windows: m,
+		Hold: hold, Kin: kin, Self: self, Windows: m, Fetch: f.fetch,
 	})
 	if err != nil {
 		t.Fatal(err)
