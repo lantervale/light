@@ -6,6 +6,14 @@ import (
 	"github.com/lantervale/ember/ui"
 )
 
+// The physical sides of a box.
+const (
+	sideTop    = "top"
+	sideRight  = "right"
+	sideBottom = "bottom"
+	sideLeft   = "left"
+)
+
 // flowSides are the physical sides a writing mode and a direction put
 // the block start, block end, inline start and inline end on.
 type flowSides struct {
@@ -16,15 +24,15 @@ type flowSides struct {
 // Modes places them.
 func sidesOf(writingMode, direction string) flowSides {
 	rtl := direction == "rtl"
-	sides := flowSides{blockStart: "top", blockEnd: "bottom", inlineStart: "left", inlineEnd: "right"}
+	sides := flowSides{blockStart: sideTop, blockEnd: sideBottom, inlineStart: sideLeft, inlineEnd: sideRight}
 
 	switch writingMode {
 	case "vertical-rl", "sideways-rl":
-		sides = flowSides{blockStart: "right", blockEnd: "left", inlineStart: "top", inlineEnd: "bottom"}
+		sides = flowSides{blockStart: sideRight, blockEnd: sideLeft, inlineStart: sideTop, inlineEnd: sideBottom}
 	case "vertical-lr":
-		sides = flowSides{blockStart: "left", blockEnd: "right", inlineStart: "top", inlineEnd: "bottom"}
+		sides = flowSides{blockStart: sideLeft, blockEnd: sideRight, inlineStart: sideTop, inlineEnd: sideBottom}
 	case "sideways-lr":
-		sides = flowSides{blockStart: "left", blockEnd: "right", inlineStart: "bottom", inlineEnd: "top"}
+		sides = flowSides{blockStart: sideLeft, blockEnd: sideRight, inlineStart: sideBottom, inlineEnd: sideTop}
 	}
 	if rtl {
 		sides.inlineStart, sides.inlineEnd = sides.inlineEnd, sides.inlineStart
@@ -103,7 +111,7 @@ func physicalCorner(name string, sides flowSides) (string, bool) {
 
 	vertical := sides.side("block-" + block)
 	horizontal := sides.side("inline-" + inline)
-	if vertical == "left" || vertical == "right" {
+	if vertical == sideLeft || vertical == sideRight {
 		vertical, horizontal = horizontal, vertical
 	}
 
