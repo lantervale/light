@@ -294,6 +294,29 @@ func TestAPseudoElementsComputedStyleIsItsOwn(t *testing.T) {
 	s.quiet()
 }
 
+func TestAComputedStylesNamesAreReadOncePerTask(t *testing.T) {
+	s := run(t, `<head><style>#box { --tint: red; }</style></head><body><div id="box"></div>`)
+	read := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
+
+	listed := read + `(getComputedStyle(box)).join()`
+	keys := `Object.keys(getComputedStyle(box)).join()`
+	if got := s.eval(listed + " === " + keys); got != "true" {
+		t.Errorf("length and item list %s the names ownKeys does", got)
+	}
+
+	start := time.Now()
+	s.eval(`(cs => { for (let round = 0; round < 10; ++round) ` + read + `(cs) })(getComputedStyle(box))`)
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("ten reads of every property took %v: the names are asked for at each read", took)
+	}
+
+	s.eval(`window.cs = getComputedStyle(box); window.before = cs.length; box.style.setProperty("--more", "1")`)
+	s.frames("a custom property set in an earlier task listed", func() bool {
+		return s.eval(`String(cs.length === before + 1)`) == "true"
+	})
+	s.quiet()
+}
+
 func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s := run(t, styledPage+`<style>.wide { width: 300px !important } .box.on { min-height: 44px }</style>`)
 	s.eval(`box.style.width = "150px"`)
