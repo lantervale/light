@@ -41,6 +41,7 @@ func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
 		{"a value parsed", `(v => v.constructor.name + " " + v)(CSSStyleValue.parse("width", "calc(1% + 2em)"))`, "CSSMathSum calc(1% + 2em)"},
 		{"a value parsed that the property refuses", `(() => { try { CSSStyleValue.parse("width", "red") } catch (e) { return e.name } })()`, "TypeError"},
 		{"a list parsed", `CSSStyleValue.parseAll("transition-duration", "1s, 2s").length`, "2"},
+		{"a shorthand's CSS-wide keyword", `(v => v.constructor.name + " " + v.value)(CSSStyleValue.parse("margin-block", "inherit"))`, "CSSKeywordValue inherit"},
 		{"a value that has no object", `Object.getPrototypeOf(CSSStyleValue.parse("margin", "1px 2px")) === CSSStyleValue.prototype`, "true"},
 	} {
 		if got := s.eval(c.script); got != c.want {

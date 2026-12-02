@@ -235,7 +235,8 @@ const isUnitlessLength = (property, numeric) => {
 const reified = (property, text) => {
   const trimmed = text.trim();
   if (isCustomProperty(property) || /var\(/i.test(trimmed)) return unparsedOf(text);
-  if (shorthands.has(property)) return opaqueValue(trimmed, property);
+  const wide = cssWideKeywords.has(trimmed.toLowerCase());
+  if (shorthands.has(property) && !wide) return opaqueValue(trimmed, property);
   if (singleIdentifier.test(trimmed)) return new CSSKeywordValue(trimmed.toLowerCase());
 
   const numeric = numericOrNull(trimmed);
