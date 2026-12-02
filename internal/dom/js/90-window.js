@@ -126,7 +126,7 @@ define(window, {
   SubmitEvent, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
   MessageEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
-  Animation, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
+  Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
   ...svgFilterInterfaces,
   Node, Element, HTMLElement, HTMLUnknownElement, SVGElement, Text, Comment, CharacterData, DocumentType, DocumentFragment, Document,
   HTMLDocument: Document, NodeList, HTMLCollection, HTMLAllCollection, HTMLFormControlsCollection, HTMLOptionsCollection, RadioNodeList, DOMTokenList, NamedNodeMap, Attr, DOMRect, DOMRectReadOnly,

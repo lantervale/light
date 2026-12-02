@@ -44,6 +44,36 @@ func (r *Runtime) animationOps() {
 	r.ops["animate"] = r.on(r.animate)
 	r.ops["seekAnimation"] = r.seekAnimation
 	r.ops["removeAnimation"] = r.removeAnimation
+	r.ops["transitionsOf"] = r.on(r.transitionsOf)
+	r.ops["seekTransition"] = r.on(r.seekTransition)
+}
+
+// transitionsOf lists an element's running transitions, each its
+// longhand's name, then its elapsed time, delay and duration in
+// milliseconds.
+func (r *Runtime) transitionsOf(n *ui.Node, _ arguments) (any, error) {
+	list := []any{}
+	for _, running := range r.doc.TransitionsOf(n) {
+		entry := []any{
+			running.Property,
+			float64(running.Elapsed) * 1000,
+			float64(running.Delay) * 1000,
+			float64(running.Duration) * 1000,
+		}
+		list = append(list, entry)
+	}
+
+	return list, nil
+}
+
+// seekTransition puts an element's transition of a longhand at a time in
+// milliseconds from its making.
+func (r *Runtime) seekTransition(n *ui.Node, a arguments) (any, error) {
+	property := a.text(1)
+	at := float32(a.number(2) / 1000)
+	r.doc.SeekTransition(n, property, at)
+
+	return nothing()
 }
 
 // animate starts an animation of an element from its keyframes and its
