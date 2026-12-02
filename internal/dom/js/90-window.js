@@ -192,6 +192,8 @@ const eventOf = (type, init) => {
   else if (type === "focusin" || type === "focusout") event = new FocusEvent(type, { ...full, cancelable: false });
   else if (type === "submit") event = new SubmitEvent(type, { ...full, submitter: wrap(full.submitter || 0) });
   else if (/^(scroll|resize|load|error)$/.test(type)) event = new Event(type, { ...full, bubbles: false, cancelable: false });
+  else if (type.startsWith("animation")) event = new AnimationEvent(type, { ...full, cancelable: false, composed: false });
+  else if (type.startsWith("transition")) event = new TransitionEvent(type, { ...full, cancelable: false, composed: false });
   else event = new Event(type, full);
   return trusted(event);
 };
