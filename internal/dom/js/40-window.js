@@ -484,6 +484,17 @@ const computedStyle = (element, pseudo) => {
       default: return "";
     }
   };
+  // names are the properties listed, asked of ui once in a task: a loop
+  // over length and item reads them at each step. A custom property a
+  // script declares shows in the next task.
+  let listed = null;
+  const names = () => {
+    if (listed === null) {
+      listed = (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property);
+      queueMicrotask(() => { listed = null; });
+    }
+    return listed;
+  };
   return new Proxy({}, {
     get(_, name) {
       if (typeof name !== "string") return undefined;
@@ -491,13 +502,13 @@ const computedStyle = (element, pseudo) => {
       if (name === "getPropertyPriority") return () => "";
       if (name === "cssText") return "";
       if (name === "length" || name === "item") {
-        const names = (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property);
-        return name === "length" ? names.length : (i) => names[i] || "";
+        const listed = names();
+        return name === "length" ? listed.length : (i) => listed[i] || "";
       }
       return value(name === "cssFloat" ? "float" : name);
     },
     has() { return true; },
-    ownKeys() { return (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property); },
+    ownKeys() { return names(); },
     getOwnPropertyDescriptor(_, name) { return { value: value(name), enumerable: true, configurable: true }; },
   });
 };

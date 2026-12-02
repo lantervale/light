@@ -118,6 +118,18 @@ const ruleStyle = (rule, read, write, checked) => {
 
 class CSSStyleRule extends CSSRule {
   get type() { return STYLE_RULE; }
+  // cssText is the rule's selector and its declarations as its style
+  // serializes them, those ui refused left out; a rule with rules nested
+  // in it keeps its text.
+  get cssText() {
+    const [selector, body] = cssBlock(this._text);
+    if (body === null || body.includes("{")) return this._text;
+
+    const declared = this.style.cssText;
+    const inside = declared ? ` ${declared} ` : " ";
+    return `${selector} {${inside}}`;
+  }
+  set cssText(_) {}
   get selectorText() { return cssBlock(this._text)[0]; }
   set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
   get style() {

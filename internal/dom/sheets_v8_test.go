@@ -164,7 +164,7 @@ func TestRulesAreInsertedAndDeletedThroughASheet(t *testing.T) {
 	}
 	s.eval(`sheet.disabled = false`)
 	s.wide(190, "the sheet enabled again")
-	if got := s.eval(`own.textContent = "#box { width: 120px }"; own.sheet === sheet && sheet.cssRules.length + sheet.cssRules[0].cssText`); got != "1#box { width: 120px }" {
+	if got := s.eval(`own.textContent = "#box { width: 120px }"; own.sheet === sheet && sheet.cssRules.length + sheet.cssRules[0].cssText`); got != "1#box { width: 120px; }" {
 		t.Errorf("the element's text set, its sheet says %q", got)
 	}
 	if got := s.eval(`(e => e.sheet)(document.createElement("style"))`); got != "null" {
@@ -291,6 +291,29 @@ func TestAPseudoElementsComputedStyleIsItsOwn(t *testing.T) {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
 		}
 	}
+	s.quiet()
+}
+
+func TestAComputedStylesNamesAreReadOncePerTask(t *testing.T) {
+	s := run(t, `<head><style>#box { --tint: red; }</style></head><body><div id="box"></div>`)
+	read := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
+
+	listed := read + `(getComputedStyle(box)).join()`
+	keys := `Object.keys(getComputedStyle(box)).join()`
+	if got := s.eval(listed + " === " + keys); got != "true" {
+		t.Errorf("length and item list %s the names ownKeys does", got)
+	}
+
+	start := time.Now()
+	s.eval(`(cs => { for (let round = 0; round < 10; ++round) ` + read + `(cs) })(getComputedStyle(box))`)
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("ten reads of every property took %v: the names are asked for at each read", took)
+	}
+
+	s.eval(`window.cs = getComputedStyle(box); window.before = cs.length; box.style.setProperty("--more", "1")`)
+	s.frames("a custom property set in an earlier task listed", func() bool {
+		return s.eval(`String(cs.length === before + 1)`) == "true"
+	})
 	s.quiet()
 }
 
@@ -471,7 +494,7 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 	s.rt.Frame()
 	s.layout()
 	frame := time.Since(began)
-	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0{height:3px;} 1700" {
+	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0 { height: 3px; } 1700" {
 		t.Errorf("the page inserted %s", got)
 	}
 	for i, want := range map[int][2]float32{0: {10, 3}, 49: {59, 3}, 99: {59, 3}, 100: {10, 0}, 799: {59, 0}} {
@@ -580,6 +603,26 @@ func TestAnAtPropertyRuleIsACSSPropertyRule(t *testing.T) {
 		{"descriptors missing", `(r => [r.syntax, r.inherits, r.initialValue, r.cssText].join("|"))(document.styleSheets[0].cssRules[1])`, `*|true||@property --bare { syntax: "*"; inherits: true; }`},
 		{"escapes read", `(r => JSON.stringify([r.name, r.syntax, r.inherits]))(document.styleSheets[0].cssRules[2])`, `["--tab\ttab","I\\ dent|none",false]`},
 		{"escapes written", `document.styleSheets[0].cssRules[2].cssText`, `@property --tab\9 tab { syntax: "I\\ dent|none"; inherits: false; initial-value: I\ dent; }`},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
+
+//nolint:lll // a script is one line of its table
+func TestAStyleRuleWritesOnlyTheDeclarationsUITakes(t *testing.T) {
+	s := run(t, `<head><style>
+		#a { font-family: simple; color: nonsense; width: 10px !important }
+		#b { color: nonsense }
+		#c { color: red; & .d { color: blue } }
+	</style></head><body></body>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a refused declaration left out", `document.styleSheets[0].cssRules[0].cssText`, "#a { font-family: simple; width: 10px !important; }"},
+		{"no declaration left", `document.styleSheets[0].cssRules[1].cssText`, "#b { }"},
+		{"a rule inserted", `(s => { s.insertRule("#e { font-family: a, 3b }", 0); return s.cssRules[0].cssText })(document.styleSheets[0])`, "#e { }"},
+		{"its style the same", `document.styleSheets[0].cssRules[1].style.cssText`, "font-family: simple; width: 10px !important;"},
+		{"a rule with rules in it kept as written", `document.styleSheets[0].cssRules[3].cssText.includes("& .d")`, "true"},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
