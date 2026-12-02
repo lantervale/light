@@ -484,16 +484,17 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	if value, ok := r.computedPseudo(n, a.text(2), name); ok {
 		return value, nil
 	}
-	value, ok := r.doc.ComputedValue(n, name)
+	physical := r.physical(n, name)
+	value, ok := r.doc.ComputedValue(n, physical)
 	if !ok {
 		return nothing()
 	}
-	if name == "width" || name == "height" {
-		if used, laid := r.used(n, name); laid {
+	if physical == "width" || physical == "height" {
+		if used, laid := r.used(n, physical); laid {
 			return used, nil
 		}
 	}
-	return resolved(name, value, r.fontSizes(n, name)), nil
+	return resolved(physical, value, r.fontSizes(n, physical)), nil
 }
 
 // computedPseudo is one property of the computed style of the
@@ -591,6 +592,10 @@ func (r *Runtime) computedStyle(n *ui.Node, _ arguments) (any, error) {
 	if len(all) == 0 {
 		return nothing()
 	}
+	values := make(map[string]string, len(all))
+	for _, p := range all {
+		values[p.Name] = p.Value
+	}
 	out := make([][2]string, len(all))
 	own, inherited := r.fontSizes(n, ""), r.fontSizes(n, "font-size")
 	for i, p := range all {
@@ -598,7 +603,12 @@ func (r *Runtime) computedStyle(n *ui.Node, _ arguments) (any, error) {
 		if p.Name == "font-size" {
 			fonts = inherited
 		}
-		out[i] = [2]string{p.Name, resolved(p.Name, p.Value, fonts)}
+		physical := physicalName(p.Name, values["writing-mode"], values["direction"])
+		value, ok := values[physical]
+		if !ok {
+			physical, value = p.Name, p.Value
+		}
+		out[i] = [2]string{p.Name, resolved(physical, value, fonts)}
 	}
 	return out, nil
 }
