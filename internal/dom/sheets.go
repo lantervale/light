@@ -30,6 +30,9 @@ type sheets struct {
 	stale bool
 	// loading counts the links whose sheets are on their way.
 	loading int
+	// changes counts what may have changed a computed style: each
+	// operation of restyles and each frame.
+	changes int
 }
 
 // sheet is one stylesheet: of the element owner, or a script's own.
@@ -306,6 +309,33 @@ var mutates = map[string]bool{
 	"insert": true, opRemove: true, "setText": true, "setHTML": true, "setAttr": true, "removeAttr": true,
 }
 
+// restyles are the operations that can change a computed style besides
+// those that change the page: the rules of a sheet, its media, the
+// sheets adopted and the custom properties registered.
+//
+//nolint:gochecknoglobals // a constant set
+var restyles = map[string]bool{
+	"insertRule": true, "deleteRule": true, "setRule": true, "replaceSheet": true, "disableSheet": true,
+	"setSheetMedia": true, "adoptSheets": true, "registerProperty": true,
+}
+
+// asked notes the operation a script asked for: the sheets are read
+// again before a script reads them after one that changed the page,
+// and a computed style's names after one that may have changed them.
+func (s *sheets) asked(name string) {
+	changes := mutates[name]
+	s.stale = s.stale || changes
+	if changes || restyles[name] {
+		s.changes++
+	}
+}
+
+// styleChanges is how many times a computed style may have changed,
+// for a script to know when the names it kept are stale.
+func (r *Runtime) styleChanges(*ui.Node, arguments) (any, error) {
+	return r.sheets.changes, nil
+}
+
 // sheetOps are the operations scripts read and change stylesheets by.
 func (r *Runtime) sheetOps() {
 	named := func(do func(st *sheet, a arguments) (any, error)) op {
@@ -334,6 +364,7 @@ func (r *Runtime) sheetOps() {
 		"shownSrc":         r.on(shownSrc),
 		"computed":         r.on(r.computed),
 		"computedStyle":    r.on(r.computedStyle),
+		"styleChanges":     r.on(r.styleChanges),
 		"supports":         supports,
 		"supportsWhen":     supportsWhen,
 		"declare":          declare,
