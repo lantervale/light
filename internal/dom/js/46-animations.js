@@ -499,7 +499,56 @@ const animateElement = (element, keyframes, options) => {
   return animation;
 };
 
-// animationsOf are the animations showing on element, or on every
-// element for null, oldest first.
-const animationsOf = (element) => Array.from(liveAnimations).filter((animation) => animation._shows()
-  && (element === null || animation._effect._target === element));
+// CSSTransition is a transition of a longhand of an element, as
+// getAnimations() lists it: ui runs it, and setting its current time
+// seeks it there.
+class CSSTransition extends Animation {
+  constructor(target, property) {
+    super(null, documentTimeline);
+    this._target = target;
+    this._property = property;
+    this._cssEffect = { target, pseudoElement: null };
+  }
+  get transitionProperty() { return this._property; }
+  get effect() { return this._cssEffect; }
+  set effect(_) {}
+  get playState() { return this._running() ? "running" : "finished"; }
+  get currentTime() {
+    const running = this._running();
+    return running ? running[1] : null;
+  }
+  set currentTime(time) {
+    host("seekTransition", this._target[REF], this._property, Number(time));
+  }
+  _running() {
+    const all = host("transitionsOf", this._target[REF]);
+    return all.find((running) => running[0] === this._property);
+  }
+  _resend() {}
+}
+
+// cssTransitions are the transitions objects of each element, kept so a
+// script lists the same object for a transition each time.
+const cssTransitions = new WeakMap();
+
+// transitionsOf are the running transitions of element, by property.
+const transitionsOf = (element) => {
+  if (!cssTransitions.has(element)) cssTransitions.set(element, new Map());
+  const known = cssTransitions.get(element);
+  const running = host("transitionsOf", element[REF]);
+  return running.map(([property]) => {
+    if (!known.has(property)) known.set(property, new CSSTransition(element, property));
+    return known.get(property);
+  });
+};
+
+// animationsOf are the transitions and the script animations showing on
+// element, or on every element of the document for null.
+const animationsOf = (element) => {
+  const elements = element === null ? Array.from(document.querySelectorAll("*")) : [element];
+  const transitions = elements.flatMap((each) => transitionsOf(each));
+  const scripted = Array.from(liveAnimations).filter((animation) => animation._shows()
+    && (element === null || animation._effect._target === element));
+
+  return transitions.concat(scripted);
+};
