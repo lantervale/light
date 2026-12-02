@@ -121,6 +121,7 @@ type Profile struct {
 	windows  []ask
 	closed   world.Reader[platform.WindowClosed]
 	dragged  world.Reader[ui.RightDragSelected]
+	animated animationReaders
 	quitting bool
 	ended    bool
 }
@@ -269,6 +270,10 @@ func (p *Profile) Update(f world.Frame) {
 		for _, s := range p.screens {
 			s.excerpt.dragged = made.Node
 		}
+	}
+	told := p.animated.read(f.World)
+	for _, s := range p.screens {
+		s.tellAnimations(told)
 	}
 	p.clock = f.Time.RealElapsed
 	p.followSystem()
