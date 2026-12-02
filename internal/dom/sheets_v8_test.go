@@ -294,7 +294,7 @@ func TestAPseudoElementsComputedStyleIsItsOwn(t *testing.T) {
 	s.quiet()
 }
 
-func TestAComputedStylesNamesAreReadOncePerTask(t *testing.T) {
+func TestAComputedStylesNamesAreNotAskedForAtEachRead(t *testing.T) {
 	s := run(t, `<head><style>#box { --tint: red; }</style></head><body><div id="box"></div>`)
 	read := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
 
@@ -314,6 +314,25 @@ func TestAComputedStylesNamesAreReadOncePerTask(t *testing.T) {
 	s.frames("a custom property set in an earlier task listed", func() bool {
 		return s.eval(`String(cs.length === before + 1)`) == "true"
 	})
+	s.quiet()
+}
+
+func TestAComputedStylesNamesFollowAChangeInTheSameTask(t *testing.T) {
+	s := run(t, `<head><style>#box { --tint: red; } .more { --wide: 1 }</style></head><body><div id="box"></div>`)
+	listed := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
+
+	for _, c := range []struct{ change, name string }{
+		{`box.style.setProperty("--own", "2")`, "--own"},
+		{`box.classList.add("more")`, "--wide"},
+		{`document.styleSheets[0].insertRule("#box { --ruled: 3 }", 0)`, "--ruled"},
+	} {
+		script := `(() => { const cs = getComputedStyle(box); const before = cs.length; ` + c.change + `;
+			return [cs.length === before + 1, ` + listed + `(cs).includes("` + c.name + `"),
+			Object.keys(cs).includes("` + c.name + `")].join(); })()`
+		if got := s.eval(script); got != "true,true,true" {
+			t.Errorf("after %s in the same task, length grew, item and the keys list %s: %s", c.change, c.name, got)
+		}
+	}
 	s.quiet()
 }
 

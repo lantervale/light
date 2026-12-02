@@ -385,7 +385,7 @@ func (r *Runtime) call(args []any) (any, error) {
 	if !known {
 		return nil, fmt.Errorf("light: no operation %q", name)
 	}
-	r.sheets.stale = r.sheets.stale || mutates[name]
+	r.sheets.asked(name)
 	r.asked = name
 	return do(arguments(args[1:]))
 }
@@ -532,6 +532,7 @@ func (r *Runtime) frame() bool {
 		return false
 	}
 	r.activation = activation{}
+	r.sheets.changes++
 	waiting := r.waiting
 	r.waiting = nil
 	if field := r.breaking; field != nil {

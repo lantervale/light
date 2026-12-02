@@ -484,14 +484,17 @@ const computedStyle = (element, pseudo) => {
       default: return "";
     }
   };
-  // names are the properties listed, asked of ui once in a task: a loop
-  // over length and item reads them at each step. A custom property a
-  // script declares shows in the next task.
+  // names are the properties listed, asked of ui again only once a
+  // style may have changed: a loop over length and item reads them at
+  // each step.
   let listed = null;
+  let since = -1;
   const names = () => {
-    if (listed === null) {
-      listed = (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property);
-      queueMicrotask(() => { listed = null; });
+    const changes = host("styleChanges", element[REF]);
+    if (listed === null || changes !== since) {
+      const style = host("computedStyle", element[REF]) || Array.from(own);
+      listed = style.map(([property]) => property);
+      since = changes;
     }
     return listed;
   };
