@@ -471,7 +471,7 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 	s.rt.Frame()
 	s.layout()
 	frame := time.Since(began)
-	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0{height:3px;} 1700" {
+	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0 { height: 3px; } 1700" {
 		t.Errorf("the page inserted %s", got)
 	}
 	for i, want := range map[int][2]float32{0: {10, 3}, 49: {59, 3}, 99: {59, 3}, 100: {10, 0}, 799: {59, 0}} {
