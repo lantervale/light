@@ -230,6 +230,17 @@ const isUnitlessLength = (property, numeric) => {
   return bareZero && !takes(property, "1") && takes(property, "1px");
 };
 
+// colourName reports an identifier a property that takes colours reads
+// as a colour (red, transparent, canvas): Typed OM has no object for a
+// colour yet, so it stays a CSSStyleValue. currentcolor and the
+// CSS-wide keywords are keywords.
+const colourName = (property, identifier) => {
+  const lower = identifier.toLowerCase();
+  if (lower === "currentcolor" || cssWideKeywords.has(lower)) return false;
+
+  return takes(property, "#000") && host("supports", "color", lower);
+};
+
 // reified is one value of property, written as text, as Typed OM has
 // it.
 const reified = (property, text) => {
@@ -237,7 +248,7 @@ const reified = (property, text) => {
   if (isCustomProperty(property) || /var\(/i.test(trimmed)) return unparsedOf(text);
   const wide = cssWideKeywords.has(trimmed.toLowerCase());
   if (shorthands.has(property) && !wide) return opaqueValue(trimmed, property);
-  if (singleIdentifier.test(trimmed)) return new CSSKeywordValue(trimmed.toLowerCase());
+  if (singleIdentifier.test(trimmed) && !colourName(property, trimmed)) return new CSSKeywordValue(trimmed.toLowerCase());
 
   const numeric = numericOrNull(trimmed);
   if (numeric !== null && isUnitlessLength(property, numeric)) return new CSSUnitValue(0, "px");
