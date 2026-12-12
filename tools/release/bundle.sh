@@ -78,12 +78,15 @@ fetchPath() {
 		printf %s "$PATH"
 		return
 	fi
-	echo "bundle: fetch.sh unzips with $tarexe" >&2
+	echo "bundle: fetch.sh unzips with $tarexe ($("$tarexe" --version 2>&1 | head -1))" >&2
 	bin=$wgpu/bin
 	mkdir -p "$bin"
 	printf '#!/bin/sh\nexec "%s" "$@"\n' "$tarexe" > "$bin/tar"
 	chmod +x "$bin/tar"
-	printf %s "$(cd "$bin" && pwd):$PATH"
+	first=$(cd "$bin" && pwd)
+	echo "bundle: a child shell's tar is then $(PATH="$first:$PATH" sh -c 'command -v tar; tar --version 2>&1 | head -1' | tr '\n' ' ')" >&2
+	ls -l "$bin" >&2
+	printf %s "$first:$PATH"
 }
 
 ember=$(slashes "$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)")
