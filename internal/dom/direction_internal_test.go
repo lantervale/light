@@ -12,15 +12,15 @@ import (
 // auto read from the text, a bdi's own, else the parent's, ltr at the
 // root.
 func TestDirMatchesHTMLsDirectionality(t *testing.T) {
-	nodes, err := html.ParseFragment(strings.NewReader(`<div id="root">`+
+	nodes, parseErr := html.ParseFragment(strings.NewReader(`<div id="root">`+
 		`<div id="rtl" dir="RTL"><span id="in-rtl"></span><span id="ltr-in-rtl" dir="ltr"></span></div>`+
 		`<div id="auto-he" dir="auto">שלום</div><div id="auto-la" dir="auto">hello</div>`+
 		`<div id="auto-skip" dir="auto"><span id="skipped" dir="rtl">ש</span>abc</div>`+
 		`<div id="auto-empty" dir="auto"></div><bdi id="bdi">ש</bdi>`+
 		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`),
 		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
-	if err != nil || len(nodes) != 1 {
-		t.Fatalf("the tree is %d nodes: %v", len(nodes), err)
+	if parseErr != nil || len(nodes) != 1 {
+		t.Fatalf("the tree is %d nodes: %v", len(nodes), parseErr)
 	}
 	root := nodes[0]
 	view := matcher{scope: root}

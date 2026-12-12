@@ -8,6 +8,12 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
+// The two directions of HTML's text.
+const (
+	leftToRight = "ltr"
+	rightToLeft = "rtl"
+)
+
 // dir reads :dir()'s direction, ltr or rtl: an element matches when its
 // directionality, as HTML works it out from the dir attributes, is that;
 // another word matches nothing.
@@ -29,13 +35,13 @@ func directionality(n *html.Node, m matcher) string {
 		}
 		dir := strings.ToLower(attrOf(at, "dir"))
 		switch {
-		case dir == "ltr" || dir == "rtl":
+		case dir == leftToRight || dir == rightToLeft:
 			return dir
 		case dir == "auto" || at.DataAtom == atom.Bdi && dir == "":
 			return autoDirection(at, m)
 		}
 	}
-	return "ltr"
+	return leftToRight
 }
 
 // autoDirection is the direction of an element with dir=auto: that of
@@ -43,7 +49,7 @@ func directionality(n *html.Node, m matcher) string {
 // text, the text of a child with its own dir or of a bdi left out; ltr
 // when there is none.
 func autoDirection(n *html.Node, m matcher) string {
-	text := ""
+	var text string
 	if n.DataAtom == atom.Input || n.DataAtom == atom.Textarea {
 		if m.value != nil {
 			text = m.value(n)
@@ -57,12 +63,12 @@ func autoDirection(n *html.Node, m matcher) string {
 		switch {
 		case unicode.Is(unicode.Hebrew, c) || unicode.Is(unicode.Arabic, c) || unicode.Is(unicode.Syriac, c) ||
 			unicode.Is(unicode.Thaana, c) || unicode.Is(unicode.Nko, c):
-			return "rtl"
+			return rightToLeft
 		case unicode.IsLetter(c):
-			return "ltr"
+			return leftToRight
 		}
 	}
-	return "ltr"
+	return leftToRight
 }
 
 // directedText is the text under n that decides its auto direction: the
