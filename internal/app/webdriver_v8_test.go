@@ -70,6 +70,8 @@ func drivable(t *testing.T) *httptest.Server {
 			<script>window.where = "top";</script>`),
 		"/framed": typed("text/html", `<title>Framed</title><body style="margin: 0"><p id="said">framed</p>
 			<script>window.where = "frame";</script>`),
+		"/blank": typed("text/html", `<title>Blank</title>
+			<form id="away" target="_blank" action="/next"><button id="send">Send</button></form>`),
 	})
 	return srv
 }
@@ -416,5 +418,26 @@ func TestAFrameIsSwitchedTo(t *testing.T) {
 	d.ok("POST", "/{s}/frame", `{"id":null}`)
 	if got := d.run(`return window.where`); got != `"top"` {
 		t.Fatalf("at the top a script says %s", got)
+	}
+}
+
+func TestATabThePageOpensLeavesTheDrivenWindowsScriptsBe(t *testing.T) {
+	d, _ := drivenAt(t, "/blank")
+	d.run(`window.hook = () => "kept"`)
+	sent := []func(){
+		func() { d.run(`document.getElementById("away").submit()`) },
+		func() { d.run(`document.getElementById("away").requestSubmit()`) },
+		func() { d.ok("POST", "/{s}/element/"+d.find("#send")+"/click", "{}") },
+	}
+	for i, send := range sent {
+		send()
+		if got := d.run(`return typeof window.hook === "function" ? window.hook() : document.title`); got != `"kept"` {
+			t.Fatalf("form %d: after it opened a tab, the driven window holds %s", i, got)
+		}
+		var handles []string
+		_ = json.Unmarshal([]byte(d.ok("GET", "/{s}/window/handles", "")), &handles)
+		if len(handles) != i+2 {
+			t.Fatalf("form %d: %d windows, want %d", i, len(handles), i+2)
+		}
 	}
 }

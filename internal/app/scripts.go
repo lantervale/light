@@ -328,6 +328,14 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			by := live.by(s)
 			later(func() { by(func() { s.posted(sent) }) })
 		},
+		Aimed: func(sent web.Submission) bool {
+			if !asksWindow(sent.Target) {
+				return false
+			}
+			by := live.by(s)
+			later(func() { by(func() { s.targeted(tab, sent.Address, sent.Target, &sent) }) })
+			return true
+		},
 		Moved: func(how, address string) {
 			if how == "replace" {
 				tab.Redirect(tab.Current(), address)

@@ -116,7 +116,7 @@ func (s *Screen) openBehind(address string) { s.openBeside(address, behind) }
 // asks, with the form sent there when it is one's answer.
 func (s *Screen) openTab(address string, form *web.Submission) {
 	tab := s.browser.OpenBeside(address, true)
-	if form != nil {
+	if form != nil && form.Form != nil {
 		s.sessionOf(tab).posts[address] = *form
 	}
 	s.visit(address)
