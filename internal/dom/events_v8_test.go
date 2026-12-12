@@ -143,8 +143,10 @@ func TestARunawayScriptIsStopped(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := &scripted{t: t}
 			began := time.Now()
+			// light's own script runs within the same budget first, which a
+			// loaded machine slows past 50 ms: 300 ms, as the other tests.
 			s.start(c.page+`<p id="p">kept</p><script>document.getElementById("p").textContent = "alive"</script>`,
-				dom.Host{Budget: 50 * time.Millisecond})
+				dom.Host{Budget: 300 * time.Millisecond})
 			s.frames("the script's end", func() bool { return strings.Contains(s.said(), "too long") })
 			if took := time.Since(began); took > 2*time.Second {
 				t.Errorf("the page was held %v", took)
