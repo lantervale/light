@@ -23,7 +23,23 @@ func (r *Runtime) framed(h Host) Host {
 	if h.Windows != nil {
 		h.Windows = framedWindows{r, h.Windows}
 	}
+	if h.Notifications != nil {
+		h.Notifications = r.framedNotifications(*h.Notifications)
+	}
 	return h
+}
+
+// framedNotifications are notifications whose calls are each handed to
+// the frame's goroutine.
+func (r *Runtime) framedNotifications(n Notifications) *Notifications {
+	calls := reflect.ValueOf(&n).Elem()
+	for i := range calls.NumField() {
+		if call := calls.Field(i); !call.IsNil() {
+			handed := r.framedFunc(reflect.ValueOf(call.Interface()))
+			call.Set(handed)
+		}
+	}
+	return &n
 }
 
 func (r *Runtime) framedFunc(fn reflect.Value) reflect.Value {

@@ -129,7 +129,7 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 
 func TestEveryKindOfCallOfTheHostIsHandedToTheFrame(t *testing.T) {
 	host := reflect.TypeFor[dom.Host]()
-	handed := map[string]bool{"Cookies": true, "Windows": true}
+	handed := map[string]bool{"Cookies": true, "Windows": true, "Notifications": true}
 	plain := map[string]bool{"Navigator": true, "Sandboxed": true, "Budget": true, "Hold": true, "Kin": true,
 		"Patience": true, "Self": true}
 	for i := range host.NumField() {

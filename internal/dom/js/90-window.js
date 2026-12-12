@@ -230,6 +230,8 @@ const calls = {
   fonts: fontsMoved,
   answered,
   arrived,
+  permission: permissionAnswered,
+  noteClicked,
   // event fires an event at a node, the window or the document, and
   // says whether its default was prevented.
   event(ref, type, init) {

@@ -203,6 +203,9 @@ type Host struct {
 	// when a script first uses them; without them, they last as long
 	// as the page.
 	Bases func() *idb.Site
+	// Notifications are the system's notifications the page's scripts
+	// show (notifications.go); without them, the page may show none.
+	Notifications *Notifications
 }
 
 // Runtime is one page's scripts and what they see of the page.
@@ -266,6 +269,9 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// permission is what the page's scripts were last told of their
+	// notifications (notifications.go).
+	permission string
 	// modals are the dialogs shown modal (dialogs.go).
 	modals map[*html.Node]bool
 	// focused is the element that had the focus at the last frame.
@@ -313,6 +319,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
+	r.notificationOps()
 	r.seedSheets()
 	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
 		Resolve: r.specified, Kin: host.Kin.name(), Beside: host.Kin.beside()}))
@@ -565,6 +572,7 @@ func (r *Runtime) frame() bool {
 	}
 	r.syncSheets()
 	r.watchFonts()
+	r.watchPermission()
 	r.tree.Redraw()
 	return r.fonts.waited || left > 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0

@@ -54,7 +54,7 @@ func showWith(t *testing.T, opts Options) *shown {
 	screen := New(win, opts)
 	screen.notebook = func() bool { return false }
 	win.Add(screen.Document())
-	w := ember.New().AddEntities(win).AddSystems(screen)
+	w := ember.New().AddEntities(win, screen.Notifier()).AddSystems(screen)
 	t.Cleanup(func() { _ = screen.Close() })
 	s := &shown{Screen: screen, t: t, win: win, in: win.Input(), frame: func() { w.RunFrames(1) }, world: w}
 	s.frame()

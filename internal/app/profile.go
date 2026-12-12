@@ -112,6 +112,9 @@ type Profile struct {
 	shutCount uint64
 	// asks are the questions scripts ask the user (asking.go).
 	modals modals
+	// notifying is the system's notifications the pages show
+	// (notifications.go).
+	notifying notifying
 
 	// screens are the open windows' screens, the oldest first; windows
 	// the windows to open at the next frame, closed those that closed,
@@ -139,6 +142,7 @@ func NewProfile(opts Options) *Profile {
 		opts.Now = time.Now
 	}
 	p := &Profile{opts: opts, system: runtime.GOOS}
+	p.notifying = notifying{notes: platform.NewNotifier(), shown: map[string]pageNote{}}
 	p.restore()
 	p.restoreDownloads()
 	p.assistFeatures()
@@ -271,6 +275,7 @@ func (p *Profile) Update(f world.Frame) {
 			s.excerpt.dragged = made.Node
 		}
 	}
+	p.readClicks(f.World)
 	told := p.animated.read(f.World)
 	for _, s := range p.screens {
 		s.tellAnimations(told)

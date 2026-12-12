@@ -323,7 +323,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 				by(func() { s.Open(address) })
 			})
 		},
-		Reload: func() { later(s.reloadOrStop) },
+		Reload:        func() { later(s.reloadOrStop) },
+		Notifications: s.pageNotifications(tab, live),
 		Post: func(sent web.Submission) {
 			by := live.by(s)
 			later(func() { by(func() { s.posted(sent) }) })
