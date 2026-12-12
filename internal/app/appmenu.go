@@ -17,7 +17,7 @@ func (s *Screen) menuButton() *ui.Node {
 	s.keeps = s.choice("save", "Save page as…", "", s.savePage)
 	s.choices = ui.Div(ui.ID("app-menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Menu"),
 		ui.Span(ui.Class("notch")),
-		s.choice("tab", "New tab", newTabKeys, s.newTab),
+		s.choice("tab", newTabName, newTabKeys, s.newTab),
 		s.choice("window", "New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }),
 		ui.Div(ui.Attr("role", "separator")),
 		s.choice("star", bookmarked, "", func() { s.Open(bookmarksPage) }),
@@ -34,7 +34,7 @@ func (s *Screen) menuButton() *ui.Node {
 		s.findRow(),
 		s.keeps,
 		ui.Div(ui.Attr("role", "separator")),
-		s.choice("code", "Developer tools", keys.tools, s.toggleTools),
+		s.choice("code", toolsName, keys.tools, s.toggleTools),
 		s.choice("settings", settings, settingsKeys, func() { s.Open(configPage) }),
 		ui.Div(ui.Attr("role", "separator")),
 		s.choice("quit", "Quit light", quitKeys, func() { s.quitting = true }))
