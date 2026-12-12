@@ -34,7 +34,7 @@ var tested = map[string]func(t *testing.T){
 	"elements left out":   scriptsAndTheLikeBuildNothing,
 	"scripts":             scriptsAreKeptOnlyWhenTheyRun,
 	"noscript":            aNoscriptIsThePagesWithoutScripts,
-	"unknown elements":    anUnknownElementIsADiv,
+	"unknown elements":    anUnknownElementIsOneOfItsName,
 	"links":               linksOpenFromThePagesAddress,
 	"download links":      aLinkWithDownloadIsSaved,
 	"forms":               aFormIsSentWithAGet,
@@ -416,19 +416,19 @@ func scriptsAndTheLikeBuildNothing(t *testing.T) {
 	}
 }
 
-func anUnknownElementIsADiv(t *testing.T) {
-	doc, _ := built(t, `<crypt-map id="map" class="wide" data-floor="2"><b>The <nobr id="nobr">lower vault</nobr></b>
+func anUnknownElementIsOneOfItsName(t *testing.T) {
+	doc, _ := built(t, `<crypt-map id="map" class="wide" data-floor="2"><b>The <NOBR id="nobr">lower vault</NOBR></b>
 		</crypt-map><section id="known"></section>`, nil)
 	custom := doc.ByID("map")
-	if custom == nil || custom.Tag().String() != "div" || !custom.HasClass("wide") ||
+	if custom == nil || custom.TagName() != "crypt-map" || !custom.HasClass("wide") ||
 		strings.TrimSpace(custom.Text()) != "The lower vault" {
 		t.Fatalf("a custom element is built as %v", custom)
 	}
 	if floor, _ := custom.Attr("data-floor"); floor != "2" {
 		t.Errorf("it lost its attributes: data-floor is %q", floor)
 	}
-	if doc.ByID("nobr").Tag().String() != "div" || doc.ByID("known").Tag().String() != "section" {
-		t.Errorf("nobr is a %s and section a %s", doc.ByID("nobr").Tag(), doc.ByID("known").Tag())
+	if doc.ByID("nobr").TagName() != "nobr" || doc.ByID("known").TagName() != "section" {
+		t.Errorf("nobr is a %s and section a %s", doc.ByID("nobr").TagName(), doc.ByID("known").TagName())
 	}
 }
 
