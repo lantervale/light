@@ -6,6 +6,7 @@
 class FontFaceSet extends EventTarget {
   get status() { return host("fontsLoading") > 0 ? "loading" : "loaded"; }
   get ready() {
+    if (fontsReady && fontsReady.settled && host("fontsLoading") > 0) fontsReady = null;
     if (!fontsReady) {
       let done;
       const promise = new Promise((resolve) => { done = resolve; });

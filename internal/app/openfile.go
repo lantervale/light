@@ -1,9 +1,6 @@
 package app
 
 import (
-	"net/url"
-	"path/filepath"
-
 	"github.com/lantervale/ember/platform"
 
 	"github.com/lantervale/light/pkg/files"
@@ -44,10 +41,8 @@ func (s *Screen) chooseFile(path string) string {
 // OpenTyped opens an address the person typed: a file of this machine
 // is then theirs to open, and so is its folder.
 func (s *Screen) OpenTyped(address string) {
-	if files.Is(address) {
-		if at, err := url.Parse(address); err == nil {
-			s.chooseFile(filepath.FromSlash(at.Path))
-		}
+	if path, named := files.PathOf(address); named {
+		s.chooseFile(path)
 	}
 	s.Open(address)
 }

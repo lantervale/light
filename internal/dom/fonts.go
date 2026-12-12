@@ -20,7 +20,7 @@ func (r *Runtime) fontOps() {
 	r.ops["fontsLoading"] = func(arguments) (any, error) {
 		r.fresh()
 		r.layout()
-		loading := r.doc.FontsLoading()
+		loading := r.fontsOnTheirWay()
 		r.fonts.waited = r.fonts.waited || loading > 0
 		return loading, nil
 	}
@@ -43,10 +43,18 @@ func (r *Runtime) fontOps() {
 	}
 }
 
+// fontsOnTheirWay counts what document.fonts waits for: the fonts
+// fetched, and the sheets still on their way, whose @font-face rules
+// may ask for more, as a browser's fonts.ready waits for its pending
+// sheets.
+func (r *Runtime) fontsOnTheirWay() int {
+	return r.doc.FontsLoading() + r.doc.SheetsLoading() + r.sheets.loading
+}
+
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {
-	loading := r.doc.FontsLoading()
+	loading := r.fontsOnTheirWay()
 	if loading == 0 && r.fonts.loading == 0 && !r.fonts.waited {
 		return
 	}

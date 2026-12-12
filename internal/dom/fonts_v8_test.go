@@ -122,3 +122,64 @@ func TestALoadOfAFontNothingFetchesSettles(t *testing.T) {
 
 	s.frames("the load settled", func() bool { return s.eval(`told`) == "yes" })
 }
+
+func TestReadyAskedAfterAStyleStartsALoadWaitsForIt(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	s := run(t, `<style>@font-face { font-family: Heavy; src: url(`+srv.URL+`/heavy.ttf); }</style>
+		<p id="text">text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = "first" });
+	</script>`)
+	s.frames("the first ready", func() bool { return s.eval(`told`) == "first" })
+
+	s.eval(`document.getElementById("text").style.fontFamily = "Heavy";
+		document.fonts.ready.then(() => { told = "second " + document.fonts.check("16px Heavy") })`)
+	s.layout()
+	waiting := s.eval(`told`)
+	close(release)
+	s.frames("the second ready", func() bool { return strings.HasPrefix(s.eval(`told`), "second") })
+
+	if waiting != "first" {
+		t.Errorf("ready answered before the font came: %s", waiting)
+	}
+	if got := s.eval(`told`); got != "second true" {
+		t.Errorf("ready answered with %s", got)
+	}
+}
+
+func TestReadyWaitsForAnImportedSheetAndTheFontItBrings(t *testing.T) {
+	release := make(chan struct{})
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/later.css" {
+			<-release
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = w.Write([]byte("@font-face { font-family: Heavy; src: url(" + base + "/heavy.ttf); }"))
+			return
+		}
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	base = srv.URL
+	s := run(t, `<style>@import "`+srv.URL+`/later.css"; p { font-family: Heavy; }</style><p>text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = String(document.fonts.check("16px Heavy")); });
+	</script>`)
+	s.layout()
+	early := s.eval(`told`)
+
+	close(release)
+	s.frames("the sheet and its font landed", func() bool { return s.eval(`told`) != "none" })
+
+	if early != "none" {
+		t.Errorf("ready answered while the imported sheet was on its way: %s", early)
+	}
+	if got := s.eval(`told`); got != "true" {
+		t.Errorf("at ready, the imported sheet's font is there: %s", got)
+	}
+}

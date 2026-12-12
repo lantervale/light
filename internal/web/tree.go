@@ -587,8 +587,8 @@ func (t *Tree) unset(n *html.Node, name string) {
 	}
 }
 
-// make is the element of a tag: ui's, a div for one ui has none for,
-// and an a that follows its href as it is when clicked.
+// make is the element of a tag: ui's, its element of that name for one
+// ui has none for, and an a that follows its href as it is when clicked.
 func (b *builder) make(tag string) *ui.Node {
 	e := build(tag)
 	switch tag {

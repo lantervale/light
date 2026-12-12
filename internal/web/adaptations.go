@@ -138,8 +138,8 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "unknown elements",
-		what: "An element ui has none for (a custom element, nobr…) is a div with its attributes " +
-			"and children.",
+		what: "An element ui has none for (a custom element, nobr…) is ui's element of its name, inline by " +
+			"default, matched by a type selector of that name, with its attributes and children.",
 	},
 	{
 		name: "links",
@@ -213,12 +213,14 @@ func droppedNames() []string {
 	return names
 }
 
-// build is the ui element of an HTML tag, a div for one ui has none for.
+// build is the ui element of an HTML tag, ui's element of that name for
+// one it has none for: an unknown or custom element, inline by default
+// and matched by a type selector of its name, as in a browser.
 func build(tag string) *ui.Node {
 	if element, ok := elements[tag]; ok {
 		return element()
 	}
-	return ui.Div()
+	return ui.Element(tag)
 }
 
 // skips reports whether an attribute of n stays off the element built
