@@ -54,16 +54,34 @@ esac
 # tar that is Windows' own, bsdtar, which reads the zip fetch.sh gets:
 # the tar first on a runner's PATH is Git's GNU tar now, which reads no
 # zip, and fetch.sh counts on Windows' when it finds no unzip. Anywhere
-# else, and where Windows has no tar, it is PATH as it is.
+# else, and where Windows' tar is not found, it is PATH as it is. What it
+# chose is said on stderr, for the run's log.
 fetchPath() {
-	system32=$(slashes "${SYSTEMROOT:-C:\\Windows}")/System32
-	if [ "$goos" != windows ] || [ ! -x "$system32/tar.exe" ]; then
+	if [ "$goos" != windows ]; then
 		printf %s "$PATH"
 		return
 	fi
+	tarexe=
+	for root in "${SYSTEMROOT:-}" "${SystemRoot:-}" "${WINDIR:-}" 'C:\Windows'; do
+		[ -n "$root" ] || continue
+		candidate=$(slashes "$root")/System32/tar.exe
+		if command -v cygpath > /dev/null 2>&1; then
+			candidate=$(cygpath -u "$candidate")
+		fi
+		if [ -f "$candidate" ]; then
+			tarexe=$candidate
+			break
+		fi
+	done
+	if [ -z "$tarexe" ]; then
+		echo "bundle: no tar of Windows' own found; fetch.sh unzips with the tar on PATH, $(command -v tar || echo none)" >&2
+		printf %s "$PATH"
+		return
+	fi
+	echo "bundle: fetch.sh unzips with $tarexe" >&2
 	bin=$wgpu/bin
 	mkdir -p "$bin"
-	printf '#!/bin/sh\nexec "%s/tar.exe" "$@"\n' "$system32" > "$bin/tar"
+	printf '#!/bin/sh\nexec "%s" "$@"\n' "$tarexe" > "$bin/tar"
 	chmod +x "$bin/tar"
 	printf %s "$(cd "$bin" && pwd):$PATH"
 }
