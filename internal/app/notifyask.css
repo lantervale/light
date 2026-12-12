@@ -1,0 +1,54 @@
+#bar #notify-label {
+	display: none;
+	flex: none;
+	align-items: center;
+	width: auto;
+	border-radius: 0;
+	background: transparent;
+}
+
+#bar #notify-label.shown {
+	display: flex;
+}
+
+#notify-label .pill {
+	display: flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 11px;
+	background: #2b2937;
+	color: #ffd88a;
+	font-size: 13px;
+	font-weight: bold;
+	white-space: nowrap;
+}
+
+#notify-label:hover .pill {
+	background: #3a3748;
+}
+
+#notify-ask {
+	width: 340px;
+}
+
+#notify-ask .notch {
+	right: 40px;
+}
+
+#set-notifications {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+}
+
+#set-notifications .site-rule {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+#set-notifications .origin {
+	flex: 1;
+}

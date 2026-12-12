@@ -271,6 +271,9 @@ func (s *Screen) closeSheets(keep *ui.Node) {
 	if keep != s.rendered.card {
 		s.closeTranslation(false)
 	}
+	if keep != s.notifyAsk.card {
+		s.closeNotifyAsk(false)
+	}
 	if keep != s.find.root && s.find.root.HasClass("shown") {
 		s.closeFind()
 	}

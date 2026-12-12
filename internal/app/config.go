@@ -238,6 +238,8 @@ func configBody(s *Screen) []*ui.Node {
 			func(c *config.Config) *bool { return &c.ThirdPartyCookies }),
 		s.clearCookiesSetting(),
 		s.clearDatabasesSetting(),
+		ui.H2(ui.Text("Notifications")),
+		s.notificationsSetting(),
 		ui.H2(ui.Text("Network")),
 		s.checkSetting("set-local-network", "Let pages reach this machine and the local network",
 			func(c *config.Config) *bool { return &c.LocalNetwork }),

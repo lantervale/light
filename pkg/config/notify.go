@@ -21,9 +21,9 @@ const (
 // NotifyRule is the rule of the site of origin.
 func (c Config) NotifyRule(origin string) NotifyRule {
 	switch {
-	case slices.Contains(origins(c.NotifyBlockedSites), origin):
+	case slices.Contains(Origins(c.NotifyBlockedSites), origin):
 		return NotifyBlocked
-	case slices.Contains(origins(c.NotifyAllowedSites), origin):
+	case slices.Contains(Origins(c.NotifyAllowedSites), origin):
 		return NotifyAllowed
 	}
 	return NotifyAsk
@@ -32,7 +32,7 @@ func (c Config) NotifyRule(origin string) NotifyRule {
 // WithNotifyRule is c with rule for the site of origin.
 func (c Config) WithNotifyRule(origin string, rule NotifyRule) Config {
 	without := func(listed string) []string {
-		return slices.DeleteFunc(origins(listed), func(kept string) bool { return kept == origin })
+		return slices.DeleteFunc(Origins(listed), func(kept string) bool { return kept == origin })
 	}
 	allowed := without(c.NotifyAllowedSites)
 	blocked := without(c.NotifyBlockedSites)
@@ -49,9 +49,9 @@ func (c Config) WithNotifyRule(origin string, rule NotifyRule) Config {
 	return c
 }
 
-// origins are the origins a list holds, apart by commas or spaces, each
+// Origins are the origins a list holds, apart by commas or spaces, each
 // once.
-func origins(listed string) []string {
+func Origins(listed string) []string {
 	var out []string
 	for _, origin := range strings.FieldsFunc(listed, func(r rune) bool { return r == ',' || r == ' ' }) {
 		if !slices.Contains(out, origin) {
