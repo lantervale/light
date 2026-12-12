@@ -40,9 +40,7 @@ func directionality(n *html.Node, m matcher) string {
 		case dir == leftToRight || dir == rightToLeft:
 			return dir
 		case auto:
-			if found := autoDirection(at, m); found != "" {
-				return found
-			}
+			return autoDirection(at, m)
 		case at.DataAtom == atom.Input && strings.EqualFold(attrOf(at, "type"), "tel"):
 			return leftToRight
 		}
@@ -53,13 +51,13 @@ func directionality(n *html.Node, m matcher) string {
 // autoDirection is the direction of an element with dir=auto: that of
 // the first strong character of its value, for a field that holds text,
 // or of its text, the text of a child with its own dir or of a bdi left
-// out; "" when there is none, the parent's then, and for a control whose
-// value is no text (a checkbox, a date).
+// out; ltr when there is none, and for a control whose value is no text
+// (a checkbox, a date), whatever its parent's.
 func autoDirection(n *html.Node, m matcher) string {
 	var text string
 	switch {
 	case n.DataAtom == atom.Input && !textualInput(n):
-		return ""
+		return leftToRight
 	case n.DataAtom == atom.Input || n.DataAtom == atom.Textarea:
 		text = attrOf(n, "value")
 		if m.value != nil {
@@ -77,7 +75,7 @@ func autoDirection(n *html.Node, m matcher) string {
 			return leftToRight
 		}
 	}
-	return ""
+	return leftToRight
 }
 
 // textualInput reports whether an input's value is text its direction is

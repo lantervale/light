@@ -15,6 +15,7 @@ func TestDirFollowsAControlsValueAndKind(t *testing.T) {
 		{"a submit's value, set by a script, directs it", `(i => { i.type = "submit"; i.setAttribute("dir", "auto"); i.value = "ת"; return String(i.matches(":dir(rtl)")) })(document.createElement("input"))`, "true"},
 		{"a date's value does not", `(i => { i.type = "date"; i.setAttribute("dir", "auto"); i.value = "ת"; return String(i.matches(":dir(ltr)")) })(document.createElement("input"))`, "true"},
 		{"a tel field is ltr in a rtl block, a text one not", `(i => { i.type = "tel"; const d = document.createElement("div"); d.setAttribute("dir", "rtl"); d.appendChild(i); document.body.appendChild(d); const tel = i.matches(":dir(ltr)"); i.type = "text"; return tel + " " + i.matches(":dir(rtl)") })(document.createElement("input"))`, "true true"},
+		{"a date with dir=auto in a rtl block is ltr", `(i => { i.type = "date"; i.setAttribute("dir", "auto"); const d = document.createElement("div"); d.setAttribute("dir", "rtl"); d.appendChild(i); return String(i.matches(":dir(ltr)")) })(document.createElement("input"))`, "true"},
 		{"a bdi with a dir that is none reads its text", `(b => { b.setAttribute("dir", "foo"); b.textContent = "ת"; return String(b.matches(":dir(rtl)")) })(document.createElement("bdi"))`, "true"},
 	} {
 		if got := s.eval(c.script); got != c.want {
