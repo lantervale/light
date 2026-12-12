@@ -89,17 +89,18 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 		"ul:has(.chosen)":                 "list",
 		":root":                           "",
 		"li::before, #one:after":          "",
-		`[lang="en-GB`:                    "head",
-		`#\6f ne, [lang=en\-GB], *|em`:    "head one em",
-		"header:lang(en), :lang(fr)":      "head",
-		":scope > p":                      "para empty",
-		"a:focus":                         "link",
-		"a:link, a:any-link":              "link",
-		"a:hover, a:visited":              "",
-		"x-gauge":                         "gauge",
-		"div":                             "root",
-		"  ul   >   .chosen  ":            "two",
-		`#one\:x, .a\.b`:                  "",
+		"p::part(x)::highlight(foo), li::highlight(foo)": "",
+		`[lang="en-GB`:                 "head",
+		`#\6f ne, [lang=en\-GB], *|em`: "head one em",
+		"header:lang(en), :lang(fr)":   "head",
+		":scope > p":                   "para empty",
+		"a:focus":                      "link",
+		"a:link, a:any-link":           "link",
+		"a:hover, a:visited":           "",
+		"x-gauge":                      "gauge",
+		"div":                          "root",
+		"  ul   >   .chosen  ":         "two",
+		`#one\:x, .a\.b`:               "",
 	} {
 		parsed, err := parseSelectors(selector)
 		if err != nil {
@@ -153,7 +154,8 @@ func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
 
 func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 	for _, selector := range []string{"", "li >", "> li", "li:unheard-of", "[a=", "li::unheard-of", "#", ".", "li,,p",
-		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)"} {
+		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)",
+		"::highlight(foo):hover", "li::selection:focus", "::highlight(foo)::before"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)
 		}
