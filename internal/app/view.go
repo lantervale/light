@@ -87,12 +87,12 @@ func (s *Screen) pageOf(address string) shownPage {
 		return shownPage{class: name, body: built.body(s)}
 	case lights:
 		return s.unknown(address, name)
-	case onTheWeb(address):
+	case fetchable(address):
 		return s.webPage(address)
 	case address == blankAddress:
 		return s.blankBody()
 	}
-	return s.unreachable(address, "light opens "+own+", http:// and https:// addresses")
+	return s.unreachable(address, "light opens "+own+", http://, https:// and file:// addresses")
 }
 
 // webPage is the page at an address on the web: fetched off the frame
