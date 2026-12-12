@@ -6,7 +6,7 @@ require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
 	github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836
-	github.com/lantervale/ember v0.1.1-0.20261212155105-a7360d551623
+	github.com/lantervale/ember v0.1.1-0.20261212170825-4e99a979fd91
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
 )
