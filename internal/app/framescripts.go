@@ -567,7 +567,8 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 				Stack: m.Stack, Depth: m.Depth, At: m.At, Frame: label})
 		},
 		Ask: s.frameDialogs(f, live), Hold: &s.modalOf(f.set.tab).hold,
-		Slow: s.frameSlowed(f, live), Patience: s.patience(),
+		Notifications: frameNotifications(),
+		Slow:          s.frameSlowed(f, live), Patience: s.patience(),
 		Navigate: func(address string, replace bool) {
 			if !onTheWeb(address) {
 				return

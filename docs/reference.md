@@ -73,6 +73,20 @@ Each item shows the keys above that do the same. The program's own menu holds Hi
 | `light://categories` | The page categories, edited; there only while the model helps with them ([A model on this device](model.md)) |
 | `light://guide`, `light://examples` | Pages about ember's ui and its examples |
 
+### Notifications
+
+A page that calls `Notification.requestPermission()` asks for its site, by its origin. While the site has no
+answer, a "Notifications?" label shows in the address field. A click opens a card naming the site, with Block and
+Allow; the page's promise waits for the answer.
+- **Frames and tabs behind open no card.** A page in a frame asks nobody: its permission waits as `default`. A
+  page in a tab behind is noted, and its label shows once its tab is shown.
+- **The answer is kept** in the settings and holds for every page of that site, in every window.
+- **"Notifications" in the settings** lists the sites answered, each with a Forget button, after which its pages
+  ask again.
+- **The system's answer stays the outer limit**: a site is `granted` only when it is allowed and macOS lets light
+  notify, which macOS asks once, the first time a site is allowed. A site blocked, or a light that may not
+  notify (one run outside an app bundle, by `go run`), is `denied`. Any other site is `default`.
+
 ### Files of this machine
 
 Open file… (Cmd+O) asks the system's Open dialog for files: the first opens in the shown tab, each other in a tab
@@ -925,7 +939,7 @@ components with `toMatrix()`) and its style maps (an element's `attributeStyleMa
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says, though a modal dialog is drawn in no layer of its own and leaves the page behind it live); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body; a click on one brings its tab forward and tells the page, and a light that may not notify, as one run outside an app bundle by `go run`, answers `denied`; a frame's page has none); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says, though a modal dialog is drawn in no layer of its own and leaves the page behind it live); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; messages (`MessageChannel` and its ports, a port sent through a port,
 `window.postMessage` with its `targetOrigin`, `BroadcastChannel`, `structuredClone` with `transfer`). One context a
 page, closed when the tab leaves it.

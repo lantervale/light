@@ -8,6 +8,7 @@ import (
 	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/tabs"
 )
 
@@ -19,6 +20,9 @@ type notifying struct {
 	clicked world.Reader[platform.NotificationClicked]
 	shown   map[string]pageNote
 	made    int
+	// asks are the sites whose pages asked to notify and that the person
+	// has not answered, the oldest first.
+	asks []string
 }
 
 // pageNote is a notification a page showed: the screen and the tab it is
@@ -34,24 +38,55 @@ type pageNote struct {
 // pages' notifications once it is there.
 func (p *Profile) Notifier() *platform.Notifier { return p.notifying.notes }
 
-// pagePermission is a page's permission to notify, as the system says:
-// default until the person answers, denied for a light that may not
-// notify, as one run outside an app bundle.
-func (p *Profile) pagePermission() string {
-	switch p.notifying.notes.Permission() {
-	case platform.NotifyAllowed:
-		return "granted"
-	case platform.NotifyDenied, platform.NotifyUnavailable:
+// pagePermission is the permission to notify of a page of origin: its
+// site's answer, within the system's. A site the person allowed is
+// granted once the system lets light notify, and default until it says;
+// a site they blocked, or a light that may not notify (one run outside
+// an app bundle), is denied; any other is default.
+func (p *Profile) pagePermission(origin string) string {
+	system := p.notifying.notes.Permission()
+	rule := p.config.NotifyRule(origin)
+	switch {
+	case rule == config.NotifyBlocked:
 		return "denied"
-	case platform.NotifyUnknown:
+	case system == platform.NotifyDenied || system == platform.NotifyUnavailable:
+		return "denied"
+	case rule == config.NotifyAllowed && system == platform.NotifyAllowed:
+		return "granted"
 	}
 	return "default"
 }
 
+// askNotifications is a page of origin asking to notify: a site never
+// answered waits for the person (notifyAsks), and one they allowed has
+// the system asked, once, whether light may.
+func (p *Profile) askNotifications(origin string) {
+	switch p.config.NotifyRule(origin) {
+	case config.NotifyAsk:
+		if !slices.Contains(p.notifying.asks, origin) {
+			p.notifying.asks = append(p.notifying.asks, origin)
+		}
+	case config.NotifyAllowed:
+		p.notifying.notes.Ask()
+	case config.NotifyBlocked:
+	}
+}
+
+// answerNotifications keeps the person's answer for the site of origin,
+// and asks the system for a site they allowed.
+func (p *Profile) answerNotifications(origin string, rule config.NotifyRule) {
+	p.notifying.asks = slices.DeleteFunc(p.notifying.asks, func(asking string) bool { return asking == origin })
+	p.configure(func(c *config.Config) { *c = c.WithNotifyRule(origin, rule) })
+	if rule == config.NotifyAllowed {
+		p.notifying.notes.Ask()
+	}
+}
+
 // pageNotifications are the notifications the scripts live of a tab's
-// page show through the system's.
+// page show through the system's, as its site may.
 func (s *Screen) pageNotifications(tab *tabs.Tab, live *running) *dom.Notifications {
 	p := s.Profile
+	origin := originOf(live.page.Address)
 	show := func(note int, title, body string) {
 		p.notifying.made++
 		id := "light-" + strconv.Itoa(p.notifying.made)
@@ -61,8 +96,8 @@ func (s *Screen) pageNotifications(tab *tabs.Tab, live *running) *dom.Notificati
 	}
 
 	return &dom.Notifications{
-		Permission: p.pagePermission,
-		Ask:        p.notifying.notes.Ask,
+		Permission: func() string { return p.pagePermission(origin) },
+		Ask:        func() { p.askNotifications(origin) },
 		Show:       show,
 	}
 }

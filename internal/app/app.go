@@ -158,6 +158,9 @@ type Screen struct {
 	// window shows of the pages translated in place.
 	desk     desk
 	rendered rendered
+	// notifyAsk is the question whether the shown page's site may notify
+	// (notifyask.go).
+	notifyAsk notifyAsking
 
 	// notebook says whether the start page's logo, setting the dark, lets
 	// it fall with a black notebook, one time in six, and noted whether
@@ -328,6 +331,7 @@ func (s *Screen) build() {
 		s.menu.Node())
 	s.buildSorting()
 	s.buildTranslation()
+	s.buildNotifyAsk()
 	ui.OnContextMenu(s.contextMenu).Apply(s.doc.Body())
 }
 
@@ -397,6 +401,7 @@ func (s *Screen) tick() {
 	s.followPanel()
 	s.followCard()
 	s.followSorting()
+	s.followNotifyAsk()
 	s.followHint()
 	s.followSummaries()
 	s.followAnswer()
