@@ -50,6 +50,24 @@ case "$goos" in
 	*) lib=libwgpu_native.so ;;
 esac
 
+# fetchPath is the PATH fetch.sh runs with. On Windows it begins with a
+# tar that is Windows' own, bsdtar, which reads the zip fetch.sh gets:
+# the tar first on a runner's PATH is Git's GNU tar now, which reads no
+# zip, and fetch.sh counts on Windows' when it finds no unzip. Anywhere
+# else, and where Windows has no tar, it is PATH as it is.
+fetchPath() {
+	system32=$(slashes "${SYSTEMROOT:-C:\\Windows}")/System32
+	if [ "$goos" != windows ] || [ ! -x "$system32/tar.exe" ]; then
+		printf %s "$PATH"
+		return
+	fi
+	bin=$wgpu/bin
+	mkdir -p "$bin"
+	printf '#!/bin/sh\nexec "%s/tar.exe" "$@"\n' "$system32" > "$bin/tar"
+	chmod +x "$bin/tar"
+	printf %s "$(cd "$bin" && pwd):$PATH"
+}
+
 ember=$(slashes "$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)")
 wgpu=$dist/wgpu-$goos-$goarch
 rm -rf "$wgpu"
@@ -63,7 +81,7 @@ if [ -n "${LIGHT_WGPU_LIB:-}" ]; then
 	mkdir -p "$(dirname "$src")"
 	cp "$LIGHT_WGPU_LIB" "$src"
 else
-	sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
+	PATH="$(fetchPath)" sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
 fi
 
 # fetch.sh checks nothing of what it downloads: the library must be the
