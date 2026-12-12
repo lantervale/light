@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,10 +23,75 @@ import (
 // Scheme is the scheme of a file's address.
 const Scheme = "file"
 
-// Address is the file:// address of the file at path.
-func Address(path string) string {
-	address := url.URL{Scheme: Scheme, Path: filepath.ToSlash(path)}
-	return address.String()
+// windows is the system whose paths have drives and backslashes, as
+// runtime.GOOS names it.
+const windows = "windows"
+
+// Address is the file:// address of the file at path. On Windows the
+// drive follows the third slash, as file:///C:/Users/me/page.html, and
+// a network path's server is the host, as file://server/share/page.html.
+func Address(path string) string { return address(path, runtime.GOOS == windows) }
+
+func address(path string, onWindows bool) string {
+	if !onWindows {
+		at := url.URL{Scheme: Scheme, Path: path}
+		return at.String()
+	}
+	slashed := strings.ReplaceAll(path, `\`, "/")
+	if shared, ok := strings.CutPrefix(slashed, "//"); ok {
+		server, rest, _ := strings.Cut(shared, "/")
+		at := url.URL{Scheme: Scheme, Host: server, Path: "/" + rest}
+		return at.String()
+	}
+	if hasDrive(slashed) {
+		slashed = "/" + slashed
+	}
+	at := url.URL{Scheme: Scheme, Path: slashed}
+
+	return at.String()
+}
+
+// hasDrive reports whether a path begins with a drive, as C:.
+func hasDrive(path string) bool {
+	if len(path) < 2 || path[1] != ':' {
+		return false
+	}
+	letter := path[0]
+
+	return letter >= 'a' && letter <= 'z' || letter >= 'A' && letter <= 'Z'
+}
+
+// PathOf is the path of the file address names, false for an address
+// that is not a file's. On Windows the drive after the third slash is
+// read back, and so is one written as the host (file://C:/…), and a
+// host that is no drive is a network path's server.
+func PathOf(address string) (string, bool) {
+	at, err := url.Parse(address)
+	if err != nil {
+		return "", false
+	}
+	return pathOf(at, runtime.GOOS == windows)
+}
+
+func pathOf(at *url.URL, onWindows bool) (string, bool) {
+	if at.Scheme != Scheme {
+		return "", false
+	}
+	path := at.Path
+	if !onWindows {
+		return path, path != ""
+	}
+	switch {
+	case hasDrive(at.Host):
+		path = at.Host + path
+	case at.Host != "" && at.Host != "localhost":
+		path = "//" + at.Host + path
+	case strings.HasPrefix(path, "/") && hasDrive(path[1:]):
+		path = path[1:]
+	}
+	path = strings.ReplaceAll(path, "/", `\`)
+
+	return path, path != ""
 }
 
 // Is reports whether address is a file's.
@@ -93,7 +159,10 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if from := asker(req.Context()); from != "" && !Is(from) {
 		return nil, errOfTheWeb
 	}
-	path := filepath.FromSlash(req.URL.Path)
+	path, named := pathOf(req.URL, runtime.GOOS == windows)
+	if !named {
+		return nil, fmt.Errorf("%s names no file", req.URL)
+	}
 	if !t.Chosen(path) {
 		return nil, fmt.Errorf("%s is not within a folder you opened a file of", path)
 	}

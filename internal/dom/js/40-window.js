@@ -500,6 +500,7 @@ const computedStyle = (element, pseudo) => {
   };
   return new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => names().values();
       if (typeof name !== "string") return undefined;
       if (name === "getPropertyValue") return value;
       if (name === "getPropertyPriority") return () => "";

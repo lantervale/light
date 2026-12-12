@@ -13,7 +13,8 @@ import (
 
 func TestPseudoClassesFollowWhatAPersonDoesToThePage(t *testing.T) {
 	s := run(t, `<!DOCTYPE html><body style="margin:0"><details id="d" open><summary>s</summary></details>
-		<details id="c"></details><dialog id="g" open style="position: static">g</dialog><select id="s" style="display:block;height:30px">
+		<details id="c"></details><dialog id="g" open style="position: static">g</dialog>
+		<select id="s" style="display:block;height:30px">
 		<option>a</option><option>b</option></select><div id="p" popover>p</div><input id="req" required>
 		<input id="opt">`)
 	win := platform.NewWindow(platform.Size(800, 600))
