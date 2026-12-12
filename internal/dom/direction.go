@@ -27,36 +27,45 @@ func (r *reader) dir() (func(*html.Node, matcher) bool, error) {
 }
 
 // directionality is HTML's directionality of n, "ltr" or "rtl": its dir
-// attribute's, auto read from its text, or its parent's; ltr at the root.
+// attribute's, auto read from its text where that has a strong character,
+// a telephone field's ltr, or its parent's; ltr at the root.
 func directionality(n *html.Node, m matcher) string {
 	for at := n; at != nil; at = at.Parent {
 		if at.Type != html.ElementNode {
 			continue
 		}
 		dir := strings.ToLower(attrOf(at, "dir"))
+		auto := dir == "auto" || at.DataAtom == atom.Bdi && dir != leftToRight && dir != rightToLeft
 		switch {
 		case dir == leftToRight || dir == rightToLeft:
 			return dir
-		case dir == "auto" || at.DataAtom == atom.Bdi && dir == "":
-			return autoDirection(at, m)
+		case auto:
+			if found := autoDirection(at, m); found != "" {
+				return found
+			}
+		case at.DataAtom == atom.Input && strings.EqualFold(attrOf(at, "type"), "tel"):
+			return leftToRight
 		}
 	}
 	return leftToRight
 }
 
 // autoDirection is the direction of an element with dir=auto: that of
-// the first strong character of its value, for a control, or of its
-// text, the text of a child with its own dir or of a bdi left out; ltr
-// when there is none.
+// the first strong character of its value, for a field that holds text,
+// or of its text, the text of a child with its own dir or of a bdi left
+// out; "" when there is none, the parent's then, and for a control whose
+// value is no text (a checkbox, a date).
 func autoDirection(n *html.Node, m matcher) string {
 	var text string
-	if n.DataAtom == atom.Input || n.DataAtom == atom.Textarea {
+	switch {
+	case n.DataAtom == atom.Input && !textualInput(n):
+		return ""
+	case n.DataAtom == atom.Input || n.DataAtom == atom.Textarea:
+		text = attrOf(n, "value")
 		if m.value != nil {
 			text = m.value(n)
-		} else {
-			text = attrOf(n, "value")
 		}
-	} else {
+	default:
 		text = directedText(n)
 	}
 	for _, c := range text {
@@ -68,8 +77,26 @@ func autoDirection(n *html.Node, m matcher) string {
 			return leftToRight
 		}
 	}
-	return leftToRight
+	return ""
 }
+
+// textualInput reports whether an input's value is text its direction is
+// read from: the text kinds, and the buttons and hidden fields, whose
+// value is a string; not a checkbox's, a radio's, a date's or a number's.
+func textualInput(n *html.Node) bool {
+	switch strings.ToLower(attrOf(n, "type")) {
+	case "", "text", searchType, "tel", "url", "email", passwordType, submit, reset, button, hiddenType:
+		return true
+	}
+	return false
+}
+
+// The input types named more than once here.
+const (
+	searchType   = "search"
+	passwordType = "password"
+	hiddenType   = "hidden"
+)
 
 // directedText is the text under n that decides its auto direction: the
 // text of a descendant with a dir of its own, or of a bdi, is left out.
