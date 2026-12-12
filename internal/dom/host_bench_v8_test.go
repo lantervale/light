@@ -1,0 +1,46 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import (
+	"strconv"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/fetch"
+)
+
+// cpu is the CPU time the process has used, user and system: on a
+// loaded machine it tells a call's cost where the wall clock does not.
+func cpu() time.Duration {
+	var usage syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &usage)
+	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano())
+}
+
+// BenchmarkAHostCallOfThePage is a page's script asking light what does
+// nothing but one host call: whether a node is in the page. It reports
+// the CPU time of one.
+func BenchmarkAHostCallOfThePage(b *testing.B) {
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	page := loader.Local(address, `<div id="container"></div>`, web.Links{})
+	rt, err := dom.New(page, dom.Host{Budget: time.Minute})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Start()
+	source := `for (let i = 0; i < ` + strconv.Itoa(b.N) + `; ++i) container.isConnected`
+	began := cpu()
+	b.ResetTimer()
+	_, err = rt.Evaluate(source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.StopTimer()
+	used := cpu() - began
+	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
+}
