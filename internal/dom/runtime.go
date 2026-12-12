@@ -313,6 +313,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
 	r.ops = r.table()
+	// placing answers an insertion's two questions in one call (tree.go).
+	r.ops["placing"] = r.of(r.placing)
 	r.sheets = newSheets()
 	r.sheetOps()
 	r.fontOps()
