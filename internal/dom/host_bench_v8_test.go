@@ -44,3 +44,27 @@ func BenchmarkAHostCallOfThePage(b *testing.B) {
 	used := cpu() - began
 	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
 }
+
+// BenchmarkAGlobalNameOfThePage is a page's script naming an element
+// by its id as a global, as `container.appendChild(…)` does. It reports
+// the CPU time of one.
+func BenchmarkAGlobalNameOfThePage(b *testing.B) {
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	page := loader.Local(address, `<div id="container"></div>`, web.Links{})
+	rt, err := dom.New(page, dom.Host{Budget: time.Minute})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Start()
+	source := `for (let i = 0; i < ` + strconv.Itoa(b.N) + `; ++i) container`
+	began := cpu()
+	b.ResetTimer()
+	_, err = rt.Evaluate(source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.StopTimer()
+	used := cpu() - began
+	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
+}
