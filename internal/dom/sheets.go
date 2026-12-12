@@ -421,11 +421,14 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 	return []any{st.version, r.ref(st.owner), st.has.Disabled(), st.has.Media(), href}, nil
 }
 
+// insertRule puts a rule a script gives in the sheet, and answers the
+// rule as ui writes it: its selectors as CSSOM's selectorText has them.
 func (r *Runtime) insertRule(st *sheet, a arguments) (any, error) {
-	if err := st.has.InsertRule(int(a.number(2)), a.text(1)); err != nil {
+	at := int(a.number(2))
+	if err := st.has.InsertRule(at, a.text(1)); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(1) + "'.")
 	}
-	return nothing()
+	return st.has.Rules()[at], nil
 }
 
 func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
@@ -436,7 +439,8 @@ func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
 }
 
 // setRule gives a rule of the sheet another text, as a script that
-// changed its selector or its style does.
+// changed its selector or its style does, and answers the rule as ui
+// writes it.
 func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	at := int(a.number(1))
 	if err := st.has.InsertRule(at, a.text(2)); err != nil {
@@ -445,7 +449,7 @@ func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	if err := st.has.DeleteRule(at + 1); err != nil {
 		return nil, errors.New("IndexSizeError: " + err.Error())
 	}
-	return nothing()
+	return st.has.Rules()[at], nil
 }
 
 func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
