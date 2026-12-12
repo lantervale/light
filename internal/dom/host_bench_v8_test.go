@@ -93,3 +93,29 @@ func BenchmarkAnAppendOfThePage(b *testing.B) {
 	used := cpu() - began
 	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
 }
+
+// BenchmarkALiveListAfterAGlobalName is a page's script naming an
+// element as a global, then reading a live list's length: a question
+// that changes nothing leaves the list as it read the tree. It reports
+// the CPU time of one name and one length.
+func BenchmarkALiveListAfterAGlobalName(b *testing.B) {
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	page := loader.Local(address, `<div id="container"><p></p><p></p><p></p></div>`, web.Links{})
+	rt, err := dom.New(page, dom.Host{Budget: time.Minute})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Start()
+	source := `{ const kids = document.getElementById("container").childNodes; for (let i = 0; i < ` +
+		strconv.Itoa(b.N) + `; ++i) { container; kids.length } }`
+	began := cpu()
+	b.ResetTimer()
+	_, err = rt.Evaluate(source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.StopTimer()
+	used := cpu() - began
+	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
+}
