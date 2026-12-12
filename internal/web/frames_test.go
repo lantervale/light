@@ -187,3 +187,21 @@ func TestAFormOfASandboxedFrameIsNotSentAndOneWithNoOriginSaysSo(t *testing.T) {
 		t.Fatalf("a form of a page: %v, sent %+v", err, posted)
 	}
 }
+
+func TestOnlyAFilePageReachesTheFilesBesideIt(t *testing.T) {
+	for _, c := range []struct {
+		page, want string
+	}{
+		{"https://site.test/index.html", ""},
+		{"file:///Users/me/site/index.html", "file:///Users/me/site/art/tree.svg"},
+	} {
+		b := newBuilder(&Loader{}, mustParse(t, c.page), Links{})
+		if got := b.resolve("file:///Users/me/site/art/tree.svg"); got != c.want {
+			t.Errorf("a file address in %s resolves to %q, want %q", c.page, got, c.want)
+		}
+	}
+	b := newBuilder(&Loader{}, mustParse(t, "file:///Users/me/site/index.html"), Links{})
+	if got := b.resolve("art/tree.svg"); got != "file:///Users/me/site/art/tree.svg" {
+		t.Errorf("a file page's picture beside it resolves to %q", got)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -13,8 +14,10 @@ import (
 
 // put sets an attribute of n, and what of n's state it stands for.
 func (r *Runtime) put(n *html.Node, name, value string) {
+	_, had := attribute(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
+	r.scriptAttr(n, name, had)
 }
 
 func (r *Runtime) attr(n *html.Node, a arguments) (any, error) {
@@ -122,9 +125,11 @@ func (r *Runtime) focus(n *ui.Node, _ arguments) (any, error) {
 	return nothing()
 }
 
-// blur is asked to take the focus off n, which ui has no way to do
-// but by giving it to another element.
-func (r *Runtime) blur(*ui.Node, arguments) (any, error) {
+// blur takes the focus off n when n has it, to no element.
+func (r *Runtime) blur(n *ui.Node, _ arguments) (any, error) {
+	if r.doc.Focused(n) {
+		r.doc.Blur()
+	}
 	return nothing()
 }
 
@@ -147,14 +152,94 @@ func (r *Runtime) active(arguments) (any, error) { return r.refOf(r.holder()), n
 
 // box is where n is in the page's view: left, top, width and height.
 func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
 	b := n.Box()
 	return []float32{b.X, b.Y, b.W, b.H}, nil
 }
 
+// replaced are the elements whose box is a replaced element's, which
+// keeps its size inline.
+//
+//nolint:gochecknoglobals,exhaustive // the replaced elements, not every element there is
+var replaced = map[atom.Atom]bool{
+	atom.Img: true, atom.Video: true, atom.Canvas: true, atom.Iframe: true, atom.Embed: true, atom.Object: true,
+	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
+}
+
+// clientBox is what CSSOM View's client and scroll sizes read of an
+// element, in px: the widths of its left and top borders, its padding
+// box less its scrollbars, and its scrolling area, its scrollable
+// overflow and at least that padding box. A table's are its border box,
+// with no border, as browsers read it. All are 0 for an inline box that
+// is not a replaced element's, or one not laid out.
+func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
+	n := r.shown(element)
+	r.fresh()
+	r.reflow(n)
+	none := []float32{0, 0, 0, 0, 0, 0}
+
+	boxes, laid := r.doc.BoxesOf(n)
+	if !laid {
+		return none, nil
+	}
+	display, _ := r.doc.ComputedValue(n, "display")
+	if display == "inline" && !replaced[element.DataAtom] {
+		return none, nil
+	}
+
+	zoom := r.doc.Zoom()
+	if display == "table" || display == "inline-table" {
+		width := boxes.Border.W / zoom
+		height := boxes.Border.H / zoom
+		return []float32{0, 0, width, height, width, height}, nil
+	}
+	left := (boxes.Padding.X - boxes.Border.X) / zoom
+	top := (boxes.Padding.Y - boxes.Border.Y) / zoom
+	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar).Scale(1 / zoom)
+	scrolling := boxes.Scrollable.Scale(1 / zoom)
+
+	return []float32{left, top, client.X, client.Y, max(scrolling.X, client.X), max(scrolling.Y, client.Y)}, nil
+}
+
 // laid reports whether n is laid out: shown, whatever its size.
 func (r *Runtime) laid(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
 	_, shown := r.doc.BoxOf(n)
 	return shown, nil
+}
+
+// scrolled is how far n's content is scrolled, in px: its scrollLeft
+// and scrollTop, 0 for an element that scrolls nothing.
+func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	at := r.doc.Scroll(n)
+
+	return []float32{at.X, at.Y}, nil
+}
+
+// scrollTo scrolls n's content to the offset a script gave, kept within
+// what n scrolls, as element.scrollTo and scrollLeft's setter do.
+func (r *Runtime) scrollTo(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	to := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.SetScroll(n, to)
+
+	return nothing()
+}
+
+// scrollBy scrolls n's content by what a script gave, as
+// element.scrollBy does.
+func (r *Runtime) scrollBy(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	by := geom.V2(float32(a.number(1)), float32(a.number(2)))
+	r.doc.ScrollBy(n, by)
+
+	return nothing()
 }
 
 func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {

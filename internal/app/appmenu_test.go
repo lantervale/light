@@ -1,12 +1,15 @@
 package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its sessions
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
+	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/tabs"
@@ -109,7 +112,7 @@ func TestTheMenuHangsFromItsButtonAndListsWhatLightDoes(t *testing.T) {
 		"Zoom100 % (Zoom out, Zoom in, Full screen)",
 		"-",
 		"Find in page " + shows(findKeys) + " (off)",
-		"Save page as… (off)",
+		"Save page as… " + shows(savePageKeys) + " (off)",
 		"-",
 		"Developer tools " + shows(keys.tools),
 		"Settings " + shows(settingsKeys),
@@ -265,6 +268,7 @@ func TestTheMenuZoomsTheTabStayingOpenAndFillsTheScreen(t *testing.T) {
 func TestTheMenuSavesAPageOfTheWebAndNotOneOfLightsOwn(t *testing.T) {
 	srv, _ := crypt(t)
 	s := show(t)
+	s.system = macOS
 	s.pick("menu-save")
 	if !s.choosing() || len(s.saves.Items()) != 0 {
 		t.Fatalf("on the start page the row that saves closes the menu %v, and saved %d", !s.choosing(),
@@ -277,8 +281,60 @@ func TestTheMenuSavesAPageOfTheWebAndNotOneOfLightsOwn(t *testing.T) {
 		t.Fatal("on a page of the web the row that saves is off")
 	}
 	s.pick("menu-save")
+	dialog := s.saveAsked()
+	if dialog.SuggestedName() != "A crypt.html" || dialog.StartIn() != s.opts.Downloads {
+		t.Fatalf("the Save dialog offers %q in %q", dialog.SuggestedName(), dialog.StartIn())
+	}
+	dialog.Answer(filepath.Join(s.opts.Downloads, "A crypt.html"))
+	s.frame()
 	s.settled()
 	if got := s.downloaded("A crypt.html"); !strings.HasPrefix(got, "<title>A crypt</title>") {
 		t.Fatalf("the page's file holds %q", got)
+	}
+}
+
+// saveAsked is the one Save dialog the screen asked and waits on.
+func (s *shown) saveAsked() *platform.FileDialog {
+	s.t.Helper()
+	if len(s.savesAsked) != 1 {
+		s.t.Fatalf("%d Save dialogs asked", len(s.savesAsked))
+	}
+	for dialog := range s.savesAsked {
+		return dialog
+	}
+	return nil
+}
+
+func TestAPageIsSavedWhereThePersonChoseAndNotWhenTheyCancel(t *testing.T) {
+	srv, _ := crypt(t)
+	s := show(t)
+	s.system = macOS
+	s.visit(srv.URL + "/")
+	chosen := filepath.Join(t.TempDir(), "kept.html")
+	s.command(input.KeyS)
+	s.saveAsked().Answer(chosen)
+	s.frame()
+	s.settled()
+	if data, err := os.ReadFile(chosen); err != nil || !strings.HasPrefix(string(data), "<title>A crypt</title>") {
+		t.Fatalf("the chosen file holds %q: %v", data, err)
+	}
+	s.command(input.KeyS)
+	s.saveAsked().Answer()
+	s.frame()
+	s.settled()
+	if len(s.savesAsked) != 0 || len(s.saves.Items()) != 1 {
+		t.Fatalf("after a cancel, %d dialogs wait and %d pages are saved", len(s.savesAsked), len(s.saves.Items()))
+	}
+}
+
+func TestOffMacOSAPageIsSavedToTheDownloadsWithoutADialog(t *testing.T) {
+	srv, _ := crypt(t)
+	s := show(t)
+	s.system = "linux"
+	s.visit(srv.URL + "/")
+	s.savePage()
+	s.settled()
+	if got := s.downloaded("A crypt.html"); len(s.savesAsked) != 0 || !strings.HasPrefix(got, "<title>A crypt</title>") {
+		t.Fatalf("%d dialogs asked, and the page's file holds %q", len(s.savesAsked), got)
 	}
 }

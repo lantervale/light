@@ -1,4 +1,4 @@
-//go:build v8 && cgo && (darwin || linux) && (amd64 || arm64)
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
 package dom_test
 
@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/image/font/gofont/gobold"
 )
@@ -43,8 +44,14 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 		told := s.eval(`log.join()`)
 		return strings.Contains(told, "ready") && strings.Contains(told, "gone")
 	})
-	if got := s.eval(`log.filter((told) => told !== "gone").join()`); got != "loading,done,loaded 0,ready loaded true" {
-		t.Errorf("the page was told %s", got)
+	// Heavy's load() answers as Heavy lands, loadingdone once Gone failed
+	// too: the two fonts land in either order, and so are these told.
+	told := s.eval(`(() => {
+		const told = log.filter((said) => said !== "gone");
+		return [told[0], ...told.slice(1).sort()].join();
+	})()`)
+	if told != "loading,done,loaded 0,ready loaded true" {
+		t.Errorf("the page was told %s", told)
 	}
 	if got := s.eval(
 		`[document.fonts.status, document.fonts.check("16px Heavy"), document.fonts.check("16px Gone")].join()`,
@@ -63,4 +70,116 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 		t.Errorf("ready answered within the script: %s", got)
 	}
 	s.frames("ready of a page whose fonts are there", func() bool { return s.eval(`later`) == "yes" })
+}
+
+func TestFontsReadyAskedWhileAFontCameBetweenTwoFramesIsAnswered(t *testing.T) {
+	release, came := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		defer close(came)
+		<-release
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	s := run(t, `<style>@font-face { font-family: Heavy; src: url(`+srv.URL+`/heavy.ttf); }
+		p { font-family: Heavy; }</style><p>text</p>`)
+	s.layout()
+	asked := `window.ready = "no"; document.fonts.ready.then(() => { ready = "yes" }); document.fonts.status`
+	if got := s.eval(asked); got != "loading" {
+		t.Fatalf("the font is %s when ready is asked", got)
+	}
+	close(release)
+	<-came
+	for end := time.Now().Add(time.Second); s.eval(`document.fonts.status`) != "loaded" && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+		s.layout()
+	}
+	s.frames("ready, the font landed before a frame saw it on its way", func() bool { return s.eval(`ready`) == "yes" })
+}
+
+func TestFontsReadyWaitsForTheFontsOfTextAScriptJustAdded(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	s := run(t, `<style>@font-face { font-family: Heavy; src: url(`+srv.URL+`/heavy.ttf); }</style><p>plain</p>`)
+	s.eval(`const p = document.createElement("p"); p.style.fontFamily = "Heavy"; p.textContent = "text";
+		document.body.append(p); window.ready = "no"; document.fonts.ready.then(() => { ready = "yes" })`)
+	s.frames("a frame after the script", func() bool { return true })
+	if got := s.eval(`ready + " " + document.fonts.status`); got != "no loading" {
+		t.Errorf("before the font came, ready and the status are %q", got)
+	}
+	close(release)
+	s.frames("ready once the font came", func() bool { return s.eval(`ready`) == "yes" })
+}
+
+func TestALoadOfAFontNothingFetchesSettles(t *testing.T) {
+	s := run(t, `<p>text</p><script>
+		window.told = "no";
+		document.fonts.load("20px Nowhere").then(() => document.fonts.ready).then(() => { told = "yes" });
+	</script>`)
+
+	s.frames("the load settled", func() bool { return s.eval(`told`) == "yes" })
+}
+
+func TestReadyAskedAfterAStyleStartsALoadWaitsForIt(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	s := run(t, `<style>@font-face { font-family: Heavy; src: url(`+srv.URL+`/heavy.ttf); }</style>
+		<p id="text">text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = "first" });
+	</script>`)
+	s.frames("the first ready", func() bool { return s.eval(`told`) == "first" })
+
+	s.eval(`document.getElementById("text").style.fontFamily = "Heavy";
+		document.fonts.ready.then(() => { told = "second " + document.fonts.check("16px Heavy") })`)
+	s.layout()
+	waiting := s.eval(`told`)
+	close(release)
+	s.frames("the second ready", func() bool { return strings.HasPrefix(s.eval(`told`), "second") })
+
+	if waiting != "first" {
+		t.Errorf("ready answered before the font came: %s", waiting)
+	}
+	if got := s.eval(`told`); got != "second true" {
+		t.Errorf("ready answered with %s", got)
+	}
+}
+
+func TestReadyWaitsForAnImportedSheetAndTheFontItBrings(t *testing.T) {
+	release := make(chan struct{})
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/later.css" {
+			<-release
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = w.Write([]byte("@font-face { font-family: Heavy; src: url(" + base + "/heavy.ttf); }"))
+			return
+		}
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	base = srv.URL
+	s := run(t, `<style>@import "`+srv.URL+`/later.css"; p { font-family: Heavy; }</style><p>text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = String(document.fonts.check("16px Heavy")); });
+	</script>`)
+	s.layout()
+	early := s.eval(`told`)
+
+	close(release)
+	s.frames("the sheet and its font landed", func() bool { return s.eval(`told`) != "none" })
+
+	if early != "none" {
+		t.Errorf("ready answered while the imported sheet was on its way: %s", early)
+	}
+	if got := s.eval(`told`); got != "true" {
+		t.Errorf("at ready, the imported sheet's font is there: %s", got)
+	}
 }

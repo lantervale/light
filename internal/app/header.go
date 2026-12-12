@@ -63,6 +63,9 @@ func (s *Screen) showTabs() {
 		title := s.title(tab.Current())
 		t.name.SetText(title)
 		t.listed.SetText(title)
+		lang := s.language(tab.Current())
+		speak(t.name, lang)
+		speak(t.listed, lang)
 		name, loads := s.icon(tab.Current()), s.waited(tab) != ""
 		if loads {
 			name = spinner
@@ -88,7 +91,7 @@ func (s *Screen) buildTabs() {
 			icon: ui.Img(ui.Class("icon"), ui.Attr("alt", ""), ui.Attr("hidden", "")),
 		}
 		face := ui.Div(ui.Class("face"), t.icon, t.name,
-			s.button(fmt.Sprintf("close-%d", i), "Close tab", "close", func() { s.closeTab(i) }))
+			s.button(fmt.Sprintf("close-%d", i), closeTabName, "close", func() { s.closeTab(i) }))
 		choose := func() { s.selectTab(i) }
 		t.tab = ui.Div(ui.ID(tabID(i)), ui.Class("tab"), ui.TabIndex(0), face, ui.OnClick(choose))
 		t.listed = ui.Div(ui.ID(fmt.Sprintf("listed-%d", i)), ui.Class("listed"), ui.TabIndex(0), ui.OnClick(choose))
@@ -97,8 +100,17 @@ func (s *Screen) buildTabs() {
 		s.strip = append(s.strip, t)
 	}
 	s.tabs.Append(
-		s.button("new-tab", "New tab", "plus", s.newTab),
+		s.button("new-tab", newTabName, "plus", s.newTab),
 		s.button("all-tabs", "List all tabs", "tabs", func() { toggle(s.list, "shown", !s.list.HasClass("shown")) }))
+}
+
+// speak puts n in the language lang, or in none for "".
+func speak(n *ui.Node, lang string) {
+	if lang == "" {
+		n.RemoveAttr("lang")
+		return
+	}
+	n.SetAttr("lang", lang)
 }
 
 // depict has a tab's icon show the picture named, or nothing.

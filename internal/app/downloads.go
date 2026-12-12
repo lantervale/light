@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"mime"
 	"os"
 	"slices"
 	"strconv"
@@ -59,17 +58,6 @@ func (s *Screen) sourceShown() *web.Page {
 		return nil
 	}
 	return page
-}
-
-// savePage saves the text the shown page's server sent, under the
-// page's title.
-func (s *Screen) savePage() {
-	page := s.sourceShown()
-	if page == nil {
-		return
-	}
-	named := mime.FormatMediaType("attachment", map[string]string{"filename": page.Title})
-	s.saves.Write(page.Address, content.SaveName(named, page.Address, page.Media), page.Media, []byte(page.Source))
 }
 
 // downloadsButton makes the navigation row's button, with the bar that

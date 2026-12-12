@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -29,6 +30,9 @@ type sheets struct {
 	stale bool
 	// loading counts the links whose sheets are on their way.
 	loading int
+	// changes counts what may have changed a computed style: each
+	// operation of restyles and each frame.
+	changes int
 }
 
 // sheet is one stylesheet: of the element owner, or a script's own.
@@ -50,6 +54,9 @@ type sheet struct {
 	// off is whether a script disabled it, adopted whether the page
 	// uses one a script made.
 	off, adopted bool
+	// left is set for the sheet of an element that left the page: scripts
+	// still read and change it, and the page no longer uses it.
+	left bool
 }
 
 func newSheets() sheets {
@@ -225,11 +232,23 @@ func (r *Runtime) unlinking(st *sheet) {
 	}
 }
 
-// drop forgets the sheet of an element that left the page.
+// drop parts the sheet of an element that left the page from it: the
+// page no longer uses its rules, which scripts holding it still read and
+// change, as a browser keeps them; a link's sheet on its way is
+// forgotten.
 func (r *Runtime) drop(st *sheet) {
-	r.unlink(st)
+	kept := st.has
+	r.unlinking(st)
 	delete(r.sheets.by, st.owner)
-	delete(r.sheets.ids, st.id)
+	if kept == nil {
+		delete(r.sheets.ids, st.id)
+		return
+	}
+	st.has = r.doc.AddSheet(kept.Text(), ui.From(kept.From()), ui.Media(kept.Media()))
+	st.has.SetDisabled(true)
+	kept.Remove()
+	st.owner = nil
+	st.left = true
 }
 
 // reorder puts the Document's sheets of the page's elements in the
@@ -290,6 +309,33 @@ var mutates = map[string]bool{
 	"insert": true, opRemove: true, "setText": true, "setHTML": true, "setAttr": true, "removeAttr": true,
 }
 
+// restyles are the operations that can change a computed style besides
+// those that change the page: the rules of a sheet, its media, the
+// sheets adopted and the custom properties registered.
+//
+//nolint:gochecknoglobals // a constant set
+var restyles = map[string]bool{
+	"insertRule": true, "deleteRule": true, "setRule": true, "replaceSheet": true, "disableSheet": true,
+	"setSheetMedia": true, "adoptSheets": true, "registerProperty": true,
+}
+
+// asked notes the operation a script asked for: the sheets are read
+// again before a script reads them after one that changed the page,
+// and a computed style's names after one that may have changed them.
+func (s *sheets) asked(name string) {
+	changes := mutates[name]
+	s.stale = s.stale || changes
+	if changes || restyles[name] {
+		s.changes++
+	}
+}
+
+// styleChanges is how many times a computed style may have changed,
+// for a script to know when the names it kept are stale.
+func (r *Runtime) styleChanges(*ui.Node, arguments) (any, error) {
+	return r.sheets.changes, nil
+}
+
 // sheetOps are the operations scripts read and change stylesheets by.
 func (r *Runtime) sheetOps() {
 	named := func(do func(st *sheet, a arguments) (any, error)) op {
@@ -303,32 +349,36 @@ func (r *Runtime) sheetOps() {
 		}
 	}
 	for name, do := range map[string]op{
-		"sheet":         r.of(r.sheetOfNode),
-		"sheets":        r.sheetList,
-		"sheetState":    r.sheetState,
-		"sheetRules":    named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
-		"insertRule":    named(r.insertRule),
-		"deleteRule":    named(r.deleteRule),
-		"setRule":       named(r.setRule),
-		"replaceSheet":  named(r.replaceSheet),
-		"disableSheet":  named(r.disableSheet),
-		"setSheetMedia": named(r.setSheetMedia),
-		"newSheet":      r.newSheet,
-		"adoptSheets":   r.adoptSheets,
-		"shownSrc":      r.on(shownSrc),
-		"computed":      r.on(r.computed),
-		"computedStyle": r.on(r.computedStyle),
-		"supports":      supports,
-		"supportsWhen":  supportsWhen,
+		"sheet":            r.of(r.sheetOfNode),
+		"sheets":           r.sheetList,
+		"sheetState":       r.sheetState,
+		"sheetRules":       named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
+		"insertRule":       named(r.insertRule),
+		"deleteRule":       named(r.deleteRule),
+		"setRule":          named(r.setRule),
+		"replaceSheet":     named(r.replaceSheet),
+		"disableSheet":     named(r.disableSheet),
+		"setSheetMedia":    named(r.setSheetMedia),
+		"newSheet":         r.newSheet,
+		"adoptSheets":      r.adoptSheets,
+		"shownSrc":         r.on(shownSrc),
+		"computed":         r.on(r.computed),
+		"computedStyle":    r.on(r.computedStyle),
+		"styleChanges":     r.on(r.styleChanges),
+		"supports":         supports,
+		"supportsWhen":     supportsWhen,
+		"declare":          declare,
+		"longhandsOf":      longhandsOf,
+		"registerProperty": r.registerProperty,
 	} {
 		r.ops[name] = do
 	}
 }
 
-// shownSrc is the address of the picture an img shows, the one chosen
+// shownSrc is the address of the picture an img shows, the one ui chose
 // among those of its srcset and its picture's sources.
 func shownSrc(n *ui.Node, _ arguments) (any, error) {
-	src, _ := n.Attr("src")
+	src, _ := ui.PictureOf(n)
 	return src, nil
 }
 
@@ -371,11 +421,14 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 	return []any{st.version, r.ref(st.owner), st.has.Disabled(), st.has.Media(), href}, nil
 }
 
+// insertRule puts a rule a script gives in the sheet, and answers the
+// rule as ui writes it: its selectors as CSSOM's selectorText has them.
 func (r *Runtime) insertRule(st *sheet, a arguments) (any, error) {
-	if err := st.has.InsertRule(int(a.number(2)), a.text(1)); err != nil {
+	at := int(a.number(2))
+	if err := st.has.InsertRule(at, a.text(1)); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(1) + "'.")
 	}
-	return nothing()
+	return st.has.Rule(at), nil
 }
 
 func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
@@ -386,7 +439,8 @@ func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
 }
 
 // setRule gives a rule of the sheet another text, as a script that
-// changed its selector or its style does.
+// changed its selector or its style does, and answers the rule as ui
+// writes it.
 func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	at := int(a.number(1))
 	if err := st.has.InsertRule(at, a.text(2)); err != nil {
@@ -395,7 +449,7 @@ func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	if err := st.has.DeleteRule(at + 1); err != nil {
 		return nil, errors.New("IndexSizeError: " + err.Error())
 	}
-	return nothing()
+	return st.has.Rule(at), nil
 }
 
 func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
@@ -406,7 +460,7 @@ func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
 
 func (r *Runtime) disableSheet(st *sheet, a arguments) (any, error) {
 	st.off = a.flag(1)
-	st.has.SetDisabled(st.off || st.owner == nil && !st.adopted)
+	st.has.SetDisabled(st.off || st.left || st.owner == nil && !st.adopted)
 	return nothing()
 }
 
@@ -432,7 +486,7 @@ func (r *Runtime) adoptSheets(a arguments) (any, error) {
 	var adopted []*sheet
 	for _, id := range ids {
 		number, _ := id.(float64)
-		if st := r.sheets.ids[int(number)]; st != nil && st.owner == nil && !slices.Contains(adopted, st) {
+		if st := r.sheets.ids[int(number)]; st != nil && st.owner == nil && !st.left && !slices.Contains(adopted, st) {
 			adopted = append(adopted, st)
 		}
 	}
@@ -456,12 +510,15 @@ func (r *Runtime) adoptSheets(a arguments) (any, error) {
 }
 
 // computed is one property of an element's computed style as scripts
-// read it, null for an element ui has not styled or a name it does not
-// compute.
+// read it, or of its pseudo-element named without colons, null for an
+// element ui has not styled or a name it does not compute.
 func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	name := a.text(1)
+	if value, ok := r.computedPseudo(n, a.text(2), name); ok {
+		return value, nil
+	}
 	value, ok := r.doc.ComputedValue(n, name)
 	if !ok {
 		return nothing()
@@ -471,16 +528,70 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 			return used, nil
 		}
 	}
-	return resolved(name, value), nil
+	return resolved(name, value, r.fontSizes(n, name)), nil
 }
 
-// reflow has ui style and lay the page out at once when it has not
-// styled n, an element of the page a script made or moved since the
-// last frame: a script reads the style of what it just put there.
-func (r *Runtime) reflow(n *ui.Node) {
-	if _, styled := r.doc.ComputedValue(n, "display"); styled || !r.connected(n) {
-		return
+// computedPseudo is one property of the computed style of the
+// pseudo-element getComputedStyle names, "" for one it names wrong, and
+// false for none or where ui computes none of it: a shorthand, a custom
+// property, a highlight, which a script reads on n itself.
+func (r *Runtime) computedPseudo(n *ui.Node, pseudo, name string) (string, bool) {
+	if pseudo == "" {
+		return "", false
 	}
+	named, ok := pseudoNamed(pseudo)
+	if !ok {
+		return "", true
+	}
+	value, ok := r.doc.ComputedPseudoValue(n, named, name)
+	if !ok {
+		return "", false
+	}
+	fonts := r.fontSizes(n, "")
+	return resolved(name, value, fonts), true
+}
+
+// pseudoNamed is the pseudo-element text names, without its colons: two,
+// or one for the old four; a highlight takes its name in parentheses.
+// False for text naming none.
+func pseudoNamed(text string) (string, bool) {
+	text = strings.ToLower(text)
+	legacy := strings.TrimPrefix(text, ":")
+	if pseudoElements()[legacy] && legacy != text && !strings.HasPrefix(legacy, ":") {
+		return legacy, true
+	}
+	name, ok := strings.CutPrefix(text, "::")
+	if !ok {
+		return "", false
+	}
+	if _, known := pseudoElements()[name]; known {
+		return name, true
+	}
+	inner, ok := strings.CutPrefix(name, "highlight(")
+	inner, closed := strings.CutSuffix(inner, ")")
+	if ok && closed && inner != "" && strings.IndexFunc(inner, notNameRune) < 0 {
+		return name, true
+	}
+	return "", false
+}
+
+// notNameRune reports whether c may not be in a CSS name.
+func notNameRune(c rune) bool {
+	return c != '-' && c != '_' && c < 0x80 && !unicode.IsLetter(c) && !unicode.IsDigit(c)
+}
+
+// reflow has ui style and lay the page out at once, as a browser does
+// when a script reads a size: ui keeps the boxes when nothing changed
+// since the last layout, and lays out what a script made, moved or
+// restyled since.
+func (r *Runtime) reflow(n *ui.Node) {
+	if r.connected(n) {
+		r.layout()
+	}
+}
+
+// layout has ui style and lay the page out in its viewport.
+func (r *Runtime) layout() {
 	var size geom.Vec2
 	if r.host.Viewport != nil {
 		size.X, size.Y = r.host.Viewport()
@@ -516,22 +627,92 @@ func (r *Runtime) computedStyle(n *ui.Node, _ arguments) (any, error) {
 		return nothing()
 	}
 	out := make([][2]string, len(all))
+	own, inherited := r.fontSizes(n, ""), r.fontSizes(n, "font-size")
 	for i, p := range all {
-		out[i] = [2]string{p.Name, resolved(p.Name, p.Value)}
+		fonts := own
+		if p.Name == "font-size" {
+			fonts = inherited
+		}
+		out[i] = [2]string{p.Name, resolved(p.Name, p.Value, fonts)}
 	}
 	return out, nil
 }
 
-var hexColour = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+// fontSizes are what em and rem stand for in n's property name: the
+// font size of n, of its parent for font-size itself, and of the root.
+func (r *Runtime) fontSizes(n *ui.Node, name string) fontSizes {
+	px := func(n *ui.Node) float64 {
+		if n == nil {
+			return 0
+		}
+		size, _ := r.doc.ComputedValue(n, "font-size")
+		v, _ := strconv.ParseFloat(strings.TrimSuffix(size, "px"), 64)
+		return v
+	}
+	of := n
+	if name == "font-size" {
+		of = n.Parent()
+	}
+	return fontSizes{em: px(of), rem: px(r.doc.HTML())}
+}
+
+var hexToken = regexp.MustCompile(`#[0-9a-fA-F]+`)
 
 // resolved is a computed value as a browser's getComputedStyle writes
-// it: a colour given in hexadecimal as rgb() or rgba(), but a custom
-// property's, which stays as written.
-func resolved(name, value string) string {
-	if strings.HasPrefix(name, "--") || !hexColour.MatchString(value) {
+// it: its math functions worked out and each colour given in
+// hexadecimal as rgb() or rgba(), but a custom property's, which stays
+// as written.
+func resolved(name, value string, fonts fontSizes) string {
+	if strings.HasPrefix(name, "--") {
 		return value
 	}
-	digits := value[1:]
+	value = worked(name, value, fonts)
+
+	return rgbColours(value)
+}
+
+// rgbColours is value with each hex colour in it, alone, in a list, in a
+// shorthand or in a function, written as rgb() or rgba(): a # in a url()
+// or a string is no colour, and stays.
+func rgbColours(value string) string {
+	var out strings.Builder
+	last := 0
+	for _, at := range hexToken.FindAllStringIndex(value, -1) {
+		start, end := at[0], at[1]
+		if !isHexColour(value, start, end) {
+			continue
+		}
+		out.WriteString(value[last:start])
+		out.WriteString(rgbOf(value[start+1 : end]))
+		last = end
+	}
+	out.WriteString(value[last:])
+
+	return out.String()
+}
+
+// isHexColour reports value[start:end], a # and hex digits, a colour of
+// its own: three, four, six or eight digits, between the value's start
+// or end, a space, a comma, a slash or a parenthesis, and not a url()'s.
+func isHexColour(value string, start, end int) bool {
+	digits := end - start - 1
+	if digits != 3 && digits != 4 && digits != 6 && digits != 8 {
+		return false
+	}
+	if start > 0 && !strings.ContainsRune(" \t\n,/(", rune(value[start-1])) {
+		return false
+	}
+	if end < len(value) && !strings.ContainsRune(" \t\n,/)", rune(value[end])) {
+		return false
+	}
+	before := strings.ToLower(value[:start])
+
+	return !strings.HasSuffix(before, "url(")
+}
+
+// rgbOf writes the hex digits of a colour as rgb(), or rgba() when they
+// give an alpha below 255.
+func rgbOf(digits string) string {
 	if len(digits) <= 4 {
 		var wide strings.Builder
 		for _, c := range digits {
@@ -548,23 +729,104 @@ func resolved(name, value string) string {
 	if len(digits) == 6 || channel(6) == 255 {
 		return "rgb(" + rgb + ")"
 	}
-	return "rgba(" + rgb + ", " + strconv.FormatFloat(float64(channel(6))/255, 'g', 3, 64) + ")"
+	alpha := float64(channel(6)) / 255
+
+	return "rgba(" + rgb + ", " + strconv.FormatFloat(alpha, 'g', 3, 64) + ")"
+}
+
+// registerProperty answers CSS.registerProperty(definition) with the
+// definition's name, syntax, inherits and initial value: a name already
+// registered is an InvalidModificationError, a definition ui refuses a
+// SyntaxError.
+func (r *Runtime) registerProperty(a arguments) (any, error) {
+	def := css.PropertyDefinition{
+		Name:     a.text(0),
+		Syntax:   a.text(1),
+		Inherits: a.flag(2),
+		Initial:  a.text(3),
+	}
+
+	taken := slices.ContainsFunc(r.doc.RegisteredProperties(), func(d css.PropertyDefinition) bool {
+		return d.Name == def.Name
+	})
+	if taken {
+		return nil, errors.New("InvalidModificationError: " + def.Name + " is already registered")
+	}
+	if err := r.doc.RegisterProperty(def); err != nil {
+		return nil, errors.New("SyntaxError: " + err.Error())
+	}
+
+	return nothing()
 }
 
 // supports answers CSS.supports(property, value): whether ui keeps the
 // declaration of a sheet written for browsers.
 func supports(a arguments) (any, error) {
-	decls, warns := css.ParseInline(a.text(0)+": "+a.text(1), css.Browser())
-	return len(decls) == 1 && len(warns) == 0, nil
+	_, ok := declaration(a.text(0), a.text(1))
+
+	return ok, nil
+}
+
+// declaration is the property declared with the value, as a style
+// attribute declares it; false when the property does not take it.
+func declaration(property, value string) (css.Declaration, bool) {
+	decls, warns := css.ParseInline(property+": "+value, css.Browser())
+	if len(decls) != 1 || len(warns) != 0 || decls[0].Important {
+		return css.Declaration{}, false
+	}
+
+	return decls[0], true
+}
+
+// declare is a declaration as el.style keeps it: its value serialized
+// and the longhands it sets, each a name and its value; null when the
+// property does not take the value.
+func declare(a arguments) (any, error) {
+	declared, ok := declaration(a.text(0), a.text(1))
+	if !ok {
+		return nothing()
+	}
+	longhands := []any{}
+	for _, longhand := range declared.Longhands() {
+		pair := []any{longhand.Name, longhand.Value}
+		longhands = append(longhands, pair)
+	}
+
+	return []any{declared.Specified(), longhands}, nil
+}
+
+// longhandsOf are the longhands a shorthand sets; null for a longhand.
+func longhandsOf(a arguments) (any, error) {
+	names := css.LonghandsOf(a.text(0))
+	if names == nil {
+		return nothing()
+	}
+	out := make([]any, 0, len(names))
+	for _, name := range names {
+		out = append(out, name)
+	}
+
+	return out, nil
 }
 
 // supportsWhen answers CSS.supports(condition), as an @supports rule
-// of a sheet written for browsers would.
+// of a sheet written for browsers would: the condition as written, or
+// else in parentheses, as a declaration is written alone.
 func supportsWhen(a arguments) (any, error) {
 	condition := strings.TrimSpace(a.text(0))
-	if !strings.HasPrefix(condition, "(") && !strings.Contains(condition, "(") {
-		return false, nil
+	if supportsHolds(condition) {
+		return true, nil
+	}
+
+	return supportsHolds("(" + condition + ")"), nil
+}
+
+// supportsHolds is whether an @supports rule of the condition applies.
+func supportsHolds(condition string) bool {
+	if !strings.Contains(condition, "(") {
+		return false
 	}
 	sheet, _ := css.Parse("", "@supports "+condition+" { a { color: red } }", css.Browser())
-	return len(sheet.Rules) == 1, nil
+
+	return len(sheet.Rules) == 1
 }

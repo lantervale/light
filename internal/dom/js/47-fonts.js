@@ -6,6 +6,7 @@
 class FontFaceSet extends EventTarget {
   get status() { return host("fontsLoading") > 0 ? "loading" : "loaded"; }
   get ready() {
+    if (fontsReady && fontsReady.settled && host("fontsLoading") > 0) fontsReady = null;
     if (!fontsReady) {
       let done;
       const promise = new Promise((resolve) => { done = resolve; });
@@ -45,14 +46,15 @@ const settleFonts = () => {
 };
 
 // fontsMoved is told how many fonts are on their way, each frame that
-// one is or that the last has just landed.
+// one is or that the last has just landed: a load() asked for settles
+// once its faces are there, or once nothing more is on its way.
 const fontsMoved = (loading, was) => {
   if (loading > 0 && was === 0) {
     if (fontsReady && fontsReady.settled) fontsReady = null;
     dispatch(fontSet, new Event("loading"));
   }
   fontLoads = fontLoads.filter((asked) => {
-    if (!host("fontsCheck", asked.font, asked.text)) return true;
+    if (loading > 0 && !host("fontsCheck", asked.font, asked.text)) return true;
     asked.resolve([]);
     return false;
   });

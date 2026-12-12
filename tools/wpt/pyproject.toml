@@ -12,4 +12,4 @@ requires-python = ">=3.10"
 light = "wptrunner_light:get_product"
 
 [tool.setuptools]
-py-modules = ["wptrunner_light"]
+py-modules = ["wptrunner_light", "wptports"]

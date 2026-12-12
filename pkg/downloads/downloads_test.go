@@ -348,3 +348,22 @@ func TestTheFolderIsChangedForTheDownloadsThatFollow(t *testing.T) {
 		t.Fatalf("after the change it was saved at %s", item.Path)
 	}
 }
+
+func TestAPageSavedWhereThePersonChoseTakesThatPathWhole(t *testing.T) {
+	m, _ := manager(t)
+	chosen := filepath.Join(t.TempDir(), "kept page.html")
+	if err := os.WriteFile(chosen, []byte("older"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	page := "<title>Kept</title>"
+	item := ended(t, m, m.WriteTo("https://example.test/", chosen, "text/html", []byte(page)))
+	if item.State != downloads.Done || item.Path != chosen || item.Name != "kept page.html" || item.Received != 19 {
+		t.Fatalf("the save ended as %+v", item)
+	}
+	if data, err := os.ReadFile(chosen); err != nil || string(data) != page {
+		t.Fatalf("the chosen file holds %q: %v", data, err)
+	}
+	if got := files(t, filepath.Dir(chosen)); got != "kept page.html" {
+		t.Fatalf("the chosen folder holds %s", got)
+	}
+}

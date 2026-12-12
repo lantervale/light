@@ -130,10 +130,18 @@ func (r *Runtime) proceed() {
 		r.state = interactive
 		r.enter("ready", "interactive")
 	}
-	if r.state == interactive && r.racing == 0 && (r.host.Loading == nil || !r.host.Loading()) {
+	if r.state == interactive && r.racing == 0 && r.scripts.waited == 0 && (r.host.Loading == nil || !r.host.Loading()) &&
+		!r.picturesLoading() {
 		r.state = complete
 		r.enter("ready", "complete")
 	}
+}
+
+// picturesLoading lays the page out, which asks for the pictures it
+// shows, and reports whether one is still to show.
+func (r *Runtime) picturesLoading() bool {
+	r.layout()
+	return r.page.PicturesLoading()
 }
 
 // load fetches what a module script element runs, its own text or what
@@ -476,12 +484,5 @@ func typed(kind, media string) bool {
 	if kind == typeJSON {
 		return media == "application/json" || media == "text/json" || strings.HasSuffix(media, "+json")
 	}
-	switch media {
-	case "application/ecmascript", "application/javascript", "application/x-ecmascript", "application/x-javascript",
-		"text/ecmascript", "text/javascript", "text/javascript1.0", "text/javascript1.1", "text/javascript1.2",
-		"text/javascript1.3", "text/javascript1.4", "text/javascript1.5", "text/jscript", "text/livescript",
-		"text/x-ecmascript", "text/x-javascript":
-		return true
-	}
-	return false
+	return web.JavaScriptType(media)
 }

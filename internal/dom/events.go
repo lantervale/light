@@ -55,8 +55,8 @@ func (r *Runtime) fire(n *html.Node, kind string, init map[string]any) bool {
 	return prevented
 }
 
-// Keys are the keys held with a click.
-type Keys struct{ Ctrl, Shift, Alt, Meta bool }
+// Keys are the modifier keys held with a key or a click.
+type Keys = web.Keys
 
 // Click tells the page's scripts the pointer was pressed and released
 // on n, at a place of the page's view, with keys held. A link under it
@@ -69,8 +69,7 @@ func (r *Runtime) Click(n *ui.Node, x, y float32, held Keys) bool {
 }
 
 func (r *Runtime) clicked(n *ui.Node, x, y float32, held Keys) bool {
-	at := map[string]any{"clientX": x, "clientY": y, button: 0, "detail": 1, "ctrlKey": held.Ctrl,
-		"shiftKey": held.Shift, "altKey": held.Alt, "metaKey": held.Meta}
+	at := with(held, map[string]any{"clientX": x, "clientY": y, button: 0, "detail": 1})
 	r.Fire(n, "mousedown", at)
 	r.Fire(n, "mouseup", at)
 	prevented := r.Fire(n, "click", at)
@@ -145,7 +144,8 @@ func (r *Runtime) unsent(err error) {
 }
 
 // submitForm is a form sent by a script: the tab opens where it leads,
-// or is sent there with what a POST carries.
+// or is sent there with what a POST carries, unless its target opens it
+// in a window of its own.
 func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	var submitter *ui.Node
 	if pressed := r.nodes[int(a.number(1))]; pressed != nil {
@@ -156,6 +156,7 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	case err != nil:
 		r.unsent(err)
 	case !r.sends(sent.Address, true):
+	case r.host.Aimed != nil && r.host.Aimed(sent):
 	case sent.Form != nil && r.host.Post != nil:
 		r.host.Post(sent)
 	case sent.Form == nil && r.host.Navigate != nil:
@@ -168,15 +169,23 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 // next frame. A submit is Enter pressed in the field: scripts hear the
 // key, then, unless they prevented it, the submit of the field's form
 // when it has one.
-func (r *Runtime) heard(field *ui.Node, event string) {
+func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
+	if event == "input" && r.breaking == field {
+		r.breaking = nil
+		broke := r.broke
+		r.waiting = append(r.waiting, func() {
+			r.Fire(field, event, map[string]any{"inputType": insertLineBreak})
+			r.Fire(field, "keyup", enter(broke))
+		})
+		return
+	}
 	r.waiting = append(r.waiting, func() {
 		if event != submit {
 			r.Fire(field, event, nil)
 			return
 		}
-		enter := map[string]any{"key": "Enter", "code": "Enter"}
-		prevented := r.Fire(field, "keydown", enter)
-		r.Fire(field, "keyup", enter)
+		prevented := r.Fire(field, "keydown", enter(held))
+		r.Fire(field, "keyup", enter(held))
 		if prevented {
 			return
 		}
@@ -192,16 +201,51 @@ func (r *Runtime) heard(field *ui.Node, event string) {
 	})
 }
 
+// breakLine is Enter pressed in a textarea, told to scripts before ui
+// breaks its line, as a browser tells them: keydown, keypress, then
+// beforeinput, each once no script prevented the one before. It reports
+// whether one did; the keyup comes after the input of the line break,
+// at the next frame.
+func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
+	prevented := false
+	r.whenFree(func() {
+		pressed := enter(held)
+		pressed["charCode"] = '\r'
+		prevented = r.fired(field, "keydown", enter(held)) || r.fired(field, "keypress", pressed) ||
+			r.fired(field, "beforeinput", map[string]any{"inputType": insertLineBreak})
+	})
+	if !prevented {
+		r.breaking, r.broke = field, held
+		return false
+	}
+	r.waiting = append(r.waiting, func() { r.Fire(field, "keyup", enter(held)) })
+	return true
+}
+
+// insertLineBreak is the inputType of a line Enter breaks.
+const insertLineBreak = "insertLineBreak"
+
+// enter is what the events of Enter carry, with the keys held.
+func enter(held Keys) map[string]any {
+	return with(held, map[string]any{"key": "Enter", "code": "Enter"})
+}
+
+// with is init with the keys held.
+func with(held Keys, init map[string]any) map[string]any {
+	init["ctrlKey"], init["shiftKey"], init["altKey"], init["metaKey"] = held.Ctrl, held.Shift, held.Alt, held.Meta
+	return init
+}
+
 // Key tells scripts, at the next frame, of a key pressed and released
-// while the page had the keyboard: it goes to the element that has the
-// focus, the body with none.
-func (r *Runtime) Key(key, code string) {
+// with the keys held while the page had the keyboard: it goes to the
+// element that has the focus, the body with none.
+func (r *Runtime) Key(key, code string, held Keys) {
 	r.waiting = append(r.waiting, func() {
 		target := r.holder()
 		if target == nil {
 			target = r.doc.Body()
 		}
-		init := map[string]any{"key": key, "code": code}
+		init := with(held, map[string]any{"key": key, "code": code})
 		r.Fire(target, "keydown", init)
 		r.Fire(target, "keyup", init)
 	})
@@ -279,42 +323,6 @@ func (r *Runtime) watchFocus() {
 		r.Fire(now, "focus", nil)
 		r.Fire(now, "focusin", nil)
 	}
-}
-
-// added is a script element a script put in the page: it runs at the
-// next frame, once fetched when it names a source.
-func (r *Runtime) added(element *html.Node) {
-	kind, _ := attribute(element, "type")
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "", "text/javascript", "application/javascript":
-		if _, fallback := attribute(element, "nomodule"); fallback {
-			return
-		}
-	case "module":
-		source, external := attribute(element, "src")
-		r.load(element, textOf(element), r.resolve(source), external, r.execute)
-		return
-	case "importmap":
-		r.mapImports(textOf(element))
-		return
-	default:
-		return
-	}
-	source, external := attribute(element, "src")
-	if !external {
-		r.waiting = append(r.waiting, func() { r.run(textOf(element), r.page.Address, element) })
-		return
-	}
-	address := r.resolve(source)
-	r.request(Request{Method: methodGet, Address: address, Script: true}, func(answer Response) {
-		if answer.Err != nil || answer.Status < 200 || answer.Status > 299 {
-			r.say("warn", "A script was not run: "+failure(answer), address)
-			r.fire(element, "error", nil)
-			return
-		}
-		r.run(answer.Text, answer.Address, element)
-		r.fire(element, "load", nil)
-	})
 }
 
 func failure(answer Response) string {

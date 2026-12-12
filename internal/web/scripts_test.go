@@ -209,8 +209,8 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	if n := tree.Make(tree.Element("section", "")); n.Tag().String() != "section" || tree.Tag(n) != "section" {
 		t.Errorf("a section is a %s", n.Tag())
 	}
-	if n := tree.Make(tree.Element("x-gauge", "")); n.Tag().String() != "div" || tree.Tag(n) != "x-gauge" {
-		t.Errorf("a custom element is a %s named %s", n.Tag(), tree.Tag(n))
+	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || tree.Tag(n) != "x-gauge" {
+		t.Errorf("a custom element is a %s named %s", n.TagName(), tree.Tag(n))
 	}
 	if path := tree.Element("path", "svg"); tree.Make(path) != nil || path.Namespace != "svg" {
 		t.Errorf("ui has %v of an SVG path", tree.Make(path))

@@ -1,0 +1,48 @@
+package app
+
+import (
+	"github.com/lantervale/ember/platform"
+
+	"github.com/lantervale/light/pkg/files"
+)
+
+// fetchable reports whether light fetches address: a page of the web,
+// or a file of this machine.
+func fetchable(address string) bool { return onTheWeb(address) || files.Is(address) }
+
+// openFile asks the system which files to open, through its Open dialog:
+// they open once the person answers (answered).
+func (s *Screen) openFile() {
+	dialog := platform.NewOpenDialog(platform.Multiple())
+	s.filesAsked[dialog] = true
+	s.win.Ask(dialog)
+}
+
+// openFiles opens the files the person chose, the first in the shown
+// tab and each other in a tab of its own beside it.
+func (s *Screen) openFiles(paths []string) {
+	for i, path := range paths {
+		address := s.chooseFile(path)
+		if i == 0 {
+			s.Open(address)
+			continue
+		}
+		s.openBeside(address, behind)
+	}
+}
+
+// chooseFile lets the file at path and its folder be read, as the person
+// chose it, and is its address.
+func (s *Screen) chooseFile(path string) string {
+	s.files.Choose(path)
+	return files.Address(path)
+}
+
+// OpenTyped opens an address the person typed: a file of this machine
+// is then theirs to open, and so is its folder.
+func (s *Screen) OpenTyped(address string) {
+	if path, named := files.PathOf(address); named {
+		s.chooseFile(path)
+	}
+	s.Open(address)
+}

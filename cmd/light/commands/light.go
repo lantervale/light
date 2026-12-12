@@ -19,10 +19,10 @@ func open(opts app.Options, address string) (*app.Profile, *world.World) {
 	win := app.Window(nil)
 	screen := profile.Screen(win)
 	if address != "" {
-		screen.Open(screen.Resolve(address))
+		screen.OpenTyped(screen.Resolve(address))
 	}
 	win.Add(screen.Document())
-	w := ember.New().AddEntities(win).AddSystems(profile)
+	w := ember.New().AddEntities(win, profile.Notifier()).AddSystems(profile)
 	if opts.Preferences != nil {
 		w.AddEntity(opts.Preferences)
 	}

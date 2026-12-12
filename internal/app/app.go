@@ -158,6 +158,9 @@ type Screen struct {
 	// window shows of the pages translated in place.
 	desk     desk
 	rendered rendered
+	// notifyAsk is the question whether the shown page's site may notify
+	// (notifyask.go).
+	notifyAsk notifyAsking
 
 	// notebook says whether the start page's logo, setting the dark, lets
 	// it fall with a black notebook, one time in six, and noted whether
@@ -193,7 +196,13 @@ type Screen struct {
 	// savesSeen is the downloads' version last shown, and announced the
 	// state each download was last said to be in.
 	savesSeen uint64
-	announced map[int]downloads.State
+	// filesAsked are the Open dialogs asked, until the person answers
+	// (openfile.go).
+	filesAsked map[*platform.FileDialog]bool
+	// savesAsked are the pages asked to be saved through the system's Save
+	// dialog, until the person answers (filedialogs.go).
+	savesAsked map[*platform.FileDialog]pageSave
+	announced  map[int]downloads.State
 	// archived are the downloads that are HAR files of the developer
 	// tools, each with whether it holds the sensitive data; telling is
 	// whether the status bubble says what came of one over the address
@@ -241,7 +250,9 @@ func New(win *platform.Window, opts Options) *Screen { return NewProfile(opts).S
 // screen is the screen of win, a window of light's, on address.
 func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s := &Screen{Profile: p, win: win, sessions: map[*tabs.Tab]*session{}, landed: make(chan func(), 64),
-		announced: map[int]downloads.State{}, archived: map[int]bool{}, dimAfter: dimAfter,
+		filesAsked: map[*platform.FileDialog]bool{},
+		savesAsked: map[*platform.FileDialog]pageSave{},
+		announced:  map[int]downloads.State{}, archived: map[int]bool{}, dimAfter: dimAfter,
 		notebook: func() bool { return rand.IntN(6) == 0 }} //nolint:gosec // a chance of the start page's look, no secret
 	s.browser = tabs.NewBrowser(address)
 	for _, item := range p.saves.Items() {
@@ -250,9 +261,12 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.savesSeen = p.saves.Version()
 	s.apply()
 	s.features = features()
+	// The shell shows the pages' titles, addresses and text, in any script: the machine's faces draw what
+	// the engine's lack. Its sheets name only generic families, which stay the engine's faces.
 	s.doc = ui.NewDocument(ui.CSS(sheet), ui.CSS(menu.Sheet), ui.CSS(devtools.Sheet), ui.Images(icons()),
-		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()))
+		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()), ui.SystemFonts())
 	s.build()
+	win.SetMenus(s.menus())
 	s.header()
 	s.visit(address)
 	s.show()
@@ -317,6 +331,7 @@ func (s *Screen) build() {
 		s.menu.Node())
 	s.buildSorting()
 	s.buildTranslation()
+	s.buildNotifyAsk()
 	ui.OnContextMenu(s.contextMenu).Apply(s.doc.Body())
 }
 
@@ -386,6 +401,7 @@ func (s *Screen) tick() {
 	s.followPanel()
 	s.followCard()
 	s.followSorting()
+	s.followNotifyAsk()
 	s.followHint()
 	s.followSummaries()
 	s.followAnswer()

@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/content"
@@ -111,6 +112,7 @@ var elements = map[string]func(...ui.Arg) *ui.Node{
 	"s": ui.S, "small": ui.Small, "big": ui.Big, "sub": ui.Sub, "sup": ui.Sup, "abbr": ui.Abbr,
 	"cite": ui.Cite, "q": ui.Q, "mark": ui.Mark, "time": ui.Time, "var": ui.Var, "font": ui.Font,
 	"del": ui.Del, "ins": ui.Ins, "dfn": ui.Dfn, "bdi": ui.Bdi, "bdo": ui.Bdo, "data": ui.Data,
+	"picture": ui.Picture, "source": ui.Source, "dialog": ui.Dialog,
 }
 
 // stylesheet is a sheet's text and the address it came from.
@@ -143,10 +145,14 @@ type builder struct {
 	encode func(text string) string
 	// frames are the iframe elements built.
 	frames *Frames
+	// pressed is the submitter last clicked, until ui submits its form.
+	pressed *ui.Node
+	// watch is what became of the pictures ui asked the page for.
+	watch *pictureWatch
 }
 
 func newBuilder(l *Loader, base *url.URL, links Links) *builder {
-	b := &builder{loader: l, base: base, links: links, frames: &Frames{}}
+	b := &builder{loader: l, base: base, links: links, frames: &Frames{}, watch: &pictureWatch{}}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
 			contents: map[*html.Node]*html.Node{}, head: ui.Div()}
@@ -164,9 +170,16 @@ func (b *builder) destination(href string) string {
 	return address
 }
 
+// resolve is ref as an address of the page's, "" for one light fetches
+// none at: an address of the web, and a file's for a page that is a file.
 func (b *builder) resolve(ref string) string {
 	u, err := b.base.Parse(strings.TrimSpace(ref))
-	if err != nil || (u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS) {
+	if err != nil {
+		return ""
+	}
+	web := u.Scheme == schemeHTTP || u.Scheme == schemeHTTPS
+	local := u.Scheme == schemeFile && b.base.Scheme == schemeFile
+	if !web && !local {
 		return ""
 	}
 	return u.String()
@@ -214,11 +227,11 @@ func (b *builder) load(ctx context.Context, root *html.Node) {
 // script keeps the script element n, its source fetched meanwhile when
 // it names one.
 func (b *builder) script(ctx context.Context, n *html.Node, wg *sync.WaitGroup, limit chan struct{}) {
-	kind := scriptKind(n)
-	if kind == "" {
+	kind := ScriptKind(n)
+	if _, fallback := lookup(n, "nomodule"); kind == "" || kind == ClassicScript && fallback {
 		return
 	}
-	s := &Script{Address: b.base.String(), Node: n, Module: kind == moduleScript, ImportMap: kind == importMap}
+	s := &Script{Address: b.base.String(), Node: n, Module: kind == ModuleScript, ImportMap: kind == ImportMap}
 	_, deferred := lookup(n, "defer")
 	_, async := lookup(n, "async")
 	src, external := lookup(n, "src")
@@ -309,7 +322,8 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}
-	doc := ui.NewDocument(append(opts, ui.FetchImages(b.pictures(ctx)), ui.FetchFonts(b.fonts(ctx)))...)
+	doc := ui.NewDocument(append(opts, ui.FetchImages(b.watch.watched(b.picture(ctx))), ui.FetchFonts(b.fonts(ctx)),
+		ui.FetchSheets(b.imports(ctx)))...)
 	b.doc = doc
 	if b.tree != nil {
 		b.style(doc)
@@ -342,7 +356,7 @@ var errNoPictures = errors.New("light is set not to load pictures")
 // its load: an http or https address as it is, anything else as a
 // reference from the page's address. They are recorded where ctx says,
 // and outlive it.
-func (b *builder) pictures(ctx context.Context) ui.ImageFetcher {
+func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 	detached := context.WithoutCancel(ctx)
 	return func(ref string) ([]byte, error) {
 		if b.loader.NoPictures {
@@ -393,6 +407,9 @@ func (b *builder) element(n *html.Node) *ui.Node {
 	if n.DataAtom == atom.Iframe && n.Namespace == "" {
 		return b.frame(n)
 	}
+	if n.DataAtom == atom.Canvas && n.Namespace == "" {
+		return b.canvas(n)
+	}
 	e := b.make(n.Data)
 	if b.tree != nil {
 		b.count++
@@ -420,6 +437,19 @@ func (b *builder) frame(n *html.Node) *ui.Node {
 	return e
 }
 
+// canvas is the canvas element of n, blank as a canvas no script draws
+// on, of its width and height attributes' size: what n holds is for
+// browsers that draw no canvas.
+func (b *builder) canvas(n *html.Node) *ui.Node {
+	e := ui.Canvas(func(*twod.Canvas) {})
+	if b.tree != nil {
+		b.count++
+		b.tree.keep(n, e)
+	}
+	b.attributes(n, e)
+	return e
+}
+
 // open opens address where target says, in the page's own tab or frame
 // when it says nothing.
 func (b *builder) open(address, target string) {
@@ -438,14 +468,6 @@ func (b *builder) attributes(n *html.Node, e *ui.Node) {
 // attribute sets on e, the element built for n, an attribute of n's,
 // unless it is one that stays off it.
 func (b *builder) attribute(n *html.Node, e *ui.Node, key, value string) {
-	if n.DataAtom == atom.Img && (key == "src" || key == attrSrcset || key == attrSizes) {
-		if address, ok := b.chosen(n); ok {
-			e.SetAttr("src", address)
-		} else {
-			e.RemoveAttr("src")
-		}
-		return
-	}
 	if key == "id" || key == "class" || key == "style" || !b.skips(n, key) {
 		e.SetAttr(key, value)
 	}

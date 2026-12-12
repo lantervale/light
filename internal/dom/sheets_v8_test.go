@@ -1,4 +1,4 @@
-//go:build v8 && cgo && (darwin || linux) && (amd64 || arm64)
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
 package dom_test
 
@@ -95,6 +95,22 @@ func TestThePagesOwnStyleElementIsEditedAndRemovedByAScript(t *testing.T) {
 	s.quiet()
 }
 
+func TestANestedRuleIsOneRuleOfItsSheet(t *testing.T) {
+	s := run(t, `<head><style id="own">body { margin: 0; .box { width: 120px; } }</style></head>
+		<body><div id="box" class="box">box</div>`)
+	s.wide(120, "a rule nested in the page's own")
+	if got := s.eval(`own.sheet.cssRules.length + " " + own.sheet.cssRules[0].selectorText`); got != "1 body" {
+		t.Errorf("the sheet's rules are %q", got)
+	}
+	s.eval(`own.sheet.insertRule("#box { & { width: 60px; } }", 1)`)
+	s.wide(60, "a nested rule inserted")
+	if got := s.eval(`own.sheet.cssRules.length`); got != "2" {
+		t.Errorf("with a nested rule inserted the sheet has %s rules", got)
+	}
+	s.eval(`own.sheet.deleteRule(1)`)
+	s.wide(120, "the nested rule deleted")
+}
+
 //nolint:lll // a script is one line of its table
 func TestRulesAreInsertedAndDeletedThroughASheet(t *testing.T) {
 	s := run(t, styledPage+`<script>var sheet = own.sheet;</script>`)
@@ -148,7 +164,7 @@ func TestRulesAreInsertedAndDeletedThroughASheet(t *testing.T) {
 	}
 	s.eval(`sheet.disabled = false`)
 	s.wide(190, "the sheet enabled again")
-	if got := s.eval(`own.textContent = "#box { width: 120px }"; own.sheet === sheet && sheet.cssRules.length + sheet.cssRules[0].cssText`); got != "1#box { width: 120px }" {
+	if got := s.eval(`own.textContent = "#box { width: 120px }"; own.sheet === sheet && sheet.cssRules.length + sheet.cssRules[0].cssText`); got != "1#box { width: 120px; }" {
 		t.Errorf("the element's text set, its sheet says %q", got)
 	}
 	if got := s.eval(`(e => e.sheet)(document.createElement("style"))`); got != "null" {
@@ -251,6 +267,91 @@ func TestComputedStylesAreThoseUIComputed(t *testing.T) {
 	s.quiet()
 }
 
+//nolint:lll // a script is one line of its table
+func TestAPseudoElementsComputedStyleIsItsOwn(t *testing.T) {
+	s := run(t, `<head><style>
+		body { color: #336699; font-size: 20px; }
+		#item::marker { font-size: 1.5em; color: rgb(0, 100, 200); position: absolute; }
+		#item::first-line { background-color: rgb(10, 20, 30); }
+		#item::before { content: "a"; padding-left: 3px; }
+		</style></head><body><ul><li id="item">item</li></ul>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a property ::marker takes", `getComputedStyle(item, "::marker").fontSize`, "30px"},
+		{"a colour, as rgb()", `getComputedStyle(item, "::marker").color`, "rgb(0, 100, 200)"},
+		{"a property ::marker does not take", `getComputedStyle(item, "::marker").position`, "static"},
+		{"an inherited property", `getComputedStyle(item, "::first-line").color`, "rgb(51, 102, 153)"},
+		{"one colon for the old four", `getComputedStyle(item, ":first-line").backgroundColor`, "rgb(10, 20, 30)"},
+		{"by getPropertyValue", `getComputedStyle(item, "::before").getPropertyValue("padding-left")`, "3px"},
+		{"what ui computes on the element alone", `getComputedStyle(item, "::first-line").getPropertyValue("--none") + getComputedStyle(item, "::first-line").margin`, "0px"},
+		{"a pseudo-element named wrong", `["::marker:", ":marker", "::highlight()", "::nothing", "before"].map(p => getComputedStyle(item, p).color).join()`, ",,,,"},
+		{"a highlight", `getComputedStyle(item, "::highlight(mark)").color`, "rgb(51, 102, 153)"},
+		{"no pseudo-element", `getComputedStyle(item, null).position + " " + getComputedStyle(item, "").fontSize`, "static 20px"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+func TestAComputedStylesNamesAreNotAskedForAtEachRead(t *testing.T) {
+	s := run(t, `<head><style>#box { --tint: red; }</style></head><body><div id="box"></div>`)
+	read := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
+
+	listed := read + `(getComputedStyle(box)).join()`
+	keys := `Object.keys(getComputedStyle(box)).join()`
+	if got := s.eval(listed + " === " + keys); got != "true" {
+		t.Errorf("length and item list %s the names ownKeys does", got)
+	}
+
+	start := time.Now()
+	s.eval(`(cs => { for (let round = 0; round < 10; ++round) ` + read + `(cs) })(getComputedStyle(box))`)
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("ten reads of every property took %v: the names are asked for at each read", took)
+	}
+
+	s.eval(`window.cs = getComputedStyle(box); window.before = cs.length; box.style.setProperty("--more", "1")`)
+	s.frames("a custom property set in an earlier task listed", func() bool {
+		return s.eval(`String(cs.length === before + 1)`) == "true"
+	})
+	s.quiet()
+}
+
+func TestAComputedStylesNamesFollowAChangeInTheSameTask(t *testing.T) {
+	s := run(t, `<head><style>#box { --tint: red; } .more { --wide: 1 }</style></head><body><div id="box"></div>`)
+	listed := `(cs => { const names = []; for (let i = 0; i < cs.length; ++i) names.push(cs.item(i)); return names })`
+
+	for _, c := range []struct{ change, name string }{
+		{`box.style.setProperty("--own", "2")`, "--own"},
+		{`box.classList.add("more")`, "--wide"},
+		{`document.styleSheets[0].insertRule("#box { --ruled: 3 }", 0)`, "--ruled"},
+	} {
+		script := `(() => { const cs = getComputedStyle(box); const before = cs.length; ` + c.change + `;
+			return [cs.length === before + 1, ` + listed + `(cs).includes("` + c.name + `"),
+			Object.keys(cs).includes("` + c.name + `")].join(); })()`
+		if got := s.eval(script); got != "true,true,true" {
+			t.Errorf("after %s in the same task, length grew, item and the keys list %s: %s", c.change, c.name, got)
+		}
+	}
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
+func TestASelectorTextIsWrittenAsUIWritesIt(t *testing.T) {
+	s := run(t, `<head><style id="sheet">li:nth-child( +n + 7 )   >   .x , p::before { color: red }</style></head><body><ul><li>item</li></ul>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a sheet's rule", `sheet.sheet.cssRules[0].selectorText`, "li:nth-child(n+7) > .x, p::before"},
+		{"an inserted rule", `(s => { s.insertRule(":nth-of-type(odd){}", 0); return s.cssRules[0].selectorText })(sheet.sheet)`, ":nth-of-type(2n+1)"},
+		{"a selector a script sets", `(r => { r.selectorText = "p:NTH-LAST-CHILD(2n + 0)"; return r.selectorText })(sheet.sheet.cssRules[0])`, "p:nth-last-child(2n)"},
+		{"the rule's cssText follows", `sheet.sheet.cssRules[0].cssText`, "p:nth-last-child(2n) { }"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
 func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s := run(t, styledPage+`<style>.wide { width: 300px !important } .box.on { min-height: 44px }</style>`)
 	s.eval(`box.style.width = "150px"`)
@@ -264,6 +365,59 @@ func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s.wide(100, "the class and the style removed")
 	s.eval(`box.setAttribute("style", "width: 60px")`)
 	s.wide(60, "the style attribute set")
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
+func TestAStyleKeepsOnlyTheValuesItsPropertyTakes(t *testing.T) {
+	s := run(t, styledPage+`<style>@font-face { font-family: Own; src: url(own.woff) }</style>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a value the property takes", `box.style.width = "120px"; box.style.width`, "120px"},
+		{"one it does not take keeps the last", `box.style.width = "red"; box.style.width`, "120px"},
+		{"a function it cannot be", `box.style.borderLeftWidth = "min(1px, 2%)"; box.style.borderLeftWidth`, ""},
+		{"setProperty", `box.style.setProperty("color", "12px"); box.style.getPropertyValue("color")`, ""},
+		{"a value set as important", `box.style.color = "red !important"; box.style.color`, ""},
+		{"an unknown property", `box.style.setProperty("no-such-thing", "1"); box.style.getPropertyValue("no-such-thing")`, ""},
+		{"a shorthand", `box.style.margin = "1px 2px"; box.style.margin`, "1px 2px"},
+		{"a custom property keeps any value", `box.style.setProperty("--any", "{ } 12 red"); box.style.getPropertyValue("--any")`, "{ } 12 red"},
+		{"an element out of the page", `(e => { e.style.width = "red"; return e.style.width })(document.createElement("div"))`, ""},
+		{"a rule's style", `(r => { r.style.width = "nonsense"; return r.style.width })(own.sheet.cssRules[0])`, "100px"},
+		{"a font face keeps its descriptors", `(r => { r.style.setProperty("font-display", "swap"); return r.style.getPropertyValue("font-display") })(document.styleSheets[1].cssRules[0])`, "swap"},
+		{"CSS.supports refuses important", `CSS.supports("color", "red !important")`, "false"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
+func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
+	s := run(t, styledPage)
+	for _, c := range []struct{ name, script, want string }{
+		{"a value serialized", `box.style.color = "#FFF"; box.style.color`, "rgb(255, 255, 255)"},
+		{"a shorthand's longhand", `box.style.placeItems = "normal left"; box.style.alignItems + "|" + box.style.justifyItems`, "normal|left"},
+		{"the shorthand itself", `box.style.placeItems`, "normal left"},
+		{"a longhand set over its shorthand", `box.style.justifyItems = "center"; box.style.placeItems + "|" + box.style.alignItems + "|" + box.style.justifyItems`, "|normal|center"},
+		{"a shorthand set over its longhands", `box.style.margin = "1px 2px"; box.style.marginLeft = "3px"; box.style.margin = "4px"; box.style.marginLeft`, "4px"},
+		{"a logical shorthand", `box.style.marginInline = "5px 6px"; box.style.marginInlineEnd`, "6px"},
+		{"the longhands counted", `box.style.cssText = "margin: 1px; color: red"; box.style.length + " " + box.style[0] + " " + box.style[4]`, "5 margin-top color"},
+		{"a shorthand's longhand removed", `box.style.removeProperty("margin-top"); box.style.margin + "|" + box.style.marginBottom`, "|1px"},
+		{"a shorthand removed", `box.style.removeProperty("margin"); box.style.marginBottom + "|" + box.style.length`, "|1"},
+		{"a custom property as written", `box.style.setProperty("--Any", "  {a}  b "); box.style.getPropertyValue("--Any")`, "{a}  b"},
+		{"a priority other than important", `box.style.setProperty("width", "7px", "urgent"); box.style.width`, ""},
+		{"a value undefined", `box.style.color = "white"; box.style.setProperty("color", undefined); box.style.color`, "white"},
+		{"a value null", `box.style.setProperty("color", null); box.style.color`, ""},
+		{"a priority null", `box.style.setProperty("color", "red", null); box.style.color`, "red"},
+		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
+		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
+		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
 	s.quiet()
 }
 
@@ -300,6 +454,29 @@ func TestSheetsScriptsMakeAreAdopted(t *testing.T) {
 		}
 	}
 	s.quiet()
+}
+
+func TestASheetWhoseElementLeftThePageKeepsItsRules(t *testing.T) {
+	s := run(t, styledPage+`<script>
+		var made = document.createElement("style");
+		made.textContent = "#box { width: 200px }";
+		document.head.append(made);
+		var left = made.sheet;
+		made.remove();</script>`)
+	s.wide(100, "the element removed")
+	for _, c := range []struct{ name, script, want string }{
+		{"its rules", `left.cssRules.length + " " + left.cssRules[0].selectorText`, "1 #box"},
+		{"no owner", `String(left.ownerNode)`, "null"},
+		{"a rule inserted", `left.insertRule("#box { width: 300px }", 1); left.cssRules[1].style.width`, "300px"},
+		{"a rule deleted", `left.deleteRule(0); left.cssRules.length + " " + left.cssRules[0].style.width`, "1 300px"},
+		{"not the page's", `[...document.styleSheets].includes(left)`, "false"},
+		{"the element's sheet is another", `document.head.append(made); made.sheet !== left`, "true"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.wide(200, "the element put back, with its own text")
 }
 
 // TestStyledComponentsRulesAreApplied does what styled-components does
@@ -352,7 +529,7 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 	s.rt.Frame()
 	s.layout()
 	frame := time.Since(began)
-	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0{height:3px;} 1700" {
+	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0 { height: 3px; } 1700" {
 		t.Errorf("the page inserted %s", got)
 	}
 	for i, want := range map[int][2]float32{0: {10, 3}, 49: {59, 3}, 99: {59, 3}, 100: {10, 0}, 799: {59, 0}} {
@@ -392,5 +569,98 @@ func TestThePagesOwnLinksAreEditedAndRemovedByAScript(t *testing.T) {
 	s.wide(100, "the link removed")
 	if got := s.byID("box").Box().H; got != 10 {
 		t.Errorf("a link that is no stylesheet any more leaves the box %v high, want 10", got)
+	}
+}
+
+func TestSizesAreReadAsLaidOutAtOnce(t *testing.T) {
+	s := run(t, `<head><style>body { margin: 0 } .half { width: 50vw; height: 10vh }</style></head>
+		<body><div id="box" style="width: 100px; height: 20px">box</div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"an element a script made", `(e => { document.body.appendChild(e); e.className = "half";
+			return getComputedStyle(e).width + " " + e.offsetWidth })(document.createElement("div"))`, "400px 400"},
+		{"markup a script set", `document.body.innerHTML = '<div id="made" style="width: 30px; height: 5px"></div>';
+			getComputedStyle(made).width + " " + made.offsetHeight`, "30px 5"},
+		{"a style a script changed", `made.style.width = "70px"; getComputedStyle(made).width + " " + made.offsetWidth`,
+			"70px 70"},
+		{"a sheet a script added", `document.head.appendChild(Object.assign(document.createElement("style"),
+			{ textContent: "#made { height: 9px !important }" }));
+			getComputedStyle(made).height + " " + made.offsetHeight`, "9px 9"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: read %q, want %q", c.name, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+func TestAComputedStyleWorksItsMathFunctionsOut(t *testing.T) {
+	s := run(t, `<body><div id="box" style="opacity: calc(log(1) + 0.5); z-index: round(up, 2.1);
+		margin-left: calc(1px * pow(2, 3))">box</div>`)
+	if got := s.eval(`(cs => [cs.opacity, cs.zIndex, cs.marginLeft, cs.getPropertyValue("opacity")].join(" "))(
+		getComputedStyle(box))`); got != "0.5 3 8px 0.5" {
+		t.Errorf("the computed style reads %q", got)
+	}
+	s.quiet()
+}
+
+//nolint:lll // a script is one line of its table
+func TestCustomPropertiesAreRegisteredByScripts(t *testing.T) {
+	s := run(t, `<body style="margin: 0"><div id="box">box</div>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a length's initial value", `CSS.registerProperty({ name: "--size", syntax: "<length>", inherits: false, initialValue: "calc(1in + 4px)" }); getComputedStyle(box).getPropertyValue("--size")`, "100px"},
+		{"a value set computes as its type", `box.style.setProperty("--size", "2em"); getComputedStyle(box).getPropertyValue("--size")`, "32px"},
+		{"the universal syntax by default", `CSS.registerProperty({ name: "--any", inherits: true }); getComputedStyle(box).getPropertyValue("--any")`, ""},
+		{"a name registered twice", `try { CSS.registerProperty({ name: "--size", inherits: false, initialValue: "1px", syntax: "<length>" }) } catch (e) { e.name }`, "InvalidModificationError"},
+		{"no custom property name", `try { CSS.registerProperty({ name: "size", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"a syntax that does not parse", `try { CSS.registerProperty({ name: "--bad", syntax: "<lemon>", inherits: false, initialValue: "1" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no initial value for a typed syntax", `try { CSS.registerProperty({ name: "--bare", syntax: "<length>", inherits: false }) } catch (e) { e.name }`, "SyntaxError"},
+		{"an initial value that depends on the element", `try { CSS.registerProperty({ name: "--em", syntax: "<length>", inherits: false, initialValue: "1em" }) } catch (e) { e.name }`, "SyntaxError"},
+		{"no inherits", `try { CSS.registerProperty({ name: "--loose" }) } catch (e) { e.name }`, "TypeError"},
+		{"no definition", `try { CSS.registerProperty() } catch (e) { e.name }`, "TypeError"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
+
+//nolint:lll // a script is one line of its table
+func TestAnAtPropertyRuleIsACSSPropertyRule(t *testing.T) {
+	s := run(t, `<head><style>
+		@property --size { initial-value: 0px; inherits: true; syntax: "<length>"; }
+		@property --bare { }
+		@property --tab\9 tab { syntax: "I\\ dent|none"; inherits: FALSE; initial-value: I\ dent; }
+	</style></head><body></body>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"its class", `document.styleSheets[0].cssRules[0].constructor.name + " " + document.styleSheets[0].cssRules[0].type`, "CSSPropertyRule 0"},
+		{"its descriptors", `(r => [r.name, r.syntax, r.inherits, r.initialValue].join("|"))(document.styleSheets[0].cssRules[0])`, "--size|<length>|true|0px"},
+		{"its text in the order of the descriptors", `document.styleSheets[0].cssRules[0].cssText`, `@property --size { syntax: "<length>"; inherits: true; initial-value: 0px; }`},
+		{"descriptors missing", `(r => [r.syntax, r.inherits, r.initialValue, r.cssText].join("|"))(document.styleSheets[0].cssRules[1])`, `*|true||@property --bare { syntax: "*"; inherits: true; }`},
+		{"escapes read", `(r => JSON.stringify([r.name, r.syntax, r.inherits]))(document.styleSheets[0].cssRules[2])`, `["--tab\ttab","I\\ dent|none",false]`},
+		{"escapes written", `document.styleSheets[0].cssRules[2].cssText`, `@property --tab\9 tab { syntax: "I\\ dent|none"; inherits: false; initial-value: I\ dent; }`},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+}
+
+//nolint:lll // a script is one line of its table
+func TestAStyleRuleWritesOnlyTheDeclarationsUITakes(t *testing.T) {
+	s := run(t, `<head><style>
+		#a { font-family: simple; color: nonsense; width: 10px !important }
+		#b { color: nonsense }
+		#c { color: red; & .d { color: blue } }
+	</style></head><body></body>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a refused declaration left out", `document.styleSheets[0].cssRules[0].cssText`, "#a { font-family: simple; width: 10px !important; }"},
+		{"no declaration left", `document.styleSheets[0].cssRules[1].cssText`, "#b { }"},
+		{"a rule inserted", `(s => { s.insertRule("#e { font-family: a, 3b }", 0); return s.cssRules[0].cssText })(document.styleSheets[0])`, "#e { }"},
+		{"its style the same", `document.styleSheets[0].cssRules[1].style.cssText`, "font-family: simple; width: 10px !important;"},
+		{"a rule with rules in it kept as written", `document.styleSheets[0].cssRules[3].cssText.includes("& .d")`, "true"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
 	}
 }

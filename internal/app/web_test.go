@@ -129,6 +129,16 @@ func (s *shown) visit(address string) *ui.Document {
 	return nil
 }
 
+// loads is visit for a page that must load: a test fails on one that
+// failed, saying why.
+func (s *shown) loads(address string) {
+	s.t.Helper()
+	s.visit(address)
+	if page := s.session().pages[address]; page.Err != nil {
+		s.t.Fatalf("%s did not load: %v", address, page.Err)
+	}
+}
+
 func box(t *testing.T, doc *ui.Document, id string) geom.Rect {
 	t.Helper()
 	n := doc.ByID(id)

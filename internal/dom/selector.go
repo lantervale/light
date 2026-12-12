@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -29,8 +30,16 @@ type matcher struct {
 	target func(*html.Node) bool
 	// document reports whether a node is a document, not a fragment.
 	document func(*html.Node) bool
+	// xml reports whether a node is of a document read by XML's rules.
+	xml func(*html.Node) bool
 	// scope is the element :scope stands for.
 	scope *html.Node
+	// anchor is the element the :has() being matched tests.
+	anchor *html.Node
+	// shown reports whether the page as shown puts an element in a
+	// pseudo-class only the pointer, the keys and the pickers set
+	// (shownStates).
+	shown func(n *html.Node, pseudo string) bool
 }
 
 // selectors is a selector list: an element matches when one of them
@@ -49,6 +58,8 @@ type complexSelector struct {
 type compound struct {
 	tag   string
 	tests []func(n *html.Node, m matcher) bool
+	// element is the pseudo-element the compound ends with, "" for none.
+	element string
 }
 
 func (s selectors) matches(n *html.Node, m matcher) bool {
@@ -100,6 +111,16 @@ func (c compound) matches(n *html.Node, m matcher) bool {
 		}
 	}
 	return true
+}
+
+// subsequent is the element after n among its parent's.
+func subsequent(n *html.Node) *html.Node {
+	for c := n.NextSibling; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode {
+			return c
+		}
+	}
+	return nil
 }
 
 // previous is the element before n among its parent's.
@@ -155,12 +176,24 @@ func space(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r'
 type reader struct {
 	src string
 	at  int
+	// depth counts the selector lists being read inside another's
+	// pseudo-classes, where no pseudo-element may stand.
+	depth int
+	// element is the pseudo-element of the compound being read, "" for
+	// none yet, and classes counts the pseudo-classes read after it.
+	element string
+	classes int
+	// compounds counts the pseudo-classes being read that take compound
+	// selectors only, with no combinator.
+	compounds int
 }
 
 // parseSelectors reads a selector list such as "nav > .item, #main".
 func parseSelectors(src string) (selectors, error) {
-	r := &reader{src: strings.ReplaceAll(strings.Trim(src, " \t\n\f\r"),
-		"\x00", string(utf8.RuneError))}
+	text := uncommented(src)
+	text = strings.Trim(text, " \t\n\f\r")
+	text = strings.ReplaceAll(text, "\x00", string(utf8.RuneError))
+	r := &reader{src: text}
 	list, err := r.list()
 	if err == nil && r.at < len(r.src) {
 		err = errSelector
@@ -213,7 +246,12 @@ func (r *reader) complex() (complexSelector, error) {
 		}
 		c.compounds = append(c.compounds, one)
 		spaced := r.space()
-		switch next := r.peek(); {
+		next := r.peek()
+		combined := next == '>' || next == '+' || next == '~' || spaced && next != 0 && next != ',' && next != ')'
+		if combined && (one.element != "" || r.compounds > 0) {
+			return c, errSelector
+		}
+		switch {
 		case next == '>' || next == '+' || next == '~':
 			r.at++
 			r.space()
@@ -226,7 +264,21 @@ func (r *reader) complex() (complexSelector, error) {
 	}
 }
 
+// compound reads a compound selector, noting the pseudo-element it ends
+// with apart from that of the compound it stands in.
 func (r *reader) compound() (compound, error) {
+	outer := r.element
+	outerClasses := r.classes
+	r.element = ""
+	r.classes = 0
+	c, err := r.compoundTests()
+	c.element = r.element
+	r.element = outer
+	r.classes = outerClasses
+	return c, err
+}
+
+func (r *reader) compoundTests() (compound, error) {
 	var c compound
 	start := r.at
 	star := r.peek() == '*'
@@ -289,6 +341,9 @@ func (r *reader) name() string {
 
 // simple reads one test of a compound, nil at its end.
 func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
+	if next := r.peek(); r.element != "" && (next == '#' || next == '.' || next == '[') {
+		return nil, errSelector
+	}
 	switch r.peek() {
 	case '#':
 		r.at++
@@ -339,7 +394,7 @@ func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
 		op += string(r.peek())
 		r.at++
 	}
-	value, fold := "", false
+	value, flag := "", ""
 	if op != "" {
 		r.space()
 		quoted := r.peek() == '"' || r.peek() == '\''
@@ -347,25 +402,23 @@ func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
 			return nil, errSelector
 		}
 		r.space()
-		if c := r.peek(); c == 'i' || c == 'I' {
-			fold = true
-			r.at++
-			r.space()
-		}
+		flag = strings.ToLower(r.ident())
+		r.space()
 	}
 	compare, known := comparisons()[op]
-	if name == "" || !known || !r.ended(']') {
+	if name == "" || !known || flag != "" && flag != "i" && flag != "s" || !r.ended(']') {
 		return nil, errSelector
 	}
-	return func(n *html.Node, _ matcher) bool {
-		got, has := attribute(n, name)
-		if every {
-			got, has = anyAttribute(n, name)
+	folded := lowerASCII(value)
+	caseless := flag == "" && caselessAttrs[name]
+	return func(n *html.Node, m matcher) bool {
+		fold := flag == "i" || caseless && n.Namespace == "" && (m.xml == nil || !m.xml(n))
+		for _, got := range attributeValues(n, name, every) {
+			if fold && compare(lowerASCII(got), folded) || !fold && compare(got, value) {
+				return true
+			}
 		}
-		if fold {
-			got, value = strings.ToLower(got), strings.ToLower(value)
-		}
-		return has && compare(got, value)
+		return false
 	}, nil
 }
 
@@ -416,16 +469,28 @@ func (r *reader) value() string {
 // pseudo reads a pseudo-class after its colon.
 func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 	name := strings.ToLower(r.ident())
+	legacy := r.peek() != '(' && pseudoElements()[name]
+	if legacy {
+		if !r.enters(name) {
+			return nil, errSelector
+		}
+		return func(*html.Node, matcher) bool { return false }, nil
+	}
+	if r.element != "" && !r.follows(name) {
+		return nil, errSelector
+	}
+	if r.element != "" {
+		r.classes++
+	}
 	if r.peek() != '(' {
 		if test, known := states()[name]; known {
 			return test, nil
 		}
-		if pseudoElements()[name] {
-			return func(*html.Node, matcher) bool { return false }, nil
-		}
 		return nil, errSelector
 	}
 	r.at++
+	r.depth++
+	defer func() { r.depth-- }()
 	var test func(*html.Node, matcher) bool
 	var err error
 	switch name {
@@ -439,6 +504,14 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 		test, err = r.nth(strings.Contains(name, "last"), strings.Contains(name, "type"))
 	case "lang":
 		test, err = r.lang()
+	case "dir":
+		test, err = r.dir()
+	case "heading":
+		test, err = r.heading()
+	case hostClass, "host-context", "has-slotted":
+		test, err = r.unshadowed()
+	case "state":
+		test, err = r.state()
 	default:
 		err = errSelector
 	}
@@ -456,30 +529,62 @@ func (r *reader) nested(negated bool) (func(*html.Node, matcher) bool, error) {
 	return func(n *html.Node, m matcher) bool { return list.matches(n, m) != negated }, nil
 }
 
-// has reads :has()'s relative selectors: a descendant, or with a
-// leading ">" a child.
+// has reads :has()'s relative selectors, each led by its combinator,
+// a descendant when none: each is a complex selector whose first
+// compound is the element :has() tests.
 func (r *reader) has() (func(*html.Node, matcher) bool, error) {
-	r.space()
-	child := r.peek() == '>'
-	if child {
+	var relative selectors
+	reachesSiblings := false
+	for {
+		r.space()
+		combinator := byte(' ')
+		lead := r.peek()
+		if lead == '>' || lead == '+' || lead == '~' {
+			combinator = lead
+			r.at++
+			r.space()
+		}
+		c, err := r.complex()
+		if err != nil {
+			return nil, err
+		}
+		c.compounds = slices.Insert(c.compounds, 0, anchored)
+		c.combinators = slices.Insert(c.combinators, 0, combinator)
+		relative = append(relative, c)
+		if combinator == '+' || combinator == '~' {
+			reachesSiblings = true
+		}
+		r.space()
+		if r.peek() != ',' {
+			break
+		}
 		r.at++
 	}
-	list, err := r.list()
-	if err != nil {
-		return nil, err
-	}
 	return func(n *html.Node, m matcher) bool {
-		if child {
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				if list.matches(c, m) {
-					return true
-				}
-			}
+		m.anchor = n
+		found := func(d *html.Node) bool { return relative.matches(d, m) }
+		if !walk(n, func(d *html.Node) bool { return !found(d) }) {
+			return true
+		}
+		if !reachesSiblings {
 			return false
 		}
-		return !walk(n, func(d *html.Node) bool { return !list.matches(d, m) })
+		for s := subsequent(n); s != nil; s = subsequent(s) {
+			if found(s) || !walk(s, func(d *html.Node) bool { return !found(d) }) {
+				return true
+			}
+		}
+		return false
 	}, nil
 }
+
+// anchored is the compound a relative selector starts from: the
+// element :has() tests.
+//
+//nolint:gochecknoglobals // a compound no selector writes
+var anchored = compound{tests: []func(*html.Node, matcher) bool{
+	func(n *html.Node, m matcher) bool { return n == m.anchor },
+}}
 
 // nth reads an+b, odd or even, and counts among the siblings, those of
 // the element's tag only when typed, from the last when last.
@@ -571,16 +676,31 @@ func states() map[string]func(*html.Node, matcher) bool {
 	all := map[string]func(*html.Node, matcher) bool{
 		"first-child": nth(false, false), "last-child": nth(true, false), "only-child": only(false),
 		"first-of-type": nth(false, true), "last-of-type": nth(true, true), "only-of-type": only(true),
-		"empty": empty,
+		"empty":   empty,
+		"heading": func(n *html.Node, _ matcher) bool { return headingTag(n) > 0 },
 		"root": func(n *html.Node, m matcher) bool {
 			return n.Parent != nil && n.Parent.Type == html.DocumentNode && (m.document == nil || m.document(n.Parent))
 		},
-		"scope":  func(n *html.Node, m matcher) bool { return n == m.scope },
-		"focus":  func(n *html.Node, m matcher) bool { return m.focused != nil && m.focused(n) },
-		"target": func(n *html.Node, m matcher) bool { return m.target != nil && m.target(n) },
-		"hover":  never, "active": never, "visited": never, "focus-visible": never,
-		"focus-within": never,
+		"scope":   func(n *html.Node, m matcher) bool { return n == m.scope },
+		"focus":   func(n *html.Node, m matcher) bool { return m.focused != nil && m.focused(n) },
+		"target":  func(n *html.Node, m matcher) bool { return m.target != nil && m.target(n) },
+		"visited": never, "autofill": never, "-webkit-autofill": never,
+		hostClass: never, "has-slotted": never, "current": never, "past": never, "future": never,
+	}
+	for _, pseudo := range shownStates {
+		all[pseudo] = func(n *html.Node, m matcher) bool { return m.shown != nil && m.shown(n, pseudo) }
 	}
 	maps.Copy(all, controlStates())
 	return all
 }
+
+// shownStates are the pseudo-classes of what a person does to the page
+// as shown: where the pointer is, what a press holds, what the keys
+// focused, the pickers and popovers open.
+//
+//nolint:gochecknoglobals // a table
+var shownStates = []string{"hover", "active", "focus-visible", "focus-within", "popover-open", modal}
+
+// modal is the pseudo-class of a dialog shown modal, which the page's
+// scripts keep (dialogs.go).
+const modal = "modal"

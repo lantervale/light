@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/ui"
+	"github.com/lantervale/ember/ui/css"
 
 	"github.com/lantervale/light/internal/web"
 )
@@ -210,6 +212,19 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 	return within(n, other), nil
 }
 
+// placing is, for a node a script is to put in another, whether it
+// holds that other and whether it has a parent: what an insertion asks
+// before it moves anything, in one call.
+func (r *Runtime) placing(n *html.Node, a arguments) (any, error) {
+	holds, err := r.contains(n, a)
+	if err != nil {
+		return nil, err
+	}
+	placed := n.Parent != nil
+
+	return []any{holds, placed}, nil
+}
+
 // The bits compareDocumentPosition answers with.
 const (
 	disconnected = 1
@@ -278,6 +293,9 @@ func (r *Runtime) create(a arguments) (any, error) {
 		return r.own(&html.Node{Type: html.DocumentNode}, a, 2), nil
 	}
 	n := r.tree.Element(tag, a.text(1))
+	if isScript(n) {
+		r.scripts.forced[n] = true
+	}
 	if prefix := a.text(3); prefix != "" {
 		r.prefixes[n] = prefix
 	}
@@ -321,17 +339,14 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 		r.adopt(child, to)
 	}
 	r.settle(r.tree.Insert(parent, child, before))
+	r.prepare(parent)
 	return nothing()
 }
 
-// settle runs the scripts among what entered the page, those that
-// never ran.
+// settle prepares the scripts among what entered the page.
 func (r *Runtime) settle(entered []*html.Node) {
 	for _, n := range entered {
-		if n.DataAtom == atom.Script && !r.ran[n] {
-			r.ran[n] = true
-			r.added(n)
-		}
+		r.prepare(n)
 	}
 }
 
@@ -364,6 +379,9 @@ func (r *Runtime) copyOf(n *html.Node, deep bool) *html.Node {
 	}
 	if r.ran[n] {
 		r.ran[c] = true
+	}
+	if _, async := attribute(c, "async"); isScript(c) && !async {
+		r.scripts.forced[c] = true
 	}
 	if !deep {
 		return c
@@ -418,6 +436,7 @@ func (r *Runtime) setText(n *html.Node, a arguments) (any, error) {
 			r.tree.Insert(n, &html.Node{Type: html.TextNode, Data: text}, nil)
 		}
 	}
+	r.prepare(n)
 	return nothing()
 }
 
@@ -442,6 +461,7 @@ func (r *Runtime) setHTML(n *html.Node, a arguments) (any, error) {
 	for _, c := range made {
 		r.tree.Insert(into, c, nil)
 	}
+	r.prepare(n)
 	return nothing()
 }
 
@@ -514,9 +534,33 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 		said:     r.validity,
 		target:   r.targeted,
 		document: func(n *html.Node) bool { return n == r.tree.Root() || r.docs[n] != nil },
+		xml:      r.xmlOf,
 		scope:    scope,
+		shown: func(n *html.Node, pseudo string) bool {
+			if pseudo == modal {
+				return r.modals[n]
+			}
+			u := r.tree.Node(n)
+			return u != nil && shownSelectors()[pseudo].Matches(u)
+		},
 	}
 }
+
+// shownSelectors are ember's selectors of the pseudo-classes it keeps,
+// by name.
+//
+//nolint:gochecknoglobals // read once
+var shownSelectors = sync.OnceValue(func() map[string]css.Selector {
+	all := map[string]css.Selector{}
+	for _, pseudo := range append([]string{opened, "user-valid", "user-invalid"}, shownStates...) {
+		parsed, err := css.ParseSelectors(":" + pseudo)
+		if err != nil || len(parsed) != 1 {
+			panic("ember reads no :" + pseudo)
+		}
+		all[pseudo] = parsed[0]
+	}
+	return all
+})
 
 // query finds the elements under a node that match a selector, in the
 // whole page for no node: the first, or all of them.

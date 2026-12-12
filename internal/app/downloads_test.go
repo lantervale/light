@@ -140,6 +140,7 @@ func TestAFileLightDoesNotShowIsDownloadedAtOnceAndTheTabStays(t *testing.T) {
 func TestTheMenuSavesALinkAPictureAndThePage(t *testing.T) {
 	srv, _ := crypt(t)
 	s := show(t)
+	s.system = macOS
 	s.visit(srv.URL + "/")
 	s.rightClickAt(s.inPage("vault"))
 	s.choose("Save link as…")
@@ -150,6 +151,8 @@ func TestTheMenuSavesALinkAPictureAndThePage(t *testing.T) {
 	s.at(srv.URL + "/")
 	s.rightClickAt(s.inPage("space"))
 	s.choose("Save page as…")
+	s.saveAsked().Answer(filepath.Join(s.opts.Downloads, "A crypt.html"))
+	s.frame()
 	s.settled()
 	if got := s.downloaded("A crypt.html"); !strings.HasPrefix(got, "<title>A crypt</title>") {
 		t.Fatalf("the page's file holds %q", got)

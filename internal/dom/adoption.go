@@ -29,7 +29,7 @@ func (r *Runtime) askedByKin(name string, a arguments) (any, error) {
 	if name == "tag" {
 		return "@" + strconv.Itoa(r.host.Self), nil
 	}
-	r.sheets.stale = r.sheets.stale || mutates[name]
+	r.sheets.asked(name)
 	was := r.forKin
 	r.asked, r.forKin = name, true
 	out, err := r.ops[name](a)

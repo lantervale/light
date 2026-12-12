@@ -1,4 +1,4 @@
-//go:build v8 && cgo && (darwin || linux) && (amd64 || arm64)
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
 package script
 
@@ -231,7 +231,13 @@ func (c *context) Bind(name string, fn Func) error {
 		c.forget()
 		args := make([]any, len(info.Args()))
 		for i, arg := range info.Args() {
+			// A string and a number, what light's own calls give, are
+			// asked first: each test is a call into the engine.
 			switch {
+			case arg.IsString():
+				args[i] = arg.String()
+			case arg.IsNumber():
+				args[i] = arg.Number()
 			case arg.IsFunction():
 			case arg.IsSharedArrayBuffer():
 				if shared, release, failed := arg.SharedArrayBufferGetContents(); failed == nil {

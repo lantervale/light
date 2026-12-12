@@ -188,3 +188,32 @@ func TestSpacedTextHasItsTabsAsSpacesToTheNextStopAndUnixLines(t *testing.T) {
 		}
 	}
 }
+
+func TestAnXMLDocumentOfXHTMLIsAPage(t *testing.T) {
+	const xhtml = `<?xml version="1.0"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<!-- a test -->
+<html xmlns="http://www.w3.org/1999/xhtml"><body><p>hi</p></body></html>`
+	const prefixed = `<h:html xmlns:h="http://www.w3.org/1999/xhtml"><h:body/></h:html>`
+	const feed = `<?xml version="1.0"?><rss version="2.0"><channel/></rss>`
+	for name, c := range map[string]struct {
+		header, address, body string
+		kind                  content.Kind
+		media                 string
+	}{
+		"text/xml of xhtml":        {"text/xml", "https://s.test/t", xhtml, content.Page, "text/xml"},
+		"application/xml of xhtml": {"application/xml", "https://s.test/t", xhtml, content.Page, "application/xml"},
+		"a +xml type of xhtml": {"application/x-test+xml", "https://s.test/t", xhtml, content.Page,
+			"application/x-test+xml"},
+		"no type, an .xml of xhtml":   {"", "https://s.test/t.xml", xhtml, content.Page, "text/xml"},
+		"xhtml under a prefix":        {"application/xml", "https://s.test/t", prefixed, content.Page, "application/xml"},
+		"a feed":                      {"application/xml", "https://s.test/t", feed, content.Text, "application/xml"},
+		"xml that is not well formed": {"text/xml", "https://s.test/t", "<html xmlns=", content.Text, "text/xml"},
+		"an svg stays a picture":      {"image/svg+xml", "https://s.test/t", xhtml, content.Picture, "image/svg+xml"},
+	} {
+		kind, media := content.Of(c.header, []byte(c.body), c.address)
+		if kind != c.kind || media != c.media {
+			t.Errorf("%s: %v (%s), want %v (%s)", name, kind, media, c.kind, c.media)
+		}
+	}
+}

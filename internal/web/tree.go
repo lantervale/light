@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/identity"
@@ -63,12 +64,17 @@ type Tree struct {
 	// link itself: follow opens or saves what it names.
 	Activate func(a *ui.Node, follow func())
 	// Heard, when set, is told what ui tells a field's handlers: "input",
-	// "change" or "submit", as it happens.
-	Heard func(field *ui.Node, event string)
+	// "change" or "submit", as it happens, with the keys held when a key
+	// made it.
+	Heard func(field *ui.Node, event string, held Keys)
 	// Submit, when set, is asked to send a form whose submitter was
 	// activated in place of the form itself, and Enter in a field of a
 	// form is left to Heard: Send sends it.
 	Submit func(form, submitter *ui.Node)
+	// Break, when set, is told of Enter in a textarea, with the keys held,
+	// before ui breaks its line, and reports whether the page's scripts
+	// kept it from that.
+	Break func(textarea *ui.Node, held Keys) bool
 	// handlers is whether an element of the page has a script's handler.
 	handlers bool
 	// xml is a page read by XML's rules (documents.go), and prefixes
@@ -318,7 +324,7 @@ func hidden(n *html.Node) bool {
 // holds reports whether ui shows the children of n under what it has
 // of n.
 func (t *Tree) holds(n *html.Node) bool {
-	return n.Type == html.ElementNode && !pictured(n) && n.DataAtom != atom.Iframe &&
+	return n.Type == html.ElementNode && !pictured(n) && n.DataAtom != atom.Iframe && n.DataAtom != atom.Canvas &&
 		(t.drawn(n) || t.shown[n] == t.doc.Body() || t.shown[n] == t.doc.HTML())
 }
 
@@ -574,8 +580,6 @@ func (t *Tree) unset(n *html.Node, name string) {
 	u := t.shown[n]
 	switch {
 	case u == nil:
-	case n.DataAtom == atom.Img && (name == "src" || name == attrSrcset || name == attrSizes):
-		t.b.attribute(n, u, name, "")
 	case name == "id" || name == "class" || name == "style":
 		u.SetAttr(name, "")
 	default:
@@ -583,12 +587,15 @@ func (t *Tree) unset(n *html.Node, name string) {
 	}
 }
 
-// make is the element of a tag: ui's, a div for one ui has none for,
-// and an a that follows its href as it is when clicked.
+// make is the element of a tag: ui's, its element of that name for one
+// ui has none for, and an a that follows its href as it is when clicked.
 func (b *builder) make(tag string) *ui.Node {
 	e := build(tag)
-	if tag == tagInput || tag == tagButton {
-		b.submits(e, tag)
+	switch tag {
+	case tagInput, tagButton:
+		b.submits(e)
+	case tagForm:
+		b.sent(e)
 	}
 	if b.tree == nil {
 		return e
@@ -602,15 +609,36 @@ func (b *builder) make(tag string) *ui.Node {
 	return e
 }
 
+// Keys are the modifier keys held with a key or a click.
+type Keys struct{ Ctrl, Shift, Alt, Meta bool }
+
 // heard has what ui tells field's handlers told to the page's scripts.
+// Enter in a one-line field, or with the shortcut modifier in a
+// textarea, is theirs before ui submits its form, so a keydown they
+// prevent keeps it unsent; Enter alone in a textarea, before ui breaks
+// its line, so a search box sends its form on Enter.
 func (b *builder) heard(field *ui.Node) {
+	ui.OnKey(func(e ui.Event) {
+		if e.Key != input.KeyEnter && e.Key != input.KeyPadEnter || b.tree.Heard == nil {
+			return
+		}
+		held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
+		textarea := field.Tag().String() == tagTextarea
+		switch {
+		case submitsImplicitly(field), textarea && e.Command:
+			e.PreventDefault()
+			b.tree.Heard(field, typeSubmit, held)
+		case textarea && b.tree.Break != nil && b.tree.Break(field, held):
+			e.PreventDefault()
+		}
+	}).Apply(field)
 	for _, told := range []struct {
 		event ui.EventType
 		name  string
 	}{{ui.EventInput, atom.Input.String()}, {ui.EventChange, "change"}, {ui.EventSubmit, "submit"}} {
 		ui.On(field, told.event, func() {
 			if b.tree.Heard != nil {
-				b.tree.Heard(field, told.name)
+				b.tree.Heard(field, told.name, Keys{})
 			}
 		})
 	}
@@ -653,26 +681,49 @@ func (b *builder) live(a *ui.Node) {
 
 // The kinds of script elements that are scripts.
 const (
-	classicScript = "classic"
-	moduleScript  = "module"
-	importMap     = "importmap"
+	ClassicScript = "classic"
+	ModuleScript  = "module"
+	ImportMap     = "importmap"
 )
 
-// scriptKind is the kind of script a script element is, "" for one
-// that is none: one of another type holds data, and one marked nomodule
-// is for the browsers that read no module.
-func scriptKind(n *html.Node) string {
-	switch kind := strings.ToLower(strings.TrimSpace(attr(n, "type"))); kind {
-	case "", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript",
-		"application/x-javascript", "text/jscript", "text/livescript":
-		if _, fallback := lookup(n, "nomodule"); fallback {
-			return ""
-		}
-		return classicScript
-	case moduleScript, importMap:
-		return kind
+// ScriptKind is the kind of script a script element is by its type, or
+// by its language where it has no type, "" for one that is none: one of
+// another type holds data. Its nomodule is not read here.
+func ScriptKind(n *html.Node) string {
+	kind, typed := lookup(n, "type")
+	language, named := lookup(n, "language")
+	switch {
+	case typed && kind == "", !typed && (!named || language == ""):
+		return ClassicScript
+	case !typed:
+		kind = "text/" + language
+	}
+	kind = strings.Trim(kind, asciiSpace)
+	switch {
+	case JavaScriptType(kind):
+		return ClassicScript
+	case strings.EqualFold(kind, ModuleScript):
+		return ModuleScript
+	case strings.EqualFold(kind, ImportMap):
+		return ImportMap
 	}
 	return ""
+}
+
+// asciiSpace is what HTML strips from the ends of a value.
+const asciiSpace = " \t\n\f\r"
+
+// JavaScriptType reports whether media names JavaScript: one of the
+// essences of JavaScript's MIME types, in any case, with no parameter.
+func JavaScriptType(media string) bool {
+	switch strings.ToLower(media) {
+	case "application/ecmascript", "application/javascript", "application/x-ecmascript", "application/x-javascript",
+		"text/ecmascript", "text/javascript", "text/javascript1.0", "text/javascript1.1", "text/javascript1.2",
+		"text/javascript1.3", "text/javascript1.4", "text/javascript1.5", "text/jscript", "text/livescript",
+		"text/x-ecmascript", "text/x-javascript":
+		return true
+	}
+	return false
 }
 
 // Fetched reports whether address is one light fetches: of http or of

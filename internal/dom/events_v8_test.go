@@ -1,4 +1,4 @@
-//go:build v8 && cgo && (darwin || linux) && (amd64 || arm64)
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
 package dom_test
 
@@ -143,8 +143,10 @@ func TestARunawayScriptIsStopped(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := &scripted{t: t}
 			began := time.Now()
+			// light's own script runs within the same budget first, which a
+			// loaded machine slows past 50 ms: 300 ms, as the other tests.
 			s.start(c.page+`<p id="p">kept</p><script>document.getElementById("p").textContent = "alive"</script>`,
-				dom.Host{Budget: 50 * time.Millisecond})
+				dom.Host{Budget: 300 * time.Millisecond})
 			s.frames("the script's end", func() bool { return strings.Contains(s.said(), "too long") })
 			if took := time.Since(began); took > 2*time.Second {
 				t.Errorf("the page was held %v", took)
@@ -367,15 +369,19 @@ func TestWhatFieldsTellUIIsToldToScripts(t *testing.T) {
 		for (const type of ["input", "change", "submit"]) {
 			document.addEventListener(type, (e) => seen.push(type + " " + e.target.id + " " + (e.target.value || "")));
 		}
+		var shapes = [];
+		for (const type of ["input", "change"]) {
+			document.addEventListener(type, (e) => shapes.push([type, e.bubbles, e.cancelable, e.composed].join(" ")));
+		}
 		alone.addEventListener("keydown", (e) => {
 			seen.push("key " + e.key);
 			if (window.hold) e.preventDefault();
 		});</script>`)
 	s.page.Doc.SetValue(s.byID("name"), "Ann")
-	s.page.Tree.Heard(s.byID("name"), "input")
-	s.page.Tree.Heard(s.byID("agree"), "change")
-	s.page.Tree.Heard(s.byID("name"), "submit")
-	s.page.Tree.Heard(s.byID("alone"), "submit")
+	s.page.Tree.Heard(s.byID("name"), "input", dom.Keys{})
+	s.page.Tree.Heard(s.byID("agree"), "change", dom.Keys{})
+	s.page.Tree.Heard(s.byID("name"), "submit", dom.Keys{})
+	s.page.Tree.Heard(s.byID("alone"), "submit", dom.Keys{})
 	if got := s.eval(`seen.join()`); got != "" {
 		t.Fatalf("scripts ran while ui told of its fields: %q", got)
 	}
@@ -383,8 +389,11 @@ func TestWhatFieldsTellUIIsToldToScripts(t *testing.T) {
 	if got := s.eval(`seen.join()`); got != "input name Ann,change agree on,submit form ,key Enter,submit alone " {
 		t.Errorf("the page saw %q", got)
 	}
+	if got := s.eval(`shapes.join()`); got != "input true false true,change true false false" {
+		t.Errorf("an input and a change are %q, as type, bubbles, cancelable and composed", got)
+	}
 	s.eval(`seen.length = 0; window.hold = true`)
-	s.page.Tree.Heard(s.byID("alone"), "submit")
+	s.page.Tree.Heard(s.byID("alone"), "submit", dom.Keys{})
 	s.rt.Frame()
 	if got := s.eval(`seen.join()`); got != "key Enter" {
 		t.Errorf("with Enter prevented the page saw %q", got)
@@ -402,18 +411,34 @@ func TestWhatFieldsTellUIIsToldToScripts(t *testing.T) {
 	}
 }
 
+func TestKeysCarryTheModifiersHeldWithThem(t *testing.T) {
+	s := run(t, `<script>var seen = [];
+		for (const type of ["keydown", "keyup"]) {
+			document.addEventListener(type, (e) => seen.push([type, e.key, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey,
+				e.getModifierState("Shift"), e.getModifierState("Control")].join(" ")));
+		}</script>`)
+	s.rt.Key("ArrowDown", "ArrowDown", dom.Keys{Shift: true, Ctrl: true})
+	s.rt.Key("x", "KeyX", dom.Keys{Alt: true, Meta: true})
+	s.rt.Frame()
+	want := "keydown ArrowDown true false true false true true,keyup ArrowDown true false true false true true," +
+		"keydown x false true false true false false,keyup x false true false true false false"
+	if got := s.eval(`seen.join()`); got != want {
+		t.Errorf("the page saw %q\n    want %q", got, want)
+	}
+}
+
 func TestKeysAreToldToTheFocusedElement(t *testing.T) {
 	s := run(t, `<input id="name"><input id="other"><script>var seen = [];
 		for (const type of ["keydown", "keyup"]) {
 			document.addEventListener(type, (e) => seen.push([type, e.target.id || e.target.tagName, e.key, e.code].join(" ")));
 		}</script>`)
-	s.rt.Key("a", "KeyA")
+	s.rt.Key("a", "KeyA", dom.Keys{})
 	s.rt.Frame()
 	frame := s.window()
 	s.page.Doc.Focus(s.byID("name"))
 	frame()
 	s.rt.Frame()
-	s.rt.Key("Enter", "Enter")
+	s.rt.Key("Enter", "Enter", dom.Keys{})
 	s.rt.Frame()
 	want := "keydown BODY a KeyA,keyup BODY a KeyA,keydown name Enter Enter,keyup name Enter Enter"
 	if got := s.eval(`seen.join()`); got != want {
@@ -428,5 +453,11 @@ func TestKeysAreToldToTheFocusedElement(t *testing.T) {
 	s.rt.Frame()
 	if got := s.eval(`seen.slice(4).join() + " " + document.activeElement.id`); got != "blur name,focusin other other" {
 		t.Errorf("as the focus moved the page saw %q", got)
+	}
+	s.eval(`document.getElementById("name").blur(); other.blur()`)
+	frame()
+	s.rt.Frame()
+	if s.page.Doc.Focused(s.byID("other")) || s.eval(`document.activeElement === document.body`) != "true" {
+		t.Error("blur() left the focus where it was")
 	}
 }

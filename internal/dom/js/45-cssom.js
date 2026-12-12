@@ -50,7 +50,8 @@ const cssBlock = (text) => {
     if (quote) {
       if (c === "\\") i++;
       else if (c === quote) quote = "";
-    } else if (c === '"' || c === "'") quote = c;
+    } else if (c === "\\") i++;
+    else if (c === '"' || c === "'") quote = c;
     else if (c === "{") return [text.slice(0, i).trim(), text.slice(i + 1, text.lastIndexOf("}"))];
   }
   return [text.trim(), null];
@@ -84,20 +85,25 @@ define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES
 
 // ruleStyle is the declarations of a rule as scripts write them:
 // rule.style.color, rule.style.setProperty(…), rule.style.cssText.
-const ruleStyle = (rule, read, write) => {
+// A checked one holds properties, whose values it checks; a font
+// face's holds descriptors.
+const ruleStyle = (rule, read, write, checked) => {
   const view = (act) => {
     const map = declarations(read());
     return act({
       map,
+      checked,
       write() { write(Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ")); },
     });
   };
   return new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => view((s) => declaredNames(s)).values();
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return read().trim();
-      if (name === "length") return declarations(read()).size;
+      if (name === "cssText") return view(cssTextOf);
+      if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return rule;
+      if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
       if (name in styleMethods) return (...args) => view((s) => styleMethods[name](s, ...args));
       return view((s) => styleMethods.getPropertyValue(s, name === "cssFloat" ? "float" : name));
     },
@@ -107,18 +113,30 @@ const ruleStyle = (rule, read, write) => {
       else view((s) => styleMethods.setProperty(s, name === "cssFloat" ? "float" : name, value));
       return true;
     },
-    has(_, name) { return typeof name === "string"; },
+    has: checked ? styleHas : (_, name) => typeof name === "string",
   });
 };
 
 class CSSStyleRule extends CSSRule {
   get type() { return STYLE_RULE; }
+  // cssText is the rule's selector and its declarations as its style
+  // serializes them, those ui refused left out; a rule with rules nested
+  // in it keeps its text.
+  get cssText() {
+    const [selector, body] = cssBlock(this._text);
+    if (body === null || body.includes("{")) return this._text;
+
+    const declared = this.style.cssText;
+    const inside = declared ? ` ${declared} ` : " ";
+    return `${selector} {${inside}}`;
+  }
+  set cssText(_) {}
   get selectorText() { return cssBlock(this._text)[0]; }
   set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
   get style() {
     if (!this._style) {
       this._style = ruleStyle(this, () => cssBlock(this._text)[1] || "",
-        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`));
+        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`), true);
     }
     return this._style;
   }
@@ -199,6 +217,76 @@ class CSSFontFaceRule extends CSSRule {
       (body) => this._changed(`@font-face { ${body} }`));
   }
 }
+// tryProperties are the properties an @position-try rule takes: the
+// insets, the margins, the sizes, the self-alignment, position-anchor and
+// position-area. It drops every other.
+const tryProperties = new Set([
+  "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+  "margin-block", "margin-block-start", "margin-block-end",
+  "margin-inline", "margin-inline-start", "margin-inline-end",
+  "inset", "top", "left", "right", "bottom",
+  "inset-block", "inset-block-start", "inset-block-end",
+  "inset-inline", "inset-inline-start", "inset-inline-end",
+  "width", "height", "min-width", "max-width", "min-height", "max-height",
+  "block-size", "min-block-size", "max-block-size",
+  "inline-size", "min-inline-size", "max-inline-size",
+  "place-self", "align-self", "justify-self",
+  "position-anchor", "position-area",
+]);
+
+// tryDeclarations is the text of an @position-try rule's block with only
+// the declarations it takes, none of them !important.
+const tryDeclarations = (text) => {
+  const taken = Array.from(declarations(text))
+    .filter(([name, value]) => tryProperties.has(name) && !/!\s*important$/i.test(value));
+  const written = taken.map(([name, value]) => `${name}: ${value};`);
+  return written.join(" ");
+};
+
+class CSSPositionTryDescriptors {}
+
+// tryStyle is the declarations of an @position-try rule as scripts write
+// them: those it takes, read and set by their names and camel case
+// names; the others are not there.
+const tryStyle = (rule, read, write) => {
+  const style = ruleStyle(rule, () => tryDeclarations(read()), (body) => write(tryDeclarations(body)));
+  const takes = (name) => tryProperties.has(kebab(name));
+
+  return new Proxy(Object.create(CSSPositionTryDescriptors.prototype), {
+    get(_, name) {
+      if (typeof name !== "string") return undefined;
+      if (name === "setProperty") {
+        return (property, ...rest) => (takes(String(property)) ? style.setProperty(property, ...rest) : undefined);
+      }
+      if (name in styleMethods || name === "cssText" || name === "length" || name === "parentRule") return style[name];
+      return takes(name) ? style[name] : undefined;
+    },
+    set(_, name, value) {
+      if (typeof name !== "string") return true;
+      if (name === "cssText" || takes(name)) style[name] = value;
+      return true;
+    },
+    has(_, name) { return typeof name === "string" && takes(name); },
+  });
+};
+
+class CSSPositionTryRule extends CSSRule {
+  get name() { return cssBlock(this._text)[0].replace(/^@position-try\s*/i, ""); }
+  get cssText() {
+    const [head, body] = cssBlock(this._text);
+    const kept = tryDeclarations(body || "");
+    const inside = kept ? ` ${kept} ` : " ";
+    return `${head} {${inside}}`;
+  }
+  get style() {
+    if (!this._style) {
+      this._style = tryStyle(this, () => cssBlock(this._text)[1] || "",
+        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`));
+    }
+    return this._style;
+  }
+}
+
 class CSSImportRule extends CSSRule {
   get type() { return IMPORT_RULE; }
   get href() {
@@ -208,9 +296,70 @@ class CSSImportRule extends CSSRule {
   get styleSheet() { return null; }
 }
 
+// cssUnescaped is an identifier or a string's content as CSS reads its
+// escapes: a backslash before up to six hex digits and one white space
+// is that code point, before anything else that character.
+const cssUnescaped = (text) => text.replace(/\\([0-9a-fA-F]{1,6})[ \t\n]?|\\([\s\S])/g, (_, hex, other) => {
+  if (other !== undefined) return other;
+  const point = parseInt(hex, 16);
+  const kept = point === 0 || (point >= 0xd800 && point <= 0xdfff) || point > 0x10ffff;
+  return String.fromCodePoint(kept ? 0xfffd : point);
+});
+
+// escapedPoint is a control character as CSSOM serializes it: its code
+// point in hex and a space.
+const escapedPoint = (c) => "\\" + c.codePointAt(0).toString(16) + " ";
+
+// cssIdentifierText is a custom property's name as CSSOM serializes an
+// identifier: control characters by their code point, what an
+// identifier cannot hold behind a backslash.
+const cssIdentifierText = (name) => Array.from(name, (c) => {
+  if (c === "\0") return "�";
+  if (/[\x01-\x1f\x7f]/.test(c)) return escapedPoint(c);
+  if (c.codePointAt(0) >= 0x80 || /[-_0-9a-zA-Z]/.test(c)) return c;
+  return "\\" + c;
+}).join("");
+
+// cssStringText is text as CSSOM serializes a string: in double quotes,
+// a quote and a backslash behind a backslash, control characters by
+// their code point.
+const cssStringText = (text) => {
+  const inside = Array.from(text, (c) => {
+    if (c === "\0") return "�";
+    if (/[\x01-\x1f\x7f]/.test(c)) return escapedPoint(c);
+    if (c === '"' || c === "\\") return "\\" + c;
+    return c;
+  });
+
+  return `"${inside.join("")}"`;
+};
+
+// CSSPropertyRule is an @property rule: its descriptors as written, a
+// missing syntax the universal one, a missing inherits true, as the
+// rule reads them.
+class CSSPropertyRule extends CSSRule {
+  get name() { return cssUnescaped(cssBlock(this._text)[0].replace(/^@property\s*/i, "")); }
+  get syntax() {
+    const written = this._descriptors().get("syntax");
+    const string = /^(["'])([\s\S]*)\1$/.exec(written || "");
+    return string ? cssUnescaped(string[2]) : "*";
+  }
+  get inherits() { return (this._descriptors().get("inherits") || "").toLowerCase() !== "false"; }
+  get initialValue() { return this._descriptors().get("initial-value") ?? null; }
+  get cssText() {
+    const parts = [`syntax: ${cssStringText(this.syntax)};`, `inherits: ${this.inherits};`];
+    const initial = this.initialValue;
+    if (initial !== null) parts.push(`initial-value: ${initial};`);
+
+    return `@property ${cssIdentifierText(this.name)} { ${parts.join(" ")} }`;
+  }
+  _descriptors() { return declarations(cssBlock(this._text)[1] || ""); }
+}
+
 const atRules = {
   media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
+  "position-try": CSSPositionTryRule, property: CSSPropertyRule,
 };
 const ruleOf = (text, sheet, parent) => {
   const at = /^@([\w-]+)/.exec(text);
@@ -288,8 +437,8 @@ class CSSStyleSheet extends StyleSheet {
     index = Number(index) || 0;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     text = String(text);
-    sheetHost("insertRule", this._id, text, index);
-    rules.splice(index, 0, ruleOf(text.trim(), this, null));
+    const written = sheetHost("insertRule", this._id, text, index);
+    rules.splice(index, 0, ruleOf(typeof written === "string" ? written : text.trim(), this, null));
     return index;
   }
   deleteRule(index) {
@@ -316,10 +465,13 @@ class CSSStyleSheet extends StyleSheet {
       return Promise.reject(error);
     }
   }
-  // _rewrite gives light the text of a top-level rule a script changed.
+  // _rewrite gives light the text of a top-level rule a script changed,
+  // and takes the rule back as light writes it.
   _rewrite(rule) {
     const at = this._rules.indexOf(rule);
-    if (at >= 0) sheetHost("setRule", this._id, at, rule.cssText);
+    if (at < 0) return;
+    const written = sheetHost("setRule", this._id, at, rule.cssText);
+    if (typeof written === "string") rule._text = written;
   }
 }
 const sheetOf = (id) => {
@@ -376,8 +528,28 @@ Object.defineProperty(Document.prototype, "adoptedStyleSheets", {
 CSS.supports = (property, value) => (value === undefined
   ? host("supportsWhen", String(property)) : host("supports", String(property), String(value)));
 
+// registerProperty reads its PropertyDefinition as WebIDL does, members
+// in the order of their names, then has ui register it.
+CSS.registerProperty = function registerProperty(definition) {
+  if (arguments.length < 1) throw new TypeError("CSS.registerProperty needs a definition.");
+  if (definition !== undefined && definition !== null && typeof definition !== "object" && typeof definition !== "function") {
+    throw new TypeError("A property definition is a dictionary.");
+  }
+  const given = definition ?? {};
+
+  const inherits = given.inherits;
+  if (inherits === undefined) throw new TypeError("A property definition needs inherits.");
+  const initialValue = given.initialValue;
+  const name = given.name;
+  if (name === undefined) throw new TypeError("A property definition needs a name.");
+  const syntax = given.syntax;
+
+  const initial = initialValue === undefined ? null : String(initialValue);
+  host("registerProperty", String(name), syntax === undefined ? "*" : String(syntax), Boolean(inherits), initial);
+};
+
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
-  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule,
+  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
 });

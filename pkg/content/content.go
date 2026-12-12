@@ -6,6 +6,7 @@ package content
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/xml"
 	"fmt"
 	"mime"
 	"net/http"
@@ -91,7 +92,8 @@ var extensions = map[string]string{
 // for: the one its Content-Type header declares, unless it declares none,
 // or bytes as application/octet-stream that are a picture, or as
 // text/plain what is no text; then body's first bytes say, and for a type
-// they leave open, the name in address.
+// they leave open, the name in address. An XML document whose root is
+// XHTML is a Page.
 func Of(header string, body []byte, address string) (Kind, string) {
 	media := declared(header)
 	switch media {
@@ -114,7 +116,31 @@ func Of(header string, body []byte, address string) (Kind, string) {
 	if kind == Picture && strings.Contains(media, "icon") && ICOPicture(body) == nil {
 		kind = Download
 	}
+	if kind == Text && isXML(media) && rootIsXHTML(body) {
+		kind = Page
+	}
 	return kind, media
+}
+
+const xhtmlNamespace = "http://www.w3.org/1999/xhtml"
+
+func isXML(media string) bool {
+	return media == "text/xml" || media == "application/xml" || strings.HasSuffix(media, "+xml")
+}
+
+// rootIsXHTML reports whether the first element of an XML body is in
+// XHTML's namespace.
+func rootIsXHTML(body []byte) bool {
+	decoder := xml.NewDecoder(bytes.NewReader(body))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		if root, ok := token.(xml.StartElement); ok {
+			return root.Name.Space == xhtmlNamespace
+		}
+	}
 }
 
 func declared(header string) string {

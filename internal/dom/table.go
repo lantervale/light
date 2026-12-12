@@ -22,6 +22,7 @@ func (r *Runtime) table() map[string]op {
 		"createText":    r.createText,
 		"createComment": r.createComment,
 		"insert":        r.of(r.insert),
+		"batch":         r.batch,
 		opRemove:        r.of(r.remove),
 		"clone":         r.of(r.clone),
 		"content":       r.of(r.content),
@@ -37,6 +38,7 @@ func (r *Runtime) table() map[string]op {
 		"handles":       r.held,
 		"keeper":        r.keptBy,
 		"release":       r.let,
+		"async":         r.of(r.async),
 		// elements (element.go)
 		"attr":         r.of(r.attr),
 		"setAttr":      r.of(r.setAttr),
@@ -59,8 +61,12 @@ func (r *Runtime) table() map[string]op {
 		"activate":     r.on(r.activated),
 		submit:         r.on(r.submitForm),
 		"box":          r.on(r.box),
+		"clientBox":    r.of(r.clientBox),
 		"laid":         r.on(r.laid),
 		"reveal":       r.on(r.reveal),
+		"scrolled":     r.on(r.scrolled),
+		"scrollTo":     r.on(r.scrollTo),
+		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,
 		// the window (window.go)
 		"viewport":   r.viewport,

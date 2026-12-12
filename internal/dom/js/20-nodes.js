@@ -56,7 +56,9 @@ const objectOf = (ref, tag) => {
   if (colon < 0) return new (classOf(tag))(token, ref, tag);
   if (colon === 0) return new HTMLUnknownElement(token, ref, tag.slice(1));
   const namespace = tag.slice(0, colon);
-  return new (namespace === "svg" ? SVGElement : Element)(token, ref, tag.slice(colon + 1), namespace);
+  const local = tag.slice(colon + 1);
+  const Class = namespace === "svg" ? svgClassOf(local) : Element;
+  return new Class(token, ref, local, namespace);
 };
 
 const wrap = (ref) => {
@@ -367,7 +369,8 @@ const admit = (parent, child, before, replaced, leaving = []) => {
   }
 };
 // insertable refuses a child a parent cannot take before another of
-// its children, and gives the two numbers light knows them by.
+// its children, and gives the two numbers light knows them by and
+// whether the child has a parent to leave.
 const insertable = (parent, child, before, replaced = null) => {
   if (!(parent instanceof Element || parent instanceof Document || parent instanceof DocumentFragment)) {
     refuse("This node type does not support this method.");
@@ -375,7 +378,8 @@ const insertable = (parent, child, before, replaced = null) => {
   const into = refOf(parent);
   if (child instanceof Attr) refuse("An attribute is held by its element only.");
   const ref = refOf(child, "the child");
-  if (child === parent || host("contains", ref, into)) refuse("The new child element contains the parent.");
+  const [holds, placed] = host("placing", ref, into);
+  if (child === parent || holds) refuse("The new child element contains the parent.");
   if (before !== null && (!(before instanceof Node) || before.parentNode !== parent)) {
     throw new DOMException("The node before which the new node is to be inserted is not a child of this node.",
       "NotFoundError");
@@ -383,20 +387,25 @@ const insertable = (parent, child, before, replaced = null) => {
   if (child instanceof Document) refuse("Nodes of type '#document' may not be inserted inside nodes of type '" + parent.nodeName + "'.");
   if (parent instanceof Document) admit(parent, child, before, replaced);
   else if (child instanceof DocumentType) refuse("A doctype is held by a document only.");
-  return [into, ref];
+  return [into, ref, placed];
 };
 // insert puts child in parent before another of its children, at its
 // end for none: a fragment gives its children in its place.
 const insert = (parent, child, before, replaced = null) => {
   const keeps = bag.mixed && keptBy(parent);
   if (keeps) return keeps.insert(parent, child, before, replaced);
-  const [into, ref] = insertable(parent, child, before, replaced);
+  const [into, ref, placed] = insertable(parent, child, before, replaced);
   if (before === child && replaced === null) before = child.nextSibling;
   if (child instanceof DocumentFragment) {
     const parts = kidsOf(child);
     if (!parts.length) return child;
     const previousSibling = watching ? (before ? before.previousSibling : parent.lastChild) : null;
-    hushing(() => { for (const one of parts) insert(parent, one, before); });
+    host("batch", 1);
+    try {
+      hushing(() => { for (const one of parts) insert(parent, one, before); });
+    } finally {
+      host("batch", 0);
+    }
     if (watching) {
       observed({ type: "childList", target: child, addedNodes: [], removedNodes: parts });
       if (!hushed) {
@@ -405,7 +414,7 @@ const insert = (parent, child, before, replaced = null) => {
     }
     return child;
   }
-  if (child.parentNode) detach(child);
+  if (placed) detach(child);
   host("insert", into, ref, before ? before[REF] : 0);
   nodeEntered(parent, child);
   if (watching && !hushed) {
@@ -643,7 +652,12 @@ const parentMethods = {
     if (!(node instanceof Element || node instanceof CharacterData)) refuse("Only an element or text is moved.");
     if (this instanceof Document) admit(this, node, before, node.parentNode === this ? node : null);
     if (before === node) before = node.nextSibling;
-    insert(this, node, before);
+    host("batch", 1);
+    try {
+      insert(this, node, before);
+    } finally {
+      host("batch", -1);
+    }
   },
   querySelector(selector) { return wrap(host("query", this[REF], String(selector), false)); },
   querySelectorAll(selector) { return wrapAll(host("query", this[REF], String(selector), true)); },
@@ -679,27 +693,160 @@ const declarations = (text) => {
   take(text.length);
   return out;
 };
+// declared is how a style reads the value for the property: null when
+// the property does not take it, else the value serialized and the
+// longhands it sets, each a name and its value. A custom property keeps
+// any value, as written. A style keeps the value as written, so the
+// cascade computes from every digit of it.
+const declared = (property, value) => {
+  if (property.startsWith("--")) {
+    const written = value.trim();
+    return [written, [[property, written]]];
+  }
+  return host("declare", property, value);
+};
+// longhandsOf are the longhands a shorthand sets, null for a longhand.
+const shorthandLonghands = new Map();
+const longhandsOf = (property) => {
+  if (property.startsWith("--")) return null;
+  if (!shorthandLonghands.has(property)) shorthandLonghands.set(property, host("longhandsOf", property));
+  return shorthandLonghands.get(property);
+};
+const unmarked = (value) => value.replace(/\s*!important$/, "");
+const marked = (value) => /!important$/.test(value);
+// covered are the longhands a declaration of the property sets.
+const covered = (property) => longhandsOf(property) || [property];
+// holder is the declaration of a style that sets the property: its own,
+// or else the last shorthand that sets it; a style that holds
+// descriptors has only its own.
+const holder = (style, property) => {
+  if (style.map.has(property)) return property;
+  if (!style.checked) return undefined;
+  const names = Array.from(style.map.keys()).reverse();
+  return names.find((name) => (longhandsOf(name) || []).includes(property));
+};
+// longhandValue is the value the shorthand's declaration in the map
+// gives the longhand.
+const longhandValue = (map, shorthand, longhand) => {
+  const declaration = declared(shorthand, unmarked(map.get(shorthand)));
+  if (declaration === null) return "";
+  const pair = declaration[1].find(([name]) => name === longhand);
+  return pair === undefined ? "" : pair[1];
+};
+// split stands each shorthand of the map, but the property itself, that
+// sets one of the longhands as the longhands it sets, in its place.
+const split = (map, property, longhands) => {
+  const entries = Array.from(map);
+  map.clear();
+  for (const [name, value] of entries) {
+    const sets = longhandsOf(name) || [];
+    const overlaps = name !== property && sets.some((longhand) => longhands.includes(longhand));
+    if (!overlaps) {
+      map.set(name, value);
+      continue;
+    }
+    const mark = marked(value) ? " !important" : "";
+    const declaration = declared(name, unmarked(value));
+    const pairs = declaration === null ? [] : declaration[1];
+    for (const [longhand, part] of pairs) map.set(longhand, part + mark);
+  }
+};
+// declaredNames are the properties a style sets: a shorthand's
+// longhands, each property once.
+const declaredNames = (style) => {
+  const names = new Set();
+  for (const name of style.map.keys()) {
+    const sets = style.checked ? covered(name) : [name];
+    for (const longhand of sets) names.add(longhand);
+  }
+  return Array.from(names);
+};
+// styleProperty is the property an attribute of a style names: itself
+// when dashed, else its camel case undone, webkit's prefix the one that
+// may start in lower case.
+const styleProperty = (name) => {
+  if (name.includes("-")) return name;
+  const dashed = name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  return /^webkit[A-Z]/.test(name) ? "-" + dashed : dashed;
+};
+// styleHas reports a style holding the attribute: the interface's own
+// names, and a property the browser supports.
+const styleNames = ["cssText", "cssFloat", "length", "parentRule"];
+const styleAttributes = new Map();
+const styleHas = (target, name) => {
+  if (typeof name !== "string") return Reflect.has(target, name);
+  if (Reflect.has(target, name) || name in styleMethods || styleNames.includes(name)) return true;
+  if (/^\d+$/.test(name)) return true;
+  if (name.startsWith("--")) return false;
+  if (!styleAttributes.has(name)) {
+    const supported = host("supports", styleProperty(name), "inherit");
+    styleAttributes.set(name, supported);
+  }
+  return styleAttributes.get(name);
+};
+// cssTextOf is a style's declarations as the CSSOM serializes them, each
+// value as it reads, those its property does not take left out.
+const cssTextOf = (style) => {
+  const parts = [];
+  for (const [name, value] of style.map) {
+    const mark = marked(value) ? " !important" : "";
+    const declaration = style.checked ? declared(name, unmarked(value)) : [unmarked(value)];
+    if (declaration === null) continue;
+    parts.push(`${name}: ${declaration[0]}${mark};`);
+  }
+
+  return parts.join(" ");
+};
 const styleMethods = {
   getPropertyValue(style, name) {
-    const value = style.map.get(kebab(String(name)));
-    return value === undefined ? "" : value.replace(/\s*!important$/, "");
+    const property = kebab(String(name));
+    const by = holder(style, property);
+    if (by === undefined) return "";
+    if (by !== property) return longhandValue(style.map, by, property);
+
+    const written = unmarked(style.map.get(by));
+    if (!style.checked) return written;
+    const declaration = declared(property, written);
+    return declaration === null ? written : declaration[0];
   },
   getPropertyPriority(style, name) {
-    return /!important$/.test(style.map.get(kebab(String(name))) || "") ? "important" : "";
+    const by = holder(style, kebab(String(name)));
+    return by !== undefined && marked(style.map.get(by)) ? "important" : "";
   },
-  setProperty(style, name, value, priority) {
-    if (value === null || value === undefined || value === "") return styleMethods.removeProperty(style, name);
-    style.map.set(kebab(String(name)), String(value) + (priority ? " !important" : ""));
+  setProperty(style, name, value, priority = "") {
+    const text = value === null ? "" : String(value);
+    if (text === "") return styleMethods.removeProperty(style, name);
+    const property = kebab(String(name));
+    const important = priority === null ? "" : String(priority).toLowerCase();
+    if (important !== "" && important !== "important") return undefined;
+    const mark = important ? " !important" : "";
+    if (!style.checked) {
+      style.map.set(property, text + mark);
+      style.write();
+      return undefined;
+    }
+    const declaration = declared(property, text);
+    if (declaration === null) return undefined;
+    const longhands = covered(property);
+    split(style.map, property, longhands);
+    for (const longhand of longhands) {
+      if (longhand !== property) style.map.delete(longhand);
+    }
+    style.map.set(property, text.trim() + mark);
     style.write();
     return undefined;
   },
   removeProperty(style, name) {
-    const old = styleMethods.getPropertyValue(style, name);
-    style.map.delete(kebab(String(name)));
+    const property = kebab(String(name));
+    const old = styleMethods.getPropertyValue(style, property);
+    const longhands = style.checked ? covered(property) : [property];
+    if (style.checked) split(style.map, property, longhands);
+    style.map.delete(property);
+    for (const longhand of longhands) style.map.delete(longhand);
     style.write();
     return old;
   },
-  item(style, i) { return Array.from(style.map.keys())[i] || ""; },
+  item(style, i) { return declaredNames(style)[i] || ""; },
 };
 // styleOf is an element's style attribute as scripts write it:
 // el.style.color, el.style.setProperty(…), el.style.cssText.
@@ -715,6 +862,7 @@ const styleOf = (element) => {
     const map = style.map;
     return read({
       map,
+      checked: true,
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
         if (text) element.setAttribute("style", text);
@@ -724,10 +872,12 @@ const styleOf = (element) => {
   };
   proxy = new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => view((s) => declaredNames(s)).values();
       if (typeof name !== "string") return undefined;
-      if (name === "cssText") return element.getAttribute("style") || "";
-      if (name === "length") return style.map.size;
+      if (name === "cssText") return view(cssTextOf);
+      if (name === "length") return view((s) => declaredNames(s).length);
       if (name === "parentRule") return null;
+      if (/^\d+$/.test(name)) return view((s) => styleMethods.item(s, Number(name)));
       if (name in styleMethods) return (...args) => view((s) => styleMethods[name](s, ...args));
       if (name === "cssFloat") name = "float";
       return view((s) => styleMethods.getPropertyValue(s, name));
@@ -743,8 +893,8 @@ const styleOf = (element) => {
       view((s) => styleMethods.setProperty(s, name, value));
       return true;
     },
-    has(_, name) { return typeof name === "string"; },
-    ownKeys() { return Array.from(style.map.keys()); },
+    has: styleHas,
+    ownKeys() { return view((s) => declaredNames(s)); },
     getOwnPropertyDescriptor(_, name) {
       return { value: view((s) => styleMethods.getPropertyValue(s, name)), enumerable: true, configurable: true, writable: true };
     },
@@ -778,21 +928,6 @@ const datasetOf = (element) => {
   datasets.set(element, proxy);
   return proxy;
 };
-
-class DOMRect {
-  constructor(x = 0, y = 0, width = 0, height = 0) {
-    this.x = x; this.y = y; this.width = width; this.height = height;
-  }
-  get left() { return this.x; }
-  get top() { return this.y; }
-  get right() { return this.x + this.width; }
-  get bottom() { return this.y + this.height; }
-  toJSON() {
-    return { x: this.x, y: this.y, width: this.width, height: this.height, top: this.top, left: this.left,
-      right: this.right, bottom: this.bottom };
-  }
-}
-const DOMRectReadOnly = DOMRect;
 
 // ---- elements
 
@@ -904,36 +1039,70 @@ class Element extends Node {
   getBoundingClientRect() { return new DOMRect(...host("box", this[REF])); }
   getClientRects() {
     const rect = this.getBoundingClientRect();
-    return rect.width || rect.height ? [rect] : [];
+    const rects = rect.width || rect.height ? [rect] : [];
+
+    return rectList(rects);
   }
-  get clientWidth() { return this === document.documentElement ? window.innerWidth : Math.round(host("box", this[REF])[2]); }
-  get clientHeight() { return this === document.documentElement ? window.innerHeight : Math.round(host("box", this[REF])[3]); }
-  get clientLeft() { return 0; }
-  get clientTop() { return 0; }
-  get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : this.clientWidth; }
-  get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : this.clientHeight; }
-  get scrollTop() { return scrolls(this) ? window.scrollY : 0; }
-  set scrollTop(y) { if (scrolls(this)) window.scrollTo(window.scrollX, y); }
-  get scrollLeft() { return scrolls(this) ? window.scrollX : 0; }
-  set scrollLeft(x) { if (scrolls(this)) window.scrollTo(x, window.scrollY); }
+  get clientWidth() { return this === document.documentElement ? window.innerWidth : clientPart(this, 2); }
+  get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
+  get clientLeft() { return clientPart(this, 0); }
+  get clientTop() { return clientPart(this, 1); }
+  get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : clientPart(this, 4); }
+  get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : clientPart(this, 5); }
+  get scrollTop() { return scrolls(this) ? window.scrollY : host("scrolled", this[REF])[1]; }
+  set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
+  get scrollLeft() { return scrolls(this) ? window.scrollX : host("scrolled", this[REF])[0]; }
+  set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
-  scrollTo(...args) { if (scrolls(this)) window.scrollTo(...args); }
+  scrollTo(...args) {
+    if (scrolls(this)) {
+      window.scrollTo(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, this.scrollLeft, this.scrollTop);
+    host("scrollTo", this[REF], x, y);
+  }
   scroll(...args) { this.scrollTo(...args); }
-  scrollBy() { /* an element of a page does not scroll by script */ }
+  scrollBy(...args) {
+    if (scrolls(this)) {
+      window.scrollBy(...args);
+      return;
+    }
+    const [x, y] = scrollOffset(args, 0, 0);
+    host("scrollBy", this[REF], x, y);
+  }
   attachShadow() { throw new DOMException("light has no shadow trees.", "NotSupportedError"); }
   get shadowRoot() { return null; }
-  animate() {
-    const done = Promise.resolve();
-    return { finished: done, ready: done, cancel() {}, finish() {}, play() {}, pause() {}, addEventListener() {} };
-  }
-  getAnimations() { return []; }
+  animate(keyframes, options) { return animateElement(this, keyframes, options); }
+  getAnimations() { return animationsOf(this); }
   setPointerCapture() {}
   releasePointerCapture() {}
   hasPointerCapture() { return false; }
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
 const scrolls = (element) => element === document.documentElement || element === document.body;
+// scrollOffset is where a script's scrollTo or scrollBy arguments
+// take an element, as two numbers or a ScrollToOptions: what they leave
+// out stays at left and top, what is not a finite number is 0.
+const scrollOffset = (args, left, top) => {
+  const finite = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+  const [first, second] = args;
+  if (args.length >= 2) return [finite(first), finite(second)];
+
+  const options = first ?? {};
+  const x = options.left === undefined ? left : finite(options.left);
+  const y = options.top === undefined ? top : finite(options.top);
+
+  return [x, y];
+};
+// clientPart is one of an element's left border, top border, client
+// width and height and scrolling width and height, in whole px, as
+// CSSOM View's client and scroll attributes read them.
+const clientPart = (element, at) => Math.round(host("clientBox", element[REF])[at]);
 // tagged are the elements under a node of a name, as it is written in
 // a document of XML and in lower case for HTML's, or of a local name
 // in a namespace.

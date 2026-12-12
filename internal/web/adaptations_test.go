@@ -27,14 +27,14 @@ var tested = map[string]func(t *testing.T){
 	"overlay scrollbars":  theScrollbarTakesNoWidth,
 	"system fonts":        theMachinesFontsAreNamed,
 	"page fonts":          TestAPagesFontsAreFetchedThroughTheLoaderAsTheirSheetAsksForThem,
+	"imported sheets":     TestAPagesImportedSheetsAreFetchedThroughTheLoaderAsTheirSheetAsksForThem,
 	"svg pictures":        svgPicturesAreDrawn,
 	"svg elements":        anSvgElementIsAPicture,
-	"chosen pictures":     TestAnImgShowsTheCandidateOfItsSrcsetOrOfItsPicturesSource,
 	"linked sheets":       onlyScreenSheetsAreFetched,
 	"elements left out":   scriptsAndTheLikeBuildNothing,
 	"scripts":             scriptsAreKeptOnlyWhenTheyRun,
 	"noscript":            aNoscriptIsThePagesWithoutScripts,
-	"unknown elements":    anUnknownElementIsADiv,
+	"unknown elements":    anUnknownElementIsOneOfItsName,
 	"links":               linksOpenFromThePagesAddress,
 	"download links":      aLinkWithDownloadIsSaved,
 	"forms":               aFormIsSentWithAGet,
@@ -180,13 +180,18 @@ func svgPicturesAreDrawn(t *testing.T) {
 		wide = `<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 1"><rect width="4" ` +
 			`height="1"/></svg>`
 		label = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="12"><text y="10">Abc</text></svg>`
+		blur  = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><filter id="f"><feGaussianBlur ` +
+			`stdDeviation="1"/></filter><rect width="8" height="8" filter="url(#f)"/></svg>`
+		foreign = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><foreignObject width="8" ` +
+			`height="8"><p xmlns="http://www.w3.org/1999/xhtml">a</p></foreignObject></svg>`
 	)
 	seen := &asked{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen.Lock()
 		seen.paths = append(seen.paths, r.URL.Path)
 		seen.Unlock()
-		files := map[string]string{"/art/star.svg": star, "/icon": star, "/wide": wide, "/label.svg": label}
+		files := map[string]string{"/art/star.svg": star, "/icon": star, "/wide": wide, "/label.svg": label,
+			"/blur.svg": blur, "/foreign.svg": foreign}
 		svg := files[r.URL.Path]
 		switch {
 		case svg != "":
@@ -197,7 +202,7 @@ func svgPicturesAreDrawn(t *testing.T) {
 			_, _ = w.Write([]byte(`<style>body { margin: 0; width: 200px; }
 				#panel { height: 40px; background: url(art/star.svg) no-repeat left bottom; background-size: 101%; }</style>
 				<div id="panel"></div><div><img id="icon" src="/icon"></div><div><img id="wide" src="/wide"></div>
-				<img id="label" src="label.svg">`))
+				<img id="label" src="label.svg"><img id="blur" src="blur.svg"><img src="foreign.svg">`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -214,19 +219,21 @@ func svgPicturesAreDrawn(t *testing.T) {
 		return r.W == 200 && r.H == 50
 	})
 	s.until("the background was asked for", func() bool { return seen.has("/art/star.svg") })
-	s.until("the text of label.svg is reported", func() bool {
+	s.until("the foreignObject of foreign.svg is reported", func() bool {
 		return slices.ContainsFunc(doc.Warnings(), func(err error) bool {
-			return strings.Contains(err.Error(), "label.svg: image/svg+xml is not drawn: text")
+			return strings.Contains(err.Error(), "foreign.svg: image/svg+xml is not drawn: foreignObject")
 		})
 	})
-	if r := box(t, doc, "label"); r.W != 40 || r.H != 12 {
-		t.Errorf("the label is %v by %v", r.W, r.H)
-	}
+	s.until("the label, a picture of text, has the size its file asks for", func() bool {
+		r := box(t, doc, "label")
+		return r.W == 40 && r.H == 12
+	})
 	for range 5 {
 		s.frame()
 	}
 	for _, err := range doc.Warnings() {
-		if strings.Contains(err.Error(), "image ") && !strings.Contains(err.Error(), "label.svg") {
+		if strings.Contains(err.Error(), "image ") && !strings.Contains(err.Error(), "foreign.svg") ||
+			strings.Contains(err.Error(), "label.svg") {
 			t.Errorf("a picture warns: %v", err)
 		}
 	}
@@ -256,8 +263,9 @@ func theViewportScrolls(t *testing.T) {
 	s.in.SetMouse(geom.V2(host.X+host.W/2, host.Y+host.H/2))
 	s.frame()
 	s.in.AddWheel(geom.V2(0, 2))
-	s.frame()
-	s.frame()
+	for range glide {
+		s.frame()
+	}
 	first := -doc.HTML().Box().Y
 	if first <= 0 {
 		t.Fatal("the wheel over the page doesn't scroll it")
@@ -269,7 +277,9 @@ func theViewportScrolls(t *testing.T) {
 		s.in.AddWheel(geom.V2(0, 10))
 		s.frame()
 	}
-	s.frame()
+	for range glide {
+		s.frame()
+	}
 	if end := doc.HTML().Box(); end.Y+end.H != host.H {
 		t.Errorf("at its end the page's box is %v in a view %v high: its bottom, the picture's, isn't the view's",
 			end, host.H)
@@ -377,7 +387,7 @@ func scriptsAndTheLikeBuildNothing(t *testing.T) {
 	markup := map[string]string{
 		"head": `<head id="gone-head"><title>lost</title></head><body><p id="kept">kept</p>`,
 		"meta": `<meta id="gone-meta" name="lost">`, "link": `<link id="gone-link" rel="lost" href="/lost">`,
-		"source": `<source id="gone-source" src="lost.ogg">`, "embed": `<embed id="gone-embed" src="lost.swf">`,
+		"embed": `<embed id="gone-embed" src="lost.swf">`,
 		"style": `<style id="gone-style">p { top: 0 }</style>`, "script": `<script id="gone-script">lost()</script>`,
 	}
 	page := markup["head"]
@@ -390,7 +400,7 @@ func scriptsAndTheLikeBuildNothing(t *testing.T) {
 		}
 	}
 	doc, _ := built(t, page+`<picture><source srcset="a.webp"><img id="shown" alt="shown"></picture>`, nil)
-	if len(droppedNames()) != 13 {
+	if len(droppedNames()) != 10 {
 		t.Errorf("%d elements are left out: %v", len(droppedNames()), droppedNames())
 	}
 	for _, tag := range droppedNames() {
@@ -406,19 +416,19 @@ func scriptsAndTheLikeBuildNothing(t *testing.T) {
 	}
 }
 
-func anUnknownElementIsADiv(t *testing.T) {
-	doc, _ := built(t, `<crypt-map id="map" class="wide" data-floor="2"><b>The <nobr id="nobr">lower vault</nobr></b>
+func anUnknownElementIsOneOfItsName(t *testing.T) {
+	doc, _ := built(t, `<crypt-map id="map" class="wide" data-floor="2"><b>The <NOBR id="nobr">lower vault</NOBR></b>
 		</crypt-map><section id="known"></section>`, nil)
 	custom := doc.ByID("map")
-	if custom == nil || custom.Tag().String() != "div" || !custom.HasClass("wide") ||
+	if custom == nil || custom.TagName() != "crypt-map" || !custom.HasClass("wide") ||
 		strings.TrimSpace(custom.Text()) != "The lower vault" {
 		t.Fatalf("a custom element is built as %v", custom)
 	}
 	if floor, _ := custom.Attr("data-floor"); floor != "2" {
 		t.Errorf("it lost its attributes: data-floor is %q", floor)
 	}
-	if doc.ByID("nobr").Tag().String() != "div" || doc.ByID("known").Tag().String() != "section" {
-		t.Errorf("nobr is a %s and section a %s", doc.ByID("nobr").Tag(), doc.ByID("known").Tag())
+	if doc.ByID("nobr").TagName() != "nobr" || doc.ByID("known").TagName() != "section" {
+		t.Errorf("nobr is a %s and section a %s", doc.ByID("nobr").TagName(), doc.ByID("known").TagName())
 	}
 }
 
@@ -556,12 +566,13 @@ func aFormIsSentWithAGet(t *testing.T) {
 
 func handlersAndTheLikeAreNotCopied(t *testing.T) {
 	doc, _ := built(t, `<body onload="go()"><div id="d" class="a b" title="kept" data-x="1" onclick="go()" tabindex="3"
-		href="/nowhere" style="top: 1px"></div><input id="i" autofocus name="q"><img id="m" srcset="a.png 2x" alt="map">
+		href="/nowhere" style="top: 1px"></div><input id="i" autofocus name="q">
+		<img id="m" srcset="a.png 2x" sizes="50vw" alt="map">
 		<a id="a" href="/vaults" onmouseover="go()">vaults</a>`, nil)
 	for id, want := range map[string]map[string]bool{
 		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": false, "href": false},
 		"i": {"name": true, "autofocus": false},
-		"m": {"alt": true, "srcset": false},
+		"m": {"alt": true, "srcset": true, "sizes": true},
 		"a": {"href": true, "onmouseover": false},
 	} {
 		for name, kept := range want {

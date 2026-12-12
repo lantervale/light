@@ -8,7 +8,8 @@ import (
 
 // fontWatch is what scripts were last told of the fonts the page's
 // text waits for: how many were on their way, and whether a script
-// still waits for one.
+// still waits for one, or saw one on its way, which the next frame
+// tells it the end of though no frame saw it.
 type fontWatch struct {
 	loading int
 	waited  bool
@@ -16,7 +17,13 @@ type fontWatch struct {
 
 // fontOps are the operations document.fonts is made of.
 func (r *Runtime) fontOps() {
-	r.ops["fontsLoading"] = func(arguments) (any, error) { return r.doc.FontsLoading(), nil }
+	r.ops["fontsLoading"] = func(arguments) (any, error) {
+		r.fresh()
+		r.layout()
+		loading := r.fontsOnTheirWay()
+		r.fonts.waited = r.fonts.waited || loading > 0
+		return loading, nil
+	}
 	r.ops["fontsCheck"] = func(a arguments) (any, error) {
 		f, err := fontOf(a.text(0))
 		if err != nil {
@@ -29,14 +36,25 @@ func (r *Runtime) fontOps() {
 		if err != nil {
 			return nil, err
 		}
-		return r.doc.LoadFonts(f.families, f.weight, f.italic, a.text(1)), nil
+		loaded := r.doc.LoadFonts(f.families, f.weight, f.italic, a.text(1))
+		r.fonts.waited = r.fonts.waited || !loaded
+
+		return loaded, nil
 	}
+}
+
+// fontsOnTheirWay counts what document.fonts waits for: the fonts
+// fetched, and the sheets still on their way, whose @font-face rules
+// may ask for more, as a browser's fonts.ready waits for its pending
+// sheets.
+func (r *Runtime) fontsOnTheirWay() int {
+	return r.doc.FontsLoading() + r.doc.SheetsLoading() + r.sheets.loading
 }
 
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {
-	loading := r.doc.FontsLoading()
+	loading := r.fontsOnTheirWay()
 	if loading == 0 && r.fonts.loading == 0 && !r.fonts.waited {
 		return
 	}

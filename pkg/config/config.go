@@ -146,6 +146,11 @@ type Config struct {
 	// the history asked by meaning, by their hosts, as "bank.example,
 	// mail.example".
 	RecallExcluded string `json:"recall_excluded"`
+	// NotifyAllowedSites and NotifyBlockedSites are the sites whose pages
+	// may show notifications and those that may not, by their origins,
+	// as "https://mail.example, https://news.example" (NotifyRule).
+	NotifyAllowedSites string `json:"notify_allowed"`
+	NotifyBlockedSites string `json:"notify_blocked"`
 	// CategoryHours is how many hours a page keeps the category the
 	// model gave it before the model is asked again, 0 for not at all.
 	CategoryHours int `json:"category_hours"`

@@ -8,21 +8,25 @@ const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
-const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains",
+const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "attr", "attrs", "value", "selected", "selectedText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup"]);
+// windowReads are the questions about windows that change nothing.
+const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
+  "element", "aims"]);
 // What light refuses under a DOM name ("SyntaxError: …") is thrown as
 // the DOMException of that name.
 const host = (...args) => {
   const op = args[0];
   if ((op === "query" || op === "matches" || op === "closest") && validityAsked.test(args[2])) tellValidity(args[1]);
-  if (!treeReads.has(op) || (op === "document" && !treeReads.has(args[1])) ||
+  const reads = treeReads.has(op) || (op === "window" && windowReads.has(args[1]));
+  if (!reads || (op === "document" && !treeReads.has(args[1])) ||
     (op === "attribute" && !treeReads.has(args[2]))) bag.version++;
   try {
     return light(...args);
   } catch (error) {
-    const named = /^(SyntaxError|QuotaExceededError|HierarchyRequestError|NotFoundError|SecurityError|DataCloneError|NotSupportedError|InvalidCharacterError): (.*)$/s.exec(error.message);
+    const named = /^(SyntaxError|QuotaExceededError|HierarchyRequestError|NotFoundError|SecurityError|DataCloneError|NotSupportedError|InvalidCharacterError|InvalidModificationError): (.*)$/s.exec(error.message);
     if (named) throw new DOMException(named[2], named[1]);
     throw error;
   }
@@ -215,9 +219,10 @@ class UIEvent extends Event {
     this.detail = detail | 0;
   }
 }
+const modifierOf = { Control: "ctrlKey", Shift: "shiftKey", Alt: "altKey", Meta: "metaKey" };
 const modifiers = (event, init) => {
   for (const key of ["ctrlKey", "shiftKey", "altKey", "metaKey"]) event[key] = Boolean(init[key]);
-  event.getModifierState = () => false;
+  event.getModifierState = (key) => Boolean(event[modifierOf[key]]);
 };
 class MouseEvent extends UIEvent {
   constructor(type, init) {
@@ -361,8 +366,35 @@ class MessageEvent extends Event {
     this.ports = Object.freeze(Array.from(ports));
   }
 }
-class TransitionEvent extends Event {}
-class AnimationEvent extends Event {}
+// timedEvent is what an event of an animation or a transition is made
+// with: the name it is of under nameKey, its elapsed time and its
+// pseudo-element, each with its default.
+const timedEvent = (init, nameKey) => {
+  const given = dictionary(init);
+  const name = given[nameKey] === undefined ? "" : String(given[nameKey]);
+  const elapsed = given.elapsedTime === undefined ? 0 : finite(given.elapsedTime);
+  const pseudo = given.pseudoElement === undefined ? "" : String(given.pseudoElement);
+
+  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo };
+};
+class TransitionEvent extends Event {
+  constructor(...args) {
+    super(...args);
+    Object.assign(eventStates.get(this), timedEvent(args[1], "propertyName"));
+  }
+  get propertyName() { return eventState(this).propertyName; }
+  get elapsedTime() { return eventState(this).elapsedTime; }
+  get pseudoElement() { return eventState(this).pseudoElement; }
+}
+class AnimationEvent extends Event {
+  constructor(...args) {
+    super(...args);
+    Object.assign(eventStates.get(this), timedEvent(args[1], "animationName"));
+  }
+  get animationName() { return eventState(this).animationName; }
+  get elapsedTime() { return eventState(this).elapsedTime; }
+  get pseudoElement() { return eventState(this).pseudoElement; }
+}
 class WheelEvent extends MouseEvent {
   constructor(type, init) {
     super(type, init = dictionary(init));

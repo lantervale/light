@@ -5,15 +5,13 @@ go 1.27.0
 require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
-	github.com/gost-dom/v8go v0.0.0-20261115230326-a9da67bbb4d0
-	github.com/lantervale/ember v0.0.0-20261120023113-7c2335d7cca4
+	github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836
+	github.com/lantervale/ember v0.1.1-0.20261212215217-e450f4dd2c68
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
 )
 
 require (
-	connectrpc.com/connect v1.19.2 // indirect
-	connectrpc.com/grpcreflect v1.3.0 // indirect
 	github.com/ebitengine/oto/v3 v3.3.2 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/go-gl/glfw/v3.3/glfw v0.0.0-20250301202403-da16c1255728 // indirect
@@ -27,5 +25,4 @@ require (
 	github.com/tommie/v8go/deps/windows_amd64 v0.0.0-20261112083347-f9d7c8453194 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
-	google.golang.org/protobuf v1.36.12 // indirect
 )

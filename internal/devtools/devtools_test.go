@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,10 @@ import (
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/netlog"
 )
+
+// glide is how many frames a scroll by the wheel takes to land, as
+// Chrome glides it: 12 at most, and one to start.
+const glide = 14
 
 type shown struct {
 	t     *testing.T
@@ -715,14 +720,19 @@ func TestKeysWalkWhatWasTypedInTheConsole(t *testing.T) {
 	}
 	s.frame()
 	line := s.node("dt-eval")
+	previous, next := input.KeyLeftAlt, input.KeyLeftAlt
+	up, down := input.KeyUp, input.KeyDown
+	if runtime.GOOS == "darwin" {
+		previous, next, up, down = input.KeyLeftControl, input.KeyLeftControl, input.KeyP, input.KeyN
+	}
 	for _, c := range []struct {
 		with, key input.Key
 		want      string
 	}{
 		{input.KeyLeftAlt, input.KeyUp, "second"}, {input.KeyLeftAlt, input.KeyUp, "first"},
-		{input.KeyLeftControl, input.KeyP, "first"},
-		{input.KeyLeftAlt, input.KeyDown, "second"}, {input.KeyLeftControl, input.KeyN, "draft"},
-		{input.KeyLeftAlt, input.KeyDown, "draft"}, {input.KeyLeftControl, input.KeyP, "second"},
+		{previous, up, "first"},
+		{input.KeyLeftAlt, input.KeyDown, "second"}, {next, down, "draft"},
+		{input.KeyLeftAlt, input.KeyDown, "draft"}, {previous, up, "second"},
 	} {
 		s.in.SetKey(c.with, true)
 		s.frame()
@@ -771,8 +781,9 @@ func TestTheConsoleFollowsItsLastLineUnlessScrolledUp(t *testing.T) {
 	s.in.SetMouse(view.Center())
 	s.frame()
 	s.in.AddWheel(geom.Vec2{Y: -100})
-	s.frame()
-	s.frame()
+	for range glide {
+		s.frame()
+	}
 	if !seen(0) {
 		t.Fatal("the wheel did not scroll the console up")
 	}

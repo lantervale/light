@@ -68,11 +68,11 @@ func (s *Screen) depart(address string, fresh bool, arrive func()) {
 // for it on the page the tab shows: the page is one of the web the tab
 // has not, or is to fetch again, and the tab shows one.
 func (s *Screen) holds(tab *tabs.Tab, session *session, key string, fresh bool) bool {
-	if !onTheWeb(key) || (session.pages[key] != nil && !fresh) {
+	if !fetchable(key) || (session.pages[key] != nil && !fresh) {
 		return false
 	}
 	at := shownBy(tab.Current())
-	return !onTheWeb(at) || session.pages[at] != nil
+	return !fetchable(at) || session.pages[at] != nil
 }
 
 // openFresh is Open for an address whose page is fetched even when the

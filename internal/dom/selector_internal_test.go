@@ -89,17 +89,51 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 		"ul:has(.chosen)":                 "list",
 		":root":                           "",
 		"li::before, #one:after":          "",
-		`[lang="en-GB`:                    "head",
-		`#\6f ne, [lang=en\-GB], *|em`:    "head one em",
-		"header:lang(en), :lang(fr)":      "head",
-		":scope > p":                      "para empty",
-		"a:focus":                         "link",
-		"a:link, a:any-link":              "link",
-		"a:hover, a:visited":              "",
-		"x-gauge":                         "gauge",
-		"div":                             "root",
-		"  ul   >   .chosen  ":            "two",
-		`#one\:x, .a\.b`:                  "",
+		"p::part(x)::highlight(foo), li::highlight(foo)": "",
+		`[lang="en-GB`:                 "head",
+		`#\6f ne, [lang=en\-GB], *|em`: "head one em",
+		"header:lang(en), :lang(fr)":   "head",
+		":scope > p":                   "para empty",
+		"a:focus":                      "link",
+		"a:link, a:any-link":           "link",
+		"a:hover, a:visited":           "",
+		"x-gauge":                      "gauge",
+		"div":                          "root",
+		"  ul   >   .chosen  ":         "two",
+		`#one\:x, .a\.b`:               "",
+	} {
+		parsed, err := parseSelectors(selector)
+		if err != nil {
+			t.Errorf("%s: %v", selector, err)
+			continue
+		}
+		var got []string
+		each(root, func(n *html.Node) {
+			if parsed.matches(n, view) {
+				got = append(got, idOf(n))
+			}
+		})
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s matches %q, want %q", selector, strings.Join(got, " "), want)
+		}
+	}
+}
+
+func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
+	root := family(t)
+	view := matcher{scope: root}
+	for selector, want := range map[string]string{
+		"li:has(+ .chosen)":             "one",
+		"li:has(~ #four)":               "one two three",
+		"header:has(+ ul > .chosen)":    "head",
+		"header:has(~ p span)":          "head",
+		"li:has(~ :is(#one + .chosen))": "one",
+		"li:has(+ li input, > a)":       "two",
+		"ul:has(> .chosen a, + p)":      "list",
+		"li:has(.item)":                 "",
+		"div:has(> ul .chosen)":         "root",
+		"p:has(~ x-gauge)":              "para empty",
+		"#one:has(~ :not(.item))":       "one",
 	} {
 		parsed, err := parseSelectors(selector)
 		if err != nil {
@@ -120,7 +154,8 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 
 func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 	for _, selector := range []string{"", "li >", "> li", "li:unheard-of", "[a=", "li::unheard-of", "#", ".", "li,,p",
-		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)"} {
+		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)",
+		"::highlight(foo):hover", "li::selection:focus", "::highlight(foo)::before"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)
 		}
@@ -145,5 +180,150 @@ func TestClosestIsTheNearestAncestorMatching(t *testing.T) {
 	}
 	if !slices.Equal(chain, []string{"list", "root"}) {
 		t.Errorf("the ancestors matching are %v", chain)
+	}
+}
+
+func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
+	nodes, err := html.ParseFragment(strings.NewReader(`<div id="root">`+
+		`<h1 id="h1"></h1><h3 id="h3"></h3><h7 id="h7"></h7><p id="p" role="heading" aria-level="1"></p>`+
+		`<div headingoffset="2"><h2 id="shifted"></h2>`+
+		`<div headingoffset="3"><h1 id="reset" headingoffset="1" headingreset></h1></div></div>`+
+		`<div headingoffset="8"><h6 id="clamped"></h6></div>`+
+		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`),
+		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
+	if err != nil || len(nodes) != 1 {
+		t.Fatalf("the tree is %d nodes: %v", len(nodes), err)
+	}
+	root := nodes[0]
+	for selector, want := range map[string]string{
+		":heading":          "h1 h3 shifted reset clamped negative",
+		":heading(1)":       "h1",
+		":heading(0, 1, 3)": "h1 h3",
+		":heading(2)":       "reset negative",
+		":heading(4)":       "shifted",
+		":heading(9)":       "clamped",
+		"h1:heading(2)":     "reset",
+	} {
+		parsed, unread := parseSelectors(selector)
+		if unread != nil {
+			t.Errorf("%s: %v", selector, unread)
+			continue
+		}
+		var got []string
+		each(root, func(n *html.Node) {
+			if parsed.matches(n, matcher{scope: root}) {
+				got = append(got, idOf(n))
+			}
+		})
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s matches %q, want %q", selector, strings.Join(got, " "), want)
+		}
+	}
+}
+
+func TestHeadingTakesLevelsAsIntegers(t *testing.T) {
+	for _, selector := range []string{":heading(99999)", ":heading(-1)", ":heading( 1 , 2 )"} {
+		if _, err := parseSelectors(selector); err != nil {
+			t.Errorf("%s: %v", selector, err)
+		}
+	}
+	for _, selector := range []string{":heading()", ":heading(1.0)", ":heading(n)", ":heading(odd)", ":heading(2n+1)",
+		":heading(2, 3n)", ":heading(2 of .foo)", ":heading(calc(1))", ":heading(1 2)", ":heading(1,)"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}
+
+func TestAPseudoElementEndsItsSelector(t *testing.T) {
+	for _, selector := range []string{"::before", "foo.bar[baz]::before", "p:before", "::before:hover",
+		"::file-selector-button:is(:hover)", "::before::marker", "::after::marker", "::slotted(:hover)",
+		"::part(foo):hover", "::part(foo)::before", "::part(foo):focus::after", ":is(p::after)"} {
+		if _, err := parseSelectors(selector); err != nil {
+			t.Errorf("%s: %v", selector, err)
+		}
+	}
+	for _, selector := range []string{"::before *", "::after > p", "::before.a", "::before#id", "::before[a]",
+		"::before::before", "::marker::before", "::before::placeholder", "::file-selector-button::before",
+		"::slotted(foo):hover", "::slotted(foo):first-child", "::slotted(foo) + ::slotted(bar)",
+		"::part(foo):first-child", "::part(foo):has(li)", "::part(foo)::before:focus-within.a", ":not(::before)",
+		"p::before:first-child", "::part(foo) + ::part(bar)"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}
+
+func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing.T) {
+	root := family(t)
+	for _, selector := range []string{":host", ":host(.a)", ":host(:is(div .foo))", ":not(:host)", ":host-context(div)",
+		":has-slotted", ":has-slotted(div.a)", ":state(--foo)", ":state(checked)", "::part(foo bar)",
+		"::part(inner):state(bar)::after", "::spelling-error", "::grammar-error", "::target-text", "div ::search-text",
+		"::search-text:current", "::search-text:not(:current)", "::part(foo)::target-text"} {
+		parsed, err := parseSelectors(selector)
+		if err != nil {
+			t.Errorf("%s: %v", selector, err)
+			continue
+		}
+		each(root, func(n *html.Node) {
+			if parsed.matches(n, matcher{scope: root}) && selector != ":not(:host)" {
+				t.Errorf("%s matches #%s", selector, idOf(n))
+			}
+		})
+	}
+	for _, selector := range []string{":host(", ":host()", ":state()", ":state(1)", ":has-slotted()", "::part()",
+		"::search-text(x)", "::spelling-error(x)", ":host-context()", "::search-text:past", "::search-text.a",
+		"::search-text:current:hover", "::spelling-error div", "::before::search-text", ":has-slotted(div > span)",
+		":host(:not(.a .b))", "::slotted(foo):state(foo)", "my-input::after:state(foo)", ":not(::search-text)",
+		":host(.a, .b)", ":host-context(.a, .b)", ":has-slotted(.a, .b)"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
+	}
+}
+
+func TestAttributeSelectorsMatchWithTheCaseCSSSays(t *testing.T) {
+	element := func(attrs ...html.Attribute) *html.Node {
+		return &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div, Attr: attrs}
+	}
+	plain := func(key, value string) html.Attribute { return html.Attribute{Key: key, Val: value} }
+	spaced := func(space, key, value string) html.Attribute {
+		return html.Attribute{Namespace: space, Key: key, Val: value}
+	}
+	inHTML := matcher{}
+	inXML := matcher{xml: func(*html.Node) bool { return true }}
+	for _, c := range []struct {
+		selector string
+		n        *html.Node
+		m        matcher
+		want     bool
+	}{
+		{"[foo='bar'] /* a comment */", element(plain("foo", "bar")), inHTML, true},
+		{"[foo='bar'/* a comment */i]", element(plain("foo", "BAR")), inHTML, true},
+		{"[foo='/* no comment */']", element(plain("foo", "/* no comment */")), inHTML, true},
+		{"[foo='bar' i]", element(plain("foo", "BAR")), inHTML, true},
+		{"[foo='ä' i]", element(plain("foo", "Ä")), inHTML, false},
+		{"[foo='bar' s]", element(plain("foo", "bar")), inHTML, true},
+		{"[foo='bar' S]", element(plain("foo", "BAR")), inHTML, false},
+		{"[foo='bar']", element(plain("foo", "BAR")), inHTML, false},
+		{"[align='left']", element(plain("align", "LEFT")), inHTML, true},
+		{"[align='left' s]", element(plain("align", "LEFT")), inHTML, false},
+		{"[align='left']", element(plain("align", "LEFT")), inXML, false},
+		{"[*|foo='bar' i]", element(plain("foo", "x"), spaced("a", "foo", "x"), spaced("b", "foo", "BAR")), inHTML, true},
+		{"[*|foo='bar' s]", element(plain("foo", "x"), spaced("b", "foo", "BAR")), inHTML, false},
+	} {
+		parsed, err := parseSelectors(c.selector)
+		if err != nil {
+			t.Errorf("%s: %v", c.selector, err)
+			continue
+		}
+		if got := parsed.matches(c.n, c.m); got != c.want {
+			t.Errorf("%s matches %v: %v, want %v", c.selector, c.n.Attr, got, c.want)
+		}
+	}
+	for _, selector := range []string{"[foo='bar' x]", "[foo='bar' i i]", "[foo='bar' is]", "[foo s]", "/* only */"} {
+		if parsed, err := parseSelectors(selector); err == nil {
+			t.Errorf("%q is read as %v", selector, parsed)
+		}
 	}
 }

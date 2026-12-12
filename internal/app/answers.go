@@ -44,7 +44,7 @@ func (s *Screen) submitted(typed string) {
 	question, asks := strings.CutPrefix(strings.TrimSpace(typed), "?")
 	if question = strings.TrimSpace(question); !asks || question == "" || !s.helps(answersFeature) ||
 		s.readable() == nil {
-		s.Open(s.Resolve(typed))
+		s.OpenTyped(s.Resolve(typed))
 		return
 	}
 	s.answerFrom(question)

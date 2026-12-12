@@ -33,6 +33,12 @@ func By(ctx context.Context, page *url.URL) context.Context {
 	return context.WithValue(context.WithValue(Referring(ctx, ""), pageKey{}, page), describedKey{}, (*described)(nil))
 }
 
+// PageOf is the page ctx is By, nil for a navigation.
+func PageOf(ctx context.Context) *url.URL {
+	page, _ := ctx.Value(pageKey{}).(*url.URL)
+	return page
+}
+
 // Asking is ctx for one request, described by q: it then carries the
 // headers a browser gives such a request, at every hop of its
 // redirects (identity.Apply). A request that names no initiator is

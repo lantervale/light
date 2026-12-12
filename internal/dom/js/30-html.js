@@ -13,9 +13,9 @@ class HTMLElement extends Element {
   get outerText() { return this.textContent; }
   get offsetWidth() { return Math.round(host("box", this[REF])[2]); }
   get offsetHeight() { return Math.round(host("box", this[REF])[3]); }
-  get offsetLeft() { return Math.round(host("box", this[REF])[0] + window.scrollX); }
-  get offsetTop() { return Math.round(host("box", this[REF])[1] + window.scrollY); }
-  get offsetParent() { return this === document.body || !this.isConnected ? null : document.body; }
+  get offsetLeft() { return offsetFrom(this, 0); }
+  get offsetTop() { return offsetFrom(this, 1); }
+  get offsetParent() { return offsetParentOf(this); }
   get isContentEditable() { return false; }
   focus() { host("focus", this[REF]); }
   blur() { host("blur", this[REF]); }
@@ -25,6 +25,58 @@ class HTMLElement extends Element {
   }
 }
 withHandlers(HTMLElement.prototype);
+
+// containsAbsolute reports whether an element is the containing block
+// of the absolutely positioned boxes in it: positioned, or transformed,
+// filtered or given a perspective.
+const containsAbsolute = (element) => {
+  const style = computedStyle(element);
+  if ((style.position || "static") !== "static") return true;
+  return ["transform", "filter", "perspective"].some((name) => {
+    const value = style.getPropertyValue(name);
+    return value !== "" && value !== "none";
+  });
+};
+// offsetParentOf is an element's offset parent (CSSOM View): the
+// nearest ancestor holding its absolutely positioned boxes, a table or
+// cell round a box that is not positioned, else the body; none for the
+// root, the body, an element not shown and a fixed one.
+const offsetParentOf = (element) => {
+  if (!element.isConnected || element === document.body || element === document.documentElement) return null;
+  if (!host("laid", element[REF])) return null;
+  const position = computedStyle(element).position || "static";
+  if (position === "fixed") return null;
+  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    if (ancestor === document.body || containsAbsolute(ancestor)) return ancestor;
+    if (position === "static" && ["td", "th", "table"].includes(ancestor.localName)) return ancestor;
+  }
+  return null;
+};
+// scrolledAbove is how far the elements from an element's parent up to
+// until, that one included, scroll their content along an axis: what
+// its box moved by on the page, which its offset does not.
+const scrolledAbove = (element, until, axis) => {
+  let scrolled = 0;
+  for (let ancestor = element.parentElement; ancestor && !scrolls(ancestor); ancestor = ancestor.parentElement) {
+    scrolled += host("scrolled", ancestor[REF])[axis];
+    if (ancestor === until) break;
+  }
+
+  return scrolled;
+};
+// offsetFrom is an element's offsetLeft (axis 0) or offsetTop (axis 1):
+// from its offset parent's padding edge, or from the page where that
+// parent is the body or there is none, whatever the elements between
+// them scrolled.
+const offsetFrom = (element, axis) => {
+  const parent = offsetParentOf(element);
+  const at = host("box", element[REF])[axis] + scrolledAbove(element, parent, axis);
+  if (parent === null || parent === document.body) return Math.round(at + (axis ? window.scrollY : window.scrollX));
+  const side = axis ? "border-top-width" : "border-left-width";
+  const border = parseFloat(computedStyle(parent).getPropertyValue(side)) || 0;
+  return Math.round(at - host("box", parent[REF])[axis] - border);
+};
+
 class HTMLUnknownElement extends HTMLElement {}
 
 // absolute is a reference as an address, from the page's.
@@ -33,17 +85,43 @@ const absolute = (reference) => {
   const parsed = host("url", String(reference), document.baseURI);
   return parsed ? parsed.href : String(reference);
 };
-// formOf is the form a control is in.
-const formOf = { get() { return this.closest("form"); }, configurable: true };
+// formOwner is the form a listed control belongs to: the one its form
+// attribute names while it is in a document, else the form it is in.
+const formOwner = (control) => {
+  const id = ownAttr(control, "form");
+  if (id !== null && control.isConnected) {
+    const named = id === "" ? null : control.ownerDocument.getElementById(id);
+    return named instanceof HTMLFormElement ? named : null;
+  }
+  const parent = control.parentElement;
+  return parent ? parent.closest("form") : null;
+};
+const formOf = { get() { return formOwner(this); }, configurable: true };
+// listedControls are the controls a form's elements are.
+const listedControls = "button, fieldset, input, object, output, select, textarea";
 
 class HTMLAnchorElement extends HTMLElement {
   toString() { return this.href; }
 }
+// A link's parts read its href and, but its origin, set it: the part
+// changed in the URL its href makes, nothing done while it makes none.
 for (const part of ["protocol", "host", "hostname", "port", "pathname", "search", "hash", "origin"]) {
   Object.defineProperty(HTMLAnchorElement.prototype, part, {
     get() {
       const parsed = host("url", this.getAttribute("href") || "", document.baseURI);
       return parsed ? parsed[part] : "";
+    },
+    set(value) {
+      const href = this.getAttribute("href");
+      if (part === "origin" || href === null) return;
+      let url;
+      try {
+        url = new URL(href, document.baseURI);
+      } catch {
+        return;
+      }
+      url[part] = value;
+      this.setAttribute("href", url.href);
     },
     configurable: true, enumerable: true,
   });
@@ -62,12 +140,24 @@ class HTMLImageElement extends HTMLElement {
   decode() { return Promise.resolve(); }
 }
 
+// typedIn are the input types whose value is what was typed in them,
+// which ui keeps apart from the attributes; another input's value is its
+// value attribute, written to it so that :dir(auto) reads it.
+const typedIn = new Set(["", "text", "search", "tel", "url", "email", "password", "number", "date", "time",
+  "datetime-local", "month", "week", "range", "color"]);
+
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
 const valued = {
   value: {
     get() { return host("value", this[REF]); },
-    set(value) { host("setValue", this[REF], value === null ? "" : String(value)); },
+    set(value) {
+      const text = value === null ? "" : String(value);
+      if (this.localName === "input" && !typedIn.has(String(this.getAttribute("type") || "").toLowerCase())) {
+        this.setAttribute("value", text);
+      }
+      host("setValue", this[REF], text);
+    },
   },
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },
@@ -158,13 +248,30 @@ class HTMLOptionElement extends HTMLElement {
     else this.toggleAttribute("selected", Boolean(on));
   }
 }
-accessors(HTMLOptionElement.prototype, { form: formOf });
+accessors(HTMLOptionElement.prototype, {
+  form: {
+    get() {
+      let select = this.parentElement;
+      if (select instanceof HTMLOptGroupElement) select = select.parentElement;
+      return select instanceof HTMLSelectElement ? select.form : null;
+    },
+    configurable: true,
+  },
+});
+
+// owned are the controls whose form owner form is, in the order of its
+// tree: those it holds, and those a form attribute gives it from
+// elsewhere in its document.
+const owned = (form) => {
+  const id = ownAttr(form, "id");
+  const far = id && form.isConnected && foundIn(form.ownerDocument, `[form="${CSS.escape(id)}"]`).length > 0;
+  return foundIn(far ? form.ownerDocument : form, listedControls)
+    .filter((n) => formOwner(n) === form && !(n[TAG] === "input" && ownAttr(n, "type") === "image"));
+};
 
 class HTMLFormElement extends HTMLElement {
   get elements() {
-    return keptList(this, "elements", () => liveList(HTMLFormControlsCollection, () =>
-      foundIn(this, "input, select, textarea, button, fieldset, object, output")
-        .filter((n) => !(n[TAG] === "input" && ownAttr(n, "type") === "image"))));
+    return keptList(this, "elements", () => liveList(HTMLFormControlsCollection, () => owned(this)));
   }
   get length() { return this.elements.length; }
   submit() { host("submit", this[REF], 0); }
@@ -191,7 +298,15 @@ class HTMLLabelElement extends HTMLElement {
     return id ? document.getElementById(id) : this.querySelector("input, select, textarea, button");
   }
 }
-accessors(HTMLLabelElement.prototype, { form: formOf });
+accessors(HTMLLabelElement.prototype, {
+  form: {
+    get() {
+      const control = this.control;
+      return control && control.matches(listedControls) ? formOwner(control) : null;
+    },
+    configurable: true,
+  },
+});
 
 class HTMLTemplateElement extends HTMLElement {
   get content() { return wrap(host("content", this[REF])); }
@@ -214,15 +329,8 @@ class HTMLTitleElement extends HTMLElement {
 }
 class HTMLBaseElement extends HTMLElement {}
 class HTMLDetailsElement extends HTMLElement {}
-class HTMLDialogElement extends HTMLElement {
-  show() { this.open = true; }
-  showModal() { this.open = true; }
-  close(value) {
-    this.open = false;
-    this.returnValue = value === undefined ? "" : String(value);
-    dispatch(this, new Event("close"));
-  }
-}
+// A dialog's methods are 42-dialogs.js's.
+class HTMLDialogElement extends HTMLElement {}
 class HTMLCanvasElement extends HTMLElement {
   getContext() { return null; }
   toDataURL() { return "data:,"; }
@@ -269,6 +377,17 @@ const [HTMLDivElement, HTMLSpanElement, HTMLParagraphElement, HTMLHeadingElement
   "HTMLPictureElement", "HTMLSourceElement", "HTMLObjectElement", "HTMLEmbedElement", "HTMLSlotElement",
   "HTMLOptGroupElement", "HTMLOutputElement", "HTMLMenuElement", "HTMLFontElement");
 withHandlers(HTMLBodyElement.prototype, [...windowHandled]);
+for (const Class of [HTMLFieldSetElement, HTMLObjectElement, HTMLOutputElement]) accessors(Class.prototype, { form: formOf });
+accessors(HTMLFieldSetElement.prototype, {
+  type: { get() { return "fieldset"; } },
+  elements: {
+    get() { return keptList(this, "elements", () => liveList(HTMLCollection, () => foundIn(this, listedControls))); },
+  },
+});
+accessors(HTMLOutputElement.prototype, { type: { get() { return "output"; } } });
+accessors(HTMLLegendElement.prototype, {
+  form: { get() { return this.parentElement instanceof HTMLFieldSetElement ? this.parentElement.form : null; } },
+});
 
 const classes = {
   a: HTMLAnchorElement, img: HTMLImageElement, input: HTMLInputElement, textarea: HTMLTextAreaElement,
@@ -418,6 +537,8 @@ class Document extends Node {
   get visibilityState() { return this[PAGE] ? "visible" : "hidden"; }
   get fullscreenElement() { return null; }
   get styleSheets() { return []; }
+  get timeline() { return documentTimeline; }
+  getAnimations() { return animationsOf(null); }
   get fonts() {
     const ready = Promise.resolve();
     return { ready, status: "loaded", load: () => Promise.resolve([]), check: () => true, addEventListener() {}, forEach() {} };

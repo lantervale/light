@@ -162,6 +162,7 @@ const tick = (time, budget) => {
     running = 0;
   }
   const until = Date.now() + budget;
+  stepAnimations(time);
   const due = Array.from(timers).filter(([, t]) => t.at <= time).sort((a, b) => a[1].at - b[1].at || a[1].order - b[1].order);
   for (const [id, timer] of due) {
     if (!timers.has(id)) continue;
@@ -458,15 +459,17 @@ class MediaQueryList extends EventTarget {
 }
 withHandlers(MediaQueryList.prototype, ["change"]);
 
-// computed is the style of an element as ui computed it: every
-// property after the cascade, a width and a height as laid out. An
-// element ui has not styled yet answers by what light knows of it: what
-// its style attribute says, and whether and how wide it is laid out.
-const computedStyle = (element) => {
+// computed is the style of an element, or of its pseudo-element pseudo,
+// as ui computed it: every property after the cascade, a width and a
+// height as laid out. An element ui has not styled yet answers by what
+// light knows of it: what its style attribute says, and whether and how
+// wide it is laid out.
+const computedStyle = (element, pseudo) => {
   const own = declarations(element.getAttribute("style") || "");
+  const of = pseudo == null ? "" : String(pseudo);
   const value = (name) => {
     name = kebab(String(name));
-    const computed = host("computed", element[REF], name);
+    const computed = host("computed", element[REF], name, of);
     if (computed !== null) return computed;
     const [, , width, height] = host("box", element[REF]);
     const laid = host("laid", element[REF]);
@@ -481,20 +484,35 @@ const computedStyle = (element) => {
       default: return "";
     }
   };
+  // names are the properties listed, asked of ui again only once a
+  // style may have changed: a loop over length and item reads them at
+  // each step.
+  let listed = null;
+  let since = -1;
+  const names = () => {
+    const changes = host("styleChanges", element[REF]);
+    if (listed === null || changes !== since) {
+      const style = host("computedStyle", element[REF]) || Array.from(own);
+      listed = style.map(([property]) => property);
+      since = changes;
+    }
+    return listed;
+  };
   return new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => names().values();
       if (typeof name !== "string") return undefined;
       if (name === "getPropertyValue") return value;
       if (name === "getPropertyPriority") return () => "";
       if (name === "cssText") return "";
       if (name === "length" || name === "item") {
-        const names = (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property);
-        return name === "length" ? names.length : (i) => names[i] || "";
+        const listed = names();
+        return name === "length" ? listed.length : (i) => listed[i] || "";
       }
       return value(name === "cssFloat" ? "float" : name);
     },
     has() { return true; },
-    ownKeys() { return (host("computedStyle", element[REF]) || Array.from(own)).map(([property]) => property); },
+    ownKeys() { return names(); },
     getOwnPropertyDescriptor(_, name) { return { value: value(name), enumerable: true, configurable: true }; },
   });
 };

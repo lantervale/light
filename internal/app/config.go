@@ -100,7 +100,7 @@ func (s *Screen) apply() {
 	s.loader.Store(&web.Loader{
 		Client:     s.client.Load(),
 		NoPictures: !c.Pictures, NoRefresh: !c.MetaRefresh, Zoom: float32(c.Zoom) / 100, Scripts: s.scripting(),
-		Viewport: s.viewport, Exact: s.opts.ExactText,
+		Exact: s.opts.ExactText,
 	})
 	s.browser.Start = c.StartPage
 	if s.doc != nil {
@@ -238,6 +238,8 @@ func configBody(s *Screen) []*ui.Node {
 			func(c *config.Config) *bool { return &c.ThirdPartyCookies }),
 		s.clearCookiesSetting(),
 		s.clearDatabasesSetting(),
+		ui.H2(ui.Text("Notifications")),
+		s.notificationsSetting(),
 		ui.H2(ui.Text("Network")),
 		s.checkSetting("set-local-network", "Let pages reach this machine and the local network",
 			func(c *config.Config) *bool { return &c.LocalNetwork }),

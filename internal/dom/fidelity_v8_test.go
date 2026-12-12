@@ -1,4 +1,4 @@
-//go:build v8 && cgo && (darwin || linux) && (amd64 || arm64)
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
 package dom_test
 
@@ -196,7 +196,7 @@ func TestWhatUIShowsIsWhatItHasAnElementFor(t *testing.T) {
 		}
 	}
 	body := strings.Join(strings.Fields(doc.Body().Text()), " ")
-	want := `text & <entity> "q" 'r' more x custom kept cell text <onetwoGo next onetwo kept as written ab moretold`
+	want := `text & <entity> "q" 'r' more x custom kept said cell text <onetwoGo next onetwo kept as written ab moretold`
 	if body != want {
 		t.Errorf("the page shows %q\nwant         %q", body, want)
 	}

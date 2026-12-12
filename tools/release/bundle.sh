@@ -1,10 +1,12 @@
 #!/bin/sh
 # Packs one built light into the archive a release ships, in dist:
 #
-#	macOS    light_<version>_darwin_<arch>.zip holding light.app: light in
-#	         Contents/MacOS, the wgpu-native library in Contents/Frameworks,
-#	         light-model in Contents/Helpers, the icon, the licences and the
-#	         README in Contents/Resources, signed ad hoc
+#	macOS    light_<version>_darwin_<arch>.dmg holding light.app and a
+#	         link to Applications to drag it onto: light in Contents/MacOS,
+#	         the wgpu-native library in Contents/Frameworks, light-model in
+#	         Contents/Helpers, the icon, the licences and the README in
+#	         Contents/Resources, signed ad hoc; with its SBOM beside it,
+#	         made from the app (syft reads no DMG), when syft is on PATH
 #	Linux    light_<version>_linux_<arch>.tar.gz holding one folder: light,
 #	         light-model, libwgpu_native.so, light.desktop, light.png, the
 #	         licences and the README side by side
@@ -48,6 +50,51 @@ case "$goos" in
 	*) lib=libwgpu_native.so ;;
 esac
 
+# windowsTar is Windows' own tar, bsdtar, which reads a zip: the tar on a
+# runner's PATH is Git's GNU tar now, which reads none, and Git's sh puts
+# it first whatever PATH it is given. It fails where none is found.
+windowsTar() {
+	for root in "${SYSTEMROOT:-}" "${SystemRoot:-}" "${WINDIR:-}" 'C:\Windows'; do
+		[ -n "$root" ] || continue
+		candidate=$(slashes "$root")/System32/tar.exe
+		if command -v cygpath > /dev/null 2>&1; then
+			candidate=$(cygpath -u "$candidate")
+		fi
+		if [ -f "$candidate" ]; then
+			printf %s "$candidate"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# fetchWindows is fetch.sh for windows-amd64, unzipping with Windows' own
+# tar: fetch.sh unzips with the tar on PATH when it finds no unzip, and
+# that tar reads no zip on a runner now (ember#566). The archive is the
+# one fetch.sh names; the checksum below catches any other.
+fetchWindows() {
+	tmp=$(mktemp -d)
+	url="https://github.com/gfx-rs/wgpu-native/releases/download/$wgpu_version/wgpu-windows-x86_64-gnu-release.zip"
+	echo "bundle: $url, unzipped with $tarexe ($("$tarexe" --version 2>&1 | head -1))" >&2
+	curl -fsSL -o "$tmp/wgpu.zip" "$url"
+	mkdir -p "$tmp/x"
+	zip=$tmp/wgpu.zip
+	into=$tmp/x
+	if command -v cygpath > /dev/null 2>&1; then
+		zip=$(cygpath -w "$zip")
+		into=$(cygpath -w "$into")
+	fi
+	"$tarexe" -xf "$zip" -C "$into"
+	found=$(find "$tmp/x" -name "$lib" | head -1)
+	if [ -z "$found" ]; then
+		echo "bundle: $lib not in the release" >&2
+		exit 1
+	fi
+	mkdir -p "$(dirname "$src")"
+	cp "$found" "$src"
+	rm -rf "$tmp"
+}
+
 ember=$(slashes "$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)")
 wgpu=$dist/wgpu-$goos-$goarch
 rm -rf "$wgpu"
@@ -57,16 +104,18 @@ cp "$ember/internal/wgpu/include/VERSION" "$wgpu/include/VERSION"
 cp "$ember"/internal/wgpu/include/webgpu/LICENSE-wgpu-native.* "$wgpu/"
 chmod -R u+w "$wgpu"
 src=$wgpu/lib/$goos-$goarch/$lib
+wgpu_version=$(tr -d '[:space:]' < "$wgpu/include/VERSION")
 if [ -n "${LIGHT_WGPU_LIB:-}" ]; then
 	mkdir -p "$(dirname "$src")"
 	cp "$LIGHT_WGPU_LIB" "$src"
+elif [ "$goos-$goarch" = windows-amd64 ] && tarexe=$(windowsTar); then
+	fetchWindows
 else
 	sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
 fi
 
 # fetch.sh checks nothing of what it downloads: the library must be the
 # one wgpu-native.sha256 lists for this version and target.
-wgpu_version=$(tr -d '[:space:]' < "$wgpu/include/VERSION")
 want=$(awk -v v="$wgpu_version" -v t="$goos-$goarch" '$1 == v && $2 == t { print $3 }' "$(dirname "$0")/wgpu-native.sha256")
 if [ -z "$want" ]; then
 	echo "bundle: no checksum for wgpu-native $wgpu_version $goos-$goarch in tools/release/wgpu-native.sha256; add it once the library is checked" >&2
@@ -108,12 +157,10 @@ licences() {
 			break
 		done
 	done
-	# V8 is linked in where light runs scripts: macOS and Linux.
-	if [ "$goos" != windows ]; then
-		v8=$(go list -m -f '{{.Dir}}' "github.com/tommie/v8go/deps/${goos}_${goarch}")
-		cp "$v8/LICENSE" "$1/LICENSE-v8"
-		chmod u+w "$1/LICENSE-v8"
-	fi
+	# V8 is linked into light on every target a release builds.
+	v8=$(slashes "$(go list -m -f '{{.Dir}}' "github.com/tommie/v8go/deps/${goos}_${goarch}")")
+	cp "$v8/LICENSE" "$1/LICENSE-v8"
+	chmod u+w "$1/LICENSE-v8"
 }
 
 # minos is the macOS version the Mach-O file $1 says it needs.
@@ -187,6 +234,32 @@ if [ "$goos" = darwin ]; then
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key><string>$macos_min</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Web page</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.html</string>
+				<string>public.xhtml</string>
+				<string>public.svg-image</string>
+				<string>public.plain-text</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>Web site</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>http</string>
+				<string>https</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
 EOF
@@ -195,9 +268,21 @@ EOF
 	# --deep signs the library and the helper inside before the app over them.
 	codesign --force --deep --sign - "$app"
 	codesign --verify --deep --strict "$app"
-	out=$dist/$name.zip
-	rm -f "$out"
-	ditto -c -k --norsrc --keepParent "$app" "$out"
+	out=$dist/$name.dmg
+	rm -f "$out" "$out.sbom.json"
+	if command -v syft > /dev/null 2>&1; then
+		syft scan "dir:$app" --quiet --source-name "$name.dmg" --source-version "$version" --output "spdx-json=$out.sbom.json"
+	else
+		echo "bundle: no syft on PATH, so no $out.sbom.json: assemble.sh refuses the DMG without it" >&2
+	fi
+	ln -s /Applications "$stage/Applications"
+	# hdiutil on a CI runner is now and then refused with "Resource busy".
+	tries=0
+	until hdiutil create -quiet -volname light -srcfolder "$stage" -ov -format UDZO "$out"; do
+		tries=$((tries + 1))
+		[ "$tries" -lt 3 ] || exit 1
+		sleep 5
+	done
 	echo "bundle: $out"
 	exit 0
 fi
@@ -206,6 +291,15 @@ mkdir -p "$stage"
 licences "$stage"
 cp "$src" "$stage/$lib"
 if [ "$goos" = windows ]; then
+	# The PE subsystem, at 68 in the optional header after the 24 bytes of
+	# the signature and the file header: 2 is a windowed program, 3 one that
+	# opens a console.
+	pe=$(od -An -t u4 -j 60 -N 4 "$bin" | tr -d ' ')
+	subsystem=$(od -An -t u2 -j $((pe + 24 + 68)) -N 2 "$bin" | tr -d ' ')
+	if [ "$subsystem" != 2 ]; then
+		echo "bundle: $bin is not a windowed program (PE subsystem $subsystem): a console would open with it" >&2
+		exit 1
+	fi
 	cp "$bin" "$stage/light.exe"
 	helper "$stage/light-model.exe"
 	out=$name.zip

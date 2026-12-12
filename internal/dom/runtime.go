@@ -150,6 +150,10 @@ type Host struct {
 	Reload   func()
 	// Post sends the page's tab where a form goes with a POST.
 	Post func(sent web.Submission)
+	// Aimed opens where a form a script sent goes in a window of its own
+	// when its target asks for one, and reports whether it did; with
+	// none, every form goes in the page's tab.
+	Aimed func(sent web.Submission) bool
 	// Moved says the page is at another address without having left:
 	// how is "push" or "replace". Travel goes that many steps through
 	// the tab's history, and Steps is how many it holds.
@@ -217,6 +221,9 @@ type Host struct {
 	Detects    func(expected []string) bool
 	Assist     func(asked Asked, piece func(string), done func(languages []string, err error)) (stop func())
 	InputQuota int
+	// Notifications are the system's notifications the page's scripts
+	// show (notifications.go); without them, the page may show none.
+	Notifications *Notifications
 }
 
 // Runtime is one page's scripts and what they see of the page.
@@ -229,6 +236,8 @@ type Runtime struct {
 	tree  *web.Tree
 	ops   map[string]op
 	began time.Time
+	// animations are those scripts run (animations.go).
+	animations animations
 
 	handles
 	// selectors are the selectors read so far.
@@ -248,6 +257,8 @@ type Runtime struct {
 	loaded moduleMap
 	later  []*turn
 	racing int
+	// scripts are the script elements scripts put in the page (scripts.go).
+	scripts scriptsOf
 	// state is how far the page is in its load, starting while its
 	// scripts are found and proceeding while those in turn run.
 	state                int
@@ -276,11 +287,21 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// permission is what the page's scripts were last told of their
+	// notifications (notifications.go).
+	permission string
+	// modals are the dialogs shown modal (dialogs.go).
+	modals map[*html.Node]bool
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
+	// breaking is the textarea whose line ui breaks for an Enter scripts
+	// let be, until the input it makes is told to them, and broke the
+	// keys held with it (events.go).
+	breaking *ui.Node
+	broke    Keys
 	// bases is the page's use of its site's databases (indexeddb.go),
 	// and assisting what it asked of the model (translator.go).
 	bases     bases
@@ -307,13 +328,20 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: time.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
 		ran: map[*html.Node]bool{}, requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
+		scripts: scriptsOf{forced: map[*html.Node]bool{}},
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
 	r.ops = r.table()
+	// placing answers an insertion's two questions in one call (tree.go).
+	r.ops["placing"] = r.of(r.placing)
 	r.sheets = newSheets()
 	r.sheetOps()
 	r.fontOps()
+	r.geometryOps()
+	r.animationOps()
+	r.dialogOps()
+	r.notificationOps()
 	r.seedSheets()
 	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
 		Resolve: r.specified, Kin: host.Kin.name(), Beside: host.Kin.beside()}))
@@ -328,7 +356,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		ctx.Close()
 		return nil, err
 	}
-	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit = r.activate, r.heard, r.submit
+	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
 	return r, nil
 }
 
@@ -393,7 +421,7 @@ func (r *Runtime) call(args []any) (any, error) {
 	if !known {
 		return nil, fmt.Errorf("light: no operation %q", name)
 	}
-	r.sheets.stale = r.sheets.stale || mutates[name]
+	r.sheets.asked(name)
 	r.asked = name
 	return do(arguments(args[1:]))
 }
@@ -405,11 +433,15 @@ func (r *Runtime) Start() { r.whenFree(r.start) }
 
 func (r *Runtime) start() {
 	r.starting = true
+	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
-		if s.Node != nil {
+		if s.Node != nil && prepared[s.Node] {
 			r.ran[s.Node] = true
 		}
+	}
+	for _, s := range r.page.Scripts {
 		switch {
+		case s.Node != nil && !prepared[s.Node]:
 		case s.Skipped != "":
 			r.say("warn", fmt.Sprintf("A script was not run: %s.", s.Skipped), s.Address)
 			r.arrived(s.Node, "error")
@@ -451,10 +483,13 @@ func (r *Runtime) run(source, address string, element *html.Node) {
 	if r.closed {
 		return
 	}
-	r.enter("script", r.ref(element))
+	outer := r.scripts.running
+	r.scripts.running = element
+	r.enter("script", r.ref(element), false)
 	_, err := r.ctx.Run(source, address)
 	r.failed(err)
-	r.enter("script", 0)
+	r.scripts.running = outer
+	r.enter("script", r.ref(outer), true)
 }
 
 // enter calls light's own script, and reports what it throws.
@@ -533,8 +568,14 @@ func (r *Runtime) frame() bool {
 		return false
 	}
 	r.activation = activation{}
+	r.sheets.changes++
 	waiting := r.waiting
 	r.waiting = nil
+	if field := r.breaking; field != nil {
+		r.breaking = nil
+		held := r.broke
+		waiting = append(waiting, func() { r.Fire(field, "keyup", enter(held)) })
+	}
 	for _, run := range waiting {
 		run()
 	}
@@ -553,6 +594,7 @@ func (r *Runtime) frame() bool {
 	}
 	r.syncSheets()
 	r.watchFonts()
+	r.watchPermission()
 	r.tree.Redraw()
 	return r.fonts.waited || left > 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0 || r.assisting.running != 0
@@ -634,7 +676,7 @@ func (r *Runtime) Close() {
 	}
 	r.unbased()
 	r.unassisted()
-	r.tree.Activate, r.tree.Heard, r.tree.Submit = nil, nil, nil
+	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break = nil, nil, nil, nil
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)

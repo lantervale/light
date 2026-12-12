@@ -295,7 +295,7 @@ class Range extends NodeRange {
     const { sn } = rangeState(this);
     return sn instanceof Element ? sn.getBoundingClientRect() : new DOMRect();
   }
-  getClientRects() { rangeState(this); return []; }
+  getClientRects() { rangeState(this); return rectList([]); }
   toString() { return textsIn(rangeState(this)); }
 }
 for (const [name, value] of Object.entries(HOW)) {

@@ -70,7 +70,7 @@ func TestTheSchemeLightHadIsNoAddressOfItsPages(t *testing.T) {
 	s.enter("ember://home")
 	s.at("ember://home")
 	if text := s.node("page").Text(); !s.node("page").HasClass("unreachable") ||
-		!strings.Contains(text, "light opens light://, http:// and https:// addresses") {
+		!strings.Contains(text, "light opens light://, http://, https:// and file:// addresses") {
 		t.Fatalf("the page reads %q", text)
 	}
 	s.configure(func(c *config.Config) { c.SearchEngine = search.Own })

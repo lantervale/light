@@ -85,15 +85,21 @@ var adaptations = []adaptation{
 	{
 		name: "page fonts",
 		what: "The fonts of the page's @font-face rules are fetched through light's loader when text first " +
-			"needs them (ui.FetchFonts), each asked by its sheet, " + megabytes(maxFont) + " at most; the text " +
-			"shows in the next family until they land.",
+			"needs them (ui.FetchFonts), each asked by its sheet, " + megabytes(maxFont) + " at most; until they " +
+			"land the text is laid out in the next family, hidden as its font-display says.",
+	},
+	{
+		name: "imported sheets",
+		what: "The sheets of the page's @import rules are fetched through light's loader (ui.FetchSheets), each " +
+			"asked by the sheet importing it, those served as text/css or as no type taken; the page shows " +
+			"without one until it lands.",
 	},
 
 	{
 		name: "svg pictures",
 		what: "An SVG picture in an img or a url() is drawn, at the size it shows at (light imports " +
-			"ui/svg); what it uses that ember's svg reader doesn't draw (text, clipping, masks, filters, " +
-			"patterns…) is a warning naming the file.",
+			"ui/svg), its text, clip paths, masks, patterns and filters too; what it uses that ember's svg " +
+			"reader doesn't draw (foreignObject, animation…) is a warning naming the file.",
 	},
 
 	{
@@ -102,14 +108,6 @@ var adaptations = []adaptation{
 			"by its attributes, its viewBox and the rules naming it, currentColor the colour of its text, and " +
 			"drawn again the frame after a script changed it. The rules of the page do not reach the shapes " +
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
-	},
-
-	{
-		name: "chosen pictures",
-		what: "An img shows one picture, chosen when it is built and when a script changes it, for the view's " +
-			"width at one pixel a point: the candidate of its srcset that fills the slot its sizes gives, or of " +
-			"the first source of its picture whose type light draws and whose media holds (min-width and " +
-			"max-width; any other condition does not). It is not chosen again when the window is resized.",
 	},
 
 	// The page's elements: linked, dropped, build, link and skipped below.
@@ -140,8 +138,8 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "unknown elements",
-		what: "An element ui has none for (a custom element, picture, nobr…) is a div with its attributes " +
-			"and children.",
+		what: "An element ui has none for (a custom element, nobr…) is ui's element of its name, inline by " +
+			"default, matched by a type selector of that name, with its attributes and children.",
 	},
 	{
 		name: "links",
@@ -156,13 +154,15 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "forms",
-		what: "A form is sent by a click on its submit button or by Enter in one of its fields, when its method " +
-			"is GET: the tab opens its action, from the page's address, with the names and values of its controls " +
-			"as the query, in the page's encoding. A form with another method is not sent.",
+		what: "A form is sent by a click on its submit button or by Enter in one of its fields, which clicks its " +
+			"first submit button or, without one, sends a form of that field alone, once ui finds its fields " +
+			"valid (unless novalidate): a GET opens its action, from the page's address, with the names and " +
+			"values of its controls as the query, in the page's encoding, a POST carries them. A form of " +
+			"multipart/form-data is not sent.",
 	},
 	{
 		name: "attributes left out",
-		what: "on… handlers, autofocus, tabindex, srcset and sizes aren't copied, nor an href on anything but an a.",
+		what: "on… handlers, autofocus and tabindex aren't copied, nor an href on anything but an a.",
 	},
 	{
 		name: "refresh",
@@ -199,8 +199,7 @@ func linked(n *html.Node) bool {
 var dropped = map[atom.Atom]bool{
 	atom.Head: true, atom.Script: true, atom.Style: true, atom.Link: true, atom.Meta: true,
 	atom.Template: true, atom.Object: true,
-	atom.Embed: true, atom.Video: true, atom.Audio: true, atom.Canvas: true, atom.Dialog: true,
-	atom.Source: true, atom.Picture: false,
+	atom.Embed: true, atom.Video: true, atom.Audio: true,
 }
 
 func droppedNames() []string {
@@ -214,12 +213,14 @@ func droppedNames() []string {
 	return names
 }
 
-// build is the ui element of an HTML tag, a div for one ui has none for.
+// build is the ui element of an HTML tag, ui's element of that name for
+// one it has none for: an unknown or custom element, inline by default
+// and matched by a type selector of its name, as in a browser.
 func build(tag string) *ui.Node {
 	if element, ok := elements[tag]; ok {
 		return element()
 	}
-	return ui.Div()
+	return ui.Element(tag)
 }
 
 // skips reports whether an attribute of n stays off the element built
@@ -268,11 +269,10 @@ func (b *builder) link(a *ui.Node, n *html.Node) {
 }
 
 // skipped reports whether an attribute stays off the element built: a
-// script's handler, what would move light's focus, the pictures an img
-// chooses among (chosen), and href, which link sets on an a alone.
+// script's handler, what would move light's focus, and href, which link
+// sets on an a alone.
 func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == attrSrcset || key == attrSizes ||
-		key == "tabindex" || key == "href"
+	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "tabindex" || key == "href"
 }
 
 // cut is text up to what is read of a page or a sheet.

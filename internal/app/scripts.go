@@ -265,12 +265,13 @@ func (s *Screen) keys(set *framed) {
 		if !live.keyboard || live.rt.Closed() {
 			continue
 		}
+		held := s.held()
 		for _, r := range in.Text() {
-			live.rt.Key(string(r), codeOf(r))
+			live.rt.Key(string(r), codeOf(r), held)
 		}
 		for _, k := range silent() {
 			if in.Pressed(k.key) {
-				live.rt.Key(k.name, k.name)
+				live.rt.Key(k.name, k.name, held)
 			}
 		}
 	}
@@ -322,10 +323,19 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 				by(func() { s.Open(address) })
 			})
 		},
-		Reload: func() { later(s.reloadOrStop) },
+		Reload:        func() { later(s.reloadOrStop) },
+		Notifications: s.pageNotifications(tab, live),
 		Post: func(sent web.Submission) {
 			by := live.by(s)
 			later(func() { by(func() { s.posted(sent) }) })
+		},
+		Aimed: func(sent web.Submission) bool {
+			if !asksWindow(sent.Target) {
+				return false
+			}
+			by := live.by(s)
+			later(func() { by(func() { s.targeted(tab, sent.Address, sent.Target, &sent) }) })
+			return true
 		},
 		Moved: func(how, address string) {
 			if how == "replace" {

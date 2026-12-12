@@ -94,8 +94,8 @@ func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T
 	var want []string
 	for name, s := range map[string]*shown{"no model": plain, "the model off": off, "the feature off": on} {
 		s.memory.settle = 0
-		s.visit(srv.URL + "/ferry")
-		s.visit(srv.URL + "/knots")
+		s.loads(srv.URL + "/ferry")
+		s.loads(srv.URL + "/knots")
 		s.Open(historyPage)
 		s.frame()
 		s.questions("ferry")

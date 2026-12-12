@@ -24,6 +24,29 @@ task app                       # macOS: dist/light.app, as a release ships it, t
 `task run` is `CGO_CXXFLAGS=-nostdinc++ go run -tags v8 ./cmd/light`: V8's headers need their own libc++. Without
 the tag light builds on every system and runs no script; `light://config` then says no engine is built in.
 
+### On Windows
+
+The V8 light links on Windows (x86-64) is built for the MSVC ABI, so light is compiled there with LLVM's clang,
+which targets MSVC, linking with LLD, and not with mingw-w64. You need:
+
+- [LLVM](https://github.com/llvm/llvm-project/releases) 21 or later, from its Windows installer
+  (`LLVM-<version>-win64.exe`), its `bin` folder on `PATH`: Go splits `CC` on spaces, so clang is named, not given
+  by its path;
+- the Microsoft C runtime and the Windows SDK, which the Visual Studio Build Tools install (the "Desktop
+  development with C++" workload);
+- Git Bash, or another POSIX shell, for Task and the release scripts.
+
+```sh
+export CGO_ENABLED=1 CC="clang -fuse-ld=lld" CXX="clang++ -fuse-ld=lld" CGO_CXXFLAGS=-nostdinc++
+export CGO_CFLAGS="-O2 -g -DWINBOOL=BOOL -D_CRT_SECURE_NO_WARNINGS" CGO_LDFLAGS="-O2 -g -luser32 -lshell32 -ladvapi32"
+go run -tags v8 ./cmd/light
+```
+
+`-fuse-ld=lld` must be in `CC`, for Go to pass the linker flags LLD takes. GLFW is written for mingw-w64: its own
+copy of mingw's XInput header names `WINBOOL`, and it leaves out the system libraries mingw links by default, hence
+`CGO_CFLAGS` and `CGO_LDFLAGS`. `tools/release/llvm-windows.sh` sets the same for the `windows` and `release`
+workflows. On Windows on arm64 V8 is not built in: light builds there without the tag, and runs no script.
+
 ## Driving it
 
 `light drive` serves [W3C WebDriver](https://www.w3.org/TR/webdriver2/), the protocol the web-platform-tests
@@ -49,7 +72,16 @@ task lint             # golangci-lint, without and with the v8 tag (after task g
 task model:build      # light-model, the helper that runs the model, into dist/ (its own Go module)
 task model:test       # its vet and tests
 task wpt              # the web-platform-tests of tools/wpt/subset.txt (see "Web platform tests")
+task wpt:css          # css's directories named after --, on the ember beside light, against all of css's last run
+task wpt:triage       # the failures of the last task wpt grouped by cause, ranked by the tests each unlocks
+task wpt:table        # the README's table: light's latest dated result and whole-area runs beside wpt.fyi's
+task wpt:test         # the tests of the Python scripts of tools/wpt
 ```
+
+`.github/workflows/windows.yml` builds light with the `v8` tag on Windows and runs every test there, those of
+`pkg/script` and `internal/dom` first, on every pull request to `main`. Windows' clock moves every 15.6 ms: what light
+records is timed by `pkg/instant`, whose instants come in the order things happened, and a test that measures a
+step holds it longer than a tick. A path in a test is built from `t.TempDir()` with `filepath`, never written out.
 
 - With the `v8` tag, every `go` command needs `CGO_CXXFLAGS=-nostdinc++`; the Taskfile sets it. By hand:
   `CGO_CXXFLAGS=-nostdinc++ go test -tags v8 ./...`.
@@ -65,17 +97,37 @@ task wpt              # the web-platform-tests of tools/wpt/subset.txt (see "Web
 A tag `v*` pushed to GitHub runs `.github/workflows/release.yml`: each target is built on its own system (light is
 cgo, so nothing cross compiles between systems) by `goreleaser build`, whose post hook (`tools/release/bundle.sh`)
 packs the binary with `light-model` and the wgpu-native library, checked against
-`tools/release/wgpu-native.sha256`; the next job adds each archive's SBOM, the source archive and the checksums
-(`tools/release/assemble.sh`), and the last signs them and publishes the GitHub release, once every target built.
-Run by hand from the Actions tab, the workflow does the same as a snapshot and publishes nothing.
+`tools/release/wgpu-native.sha256`, into a `.dmg` holding `light.app` on macOS (its SBOM made there, from the app:
+syft reads no DMG), a `.tar.gz` on Linux and a `.zip` on Windows; the next job adds the other archives' SBOMs, the
+source archive and the checksums (`tools/release/assemble.sh`), and the last signs them and publishes the GitHub
+release, once every target built.
+Run by hand from the Actions tab, the workflow does the same as a snapshot and publishes nothing, unless it runs on
+a `v*` tag with `publish` set.
+
+A release is tagged by `.github/workflows/tag.yml`, run by hand from the Actions tab ("tag a release"): once
+`main`'s checks are green it takes the next patch version after the last `v*` tag. While `tools/release/notes.md`
+is not that version's, it drafts them from the conventional commits since the last tag
+(`tools/release/draft-notes.sh`: `feat`, `fix` and `perf` under "What is new", the rest of the notes kept) into a
+pull request that merges itself once green; rewrite the draft there, then run the workflow again. With the notes on
+`main`, it tags `main` and runs `release.yml` on the tag with `publish`.
 
 It needs [GoReleaser](https://goreleaser.com) v2 (the open-source one), and syft for the SBOMs:
 `brew install goreleaser syft`.
 
 ```sh
-task release:snapshot   # this system's archive in dist/, as the workflow builds it
-git tag v0.1.0 && git push origin v0.1.0
+task release:snapshot                            # this system's archive in dist/, as the workflow builds it (a .dmg on a Mac)
+sh tools/release/draft-notes.sh v0.2.6           # the notes drafted by hand, from the commits since the last tag
 ```
+
+The Homebrew cask, `brew install --cask lantervale/tap/light`, lives in
+[lantervale/homebrew-tap](https://github.com/lantervale/homebrew-tap): a workflow there reads light's latest release
+every hour and points the cask at its DMGs and their checksums, so a release needs nothing more.
 
 A release builds from `go.mod` and `go.sum` alone, without the workspace: `tools/release/preflight.sh` stops it
 early, saying so, while light needs an ember later than the one pinned.
+
+`.github/workflows/bump-ember.yml` keeps that pin on ember's `main`: every hour, and when run by hand, it pins
+ember's `main` once it moved, as it is done by hand (`tools/release/bump-ember.sh`: `go get` that commit, `go mod
+tidy`, then the preflight), and opens the pull request `bump/ember`, or updates the one open, which merges itself
+once its checks are green. `DRY_RUN=1 sh tools/release/bump-ember.sh` says whether the pin is behind, changing
+nothing.

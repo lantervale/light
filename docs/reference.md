@@ -30,11 +30,13 @@ Cmd is Command on macOS and Control elsewhere.
 |------|--------------|
 | Cmd+T, Cmd+W | A new tab, close the tab (a window's last tab closes the window) |
 | Cmd+N | A new window, on the start page |
+| Cmd+O | Open files of this machine, chosen in the system's Open dialog |
 | Cmd+Q | Quit, whatever the windows open |
 | Cmd+L | The address field |
 | Cmd+R | Reload, or stop a page that is loading |
 | Cmd+[ and Cmd+] (Alt+Left and Alt+Right too, off macOS) | Back, forward |
 | Cmd+D | Bookmark this page |
+| Cmd+S | Save the page, where the system's Save dialog says |
 | Cmd+F | Find in page |
 | Cmd+Y on macOS, Ctrl+H elsewhere | The history |
 | Cmd+Shift+J on macOS, Ctrl+J elsewhere | The downloads |
@@ -42,12 +44,20 @@ Cmd is Command on macOS and Control elsewhere.
 | Cmd++, Cmd+-, Cmd+0 | Zoom in, zoom out, the actual size |
 | Cmd+Alt+U on macOS, Ctrl+U elsewhere | The page's source, in a new tab |
 | F12, or Cmd+Alt+I on macOS, Ctrl+Shift+I elsewhere | The developer tools |
-| Alt+Up and Alt+Down, or Ctrl+P and Ctrl+N, in the console's line | What was typed before, and after |
+| Alt+Up and Alt+Down (Ctrl+P and Ctrl+N too, on macOS), in the console's line | What was typed before, and after |
 | Right click | The menu of what is under the pointer; arrows, Enter and Escape work in it |
 | Cmd+click or a middle click on a link | The link in a new tab, behind the shown one |
 | Cmd+Shift+click or Shift with a middle click on a link | The link in a new tab, shown |
 | Shift+click on a link | The link in a new window |
 | Middle click on a tab | Close the tab |
+
+On macOS the menu bar at the top of the screen holds light's menus:
+- **File**: a new tab or window, open a file, the address, save the page as, close the tab, the settings.
+- **Edit**: undo, cut, copy, paste and select all in the focused field, then find in page, next and previous.
+- **View**: reload, the zoom, the page's source and the developer tools.
+- **History**: back, forward, the history, the downloads and the bookmarks.
+
+Each item shows the keys above that do the same. The program's own menu holds Hide and Quit, and the Window menu lists light's windows. Within a text field too, Cmd+Y opens the history there.
 
 ### light's own pages
 
@@ -62,6 +72,47 @@ Cmd is Command on macOS and Control elsewhere.
 | `light://scripts` | A page that shows what light runs of JavaScript |
 | `light://categories` | The page categories, edited; there only while the model helps with them ([A model on this device](model.md)) |
 | `light://guide`, `light://examples` | Pages about ember's ui and its examples |
+
+### Notifications
+
+A page that calls `Notification.requestPermission()` asks for its site, by its origin. While the site has no
+answer, a "Notifications?" label shows in the address field. A click opens a card naming the site, with Block and
+Allow; the page's promise waits for the answer.
+- **Frames and tabs behind open no card.** A page in a frame asks nobody: its permission waits as `default`. A
+  page in a tab behind is noted, and its label shows once its tab is shown.
+- **The answer is kept** in the settings and holds for every page of that site, in every window.
+- **"Notifications" in the settings** lists the sites answered, each with a Forget button, after which its pages
+  ask again.
+- **The system's answer stays the outer limit**: a site is `granted` only when it is allowed and macOS lets light
+  notify, which macOS asks once, the first time a site is allowed. A site blocked, or a light that may not
+  notify (one run outside an app bundle, by `go run`), is `denied`. Any other site is `default`.
+
+### Files of this machine
+
+Open file… (Cmd+O) asks the system's Open dialog for files: the first opens in the shown tab, each other in a tab
+beside it. A `file://` address typed, or given on the command line, opens as well
+(`file:///C:/Users/me/page.html` on Windows, where a network path's server is the host). A file opens as a page of the
+web would by its kind: a page, a text, a picture, or a download. Off macOS, where ember shows no Open dialog yet,
+Open file… opens nothing; a typed address does.
+
+A light bundled as an app (`task app`) also opens what the system hands it, each in a tab of its own in the
+window in front:
+- a file: a double click in the Finder, a drop on its Dock icon, `open -a light page.html`;
+- a link of the web from another program, once light is chosen as the browser.
+
+Its `Info.plist` declares HTML, XHTML, SVG and plain text as files it views, never as their default program, and
+the `http` and `https` schemes. A file handed by the system counts as chosen. `go run` makes no app, so it gets
+none of these.
+
+What light reads of this machine is only what the person chose:
+
+- **The chosen file's folder, and what is below it.** A file page reaches the pictures, sheets, scripts and pages
+  beside it and below it, never a file above or elsewhere. **Chrome lets a file page read any file of the
+  machine**: light keeps it to the chosen folder.
+- **Never a page of the web**: its links, scripts and forms open no `file://` address, and its pictures and
+  sheets read none. Such a request is refused with "a page of the web opens no file of this machine".
+- The folders chosen last as long as light runs: a `file://` address of the history, opened in a later run, is
+  refused until its file is chosen again.
 
 ### Command line
 
@@ -80,7 +131,8 @@ IndexedDB; `postMessage`, `MessageChannel` and `BroadcastChannel`; XPath 1.0; XH
 
 What does not, in short:
 
-- **No JavaScript on Windows**, and none in a build without the `v8` tag.
+- **No JavaScript in a build without the `v8` tag**, nor on a system V8 is not built for (it is for macOS and Linux,
+  x86-64 and arm64, and Windows x86-64).
 - **No canvas**: `getContext()` answers `null`, for 2D and WebGL alike. No audio or video: media files are
   downloaded.
 - **No workers, no service workers, no WebSockets, no EventSource.**
@@ -94,8 +146,7 @@ What does not, in short:
 - **No PDF viewer, no AVIF**: they are downloaded. An animated WebP is not drawn.
 - **No extensions, no sync, no private window, no password manager, no autofill, no printing.**
 - **CSS is a subset.** ember's guide lists what is missing:
-  [What is missing](https://github.com/lantervale/ember/blob/main/docs/05-ui/10-missing.md). `@import` in a
-  page's sheet is not followed.
+  [What is missing](https://github.com/lantervale/ember/blob/main/docs/05-ui/10-missing.md).
 - **One process.** Every tab and frame runs in one process, and V8 isolates are the only wall between origins.
   Downloads are not scanned. Do not keep in light what a hostile page must never reach
   ([the boundary and its limits](#scripts-in-frames)).
@@ -103,9 +154,9 @@ What does not, in short:
 
 light runs a subset of the [web-platform-tests](https://web-platform-tests.org) (`task wpt`): `dom/`,
 `domxpath/`, `url/`, `domparsing/` and `IndexedDB/` whole, and parts of `html`, `css`, `encoding` and `fetch`, but the
-tests that need what light does not have. On 20 November 2026, 2,876 of those 6,791 tests passed whole, and 147,240
-of their 204,204 subtests ([the result](#the-result-of-20-november-2026)): a figure of this subset, not of the
-web-platform-tests.
+tests that need what light does not have. On 30 November 2026, 4,057 of those 6,791 tests passed whole, and 160,953
+of their 204,191 subtests ([the result](#the-result-of-30-november-2026)): a figure of this subset, not of the
+web-platform-tests. The [README](../README.md#web-platform-tests) scores it against the whole suite, beside other engines.
 
 The full lists are below: [What it does not do](#what-it-does-not-do) and
 [Limits of its JavaScript](#limits-of-its-javascript).
@@ -186,11 +237,11 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   the place its address names, else the top. What is kept is the page's own scroll: not that of a box that
   scrolls inside it, nor of a frame's document, which Back takes to the place its address names; and it is kept
   for the run, not across a restart.
-- **What a browser does with places that light does not.** `:target` styles nothing (ember's ui does not read
-  it), and for scripts (`querySelector`) matches an element by its `id` only; `location.hash` set by a script
-  tells `hashchange` without `popstate`; a script's `scrollIntoView()` scrolls by the least that shows the
-  element whatever its arguments, where a browser brings it to the top; and a place of the shown page is no
-  visit of `light://history`.
+- **What a browser does with places that light does not.** `:target` styles the element the address names, by
+  its `id` or an `a`'s `name`, but for scripts (`querySelector`) matches an element by its `id` only;
+  `location.hash` set by a script tells `hashchange` without `popstate`; a script's `scrollIntoView()` scrolls by
+  the least that shows the element whatever its arguments, where a browser brings it to the top; and a place of
+  the shown page is no visit of `light://history`.
 - **Where there is no page to hold** (a new tab opened on an address, a tab's first load): the page area is
   light's own surface, light or dark as the settings say, with the same line and spinner; Stop then leaves the
   page that says the load was stopped.
@@ -332,7 +383,7 @@ unless you scrolled up:
   too, unless Preserve log is checked.
 - The line at the bottom evaluates in the page: Enter runs it, its value comes back under it (a string in its
   quotes) or the error it threw, and `$_` is the last value. A `let` or a `const` a line begins with stays for the
-  next lines. Alt+Up and Alt+Down (or Ctrl+P and Ctrl+N) walk what was typed before in the tab. A page without a
+  next lines. Alt+Up and Alt+Down (and Ctrl+P and Ctrl+N on macOS) walk what was typed before in the tab. A page without a
   script gets its scripts' context the first time a line is run.
 - The text selects and copies as a page's does.
 - In a build without the engine, or with JavaScript off in the settings, the tab says so and its line takes nothing.
@@ -708,9 +759,13 @@ long" line.
   ICO holding a PNG; a click switches between fitted and its own size), text kinds (CSS, JavaScript, JSON, XML,
   plain text…) as they were sent. The rest (PDF, archives, audio, video, fonts, AVIF…) is downloaded.
 - What light cannot show is downloaded, and so is a link with a `download` attribute, an answer sent as an
-  attachment, and what "Save link as…", "Save image as…" and "Save page as…" name.
+  attachment, and what "Save link as…" and "Save image as…" name.
 - A file goes to the downloads folder under a free name: light never writes over a file. It is written as
   `<name>.lightdownload` and takes its name once whole; a cancelled or failed download leaves nothing behind.
+- "Save page as…" (Cmd+S) asks where through the system's Save dialog, which offers the page's title as the name
+  and the downloads folder as the place. The page is written there, over a file of that name once the dialog has
+  asked about it, and is listed with the downloads. A cancel saves nothing, and so does a run with no dialog to show
+  (hidden or driven). Off macOS, where ember shows no Save dialog yet, the page goes to the downloads folder.
 - **Downloaded files are not scanned**, and light never opens or runs one by itself. "Open" and "Show in folder"
   act only on your click, only on a download of light's that is complete, through the system's own opener.
 - There is no size cap, no pause and no resume: a download that failed is fetched again from its start by "Retry".
@@ -793,13 +848,16 @@ not given one keeps them in memory.
   family of its list.
 - **Fonts**: a page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and
   WOFF2, and each is a row of the Network panel asked by its stylesheet, sent with the sheet's address as its
-  `Referer` (the site alone to another site) and the cookies of its address. Until one lands the text shows in the
-  next family, then the page is laid out again: `font-display` is always `swap`, and an icon shows as nothing
-  meanwhile. A font is 16 MB at most and has 30 s to come; one that fails is a warning of the page. A variable font
-  shows its default weight, no bold or italic is made up from a regular face, colour fonts and collections are
-  not read, and an icon font that writes its icons as words (ligatures, as Material Icons) shows the words. A font
+  `Referer` (the site alone to another site) and the cookies of its address. Until one lands the text is laid out
+  in the next family and hidden as its `font-display` says, as in Chrome (up to 3 s for `auto` and `block`, never
+  for `swap`), then the page is laid out again; an icon shows as nothing meanwhile. A font is 16 MB at most and has
+  30 s to come; one that fails is a warning of the page. A variable font shows the weight and width its text asks
+  for, a bold or italic the family lacks is made up from the face it has, the font's OpenType features and
+  ligatures apply (an icon font that writes its icons as words, as Material Icons, shows the icons), and colour
+  fonts and collections are not read. A font
   of another site is used whatever its `Access-Control-Allow-Origin`, where a browser refuses it without one.
-  The fonts of a sheet reached by `@import` are not fetched, as the sheet is not. light keeps its own
+  A sheet an `@import` names is fetched as the page shows, asked by the sheet that imports it, and taken when it
+  is served as `text/css` or as no type; the page shows without it until it lands. light keeps its own
   `User-Agent`, which names no other browser: Google Fonts answers it with TrueType files of whole families, where it gives browsers WOFF2 cut
   by `unicode-range`.
 - It sends a form with a GET or a POST, as `application/x-www-form-urlencoded` or `text/plain`, in the page's
@@ -825,14 +883,16 @@ not given one keeps them in memory.
 - It follows redirects (301, 302, 303, 307, 308) and a refresh of 0 seconds, as many in a row as the settings say,
   to `http` and `https` only. A refresh that waits is left alone.
 - It reads gzip, deflate and, over https, Brotli. No zstd, and it does not ask for it.
+- A page's `Content-Language` header, when it names one language, is the page's language: what `:lang()` reads
+  where no `lang` attribute says one. A `<meta http-equiv="content-language">` is not read.
 - It holds a page's answer in memory, 64 MB at most, and lays out the first 512 kB of a text. A download is
   streamed to its file instead.
 - It decodes PNG, JPEG, GIF, WebP (lossy and lossless, with alpha; an animated one is not drawn) and SVG. AVIF and
   BMP are downloaded.
-- An `img` shows one picture of its `srcset`, or of its `<picture>`'s first `<source>` light draws: the smallest
-  that fills the slot `sizes` gives in the view, at one pixel a point (`img.currentSrc` reads it). It is chosen as
-  the page is built and when a script changes the `img`, not again on a resize; a `media` other than `min-width`
-  and `max-width` does not hold, and a `<source>` a script changes is not looked at again.
+- An `img` shows the picture ember's ui chooses as Chrome does, of its `srcset` or of its `<picture>`'s first
+  `<source>` whose `media` holds and whose `type` light draws, for the slot `sizes` gives and the screen's pixels
+  a point (`img.currentSrc` reads it); it is chosen again when the view, the attributes or the sources change.
+  Lazy loading is not done.
 - **Local network**: a page asks only addresses as public as the one it came from. One that came from the
   Internet reaches neither the network around this machine (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
   `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`, `fe80::/10` and the other addresses the Internet does not route)
@@ -861,7 +921,10 @@ not given one keeps them in memory.
 
 ### Limits of its JavaScript
 
-What runs: classic scripts, inline and `src`, in document order, with `defer` and `async`; modules (below);
+What runs: classic scripts, inline and `src`, in document order, with `defer` and `async`, of the types and
+`language`s the HTML Standard names JavaScript's; a script element a script puts in the page, fills with text or
+gives a `src` (its text runs at once, a `src` once fetched: in the order they were put in the page when `async` is
+set false, as each comes otherwise, and the page's `load` waits for them); modules (below);
 `on…` attributes; the
 DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscript`, `template` and its content,
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
@@ -869,9 +932,15 @@ and `outerHTML` written as browsers write them, selectors, forms' values), which
 React 18); events with
 capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
 `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
-sizes; stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
+sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
+list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`); CSS Typed OM's values
+(`CSSUnitValue` and the `CSS.px()` factories, the math values with their arithmetic, `to()`, `toSum()` and
+`CSSNumericValue.parse()`, keywords, `CSSUnparsedValue` and `var()` references, `CSSTransformValue` and its
+components with `toMatrix()`) and its style maps (an element's `attributeStyleMap` and `computedStyleMap()`, a
+rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
+read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says, though one shown modal is drawn in no layer of its own yet and leaves the page behind it live); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
 ([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
 messages (`MessageChannel` and its ports, a port sent through a port,
@@ -941,8 +1010,8 @@ What does not:
   shadow trees, custom elements, canvas contexts, WebGL, media: absent, or answering with
   nothing. An `svg` is in the tree and scripts change it:
   it is drawn as one picture, again the frame after a change, with `currentColor` the colour of its text, but the
-  page's rules do not reach the shapes inside it (`svg path { fill: … }`), and `<use>`, text, clipping, masks and
-  filters are not drawn; scripts run once the whole page is read, so `document.write` writes nothing.
+  page's rules do not reach the shapes inside it (`svg path { fill: … }`), and `foreignObject` and animations
+  are not drawn; scripts run once the whole page is read, so `document.write` writes nothing.
 - **Requests**: an answer's bytes reach a script as they came (`arrayBuffer()`, `bytes()`, `blob()`, an
   `XMLHttpRequest` of type `arraybuffer` or `blob`), and are decoded where it asks for text: as UTF-8 by `text()`
   and `json()` whatever the answer says of its encoding, by the answer's charset (or `overrideMimeType`'s) for
@@ -958,8 +1027,7 @@ What does not:
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.
-- **Styles**: the page's `@import` rules are not followed, and a rule ember's ui does not read applies nothing,
-  whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
+- **Styles**: a rule ember's ui does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
   `getComputedStyle` answers what ui computed: lengths in px, colours as `rgb()` when they were written in
   hexadecimal and as written otherwise, a width and a height as laid out at the last frame; an element a script
   put in the page since then is styled and laid out at once when its style is read. A rule's `style` is its text read again: no `CSSKeyframeRule`,
@@ -1120,10 +1188,13 @@ What does not:
     upgrade it blocks waits (`blocked` is told as the standard says).
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
     `getAll()` (later drafts), `storage.getDirectory()`. Of the `IndexedDB/` directory of the web platform tests,
-    172 of the 229 tests in a window pass ([the result](#the-result-of-20-november-2026)).
-- **Scrolling** from a script (`scrollTo`, `scrollX`…), `blur()`, `IntersectionObserver` and `ResizeObserver`
+    172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
+- **Scrolling** from a script (`scrollTo`, `scrollX`…), `IntersectionObserver` and `ResizeObserver`
   (each tells once, as if everything were in view), and the observers of performance.
-- **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys.
+- **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
+  says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
+  that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea
+  submits its form, as ember's field does, unless a script prevents its keydown.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame; what is left waits for the next. A page holds 500,000 nodes at most.
@@ -1188,7 +1259,7 @@ actions and screenshots work.
 | Element Clear, Element Send Keys | Yes, through the window's keyboard, so the page hears its events. Clear selects the field's text and deletes it. No file upload. |
 | Execute Script, Execute Async Script | With the engine. Arguments and results as the standard copies them (elements as references, collections as lists, `undefined` as null), a promise returned awaited, a throw or a rejection `javascript error` with its message and stack, `script timeout` after the session's. A run without a pause is also stopped at the script budget (2 seconds, or `--script-budget`). An async script goes on across frames of light, not across a navigation of its own document. |
 | Get All Cookies, Get Named Cookie, Add Cookie, Delete Cookie, Delete All Cookies | Yes, over the profile's one jar, for the address of the session's page. A cookie the jar's rules refuse is `unable to set cookie`. |
-| Perform Actions, Release Actions | `key`, `pointer` (mouse; move to the view, the pointer or an element, down, up) and `pause`, tick by tick through the window's input; `wheel` scrolls by notches of 40 pixels, approximately. Touch and pen pointers act as the mouse. A move is one jump, whatever its duration. |
+| Perform Actions, Release Actions | `key`, `pointer` (mouse; move to the view, the pointer or an element, down, up) and `pause`, tick by tick through the window's input; `wheel` scrolls by its pixels at once, as a trackpad does. Touch and pen pointers act as the mouse. A move is one jump, whatever its duration. |
 | Dismiss Alert, Accept Alert, Get and Send Alert Text | Yes, with the engine, over the dialog the session's window shows (see "What a page asks"); `no such alert` with none, `element not interactable` for a text sent to an `alert` or a `confirm`. A script run by Execute Script that opens one is answered null at once and goes on when the prompt is answered. Any other command that meets an open prompt handles it as `unhandledPromptBehavior` says (`dismiss and notify` by default, `dismiss`, `accept`, `accept and notify`, `ignore`), failing with `unexpected alert open` and the prompt's text in `data.text` where it notifies; Status, the session, timeouts and window commands leave it alone. |
 | Take Screenshot | The page's view, without light's header, as a PNG of one pixel a CSS pixel: an 800 by 600 view gives 800 by 600 pixels on a display of any scale, each the mean of the device pixels it covers, which is what reference tests compare. Taken from the window's own next frame, hidden or not. Not on light's own pages. |
 | Take Element Screenshot | The part of the element in the view, the same way. |
@@ -1233,30 +1304,40 @@ wpt.fyi reads), `raw.log` (every event, the screenshots of a failed reference te
 line a test, with its status and its subtests passed over all. No result fails the task yet: there is no list of
 expected results to compare with.
 
-#### The result of 20 November 2026
+`task wpt:triage` reads that report and says what to fix first (`tools/wpttriage`). Each failing test and subtest
+gets a cause: a missing API (`x.foo is not a function`, `Foo is not defined`, a member idlharness finds missing),
+another exception, a harness error, a timeout, a crash, a reference mismatch, a computed value or a value a CSS
+parsing test expects, or an assertion with what it checks; quoted values and numbers are elided so alike failures
+meet. A missing API is one cause wherever it fails; the others are counted per directory (`/css/css-flexbox`,
+`/html/semantics/forms`). The causes are ranked by the tests that fail for that cause alone, which fixing it would
+make pass, then by the subtests it fails; `triage.md` shows the first 60 (`-top`), with their directories, three
+tests each and a guess of where the fix lives, and `triage.json` holds them all.
 
-`task wpt` on light `c02bb21` with this subset, ember `3f64950` and web-platform-tests `d6179d3` (the commit
-`wpt.lock` pins), on macOS 26.6 (arm64), took 81 minutes, `.wpt/` already set up. A test passes when its harness is
-OK and every subtest passes, or, for a reference test, when it matches its reference:
+#### The result of 30 November 2026
+
+`task wpt` on light `1d974ac` (v0.2.7) with this subset, ember v0.1.0 (`a737cf1`, the version light's `go.mod`
+pins) and web-platform-tests `d6179d3` (the commit `wpt.lock` pins), on macOS 26.6 (arm64), took 75 minutes, `.wpt/`
+already set up. A test passes when its harness is OK and every subtest passes, or, for a reference test, when it
+matches its reference:
 
 | Directory | Tests passed | Subtests passed |
 |---|---|---|
-| `dom` | 408 / 566 | 61,233 / 63,966 |
+| `dom` | 413 / 566 | 61,215 / 63,964 |
 | `domxpath` | 30 / 35 | 1,158 / 1,171 |
-| `html` | 560 / 1,686 | 67,946 / 74,690 |
-| `css` | 1,621 / 3,876 | 7,115 / 34,893 |
+| `html` | 678 / 1,686 | 68,734 / 74,687 |
+| `css` | 2,678 / 3,876 | 20,055 / 34,885 |
 | `url` | 8 / 50 | 3,341 / 10,185 |
-| `encoding` | 12 / 68 | 3,605 / 12,843 |
+| `encoding` | 13 / 68 | 3,608 / 12,843 |
 | `domparsing` | 22 / 97 | 422 / 2,644 |
 | `fetch` | 29 / 133 | 856 / 1,683 |
 | `IndexedDB` | 172 / 229 | 1,245 / 1,601 |
 | `cors` | 9 / 26 | 254 / 414 |
 | `console` | 3 / 12 | 38 / 56 |
 | `hr-time` | 2 / 13 | 27 / 58 |
-| **Total** | **2,876 / 6,791 (42%)** | **147,240 / 204,204 (72.1%)** |
+| **Total** | **4,057 / 6,791 (60%)** | **160,953 / 204,191 (78.8%)** |
 
-Of the 6,791 tests, 4,044 script tests ran to the end (OK), 1,446 reference tests passed and 960 failed, 149 tests
-stopped on an error and 192 timed out; a test that times out counts the subtests it reached. Read the figures for
+Of the 6,791 tests, 4,045 script tests ran to the end (OK), 1,911 reference tests passed and 525 failed, 149 tests
+stopped on an error and 161 timed out; a test that times out counts the subtests it reached. Read the figures for
 what they are:
 
 - They are this subset's, not a pass rate of the web-platform-tests: twelve directories, most of them in part.
@@ -1278,12 +1359,14 @@ what they are:
   where light's WebDriver stops answering after the click on an image button in a frame and the runner has to
   restart light.
 - Subtests weigh unevenly: the nine `html/dom/reflection-*` tests are 59,722 of them, a few `dom/ranges` tests
-  thousands each, `url/` and `encoding/` tables thousands more. Without `html/dom/reflection-*`, 87,518 of
-  144,482 subtests pass (60.6%).
+  thousands each, `url/` and `encoding/` tables thousands more. Without `html/dom/reflection-*`, 101,231 of
+  144,469 subtests pass (70.1%).
 
-The figures, the commits and the command are kept in `tools/wpt/results/2026-11-20.json`, and the line a test of
-that run in `tools/wpt/results/2026-11-20.txt`. To run it again, check out those commits (ember beside light in the
-workspace) and run `task wpt`; a new dated result goes beside it.
+The figures, the commits and the command are kept in `tools/wpt/results/2026-11-30.json`, and the line a test of
+that run in `tools/wpt/results/2026-11-30.txt`. To run it again, check out that light and run `GOWORK=off task wpt`
+(the ember its `go.mod` pins); a new dated result goes beside it, and `task wpt:table` puts the latest in the
+README's table. If another program holds port 8000, a `.wpt/wpt/config.json` gives the tests' servers others
+(`{"ports": {"http": [8010, 8001], …}}`, every port of `wptrunner`'s list).
 
 Since that run, `ai/translator/` and `ai/language_detection/` were added: 15 tests, in 4 seconds. A run of the
 web-platform-tests has no model, so light answers `"unavailable"`, as it does to any page while its model is off:
@@ -1291,11 +1374,23 @@ of their 67 subtests, 12 pass (the language tags and the bad input), 25 end `PRE
 model that is there), and 30 fail before reaching light's APIs, on `test_driver.bless()`, whose click light's
 WebDriver refuses (`element click intercepted`).
 
-Earlier: on 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
+Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and 147,240 of 204,204 subtests passed
+(`tools/wpt/results/2026-11-20.json`). On 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
 `domxpath/` and 24 other tests (`tools/wpt/results/2026-11-19.json`).
 
-The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 400 MB, 510 MB with
-the light it builds):
+A whole area is also run once in a while, apart from the subset, its result kept in `tools/wpt/results/whole/` with
+the area in its name, so that `task wpt:table` does not take it for the latest dated result and puts it in the
+README's table in place of the subset's tests of that area. All of `css/` ran on 12 December 2026 (light `b48d302`,
+ember `82c3140` beside it through `go.work`, the same web-platform-tests, 1 h 08 min in ten lights at once on an
+Apple M4, `WPT_PORTS=1 WPT_PROCESSES=10 task wpt -- /css/`): 20,121 of 34,492 tests passed whole, 162,405 of their
+195,352 subtests; scored against the whole suite, 178,450 of `css`'s 228,597 subtests (78.1%)
+(`tools/wpt/results/whole/css-2026-12-12.json`). Its first run, from 30 November to 1 December 2026 on light
+`4b2733f`, scored 76,834 (33.8%); two runs on 1 December, on light `4de14b5` and `cf97099`, 145,588 (64.1%) and
+165,136 (72.7%); the run of 2 December, on light `58dabd0`, 177,212 of 227,047 (78.1%), which is 177,196 (77.5%)
+against the suite's 228,597 of 12 December.
+
+The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 630 MB with all of
+`css/`, 740 MB with the light it builds):
 
 - `.wpt/wpt`: a shallow clone of `github.com/web-platform-tests/wpt` at the commit `wpt.lock` pins, with only the
   folders `tools/wpt/sparse.txt` names. A test of another folder needs its folder there first, and what it loads.
@@ -1310,6 +1405,32 @@ certificates (`.wpt/wpt/tools/certs/cacert.pem`), so neither `/etc/hosts` nor th
 refuses a product it does not know until `/etc/hosts` names its servers; the product skips that one check for light.
 
 To move to a newer commit, write it in `wpt.lock`; `rm -rf .wpt` removes everything.
+
+#### Runs side by side
+
+Several runs can go at once on one machine, from one worktree or several:
+
+- **Ports.** `WPT_PORTS=N`, from 1 to 9, gives a run's servers a hundred ports of their own from 20000 + 100 N
+  (`tools/wpt/wptports.py`), over wpt's and `config.json`'s. Runs with different numbers never share a port; the
+  WebDriver port of each light is free already.
+- **One clone.** `WPT_DIR` names the clone to use in place of `.wpt/wpt`. `WPT_DIR=<folder> task wpt:setup` sets
+  one up, once, with its manifest; the other worktrees then only read it and skip the setup. About 630 MB, against as
+  much again for each worktree of its own. The clone's virtualenv runs light's product from
+  the worktree that set it up, so a change to `tools/wpt` is run from there. A run still builds its light in its
+  own `.wpt/light` and writes its report in its own `WPT_OUT`.
+- **Processes.** `WPT_PROCESSES=N` runs N lights at once, each with its own WebDriver, its own tests one at a
+  time. All of `css/css-display` (266 tests) takes 88 s with one and 43 s with four, with the same results. Two
+  such runs at once, on `WPT_PORTS` 2 and 3, gave each the result it gives alone.
+
+`task wpt:css -- css-color css-values` runs those directories of `css/` on the ember beside light (through
+`go.work`) and holds them to the last run of all of `css` (`tools/wpt/results/whole`). It prints the subtests they
+gain or lose, `css`'s score with them in place of the baseline's, and each test that passes fewer subtests than in
+the baseline, or no longer passes, or did not run. An ember worktree without its WebGPU library (`task wgpu` in
+it) needs `EMBER_WGPU_LIB` pointing at one of the same version (`internal/wgpu/include/VERSION`).
+
+A reference test's pictures are kept by `wptrunner` for one run only: each page it shoots is kept by its address and
+size until the run ends, so a reference that many tests share is drawn once. light draws the references too, so a
+picture is only good for the light that drew it; nothing is kept between runs.
 
 ### Under the hood
 
@@ -1373,6 +1494,7 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `pkg/har` | Plain Go: a tab's requests as a HAR 1.2 file, sanitized or not, and the check that a file is one. |
 | `pkg/script` | The JavaScript engine's boundary: V8 with the `v8` tag, nothing without. No ember. |
 | `pkg/console` | Plain Go: what a tab's scripts said, capped, a line said again counted, filtered by level and text. |
+| `pkg/instant` | Plain Go: the clock the console, the requests and the loads are timed by, each instant after the last, so they sort in the order they happened on a coarse clock. |
 | `pkg/storage` | Plain Go: what pages keep by origin, and its file. |
 | `pkg/idb` | Plain Go: the IndexedDB databases by site: keys and their order, stores, indexes, cursors, transactions and their scheduling, connections and upgrades, the quota, and their files. |
 | `pkg/cookies` | Plain Go: the cookie jar, its rules, the transport that applies them, and its file. |

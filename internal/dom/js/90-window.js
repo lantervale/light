@@ -41,12 +41,30 @@ const stored = (area) => {
 // A window names the frames of its page by their index and their name,
 // then its elements by their id, where nothing else has the name.
 class Window extends EventTarget {}
+// globalNamed is the frame of that name, else the element of that id,
+// undefined for none.
+const globalNamed = (name) => {
+  const frame = framed(name);
+  if (frame !== undefined) return frame;
+  return wrap(host("byId", name)) || undefined;
+};
+// lookedUp is what has last found of a name, and the tree's version
+// then: a script's bare name asks has, then get, of the same name with
+// nothing run between, and get takes it in place of asking light again.
+let lookedUp = null;
 Object.setPrototypeOf(Window.prototype, new Proxy(Object.create(EventTarget.prototype), {
-  has(target, name) { return name in target || (typeof name === "string" && (framed(name) !== undefined || host("byId", name) !== 0)); },
+  has(target, name) {
+    if (name in target || typeof name !== "string") return name in target;
+    const found = globalNamed(name);
+    lookedUp = { name, found, version: bag.version };
+    return found !== undefined;
+  },
   get(target, name, receiver) {
     if (name in target || typeof name !== "string") return Reflect.get(target, name, receiver);
-    const frame = framed(name);
-    return frame !== undefined ? frame : wrap(host("byId", name)) || undefined;
+    const kept = lookedUp;
+    lookedUp = null;
+    if (kept !== null && kept.name === name && kept.version === bag.version) return kept.found;
+    return globalNamed(name);
   },
 }));
 Object.setPrototypeOf(window, Window.prototype);
@@ -97,7 +115,7 @@ define(window, {
   open() { host("log", "warn", "light opens no window for a script"); return null; },
   postMessage,
   matchMedia: (query) => new MediaQueryList(query),
-  getComputedStyle: (element) => computedStyle(element),
+  getComputedStyle: (element, pseudo) => computedStyle(element, pseudo),
   getSelection: () => selection,
   scrollTo(x, y) {
     if (x && typeof x === "object") [x, y] = [x.left === undefined ? window.scrollX : x.left, x.top === undefined ? window.scrollY : x.top];
@@ -125,9 +143,16 @@ define(window, {
   Window, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent, KeyboardEvent, InputEvent, FocusEvent,
   SubmitEvent, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
   MessageEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
-  CompositionEvent, BeforeUnloadEvent, PageTransitionEvent,
+  CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
+  Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
+  ...svgFilterInterfaces,
   Node, Element, HTMLElement, HTMLUnknownElement, SVGElement, Text, Comment, CharacterData, DocumentType, DocumentFragment, Document,
   HTMLDocument: Document, NodeList, HTMLCollection, HTMLAllCollection, HTMLFormControlsCollection, HTMLOptionsCollection, RadioNodeList, DOMTokenList, NamedNodeMap, Attr, DOMRect, DOMRectReadOnly,
+  DOMRectList, DOMPoint, DOMPointReadOnly, DOMQuad, DOMMatrix, DOMMatrixReadOnly, WebKitCSSMatrix: DOMMatrix,
+  CSSStyleValue, CSSKeywordValue, CSSNumericValue, CSSUnitValue, CSSMathValue, CSSMathSum, CSSMathProduct,
+  CSSMathMin, CSSMathMax, CSSMathClamp, CSSMathNegate, CSSMathInvert, CSSNumericArray, CSSUnparsedValue,
+  CSSVariableReferenceValue, CSSTransformValue, CSSTransformComponent, CSSTranslate, CSSRotate, CSSScale, CSSSkew,
+  CSSSkewX, CSSSkewY, CSSPerspective, CSSMatrixComponent, CSSImageValue, StylePropertyMapReadOnly, StylePropertyMap,
   Range, AbstractRange, NodeRange, StaticRange, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
   HTMLAnchorElement, HTMLImageElement, HTMLInputElement, HTMLTextAreaElement, HTMLButtonElement, HTMLSelectElement,
   HTMLOptionElement, HTMLFormElement, HTMLLabelElement, HTMLTemplateElement, HTMLScriptElement, HTMLStyleElement,
@@ -180,10 +205,14 @@ const eventOf = (type, init) => {
   else if (type.startsWith("pointer")) event = new PointerEvent(type, full);
   else if (type.startsWith("key")) event = new KeyboardEvent(type, full);
   else if (type === "input") event = new InputEvent(type, { ...full, cancelable: false });
+  else if (type === "beforeinput") event = new InputEvent(type, full);
+  else if (type === "change" || type === "select") event = new Event(type, { ...full, cancelable: false, composed: false });
   else if (type === "focus" || type === "blur") event = new FocusEvent(type, { ...full, bubbles: false, cancelable: false });
   else if (type === "focusin" || type === "focusout") event = new FocusEvent(type, { ...full, cancelable: false });
   else if (type === "submit") event = new SubmitEvent(type, { ...full, submitter: wrap(full.submitter || 0) });
   else if (/^(scroll|resize|load|error)$/.test(type)) event = new Event(type, { ...full, bubbles: false, cancelable: false });
+  else if (type.startsWith("animation")) event = new AnimationEvent(type, { ...full, cancelable: false, composed: false });
+  else if (type.startsWith("transition")) event = new TransitionEvent(type, { ...full, cancelable: false, composed: false });
   else event = new Event(type, full);
   return trusted(event);
 };
@@ -221,6 +250,8 @@ const calls = {
   answered,
   arrived,
   assisted,
+  permission: permissionAnswered,
+  noteClicked,
   // event fires an event at a node, the window or the document, and
   // says whether its default was prevented.
   event(ref, type, init) {
