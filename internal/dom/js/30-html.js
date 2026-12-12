@@ -317,15 +317,8 @@ class HTMLTitleElement extends HTMLElement {
 }
 class HTMLBaseElement extends HTMLElement {}
 class HTMLDetailsElement extends HTMLElement {}
-class HTMLDialogElement extends HTMLElement {
-  show() { this.open = true; }
-  showModal() { this.open = true; }
-  close(value) {
-    this.open = false;
-    this.returnValue = value === undefined ? "" : String(value);
-    dispatch(this, new Event("close"));
-  }
-}
+// A dialog's methods are 42-dialogs.js's.
+class HTMLDialogElement extends HTMLElement {}
 class HTMLCanvasElement extends HTMLElement {
   getContext() { return null; }
   toDataURL() { return "data:,"; }

@@ -697,4 +697,8 @@ func states() map[string]func(*html.Node, matcher) bool {
 // focused, the pickers and popovers open.
 //
 //nolint:gochecknoglobals // a table
-var shownStates = []string{"hover", "active", "focus-visible", "focus-within", "popover-open", "modal"}
+var shownStates = []string{"hover", "active", "focus-visible", "focus-within", "popover-open", modal}
+
+// modal is the pseudo-class of a dialog shown modal, which the page's
+// scripts keep (dialogs.go).
+const modal = "modal"
