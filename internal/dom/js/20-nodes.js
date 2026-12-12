@@ -872,6 +872,7 @@ const styleOf = (element) => {
   };
   proxy = new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => view((s) => declaredNames(s)).values();
       if (typeof name !== "string") return undefined;
       if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
