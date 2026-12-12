@@ -44,8 +44,14 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 		told := s.eval(`log.join()`)
 		return strings.Contains(told, "ready") && strings.Contains(told, "gone")
 	})
-	if got := s.eval(`log.filter((told) => told !== "gone").join()`); got != "loading,done,loaded 0,ready loaded true" {
-		t.Errorf("the page was told %s", got)
+	// Heavy's load() answers as Heavy lands, loadingdone once Gone failed
+	// too: the two fonts land in either order, and so are these told.
+	told := s.eval(`(() => {
+		const told = log.filter((said) => said !== "gone");
+		return [told[0], ...told.slice(1).sort()].join();
+	})()`)
+	if told != "loading,done,loaded 0,ready loaded true" {
+		t.Errorf("the page was told %s", told)
 	}
 	if got := s.eval(
 		`[document.fonts.status, document.fonts.check("16px Heavy"), document.fonts.check("16px Gone")].join()`,
