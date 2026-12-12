@@ -151,3 +151,35 @@ func TestReadyAskedAfterAStyleStartsALoadWaitsForIt(t *testing.T) {
 		t.Errorf("ready answered with %s", got)
 	}
 }
+
+func TestReadyWaitsForAnImportedSheetAndTheFontItBrings(t *testing.T) {
+	release := make(chan struct{})
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/later.css" {
+			<-release
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = w.Write([]byte("@font-face { font-family: Heavy; src: url(" + base + "/heavy.ttf); }"))
+			return
+		}
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	base = srv.URL
+	s := run(t, `<style>@import "`+srv.URL+`/later.css"; p { font-family: Heavy; }</style><p>text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = String(document.fonts.check("16px Heavy")); });
+	</script>`)
+	s.layout()
+	early := s.eval(`told`)
+
+	close(release)
+	s.frames("the sheet and its font landed", func() bool { return s.eval(`told`) != "none" })
+
+	if early != "none" {
+		t.Errorf("ready answered while the imported sheet was on its way: %s", early)
+	}
+	if got := s.eval(`told`); got != "true" {
+		t.Errorf("at ready, the imported sheet's font is there: %s", got)
+	}
+}
