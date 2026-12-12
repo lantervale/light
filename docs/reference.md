@@ -53,7 +53,7 @@ Cmd is Command on macOS and Control elsewhere.
 
 On macOS the menu bar at the top of the screen holds light's menus:
 - **File**: a new tab or window, open a file, the address, save the page as, close the tab, the settings.
-- **Edit**: undo, cut, copy, paste and select all in the focused field.
+- **Edit**: undo, cut, copy, paste and select all in the focused field, then find in page, next and previous.
 - **View**: reload, the zoom, the page's source and the developer tools.
 - **History**: back, forward, the history, the downloads and the bookmarks.
 
