@@ -8,16 +8,20 @@ const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
-const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains",
+const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "attr", "attrs", "value", "selected", "selectedText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup"]);
+// windowReads are the questions about windows that change nothing.
+const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
+  "element", "aims"]);
 // What light refuses under a DOM name ("SyntaxError: …") is thrown as
 // the DOMException of that name.
 const host = (...args) => {
   const op = args[0];
   if ((op === "query" || op === "matches" || op === "closest") && validityAsked.test(args[2])) tellValidity(args[1]);
-  if (!treeReads.has(op) || (op === "document" && !treeReads.has(args[1])) ||
+  const reads = treeReads.has(op) || (op === "window" && windowReads.has(args[1]));
+  if (!reads || (op === "document" && !treeReads.has(args[1])) ||
     (op === "attribute" && !treeReads.has(args[2]))) bag.version++;
   try {
     return light(...args);

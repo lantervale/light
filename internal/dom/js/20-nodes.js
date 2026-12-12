@@ -369,7 +369,8 @@ const admit = (parent, child, before, replaced, leaving = []) => {
   }
 };
 // insertable refuses a child a parent cannot take before another of
-// its children, and gives the two numbers light knows them by.
+// its children, and gives the two numbers light knows them by and
+// whether the child has a parent to leave.
 const insertable = (parent, child, before, replaced = null) => {
   if (!(parent instanceof Element || parent instanceof Document || parent instanceof DocumentFragment)) {
     refuse("This node type does not support this method.");
@@ -377,7 +378,8 @@ const insertable = (parent, child, before, replaced = null) => {
   const into = refOf(parent);
   if (child instanceof Attr) refuse("An attribute is held by its element only.");
   const ref = refOf(child, "the child");
-  if (child === parent || host("contains", ref, into)) refuse("The new child element contains the parent.");
+  const [holds, placed] = host("placing", ref, into);
+  if (child === parent || holds) refuse("The new child element contains the parent.");
   if (before !== null && (!(before instanceof Node) || before.parentNode !== parent)) {
     throw new DOMException("The node before which the new node is to be inserted is not a child of this node.",
       "NotFoundError");
@@ -385,14 +387,14 @@ const insertable = (parent, child, before, replaced = null) => {
   if (child instanceof Document) refuse("Nodes of type '#document' may not be inserted inside nodes of type '" + parent.nodeName + "'.");
   if (parent instanceof Document) admit(parent, child, before, replaced);
   else if (child instanceof DocumentType) refuse("A doctype is held by a document only.");
-  return [into, ref];
+  return [into, ref, placed];
 };
 // insert puts child in parent before another of its children, at its
 // end for none: a fragment gives its children in its place.
 const insert = (parent, child, before, replaced = null) => {
   const keeps = bag.mixed && keptBy(parent);
   if (keeps) return keeps.insert(parent, child, before, replaced);
-  const [into, ref] = insertable(parent, child, before, replaced);
+  const [into, ref, placed] = insertable(parent, child, before, replaced);
   if (before === child && replaced === null) before = child.nextSibling;
   if (child instanceof DocumentFragment) {
     const parts = kidsOf(child);
@@ -412,7 +414,7 @@ const insert = (parent, child, before, replaced = null) => {
     }
     return child;
   }
-  if (child.parentNode) detach(child);
+  if (placed) detach(child);
   host("insert", into, ref, before ? before[REF] : 0);
   nodeEntered(parent, child);
   if (watching && !hushed) {
