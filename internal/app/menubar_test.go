@@ -50,7 +50,7 @@ func TestTheWindowCarriesLightsMenusForTheTopBar(t *testing.T) {
 	if bar == nil {
 		t.Fatal("the window has no menus")
 	}
-	if got := titles(bar); !slices.Equal(got, []string{"File", "View", "History"}) {
+	if got := titles(bar); !slices.Equal(got, []string{"File", "Edit", "View", "History"}) {
 		t.Fatalf("the bar holds %v", got)
 	}
 	want := map[string][]string{
@@ -67,6 +67,7 @@ func TestTheWindowCarriesLightsMenusForTheTopBar(t *testing.T) {
 			"-",
 			settings,
 		},
+		"Edit":    {findName, "Find next", "Find previous"},
 		"View":    {reloads, "-", "Zoom in", "Zoom out", "Actual size", "-", "View page source", "Developer tools"},
 		"History": {"Back", "Forward", "-", visited, saves, "-", "Bookmark this page", bookmarked},
 	}
@@ -141,5 +142,23 @@ func TestAShortcutReadsAsAChord(t *testing.T) {
 		if got != c.want || ok != c.ok {
 			t.Errorf("%q on %s reads as %v (%v), want %v (%v)", c.keys, c.system, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestFindFollowsTheStandardItemsOfTheEditMenu(t *testing.T) {
+	s := show(t)
+	var edit *barmenu.Item
+	for _, top := range barmenu.Bar(s.win.Menus()) {
+		if top.Title() == barmenu.EditTitle {
+			edit = top
+		}
+	}
+	if edit == nil {
+		t.Fatal("the bar has no Edit menu")
+	}
+	want := []string{"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Select All"}
+	want = append(want, "-", findName, "Find next", "Find previous")
+	if got := titles(edit.Submenu()); !slices.Equal(got, want) {
+		t.Fatalf("Edit holds %v, want %v", got, want)
 	}
 }

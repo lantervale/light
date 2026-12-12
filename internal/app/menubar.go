@@ -12,9 +12,9 @@ import (
 const separated = "-"
 
 // barMenus are the menus light puts in the system's top bar and the
-// commands each lists by name. The Edit menu is ember's own, its items
-// pressing their keys into the focused text field, and Quit is the
-// program's menu's.
+// commands each lists by name. ember's own Edit items come first in the
+// Edit menu, pressing their keys into the focused text field, then
+// light's; Quit is the program's menu's.
 //
 //nolint:gochecknoglobals // a constant table
 var barMenus = []struct {
@@ -33,6 +33,11 @@ var barMenus = []struct {
 		closeTabName,
 		separated,
 		settings,
+	}},
+	{barmenu.EditTitle, []string{
+		findName,
+		"Find next",
+		"Find previous",
 	}},
 	{"View", []string{
 		reloads,
