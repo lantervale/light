@@ -206,7 +206,7 @@ func (s *Screen) pageEntries() [][]menu.Entry {
 			{Label: reloads, Do: s.reloadOrStop},
 		},
 		{
-			{Label: "Save page as…", Do: s.savePage, Disabled: s.sourceShown() == nil},
+			{Label: savePageName, Do: s.savePage, Disabled: s.sourceShown() == nil},
 			{Label: sourceName, Do: s.viewSource},
 			{Label: visited, Do: func() { s.Open(historyPage) }},
 			{Label: saves, Do: func() { s.Open(downloadsPage) }},

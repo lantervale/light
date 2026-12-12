@@ -85,6 +85,40 @@ func (m *Manager) Write(address, name, media string, data []byte) int {
 	})
 }
 
+// WriteTo saves data, got from address, at path, which the person chose
+// in the system's Save dialog: a file there is replaced once data is
+// whole, as that dialog asked them.
+func (m *Manager) WriteTo(address, path, media string, data []byte) int {
+	name := filepath.Base(path)
+	item := &Item{Address: address, Name: name, suggested: name, Media: media}
+	return m.add(context.Background(), item, func(_ context.Context, id int) error {
+		return m.replace(id, path, media, data)
+	})
+}
+
+// replace writes data to a temporary file beside path, then puts it at
+// path, over the file there. What is not whole is removed.
+func (m *Manager) replace(id int, path, media string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*"+partial)
+	if err != nil {
+		return fmt.Errorf("saving %s: %w", path, err)
+	}
+	m.change(id, func(i *Item) { i.Media, i.Total = media, int64(len(data)) })
+	err = m.copy(id, file, bytes.NewReader(data))
+	if closed := file.Close(); err == nil {
+		err = closed
+	}
+	if err == nil {
+		err = os.Rename(file.Name(), path)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(file.Name()))
+	}
+	m.change(id, func(i *Item) { i.Path = path })
+
+	return nil
+}
+
 // Retry starts again a download that failed or was cancelled.
 func (m *Manager) Retry(ctx context.Context, id int) {
 	m.mu.Lock()

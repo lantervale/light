@@ -36,6 +36,7 @@ Cmd is Command on macOS and Control elsewhere.
 | Cmd+R | Reload, or stop a page that is loading |
 | Cmd+[ and Cmd+] (Alt+Left and Alt+Right too, off macOS) | Back, forward |
 | Cmd+D | Bookmark this page |
+| Cmd+S | Save the page, where the system's Save dialog says |
 | Cmd+F | Find in page |
 | Cmd+Y on macOS, Ctrl+H elsewhere | The history |
 | Cmd+Shift+J on macOS, Ctrl+J elsewhere | The downloads |
@@ -51,7 +52,7 @@ Cmd is Command on macOS and Control elsewhere.
 | Middle click on a tab | Close the tab |
 
 On macOS the menu bar at the top of the screen holds light's menus:
-- **File**: a new tab or window, open a file, the address, close the tab, the settings.
+- **File**: a new tab or window, open a file, the address, save the page as, close the tab, the settings.
 - **Edit**: undo, cut, copy, paste and select all in the focused field.
 - **View**: reload, the zoom, the page's source and the developer tools.
 - **History**: back, forward, the history, the downloads and the bookmarks.
@@ -734,9 +735,13 @@ long" line.
   ICO holding a PNG; a click switches between fitted and its own size), text kinds (CSS, JavaScript, JSON, XML,
   plain text…) as they were sent. The rest (PDF, archives, audio, video, fonts, AVIF…) is downloaded.
 - What light cannot show is downloaded, and so is a link with a `download` attribute, an answer sent as an
-  attachment, and what "Save link as…", "Save image as…" and "Save page as…" name.
+  attachment, and what "Save link as…" and "Save image as…" name.
 - A file goes to the downloads folder under a free name: light never writes over a file. It is written as
   `<name>.lightdownload` and takes its name once whole; a cancelled or failed download leaves nothing behind.
+- "Save page as…" (Cmd+S) asks where through the system's Save dialog, which offers the page's title as the name
+  and the downloads folder as the place. The page is written there, over a file of that name once the dialog has
+  asked about it, and is listed with the downloads. A cancel saves nothing, and so does a run with no dialog to show
+  (hidden or driven). Off macOS, where ember shows no Save dialog yet, the page goes to the downloads folder.
 - **Downloaded files are not scanned**, and light never opens or runs one by itself. "Open" and "Show in folder"
   act only on your click, only on a download of light's that is complete, through the system's own opener.
 - There is no size cap, no pause and no resume: a download that failed is fetched again from its start by "Retry".

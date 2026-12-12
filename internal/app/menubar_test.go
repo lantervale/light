@@ -54,7 +54,19 @@ func TestTheWindowCarriesLightsMenusForTheTopBar(t *testing.T) {
 		t.Fatalf("the bar holds %v", got)
 	}
 	want := map[string][]string{
-		"File":    {"New tab", "New window", openFileName, "-", "Address", "-", "Close tab", "-", settings},
+		"File": {
+			"New tab",
+			"New window",
+			openFileName,
+			"-",
+			"Address",
+			"-",
+			savePageName,
+			"-",
+			"Close tab",
+			"-",
+			settings,
+		},
 		"View":    {reloads, "-", "Zoom in", "Zoom out", "Actual size", "-", "View page source", "Developer tools"},
 		"History": {"Back", "Forward", "-", visited, saves, "-", "Bookmark this page", bookmarked},
 	}

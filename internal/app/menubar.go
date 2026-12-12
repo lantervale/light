@@ -28,6 +28,8 @@ var barMenus = []struct {
 		separated,
 		"Address",
 		separated,
+		savePageName,
+		separated,
 		closeTabName,
 		separated,
 		settings,

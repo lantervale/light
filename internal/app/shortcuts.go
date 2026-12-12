@@ -29,6 +29,7 @@ const (
 	sourceName   = "View page source"
 	toolsName    = "Developer tools"
 	openFileName = "Open file…"
+	savePageName = "Save page as…"
 )
 
 // doing is one thing light does: its name, the shortcuts that do it,
@@ -54,6 +55,7 @@ func (s *Screen) commands() []doing {
 		{"New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }},
 		{openFileName, openFileKeys, s.openFile},
 		{closeTabName, "Cmd+W", func() { s.closeTab(s.browser.Active) }},
+		{savePageName, savePageKeys, s.savePage},
 		{"Address", "Cmd+L", func() { s.doc.Focus(s.address) }},
 		{reloads, "Cmd+R", s.reloadOrStop},
 		{backName, keys.back, func() { s.move((*tabs.Tab).Back) }},
@@ -108,6 +110,7 @@ const (
 	zoomOutKeys   = "Cmd+-"
 	quitKeys      = "Cmd+Q"
 	openFileKeys  = "Cmd+O"
+	savePageKeys  = "Cmd+S"
 )
 
 // macOS is the system whose shortcuts are Command's, as runtime.GOOS

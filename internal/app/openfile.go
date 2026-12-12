@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/lantervale/ember/platform"
-	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/pkg/files"
 )
@@ -15,24 +14,11 @@ import (
 func fetchable(address string) bool { return onTheWeb(address) || files.Is(address) }
 
 // openFile asks the system which files to open, through its Open dialog:
-// they open once the person answers (readOpened).
+// they open once the person answers (answered).
 func (s *Screen) openFile() {
 	dialog := platform.NewOpenDialog(platform.Multiple())
 	s.filesAsked[dialog] = true
 	s.win.Ask(dialog)
-}
-
-// readOpened gives each answer of an Open dialog to the screen of the
-// window it was asked over.
-func (p *Profile) readOpened(w *world.World) {
-	for answer := range p.opened.Read(w) {
-		for _, s := range p.screens {
-			if s.win == answer.Window && s.filesAsked[answer.Dialog] {
-				delete(s.filesAsked, answer.Dialog)
-				s.openFiles(answer.Paths)
-			}
-		}
-	}
 }
 
 // openFiles opens the files the person chose, the first in the shown

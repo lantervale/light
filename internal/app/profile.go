@@ -127,7 +127,7 @@ type Profile struct {
 	screens  []*Screen
 	windows  []ask
 	closed   world.Reader[platform.WindowClosed]
-	opened   world.Reader[platform.DialogAnswered]
+	answers  world.Reader[platform.DialogAnswered]
 	dragged  world.Reader[ui.RightDragSelected]
 	animated animationReaders
 	quitting bool
@@ -282,7 +282,7 @@ func (p *Profile) Update(f world.Frame) {
 		}
 	}
 	p.readClicks(f.World)
-	p.readOpened(f.World)
+	p.readAnswers(f.World)
 	told := p.animated.read(f.World)
 	for _, s := range p.screens {
 		s.tellAnimations(told)
