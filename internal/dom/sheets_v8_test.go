@@ -336,6 +336,22 @@ func TestAComputedStylesNamesFollowAChangeInTheSameTask(t *testing.T) {
 	s.quiet()
 }
 
+//nolint:lll // a script is one line of its table
+func TestASelectorTextIsWrittenAsUIWritesIt(t *testing.T) {
+	s := run(t, `<head><style id="sheet">li:nth-child( +n + 7 )   >   .x , p::before { color: red }</style></head><body><ul><li>item</li></ul>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"a sheet's rule", `sheet.sheet.cssRules[0].selectorText`, "li:nth-child(n+7) > .x, p::before"},
+		{"an inserted rule", `(s => { s.insertRule(":nth-of-type(odd){}", 0); return s.cssRules[0].selectorText })(sheet.sheet)`, ":nth-of-type(2n+1)"},
+		{"a selector a script sets", `(r => { r.selectorText = "p:NTH-LAST-CHILD(2n + 0)"; return r.selectorText })(sheet.sheet.cssRules[0])`, "p:nth-last-child(2n)"},
+		{"the rule's cssText follows", `sheet.sheet.cssRules[0].cssText`, "p:nth-last-child(2n) { }"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
 func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s := run(t, styledPage+`<style>.wide { width: 300px !important } .box.on { min-height: 44px }</style>`)
 	s.eval(`box.style.width = "150px"`)

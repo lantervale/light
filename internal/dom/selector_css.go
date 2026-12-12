@@ -296,9 +296,10 @@ const (
 
 //nolint:gochecknoglobals // tables
 var (
-	// highlights are the highlight pseudo-elements: one stands alone or
-	// after a ::part().
-	highlights = setOf("spelling-error grammar-error target-text search-text")
+	// highlights are the highlight pseudo-elements, ::highlight() among
+	// them: one stands alone or after a ::part(), and no pseudo-class
+	// follows it.
+	highlights = setOf("highlight selection spelling-error grammar-error target-text search-text")
 	// treeElements are the pseudo-elements that stand in the tree, and
 	// markedElements those that may have a ::marker.
 	treeElements   = strings.Fields("before after marker placeholder file-selector-button")

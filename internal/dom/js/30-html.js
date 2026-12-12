@@ -140,12 +140,24 @@ class HTMLImageElement extends HTMLElement {
   decode() { return Promise.resolve(); }
 }
 
+// typedIn are the input types whose value is what was typed in them,
+// which ui keeps apart from the attributes; another input's value is its
+// value attribute, written to it so that :dir(auto) reads it.
+const typedIn = new Set(["", "text", "search", "tel", "url", "email", "password", "number", "date", "time",
+  "datetime-local", "month", "week", "range", "color"]);
+
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
 const valued = {
   value: {
     get() { return host("value", this[REF]); },
-    set(value) { host("setValue", this[REF], value === null ? "" : String(value)); },
+    set(value) {
+      const text = value === null ? "" : String(value);
+      if (this.localName === "input" && !typedIn.has(String(this.getAttribute("type") || "").toLowerCase())) {
+        this.setAttribute("value", text);
+      }
+      host("setValue", this[REF], text);
+    },
   },
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },

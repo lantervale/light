@@ -504,6 +504,8 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 		test, err = r.nth(strings.Contains(name, "last"), strings.Contains(name, "type"))
 	case "lang":
 		test, err = r.lang()
+	case "dir":
+		test, err = r.dir()
 	case "heading":
 		test, err = r.heading()
 	case hostClass, "host-context", "has-slotted":

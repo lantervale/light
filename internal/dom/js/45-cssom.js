@@ -98,6 +98,7 @@ const ruleStyle = (rule, read, write, checked) => {
   };
   return new Proxy({}, {
     get(_, name) {
+      if (name === Symbol.iterator) return () => view((s) => declaredNames(s)).values();
       if (typeof name !== "string") return undefined;
       if (name === "cssText") return view(cssTextOf);
       if (name === "length") return view((s) => declaredNames(s).length);
@@ -436,8 +437,8 @@ class CSSStyleSheet extends StyleSheet {
     index = Number(index) || 0;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     text = String(text);
-    sheetHost("insertRule", this._id, text, index);
-    rules.splice(index, 0, ruleOf(text.trim(), this, null));
+    const written = sheetHost("insertRule", this._id, text, index);
+    rules.splice(index, 0, ruleOf(typeof written === "string" ? written : text.trim(), this, null));
     return index;
   }
   deleteRule(index) {
@@ -464,10 +465,13 @@ class CSSStyleSheet extends StyleSheet {
       return Promise.reject(error);
     }
   }
-  // _rewrite gives light the text of a top-level rule a script changed.
+  // _rewrite gives light the text of a top-level rule a script changed,
+  // and takes the rule back as light writes it.
   _rewrite(rule) {
     const at = this._rules.indexOf(rule);
-    if (at >= 0) sheetHost("setRule", this._id, at, rule.cssText);
+    if (at < 0) return;
+    const written = sheetHost("setRule", this._id, at, rule.cssText);
+    if (typeof written === "string") rule._text = written;
   }
 }
 const sheetOf = (id) => {

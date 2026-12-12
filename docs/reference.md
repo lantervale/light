@@ -90,7 +90,8 @@ Allow; the page's promise waits for the answer.
 ### Files of this machine
 
 Open file… (Cmd+O) asks the system's Open dialog for files: the first opens in the shown tab, each other in a tab
-beside it. A `file://` address typed, or given on the command line, opens as well. A file opens as a page of the
+beside it. A `file://` address typed, or given on the command line, opens as well
+(`file:///C:/Users/me/page.html` on Windows, where a network path's server is the host). A file opens as a page of the
 web would by its kind: a page, a text, a picture, or a download. Off macOS, where ember shows no Open dialog yet,
 Open file… opens nothing; a typed address does.
 
@@ -939,7 +940,7 @@ components with `toMatrix()`) and its style maps (an element's `attributeStyleMa
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says, though a modal dialog is drawn in no layer of its own and leaves the page behind it live); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says, though one shown modal is drawn in no layer of its own yet and leaves the page behind it live); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; messages (`MessageChannel` and its ports, a port sent through a port,
 `window.postMessage` with its `targetOrigin`, `BroadcastChannel`, `structuredClone` with `transfer`). One context a
 page, closed when the tab leaves it.
@@ -1370,13 +1371,14 @@ Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and
 
 A whole area is also run once in a while, apart from the subset, its result kept in `tools/wpt/results/whole/` with
 the area in its name, so that `task wpt:table` does not take it for the latest dated result and puts it in the
-README's table in place of the subset's tests of that area. All of `css/` ran on 2 December 2026 (light `58dabd0`,
-ember `c3dce1f` beside it through `go.work`, the same web-platform-tests, 1 h 35 min in eight lights at once,
-`WPT_PORTS=9 WPT_PROCESSES=8 task wpt -- --timeout-multiplier 3 /css/`): 19,961 of 34,492 tests passed whole,
-161,244 of their 195,344 subtests; scored against the whole suite, 177,212 of `css`'s 227,047 subtests (78.1%)
-(`tools/wpt/results/whole/css-2026-12-02.json`). Its first run, from 30 November to 1 December 2026 on light
+README's table in place of the subset's tests of that area. All of `css/` ran on 12 December 2026 (light `b48d302`,
+ember `82c3140` beside it through `go.work`, the same web-platform-tests, 1 h 08 min in ten lights at once on an
+Apple M4, `WPT_PORTS=1 WPT_PROCESSES=10 task wpt -- /css/`): 20,121 of 34,492 tests passed whole, 162,405 of their
+195,352 subtests; scored against the whole suite, 178,450 of `css`'s 228,597 subtests (78.1%)
+(`tools/wpt/results/whole/css-2026-12-12.json`). Its first run, from 30 November to 1 December 2026 on light
 `4b2733f`, scored 76,834 (33.8%); two runs on 1 December, on light `4de14b5` and `cf97099`, 145,588 (64.1%) and
-165,136 (72.7%).
+165,136 (72.7%); the run of 2 December, on light `58dabd0`, 177,212 of 227,047 (78.1%), which is 177,196 (77.5%)
+against the suite's 228,597 of 12 December.
 
 The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 630 MB with all of
 `css/`, 740 MB with the light it builds):
