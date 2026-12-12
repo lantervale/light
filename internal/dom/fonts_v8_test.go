@@ -122,3 +122,32 @@ func TestALoadOfAFontNothingFetchesSettles(t *testing.T) {
 
 	s.frames("the load settled", func() bool { return s.eval(`told`) == "yes" })
 }
+
+func TestReadyAskedAfterAStyleStartsALoadWaitsForIt(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	s := run(t, `<style>@font-face { font-family: Heavy; src: url(`+srv.URL+`/heavy.ttf); }</style>
+		<p id="text">text</p><script>
+		window.told = "none";
+		document.fonts.ready.then(() => { told = "first" });
+	</script>`)
+	s.frames("the first ready", func() bool { return s.eval(`told`) == "first" })
+
+	s.eval(`document.getElementById("text").style.fontFamily = "Heavy";
+		document.fonts.ready.then(() => { told = "second " + document.fonts.check("16px Heavy") })`)
+	s.layout()
+	waiting := s.eval(`told`)
+	close(release)
+	s.frames("the second ready", func() bool { return strings.HasPrefix(s.eval(`told`), "second") })
+
+	if waiting != "first" {
+		t.Errorf("ready answered before the font came: %s", waiting)
+	}
+	if got := s.eval(`told`); got != "second true" {
+		t.Errorf("ready answered with %s", got)
+	}
+}
