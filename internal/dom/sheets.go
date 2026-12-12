@@ -428,7 +428,7 @@ func (r *Runtime) insertRule(st *sheet, a arguments) (any, error) {
 	if err := st.has.InsertRule(at, a.text(1)); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(1) + "'.")
 	}
-	return st.has.Rules()[at], nil
+	return st.has.Rule(at), nil
 }
 
 func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
@@ -449,7 +449,7 @@ func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	if err := st.has.DeleteRule(at + 1); err != nil {
 		return nil, errors.New("IndexSizeError: " + err.Error())
 	}
-	return st.has.Rules()[at], nil
+	return st.has.Rule(at), nil
 }
 
 func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
