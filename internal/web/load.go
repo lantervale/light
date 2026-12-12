@@ -39,6 +39,7 @@ const (
 const (
 	schemeHTTP  = "http"
 	schemeHTTPS = "https"
+	schemeFile  = "file"
 )
 
 // asking is ctx for one request of the page ctx is for, by what it is

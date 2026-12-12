@@ -24,6 +24,7 @@ var barMenus = []struct {
 	{"File", []string{
 		newTabName,
 		"New window",
+		openFileName,
 		separated,
 		"Address",
 		separated,

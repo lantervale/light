@@ -28,6 +28,7 @@ const (
 	bookmarkName = "Bookmark this page"
 	sourceName   = "View page source"
 	toolsName    = "Developer tools"
+	openFileName = "Open file…"
 	savePageName = "Save page as…"
 )
 
@@ -52,6 +53,7 @@ func (s *Screen) commands() []doing {
 	return []doing{
 		{newTabName, newTabKeys, s.newTab},
 		{"New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }},
+		{openFileName, openFileKeys, s.openFile},
 		{closeTabName, "Cmd+W", func() { s.closeTab(s.browser.Active) }},
 		{savePageName, savePageKeys, s.savePage},
 		{"Address", "Cmd+L", func() { s.doc.Focus(s.address) }},
@@ -107,6 +109,7 @@ const (
 	zoomInKeys    = "Cmd+Plus"
 	zoomOutKeys   = "Cmd+-"
 	quitKeys      = "Cmd+Q"
+	openFileKeys  = "Cmd+O"
 	savePageKeys  = "Cmd+S"
 )
 

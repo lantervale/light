@@ -193,6 +193,9 @@ type Screen struct {
 	// savesSeen is the downloads' version last shown, and announced the
 	// state each download was last said to be in.
 	savesSeen uint64
+	// filesAsked are the Open dialogs asked, until the person answers
+	// (openfile.go).
+	filesAsked map[*platform.FileDialog]bool
 	// savesAsked are the pages asked to be saved through the system's Save
 	// dialog, until the person answers (filedialogs.go).
 	savesAsked map[*platform.FileDialog]pageSave
@@ -244,6 +247,7 @@ func New(win *platform.Window, opts Options) *Screen { return NewProfile(opts).S
 // screen is the screen of win, a window of light's, on address.
 func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s := &Screen{Profile: p, win: win, sessions: map[*tabs.Tab]*session{}, landed: make(chan func(), 64),
+		filesAsked: map[*platform.FileDialog]bool{},
 		savesAsked: map[*platform.FileDialog]pageSave{},
 		announced:  map[int]downloads.State{}, archived: map[int]bool{}, dimAfter: dimAfter,
 		notebook: func() bool { return rand.IntN(6) == 0 }} //nolint:gosec // a chance of the start page's look, no secret

@@ -102,7 +102,7 @@ func (s *Screen) openBeside(address string, where opening) {
 		s.show()
 		return
 	}
-	if onTheWeb(address) {
+	if fetchable(address) {
 		s.fetch(tab, address)
 	}
 	s.showTabs()

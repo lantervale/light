@@ -170,9 +170,16 @@ func (b *builder) destination(href string) string {
 	return address
 }
 
+// resolve is ref as an address of the page's, "" for one light fetches
+// none at: an address of the web, and a file's for a page that is a file.
 func (b *builder) resolve(ref string) string {
 	u, err := b.base.Parse(strings.TrimSpace(ref))
-	if err != nil || (u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS) {
+	if err != nil {
+		return ""
+	}
+	web := u.Scheme == schemeHTTP || u.Scheme == schemeHTTPS
+	local := u.Scheme == schemeFile && b.base.Scheme == schemeFile
+	if !web && !local {
 		return ""
 	}
 	return u.String()

@@ -30,6 +30,7 @@ Cmd is Command on macOS and Control elsewhere.
 |------|--------------|
 | Cmd+T, Cmd+W | A new tab, close the tab (a window's last tab closes the window) |
 | Cmd+N | A new window, on the start page |
+| Cmd+O | Open files of this machine, chosen in the system's Open dialog |
 | Cmd+Q | Quit, whatever the windows open |
 | Cmd+L | The address field |
 | Cmd+R | Reload, or stop a page that is loading |
@@ -51,7 +52,7 @@ Cmd is Command on macOS and Control elsewhere.
 | Middle click on a tab | Close the tab |
 
 On macOS the menu bar at the top of the screen holds light's menus:
-- **File**: a new tab or window, the address, save the page as, close the tab, the settings.
+- **File**: a new tab or window, open a file, the address, save the page as, close the tab, the settings.
 - **Edit**: undo, cut, copy, paste and select all in the focused field.
 - **View**: reload, the zoom, the page's source and the developer tools.
 - **History**: back, forward, the history, the downloads and the bookmarks.
@@ -71,6 +72,23 @@ Each item shows the keys above that do the same. The program's own menu holds Hi
 | `light://scripts` | A page that shows what light runs of JavaScript |
 | `light://categories` | The page categories, edited; there only while the model helps with them ([A model on this device](model.md)) |
 | `light://guide`, `light://examples` | Pages about ember's ui and its examples |
+
+### Files of this machine
+
+Open file… (Cmd+O) asks the system's Open dialog for files: the first opens in the shown tab, each other in a tab
+beside it. A `file://` address typed, or given on the command line, opens as well. A file opens as a page of the
+web would by its kind: a page, a text, a picture, or a download. Off macOS, where ember shows no Open dialog yet,
+Open file… opens nothing; a typed address does.
+
+What light reads of this machine is only what the person chose:
+
+- **The chosen file's folder, and what is below it.** A file page reaches the pictures, sheets, scripts and pages
+  beside it and below it, never a file above or elsewhere. **Chrome lets a file page read any file of the
+  machine**: light keeps it to the chosen folder.
+- **Never a page of the web**: its links, scripts and forms open no `file://` address, and its pictures and
+  sheets read none. Such a request is refused with "a page of the web opens no file of this machine".
+- The folders chosen last as long as light runs: a `file://` address of the history, opened in a later run, is
+  refused until its file is chosen again.
 
 ### Command line
 

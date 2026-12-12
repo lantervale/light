@@ -52,9 +52,15 @@ func (p *Profile) readAnswers(w *world.World) {
 	}
 }
 
-// answered saves the page asked for where the person chose, a download
-// of its own, and nothing when they cancelled.
+// answered opens the files the person chose in an Open dialog, and saves
+// the page asked for where they chose, a download of its own: nothing
+// when they cancelled.
 func (s *Screen) answered(answer platform.DialogAnswered) {
+	if s.filesAsked[answer.Dialog] {
+		delete(s.filesAsked, answer.Dialog)
+		s.openFiles(answer.Paths)
+		return
+	}
 	save, asked := s.savesAsked[answer.Dialog]
 	if !asked {
 		return
