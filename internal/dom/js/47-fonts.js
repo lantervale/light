@@ -45,14 +45,15 @@ const settleFonts = () => {
 };
 
 // fontsMoved is told how many fonts are on their way, each frame that
-// one is or that the last has just landed.
+// one is or that the last has just landed: a load() asked for settles
+// once its faces are there, or once nothing more is on its way.
 const fontsMoved = (loading, was) => {
   if (loading > 0 && was === 0) {
     if (fontsReady && fontsReady.settled) fontsReady = null;
     dispatch(fontSet, new Event("loading"));
   }
   fontLoads = fontLoads.filter((asked) => {
-    if (!host("fontsCheck", asked.font, asked.text)) return true;
+    if (loading > 0 && !host("fontsCheck", asked.font, asked.text)) return true;
     asked.resolve([]);
     return false;
   });
