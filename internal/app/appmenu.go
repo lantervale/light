@@ -14,7 +14,7 @@ import (
 func (s *Screen) menuButton() *ui.Node {
 	keys := chordsOf(runtime.GOOS)
 	s.zoomed = ui.Span(ui.ID("menu-zoom"))
-	s.keeps = s.choice("save", "Save page as…", "", s.savePage)
+	s.keeps = s.choice("save", savePageName, savePageKeys, s.savePage)
 	s.choices = ui.Div(ui.ID("app-menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Menu"),
 		ui.Span(ui.Class("notch")),
 		s.choice("tab", newTabName, newTabKeys, s.newTab),
