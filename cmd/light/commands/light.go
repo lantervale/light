@@ -22,7 +22,7 @@ func open(opts app.Options, address string) (*app.Profile, *world.World) {
 		screen.Open(screen.Resolve(address))
 	}
 	win.Add(screen.Document())
-	w := ember.New().AddEntities(win).AddSystems(profile)
+	w := ember.New().AddEntities(win, profile.Notifier()).AddSystems(profile)
 	if opts.Preferences != nil {
 		w.AddEntity(opts.Preferences)
 	}
