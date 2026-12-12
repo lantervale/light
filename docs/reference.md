@@ -49,6 +49,14 @@ Cmd is Command on macOS and Control elsewhere.
 | Shift+click on a link | The link in a new window |
 | Middle click on a tab | Close the tab |
 
+On macOS the menu bar at the top of the screen holds light's menus:
+- **File**: a new tab or window, the address, close the tab, the settings.
+- **Edit**: undo, cut, copy, paste and select all in the focused field.
+- **View**: reload, the zoom, the page's source and the developer tools.
+- **History**: back, forward, the history, the downloads and the bookmarks.
+
+Each item shows the keys above that do the same. The program's own menu holds Hide and Quit, and the Window menu lists light's windows. Within a text field too, Cmd+Y opens the history there.
+
 ### light's own pages
 
 | Address | What it is |
@@ -885,7 +893,7 @@ components with `toMatrix()`) and its style maps (an element's `attributeStyleMa
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says, though a modal dialog is drawn in no layer of its own and leaves the page behind it live); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; messages (`MessageChannel` and its ports, a port sent through a port,
 `window.postMessage` with its `targetOrigin`, `BroadcastChannel`, `structuredClone` with `transfer`). One context a
 page, closed when the tab leaves it.

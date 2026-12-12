@@ -266,6 +266,8 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// modals are the dialogs shown modal (dialogs.go).
+	modals map[*html.Node]bool
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time
@@ -310,6 +312,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.fontOps()
 	r.geometryOps()
 	r.animationOps()
+	r.dialogOps()
 	r.seedSheets()
 	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
 		Resolve: r.specified, Kin: host.Kin.name(), Beside: host.Kin.beside()}))

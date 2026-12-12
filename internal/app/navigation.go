@@ -13,8 +13,8 @@ import (
 // stop, home, the address field with its star, the downloads and the
 // menu.
 func (s *Screen) navigation() *ui.Node {
-	s.back = s.button("back", "Back", "back", func() { s.move((*tabs.Tab).Back) })
-	s.forward = s.button("forward", "Forward", "forward", func() { s.move((*tabs.Tab).Forward) })
+	s.back = s.button("back", backName, "back", func() { s.move((*tabs.Tab).Back) })
+	s.forward = s.button("forward", forwardName, "forward", func() { s.move((*tabs.Tab).Forward) })
 	s.reload = s.button("reload", "Reload", "reload", s.reloadOrStop)
 	s.lock = ui.Img(ui.ID("lock"), ui.Attr("alt", ""))
 	s.address = ui.Input(ui.ID("address"), ui.Attr("aria-label", "Address"),

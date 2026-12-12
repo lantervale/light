@@ -18,47 +18,80 @@ const (
 	bookmarked = "Bookmarks"
 )
 
-// shortcuts is light's shortcuts as a menu never shown, which ui chooses
-// from by its items' keys, a text field focused or not: Command on macOS
-// and Control elsewhere with T (a new tab), W (close the tab), L (the
-// address), R (reload or stop), D (bookmark the page) and [ or ] (back,
-// forward), and as Chrome
-// has them on each system, the history, the downloads, the page's source,
-// the developer tools (F12 too, on every system), the settings (,) and the tab's zoom (+, - and 0).
-// Off macOS, where they move no caret, Alt with the left or right arrow
-// goes back and forward too. A focused text field keeps the keys it
-// edits with: on macOS, Command with Y is its redo.
-func (s *Screen) shortcuts() *ui.Node {
-	menu := ui.Div(ui.ID("keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Shortcuts"))
+// What the commands found in several places of light are called: the
+// menus, the buttons and the shortcuts.
+const (
+	newTabName   = "New tab"
+	closeTabName = "Close tab"
+	backName     = "Back"
+	forwardName  = "Forward"
+	bookmarkName = "Bookmark this page"
+	sourceName   = "View page source"
+	toolsName    = "Developer tools"
+)
+
+// doing is one thing light does: its name, the shortcuts that do it,
+// "" for none, and what it does.
+type doing struct {
+	name, keys string
+	do         func()
+}
+
+// commands is what light does by its keys and its menus, each named once
+// with its shortcuts: Command on macOS and Control elsewhere with T (a new
+// tab), W (close the tab), L (the address), R (reload or stop), D
+// (bookmark the page) and [ or ] (back, forward), and as Chrome has them
+// on each system, the history, the downloads, the page's source, the
+// developer tools (F12 too, on every system), the settings (,) and the
+// tab's zoom (+, - and 0). Off macOS, where they move no caret, Alt with
+// the left or right arrow goes back and forward too.
+func (s *Screen) commands() []doing {
 	keys := chordsOf(runtime.GOOS)
-	for _, item := range []struct {
-		name, keys string
-		do         func()
-	}{
-		{"New tab", newTabKeys, s.newTab},
+
+	return []doing{
+		{newTabName, newTabKeys, s.newTab},
 		{"New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }},
-		{"Close tab", "Cmd+W", func() { s.closeTab(s.browser.Active) }},
+		{closeTabName, "Cmd+W", func() { s.closeTab(s.browser.Active) }},
 		{"Address", "Cmd+L", func() { s.doc.Focus(s.address) }},
 		{reloads, "Cmd+R", s.reloadOrStop},
-		{"Back", keys.back, func() { s.move((*tabs.Tab).Back) }},
-		{"Forward", keys.forward, func() { s.move((*tabs.Tab).Forward) }},
-		{"Bookmark this page", bookmarkKeys, s.bookmark},
+		{backName, keys.back, func() { s.move((*tabs.Tab).Back) }},
+		{forwardName, keys.forward, func() { s.move((*tabs.Tab).Forward) }},
+		{bookmarkName, bookmarkKeys, s.bookmark},
+		{bookmarked, "", func() { s.Open(bookmarksPage) }},
 		{findName, findKeys, s.openFind},
 		{"Find next", findNextKeys, func() { s.stepFind(1) }},
 		{"Find previous", findPreviousKeys, func() { s.stepFind(-1) }},
 		{visited, keys.visited, func() { s.Open(historyPage) }},
 		{saves, keys.saves, func() { s.Open(downloadsPage) }},
-		{"View page source", keys.source, s.viewSource},
-		{"Developer tools", keys.tools, s.toggleTools},
+		{sourceName, keys.source, s.viewSource},
+		{toolsName, keys.tools, s.toggleTools},
 		{settings, settingsKeys, func() { s.Open(configPage) }},
 		{"Zoom in", zoomInKeys, func() { s.zoom(1) }},
 		{"Zoom out", zoomOutKeys, func() { s.zoom(-1) }},
 		{"Actual size", "Cmd+0", func() { s.zoom(0) }},
 		{"Quit", quitKeys, func() { s.quitting = true }},
-	} {
-		menu.Append(ui.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", item.keys), ui.Text(item.name),
-			ui.OnClick(item.do)))
 	}
+}
+
+// shortcuts is light's shortcuts as a menu never shown, which ui chooses
+// from by its items' keys, a text field focused or not. A focused text
+// field keeps the keys it edits with: on macOS, Command with Y is its
+// redo.
+func (s *Screen) shortcuts() *ui.Node {
+	menu := ui.Div(ui.ID("keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Shortcuts"))
+	for _, c := range s.commands() {
+		if c.keys == "" {
+			continue
+		}
+		item := ui.Div(
+			ui.Attr("role", "menuitem"),
+			ui.Attr("aria-keyshortcuts", c.keys),
+			ui.Text(c.name),
+			ui.OnClick(c.do),
+		)
+		menu.Append(item)
+	}
+
 	return menu
 }
 
