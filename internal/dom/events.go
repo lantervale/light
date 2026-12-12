@@ -144,7 +144,8 @@ func (r *Runtime) unsent(err error) {
 }
 
 // submitForm is a form sent by a script: the tab opens where it leads,
-// or is sent there with what a POST carries.
+// or is sent there with what a POST carries, unless its target opens it
+// in a window of its own.
 func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	var submitter *ui.Node
 	if pressed := r.nodes[int(a.number(1))]; pressed != nil {
@@ -155,6 +156,7 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	case err != nil:
 		r.unsent(err)
 	case !r.sends(sent.Address, true):
+	case r.host.Aimed != nil && r.host.Aimed(sent):
 	case sent.Form != nil && r.host.Post != nil:
 		r.host.Post(sent)
 	case sent.Form == nil && r.host.Navigate != nil:

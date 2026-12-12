@@ -150,6 +150,10 @@ type Host struct {
 	Reload   func()
 	// Post sends the page's tab where a form goes with a POST.
 	Post func(sent web.Submission)
+	// Aimed opens where a form a script sent goes in a window of its own
+	// when its target asks for one, and reports whether it did; with
+	// none, every form goes in the page's tab.
+	Aimed func(sent web.Submission) bool
 	// Moved says the page is at another address without having left:
 	// how is "push" or "replace". Travel goes that many steps through
 	// the tab's history, and Steps is how many it holds.
