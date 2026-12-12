@@ -16,8 +16,8 @@ github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836 h1:VFKfOTYYrRPhqTak5
 github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836/go.mod h1:P47YiDxZIvzP3leeox7sZhbt4bdpOZfdUbF8JYvVg0o=
 github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUqJM=
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
-github.com/lantervale/ember v0.1.1-0.20261212134643-2ebeb8de880a h1:Wrib64HLZ6frnvvFcQzWgifbEqvBBCSlrfHDqrAZPmI=
-github.com/lantervale/ember v0.1.1-0.20261212134643-2ebeb8de880a/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
+github.com/lantervale/ember v0.1.1-0.20261212141505-cee40d0c426f h1:3WNMtTTZtav8D1xt6Tcy/5necD5PAGO/v3hX3eNxg+4=
+github.com/lantervale/ember v0.1.1-0.20261212141505-cee40d0c426f/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
