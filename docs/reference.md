@@ -49,6 +49,14 @@ Cmd is Command on macOS and Control elsewhere.
 | Shift+click on a link | The link in a new window |
 | Middle click on a tab | Close the tab |
 
+On macOS the menu bar at the top of the screen holds light's menus:
+- **File**: a new tab or window, the address, close the tab, the settings.
+- **Edit**: undo, cut, copy, paste and select all in the focused field.
+- **View**: reload, the zoom, the page's source and the developer tools.
+- **History**: back, forward, the history, the downloads and the bookmarks.
+
+Each item shows the keys above that do the same. The program's own menu holds Hide and Quit, and the Window menu lists light's windows. Within a text field too, Cmd+Y opens the history there.
+
 ### light's own pages
 
 | Address | What it is |

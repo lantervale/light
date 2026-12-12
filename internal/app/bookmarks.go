@@ -52,7 +52,7 @@ func (s *Screen) watchBookmarks() {
 // starButton makes the star at the end of the address field, which
 // keeps the shown page and opens its bookmark's panel.
 func (s *Screen) starButton() *ui.Node {
-	s.star = s.button("star", "Bookmark this page", "star", func() {
+	s.star = s.button("star", bookmarkName, "star", func() {
 		if s.panelOpen() {
 			s.closePanel(false)
 			return
@@ -72,7 +72,7 @@ func (s *Screen) showStar() {
 	}
 	s.star.RemoveAttr("hidden")
 	_, kept := s.marks.Lookup(address)
-	label, icon := "Bookmark this page", "star.svg"
+	label, icon := bookmarkName, "star.svg"
 	if kept {
 		label, icon = "Edit this bookmark", "star-on.svg"
 	}

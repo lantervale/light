@@ -201,16 +201,16 @@ func (s *Screen) pageEntries() [][]menu.Entry {
 	tab := s.browser.Tab()
 	return [][]menu.Entry{
 		{
-			{Label: "Back", Do: func() { s.move((*tabs.Tab).Back) }, Disabled: !tab.CanBack()},
-			{Label: "Forward", Do: func() { s.move((*tabs.Tab).Forward) }, Disabled: !tab.CanForward()},
+			{Label: backName, Do: func() { s.move((*tabs.Tab).Back) }, Disabled: !tab.CanBack()},
+			{Label: forwardName, Do: func() { s.move((*tabs.Tab).Forward) }, Disabled: !tab.CanForward()},
 			{Label: reloads, Do: s.reloadOrStop},
 		},
 		{
 			{Label: "Save page as…", Do: s.savePage, Disabled: s.sourceShown() == nil},
-			{Label: "View page source", Do: s.viewSource},
+			{Label: sourceName, Do: s.viewSource},
 			{Label: visited, Do: func() { s.Open(historyPage) }},
 			{Label: saves, Do: func() { s.Open(downloadsPage) }},
-			{Label: "Developer tools", Do: s.toggleTools},
+			{Label: toolsName, Do: s.toggleTools},
 			{Label: settings, Do: func() { s.Open(configPage) }},
 		},
 	}
@@ -218,14 +218,14 @@ func (s *Screen) pageEntries() [][]menu.Entry {
 
 func (s *Screen) tabEntries(i int) []menu.Entry {
 	return []menu.Entry{
-		{Label: "New tab", Do: s.newTab},
+		{Label: newTabName, Do: s.newTab},
 		{Label: reloads, Do: func() {
 			s.browser.Select(i)
 			s.reloadOrStop()
 		}},
 		{Label: "Duplicate", Do: func() { s.duplicate(i) }},
 		menu.Separator(),
-		{Label: "Close tab", Do: func() { s.closeTab(i) }},
+		{Label: closeTabName, Do: func() { s.closeTab(i) }},
 		{Label: "Close other tabs", Do: func() {
 			for other := range s.browser.Tabs {
 				if other != i {

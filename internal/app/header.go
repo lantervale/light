@@ -91,7 +91,7 @@ func (s *Screen) buildTabs() {
 			icon: ui.Img(ui.Class("icon"), ui.Attr("alt", ""), ui.Attr("hidden", "")),
 		}
 		face := ui.Div(ui.Class("face"), t.icon, t.name,
-			s.button(fmt.Sprintf("close-%d", i), "Close tab", "close", func() { s.closeTab(i) }))
+			s.button(fmt.Sprintf("close-%d", i), closeTabName, "close", func() { s.closeTab(i) }))
 		choose := func() { s.selectTab(i) }
 		t.tab = ui.Div(ui.ID(tabID(i)), ui.Class("tab"), ui.TabIndex(0), face, ui.OnClick(choose))
 		t.listed = ui.Div(ui.ID(fmt.Sprintf("listed-%d", i)), ui.Class("listed"), ui.TabIndex(0), ui.OnClick(choose))
@@ -100,7 +100,7 @@ func (s *Screen) buildTabs() {
 		s.strip = append(s.strip, t)
 	}
 	s.tabs.Append(
-		s.button("new-tab", "New tab", "plus", s.newTab),
+		s.button("new-tab", newTabName, "plus", s.newTab),
 		s.button("all-tabs", "List all tabs", "tabs", func() { toggle(s.list, "shown", !s.list.HasClass("shown")) }))
 }
 

@@ -255,6 +255,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.doc = ui.NewDocument(ui.CSS(sheet), ui.CSS(menu.Sheet), ui.CSS(devtools.Sheet), ui.Images(icons()),
 		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()), ui.SystemFonts())
 	s.build()
+	win.SetMenus(s.menus())
 	s.header()
 	s.visit(address)
 	s.show()
