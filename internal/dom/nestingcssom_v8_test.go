@@ -13,6 +13,7 @@ import "testing"
 func TestAStyleRuleHoldsTheRulesNestedInIt(t *testing.T) {
 	s := run(t, `<head><style id="own"></style></head><body><div class="a"><div class="b"></div></div>`)
 	for _, c := range []struct{ name, script, want string }{
+		{"a run between nested rules is written", `(ss => { ss.insertRule(".a { color: red; & .b { color: green; } z-index: 3; & .c { color: blue; } }"); const t = ss.cssRules[0].cssText; ss.deleteRule(0); return JSON.stringify(t) })(own.sheet)`, `".a {\n  color: red;\n  & .b { color: green; }\n  z-index: 3;\n  & .c { color: blue; }\n}"`},
 		{"a style rule is a grouping rule", `String(CSSStyleRule.__proto__ === CSSGroupingRule)`, "true"},
 		{"a relative selector gets its &", `(ss => { ss.insertRule(".foo { > .bar { color: green; } }"); const r = ss.cssRules[0]; return r.cssRules.length + " " + r.cssRules[0].selectorText + " " + (r.cssRules[0].parentRule === r) })(own.sheet)`, "1 & > .bar true"},
 		{"a list, implicit and explicit", `(ss => { ss.insertRule(".foo { + .bar, .foo, > .baz { color: green; } }", 0); return ss.cssRules[0].cssRules[0].selectorText })(own.sheet)`, "& + .bar, & .foo, & > .baz"},
@@ -23,6 +24,13 @@ func TestAStyleRuleHoldsTheRulesNestedInIt(t *testing.T) {
 		{"a rule among the declarations set is none", `(ss => { ss.cssRules[0].style = "color: olivedrab; &.d { color: peru; }"; return ss.cssRules[0].cssText })(own.sheet)`, ".a {\n  color: olivedrab;\n  div.c .d & { color: blue; }\n}"},
 		{"declarations after a nested rule", `(ss => { while (ss.cssRules.length) ss.deleteRule(0); ss.insertRule(".a { & { --x: 1; } --x: 2; }"); const r = ss.cssRules[0]; return r.cssRules.length + " | " + r.cssRules[0].cssText + " | " + r.cssRules[1].cssText + " | " + r.cssRules[1].style.getPropertyValue("--x") })(own.sheet)`, "2 | & { --x: 1; } | --x: 2; | 2"},
 		{"an index out of range throws", `(ss => { try { ss.cssRules[0].insertRule("& .e {}", 5) } catch (e) { return e.name } })(own.sheet)`, "IndexSizeError"},
+		{"a nested rule light drops throws", `(ss => { try { ss.cssRules[0].insertRule("% {}"); return "no throw" } catch (e) { return e.name + " " + ss.cssRules[0].cssRules.length } })(own.sheet)`, "SyntaxError 2"},
+		{"the sheet reset reads its rules again", `(ss => { own.textContent = ".a { color: red; & .b { color: green; } & .c { color: blue; } }"; const r = own.sheet.cssRules[0]; return r.cssRules.length + " " + r.cssRules[1].cssText })(own.sheet)`, "2 & .c { color: blue; }"},
+		{"declarations are inserted as a rule of their own", `(ss => { try { ss.cssRules[0].insertRule("z-index: 3;", 1) } catch (e) { return e.name } const r = ss.cssRules[0]; return r.cssRules.length + " " + (r.cssRules[1] instanceof CSSNestedDeclarations) + " " + r.cssRules[1].cssText })(own.sheet)`, "3 true z-index: 3;"},
+		{"an emptied run leaves the text", `(ss => { ss.cssRules[0].cssRules[1].style = ""; return ss.cssRules[0].cssText })(own.sheet)`, ".a {\n  color: red;\n  & .b { color: green; }\n  & .c { color: blue; }\n}"},
+		{"a group rule nested holds runs too", `(ss => { while (ss.cssRules.length) ss.deleteRule(0); ss.insertRule(".a { @media (width > 1px) { --x: 1; --y: 1; .b { } --z: 1; } --w: 1; }"); const m = ss.cssRules[0].cssRules[0]; return ss.cssRules[0].cssRules.length + " " + m.cssRules.length + " " + m.cssRules[0].cssText + " | " + m.cssRules[1].cssText + " | " + ss.cssRules[0].cssRules[1].cssText })(own.sheet)`, "2 3 --x: 1; --y: 1; | & .b { } | --w: 1;"},
+		{"a group rule's children keep their objects and take the text", `(ss => { const m = ss.cssRules[0].cssRules[0]; const first = m.cssRules[0]; for (const c of m.cssRules) c.style = ""; return (m.cssRules[0] === first) + " " + m.cssText })(own.sheet)`, "true @media (width > 1px) {\n  & .b { }\n}"},
+		{"declarations in a top-level group rule throw", `(ss => { ss.insertRule("@media screen { .x { color: red; } }", 0); try { ss.cssRules[0].insertRule("width: 1px;"); return "no throw" } catch (e) { return e.name } })(own.sheet)`, "SyntaxError"},
 		{"the nested rules apply", `(ss => { while (ss.cssRules.length) ss.deleteRule(0); ss.insertRule(".a { .b { width: 70px; } }"); return getComputedStyle(document.querySelector(".b")).width })(own.sheet)`, "70px"},
 	} {
 		if got := s.eval(c.script); got != c.want {

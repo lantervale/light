@@ -122,6 +122,8 @@ class CSSRule {
     if (this._parent) this._parent._rewrite();
     else if (this._sheet) this._sheet._rewrite(this);
   }
+  // _refresh gives the rule its text as light now writes it.
+  _refresh(text) { this._text = text; }
 }
 define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES_RULE, SUPPORTS_RULE });
 
@@ -162,20 +164,61 @@ const ruleStyle = (rule, read, write, checked) => {
 // A grouping rule holds rules: @media, @supports, @layer, @container,
 // and a style rule with rules nested in it.
 class CSSGroupingRule extends CSSRule {
+  // cssRules are the rules the block holds, as light writes them, and
+  // the runs of declarations between them, each a CSSNestedDeclarations.
   get cssRules() {
-    if (!this._rules) {
-      this._rules = CSSRuleList.from(cssParts(cssBlock(this._text)[1] || "").map((text) => ruleOf(text, this._sheet, this)));
-    }
+    if (!this._rules) this._rules = CSSRuleList.from(nestedParts(cssBlock(this._text)[1] || "").map((part) => this._ruleOf(part)));
     return this._rules;
   }
+  _ruleOf(part) {
+    if (part.kind === "rule") return ruleOf(part.text, this._sheet, this);
+    return new CSSNestedDeclarations(token, part.text, this._sheet, this);
+  }
+  // _children are the parts of the block the rules held are read from.
+  _children() { return nestedParts(cssBlock(this._text)[1] || ""); }
+  // _holdsRuns reports whether a run of declarations may stand among
+  // the rules held: in a group rule nested in a style rule.
+  _holdsRuns() { return Boolean(this._parent); }
+  // _refresh gives the rule its text as light now writes it, and the
+  // rules held theirs, kept when they match it in order, a run of
+  // declarations emptied by a script kept without a text; read again
+  // otherwise.
+  _refresh(text) {
+    this._text = text;
+    const held = this._rules;
+    if (!held) return;
+    const fresh = this._children();
+    let i = 0;
+    for (const rule of held) {
+      const run = rule instanceof CSSNestedDeclarations;
+      if (run && rule._text.trim() === "") continue;
+      if (i >= fresh.length || (fresh[i].kind === "declarations") !== run) {
+        this._rules = null;
+        return;
+      }
+      rule._refresh(fresh[i].text);
+      i++;
+    }
+    if (i !== fresh.length) this._rules = null;
+  }
+  _changed(text) {
+    super._changed(text);
+    this._refresh(this._text);
+  }
   get conditionText() { return cssBlock(this._text)[0].replace(/^@[\w-]+\s*/, ""); }
+  // insertRule puts a rule, or a run of declarations, among the rules
+  // held; one light then drops as none was not inserted, a SyntaxError.
   insertRule(text, index = 0) {
     const rules = this.cssRules;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
-    const [part] = cssParts(String(text));
-    if (!part) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
-    rules.splice(index, 0, ruleOf(part, this._sheet, this));
+    const [part] = nestedParts(String(text));
+    if (!part || part.kind === "declarations" && !this._holdsRuns()) {
+      throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
+    }
+    rules.splice(index, 0, this._ruleOf(part));
+    const held = rules.length;
     this._rewrite();
+    if (this.cssRules.length !== held) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     return index;
   }
   deleteRule(index) {
@@ -235,22 +278,15 @@ class CSSStyleRule extends CSSGroupingRule {
     const rest = this._nested.map((part) => part.text);
     this._changed(`${cssBlock(this._text)[0]} { ${[...own, ...rest].join(" ")} }`);
   }
+  _children() { return this._nested; }
+  _holdsRuns() { return true; }
   get cssRules() {
-    if (!this._rules) {
-      this._rules = CSSRuleList.from(this._nested.map((part) => (part.kind === "rule"
-        ? ruleOf(part.text, this._sheet, this) : new CSSNestedDeclarations(token, part.text, this._sheet, this))));
-    }
+    if (!this._rules) this._rules = CSSRuleList.from(this._children().map((part) => this._ruleOf(part)));
     return this._rules;
   }
   _rewrite() {
     const inside = [this._lead, ...this.cssRules.map((rule) => rule.cssText)].filter(Boolean).join(" ");
     this._changed(`${cssBlock(this._text)[0]} { ${inside} }`);
-  }
-  // _changed reads the rules nested in the rule again from its text as
-  // light now writes it.
-  _changed(text) {
-    this._rules = null;
-    super._changed(text);
   }
 }
 
@@ -263,6 +299,7 @@ class CSSNestedDeclarations extends CSSRule {
     if (!this._style) this._style = ruleStyle(this, () => this._text, (body) => this._changed(body), true);
     return this._style;
   }
+  set style(text) { this.style.cssText = text; }
 }
 class MediaList extends Array {
   static get [Symbol.species]() { return Array; }
@@ -562,7 +599,7 @@ class CSSStyleSheet extends StyleSheet {
     const at = this._rules.indexOf(rule);
     if (at < 0) return;
     const written = sheetHost("setRule", this._id, at, rule.cssText);
-    if (typeof written === "string") rule._text = written;
+    if (typeof written === "string") rule._refresh(written);
   }
 }
 const sheetOf = (id) => {
@@ -640,7 +677,7 @@ CSS.registerProperty = function registerProperty(definition) {
 };
 
 define(window, {
-  CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
+  CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
   CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
 });
