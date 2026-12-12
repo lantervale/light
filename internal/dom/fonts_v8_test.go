@@ -107,3 +107,12 @@ func TestFontsReadyWaitsForTheFontsOfTextAScriptJustAdded(t *testing.T) {
 	close(release)
 	s.frames("ready once the font came", func() bool { return s.eval(`ready`) == "yes" })
 }
+
+func TestALoadOfAFontNothingFetchesSettles(t *testing.T) {
+	s := run(t, `<p>text</p><script>
+		window.told = "no";
+		document.fonts.load("20px Nowhere").then(() => document.fonts.ready).then(() => { told = "yes" });
+	</script>`)
+
+	s.frames("the load settled", func() bool { return s.eval(`told`) == "yes" })
+}
