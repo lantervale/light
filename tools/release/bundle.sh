@@ -50,18 +50,10 @@ case "$goos" in
 	*) lib=libwgpu_native.so ;;
 esac
 
-# fetchPath is the PATH fetch.sh runs with. On Windows it begins with a
-# tar that is Windows' own, bsdtar, which reads the zip fetch.sh gets:
-# the tar first on a runner's PATH is Git's GNU tar now, which reads no
-# zip, and fetch.sh counts on Windows' when it finds no unzip. Anywhere
-# else, and where Windows' tar is not found, it is PATH as it is. What it
-# chose is said on stderr, for the run's log.
-fetchPath() {
-	if [ "$goos" != windows ]; then
-		printf %s "$PATH"
-		return
-	fi
-	tarexe=
+# windowsTar is Windows' own tar, bsdtar, which reads a zip: the tar on a
+# runner's PATH is Git's GNU tar now, which reads none, and Git's sh puts
+# it first whatever PATH it is given. It fails where none is found.
+windowsTar() {
 	for root in "${SYSTEMROOT:-}" "${SystemRoot:-}" "${WINDIR:-}" 'C:\Windows'; do
 		[ -n "$root" ] || continue
 		candidate=$(slashes "$root")/System32/tar.exe
@@ -69,24 +61,38 @@ fetchPath() {
 			candidate=$(cygpath -u "$candidate")
 		fi
 		if [ -f "$candidate" ]; then
-			tarexe=$candidate
-			break
+			printf %s "$candidate"
+			return 0
 		fi
 	done
-	if [ -z "$tarexe" ]; then
-		echo "bundle: no tar of Windows' own found; fetch.sh unzips with the tar on PATH, $(command -v tar || echo none)" >&2
-		printf %s "$PATH"
-		return
+	return 1
+}
+
+# fetchWindows is fetch.sh for windows-amd64, unzipping with Windows' own
+# tar: fetch.sh unzips with the tar on PATH when it finds no unzip, and
+# that tar reads no zip on a runner now (ember#566). The archive is the
+# one fetch.sh names; the checksum below catches any other.
+fetchWindows() {
+	tmp=$(mktemp -d)
+	url="https://github.com/gfx-rs/wgpu-native/releases/download/$wgpu_version/wgpu-windows-x86_64-gnu-release.zip"
+	echo "bundle: $url, unzipped with $tarexe ($("$tarexe" --version 2>&1 | head -1))" >&2
+	curl -fsSL -o "$tmp/wgpu.zip" "$url"
+	mkdir -p "$tmp/x"
+	zip=$tmp/wgpu.zip
+	into=$tmp/x
+	if command -v cygpath > /dev/null 2>&1; then
+		zip=$(cygpath -w "$zip")
+		into=$(cygpath -w "$into")
 	fi
-	echo "bundle: fetch.sh unzips with $tarexe ($("$tarexe" --version 2>&1 | head -1))" >&2
-	bin=$wgpu/bin
-	mkdir -p "$bin"
-	printf '#!/bin/sh\nexec "%s" "$@"\n' "$tarexe" > "$bin/tar"
-	chmod +x "$bin/tar"
-	first=$(cd "$bin" && pwd)
-	echo "bundle: a child shell's tar is then $(PATH="$first:$PATH" sh -c 'command -v tar; tar --version 2>&1 | head -1' | tr '\n' ' ')" >&2
-	ls -l "$bin" >&2
-	printf %s "$first:$PATH"
+	"$tarexe" -xf "$zip" -C "$into"
+	found=$(find "$tmp/x" -name "$lib" | head -1)
+	if [ -z "$found" ]; then
+		echo "bundle: $lib not in the release" >&2
+		exit 1
+	fi
+	mkdir -p "$(dirname "$src")"
+	cp "$found" "$src"
+	rm -rf "$tmp"
 }
 
 ember=$(slashes "$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)")
@@ -98,16 +104,18 @@ cp "$ember/internal/wgpu/include/VERSION" "$wgpu/include/VERSION"
 cp "$ember"/internal/wgpu/include/webgpu/LICENSE-wgpu-native.* "$wgpu/"
 chmod -R u+w "$wgpu"
 src=$wgpu/lib/$goos-$goarch/$lib
+wgpu_version=$(tr -d '[:space:]' < "$wgpu/include/VERSION")
 if [ -n "${LIGHT_WGPU_LIB:-}" ]; then
 	mkdir -p "$(dirname "$src")"
 	cp "$LIGHT_WGPU_LIB" "$src"
+elif [ "$goos-$goarch" = windows-amd64 ] && tarexe=$(windowsTar); then
+	fetchWindows
 else
-	PATH="$(fetchPath)" sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
+	sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
 fi
 
 # fetch.sh checks nothing of what it downloads: the library must be the
 # one wgpu-native.sha256 lists for this version and target.
-wgpu_version=$(tr -d '[:space:]' < "$wgpu/include/VERSION")
 want=$(awk -v v="$wgpu_version" -v t="$goos-$goarch" '$1 == v && $2 == t { print $3 }' "$(dirname "$0")/wgpu-native.sha256")
 if [ -z "$want" ]; then
 	echo "bundle: no checksum for wgpu-native $wgpu_version $goos-$goarch in tools/release/wgpu-native.sha256; add it once the library is checked" >&2
