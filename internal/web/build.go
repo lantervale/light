@@ -112,7 +112,7 @@ var elements = map[string]func(...ui.Arg) *ui.Node{
 	"s": ui.S, "small": ui.Small, "big": ui.Big, "sub": ui.Sub, "sup": ui.Sup, "abbr": ui.Abbr,
 	"cite": ui.Cite, "q": ui.Q, "mark": ui.Mark, "time": ui.Time, "var": ui.Var, "font": ui.Font,
 	"del": ui.Del, "ins": ui.Ins, "dfn": ui.Dfn, "bdi": ui.Bdi, "bdo": ui.Bdo, "data": ui.Data,
-	"picture": ui.Picture, "source": ui.Source,
+	"picture": ui.Picture, "source": ui.Source, "dialog": ui.Dialog,
 }
 
 // stylesheet is a sheet's text and the address it came from.

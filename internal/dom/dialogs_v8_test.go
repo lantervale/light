@@ -184,3 +184,24 @@ func TestAPressOutsideLightDismissesOnlyADialogClosedByAny(t *testing.T) {
 		}
 	}
 }
+
+func TestADialogAScriptOpensIsOpenInUIUntilItCloses(t *testing.T) {
+	s := run(t, `<dialog id="d"><p>inside</p></dialog>`)
+	for _, c := range []struct {
+		script string
+		want   bool
+	}{
+		{`document.getElementById("d").show()`, true},
+		{`document.getElementById("d").close()`, false},
+		{`document.getElementById("d").open = true`, true},
+		{`document.getElementById("d").removeAttribute("open")`, false},
+	} {
+		s.eval(c.script)
+		s.rt.Frame()
+		s.layout()
+		if got := s.page.Doc.Open(s.byID("d")); got != c.want {
+			t.Errorf("after %s, ui has the dialog open %v, want %v", c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}

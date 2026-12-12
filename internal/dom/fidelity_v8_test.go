@@ -196,7 +196,7 @@ func TestWhatUIShowsIsWhatItHasAnElementFor(t *testing.T) {
 		}
 	}
 	body := strings.Join(strings.Fields(doc.Body().Text()), " ")
-	want := `text & <entity> "q" 'r' more x custom kept cell text <onetwoGo next onetwo kept as written ab moretold`
+	want := `text & <entity> "q" 'r' more x custom kept said cell text <onetwoGo next onetwo kept as written ab moretold`
 	if body != want {
 		t.Errorf("the page shows %q\nwant         %q", body, want)
 	}
