@@ -224,9 +224,10 @@ func svgPicturesAreDrawn(t *testing.T) {
 			return strings.Contains(err.Error(), "foreign.svg: image/svg+xml is not drawn: foreignObject")
 		})
 	})
-	if r := box(t, doc, "label"); r.W != 40 || r.H != 12 {
-		t.Errorf("the label is %v by %v", r.W, r.H)
-	}
+	s.until("the label, a picture of text, has the size its file asks for", func() bool {
+		r := box(t, doc, "label")
+		return r.W == 40 && r.H == 12
+	})
 	for range 5 {
 		s.frame()
 	}
