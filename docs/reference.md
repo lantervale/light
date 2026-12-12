@@ -80,6 +80,15 @@ beside it. A `file://` address typed, or given on the command line, opens as wel
 web would by its kind: a page, a text, a picture, or a download. Off macOS, where ember shows no Open dialog yet,
 Open file… opens nothing; a typed address does.
 
+A light bundled as an app (`task app`) also opens what the system hands it, each in a tab of its own in the
+window in front:
+- a file: a double click in the Finder, a drop on its Dock icon, `open -a light page.html`;
+- a link of the web from another program, once light is chosen as the browser.
+
+Its `Info.plist` declares HTML, XHTML, SVG and plain text as files it views, never as their default program, and
+the `http` and `https` schemes. A file handed by the system counts as chosen. `go run` makes no app, so it gets
+none of these.
+
 What light reads of this machine is only what the person chose:
 
 - **The chosen file's folder, and what is below it.** A file page reaches the pictures, sheets, scripts and pages
