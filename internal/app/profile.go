@@ -124,14 +124,17 @@ type Profile struct {
 	// the windows to open at the next frame, closed those that closed,
 	// quitting whether light was told to end, and ended whether Close
 	// ran. dragged are the selections made by a drag of the right button.
-	screens  []*Screen
-	windows  []ask
-	closed   world.Reader[platform.WindowClosed]
-	answers  world.Reader[platform.DialogAnswered]
-	dragged  world.Reader[ui.RightDragSelected]
-	animated animationReaders
-	quitting bool
-	ended    bool
+	screens []*Screen
+	windows []ask
+	closed  world.Reader[platform.WindowClosed]
+	answers world.Reader[platform.DialogAnswered]
+	// systemOpens are the files and links the system hands light
+	// (systemopens.go).
+	systemOpens systemOpens
+	dragged     world.Reader[ui.RightDragSelected]
+	animated    animationReaders
+	quitting    bool
+	ended       bool
 }
 
 // ask is a window to open: at an address, from a screen's window.
@@ -283,6 +286,7 @@ func (p *Profile) Update(f world.Frame) {
 	}
 	p.readClicks(f.World)
 	p.readAnswers(f.World)
+	p.readSystemOpens(f.World)
 	told := p.animated.read(f.World)
 	for _, s := range p.screens {
 		s.tellAnimations(told)
