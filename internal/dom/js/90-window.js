@@ -41,12 +41,30 @@ const stored = (area) => {
 // A window names the frames of its page by their index and their name,
 // then its elements by their id, where nothing else has the name.
 class Window extends EventTarget {}
+// globalNamed is the frame of that name, else the element of that id,
+// undefined for none.
+const globalNamed = (name) => {
+  const frame = framed(name);
+  if (frame !== undefined) return frame;
+  return wrap(host("byId", name)) || undefined;
+};
+// lookedUp is what has last found of a name, and the tree's version
+// then: a script's bare name asks has, then get, of the same name with
+// nothing run between, and get takes it in place of asking light again.
+let lookedUp = null;
 Object.setPrototypeOf(Window.prototype, new Proxy(Object.create(EventTarget.prototype), {
-  has(target, name) { return name in target || (typeof name === "string" && (framed(name) !== undefined || host("byId", name) !== 0)); },
+  has(target, name) {
+    if (name in target || typeof name !== "string") return name in target;
+    const found = globalNamed(name);
+    lookedUp = { name, found, version: bag.version };
+    return found !== undefined;
+  },
   get(target, name, receiver) {
     if (name in target || typeof name !== "string") return Reflect.get(target, name, receiver);
-    const frame = framed(name);
-    return frame !== undefined ? frame : wrap(host("byId", name)) || undefined;
+    const kept = lookedUp;
+    lookedUp = null;
+    if (kept !== null && kept.name === name && kept.version === bag.version) return kept.found;
+    return globalNamed(name);
   },
 }));
 Object.setPrototypeOf(window, Window.prototype);
