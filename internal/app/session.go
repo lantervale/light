@@ -12,6 +12,7 @@ import (
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/content"
+	"github.com/lantervale/light/pkg/files"
 	"github.com/lantervale/light/pkg/netlog"
 	"github.com/lantervale/light/pkg/tabs"
 )
@@ -131,6 +132,9 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 	l := &load{cancel: cancel, timing: &web.Timing{}}
 	l.timing.Mark(web.Started)
 	ctx = web.Timed(ctx, l.timing)
+	if s.from != "" {
+		ctx = files.OpenedBy(ctx, s.from)
+	}
 	session.loads[address] = l
 	links := web.Links{Open: s.followed, Over: s.point, Save: s.download, Unsent: session.unsent,
 		Aimed: func(address, target string) bool { return s.targeted(tab, address, target, nil) },

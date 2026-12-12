@@ -20,6 +20,7 @@ import (
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/downloads"
 	"github.com/lantervale/light/pkg/fetch"
+	"github.com/lantervale/light/pkg/files"
 	"github.com/lantervale/light/pkg/history"
 	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/identity"
@@ -93,6 +94,9 @@ type Profile struct {
 	// guard keeps the pages of the Internet from this machine and from
 	// the network around it.
 	guard *localnet.Guard
+	// files serves the files of this machine the person chose to open
+	// (openfile.go).
+	files *files.Transport
 	// saves runs the downloads.
 	saves *downloads.Manager
 
@@ -123,6 +127,7 @@ type Profile struct {
 	screens  []*Screen
 	windows  []ask
 	closed   world.Reader[platform.WindowClosed]
+	opened   world.Reader[platform.DialogAnswered]
 	dragged  world.Reader[ui.RightDragSelected]
 	animated animationReaders
 	quitting bool
@@ -187,6 +192,7 @@ func (p *Profile) restore() {
 	p.stored = &store{name: storageFile, write: func(path string) error { return p.sites.Save(path) }}
 	p.jar = cookies.New()
 	p.guard = &localnet.Guard{Base: p.opts.Transport, Space: p.opts.Space}
+	p.files = &files.Transport{Base: p.guard}
 	p.jarFile = &store{name: cookiesFile, write: func(path string) error { return p.jar.Save(path) }}
 	if p.opts.Dir == "" {
 		return
@@ -229,7 +235,7 @@ func (p *Profile) open(ctx context.Context, address, accept string) (*fetch.Stre
 // folder and the history's cap. It notes what it held of the system.
 func (p *Profile) hold() {
 	c := p.config
-	p.client.Store(fetch.New(&cookies.Transport{Jar: p.jar, Base: &netlog.Transport{Base: p.guard}},
+	p.client.Store(fetch.New(&cookies.Transport{Jar: p.jar, Base: &netlog.Transport{Base: p.files}},
 		fetch.Agent(p.agent()), fetch.Languages(identity.AcceptLanguage(p.languages())),
 		fetch.Redirects(c.Redirects)))
 	p.jar.SetEnabled(c.Cookies)
@@ -276,6 +282,7 @@ func (p *Profile) Update(f world.Frame) {
 		}
 	}
 	p.readClicks(f.World)
+	p.readOpened(f.World)
 	told := p.animated.read(f.World)
 	for _, s := range p.screens {
 		s.tellAnimations(told)
