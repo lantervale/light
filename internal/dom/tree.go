@@ -212,6 +212,19 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 	return within(n, other), nil
 }
 
+// placing is, for a node a script is to put in another, whether it
+// holds that other and whether it has a parent: what an insertion asks
+// before it moves anything, in one call.
+func (r *Runtime) placing(n *html.Node, a arguments) (any, error) {
+	holds, err := r.contains(n, a)
+	if err != nil {
+		return nil, err
+	}
+	placed := n.Parent != nil
+
+	return []any{holds, placed}, nil
+}
+
 // The bits compareDocumentPosition answers with.
 const (
 	disconnected = 1
