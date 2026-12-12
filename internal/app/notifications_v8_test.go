@@ -3,9 +3,12 @@
 package app //nolint:testpackage // the notifications are checked against the screen's tabs and the profile's notifier
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/lantervale/ember/platform"
+
+	"github.com/lantervale/light/pkg/config"
 )
 
 // notifyingPage is a page that keeps in seen what its notification and
@@ -56,6 +59,7 @@ func TestAPagesNotificationIsTheSystemsAndItsClickBringsItsTabForward(t *testing
 	s := show(t)
 	s.visit(srv.URL + "/")
 	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	s.answerNotifications(originOf(srv.URL+"/"), config.NotifyAllowed)
 	s.Notifier().SyncPermission(platform.NotifyAllowed)
 	s.pageSays(`notify()`)
 	s.until("show", func() bool { return s.pageSays(`seen.join()`) == `"show"` })
@@ -71,4 +75,38 @@ func TestAPagesNotificationIsTheSystemsAndItsClickBringsItsTabForward(t *testing
 	s.Notifier().SyncClicked(shown[0].ID)
 	s.until("the page's tab forward", func() bool { return s.browser.Active == 0 })
 	s.until("click", func() bool { return s.pageSays(`seen.join()`) == `"show,click"` })
+}
+
+func TestEachSiteHasItsOwnAnswerWithinTheSystems(t *testing.T) {
+	mail, _ := answers(t, map[string]answer{"/": typed("text/html", notifyingPage)})
+	ads, _ := answers(t, map[string]answer{"/": typed("text/html", notifyingPage)})
+	s := show(t)
+	s.Notifier().SyncPermission(platform.NotifyAllowed)
+	permission := func(site string) string {
+		s.visit(site + "/")
+		s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+		return s.pageSays(`Notification.permission`)
+	}
+	if got := permission(mail.URL); got != `"default"` {
+		t.Fatalf("a site never answered: %s", got)
+	}
+	s.pageSays(`ask()`)
+	s.frame()
+	if !slices.Equal(s.notifying.asks, []string{originOf(mail.URL)}) {
+		t.Fatalf("the sites asking: %v", s.notifying.asks)
+	}
+	s.answerNotifications(originOf(mail.URL), config.NotifyAllowed)
+	s.until("the answer", func() bool { return s.pageSays(`seen.join()`) == `"asked granted"` })
+	s.answerNotifications(originOf(ads.URL), config.NotifyBlocked)
+	if got := permission(ads.URL); got != `"denied"` {
+		t.Errorf("a site blocked: %s", got)
+	}
+	if got := permission(mail.URL); got != `"granted"` {
+		t.Errorf("a site allowed: %s", got)
+	}
+	s.Notifier().SyncPermission(platform.NotifyDenied)
+	s.frame()
+	if got := s.pageSays(`Notification.permission`); got != `"denied"` {
+		t.Errorf("a site allowed when the system refuses light: %s", got)
+	}
 }
