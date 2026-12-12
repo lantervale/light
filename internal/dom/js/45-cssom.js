@@ -188,19 +188,25 @@ class CSSGroupingRule extends CSSRule {
     const held = this._rules;
     if (!held) return;
     const fresh = this._children();
-    let i = 0;
-    for (const rule of held) {
+    let i = 0, lastRun = false;
+    for (const [at, rule] of held.entries()) {
       const run = rule instanceof CSSNestedDeclarations;
       if (run && rule._text.trim() === "") continue;
+      if (run && (i >= fresh.length || fresh[i].kind !== "declarations") && (lastRun || this._absorbs(at))) continue;
       if (i >= fresh.length || (fresh[i].kind === "declarations") !== run) {
         this._rules = null;
         return;
       }
       rule._refresh(fresh[i].text);
+      lastRun = run;
       i++;
     }
     if (i !== fresh.length) this._rules = null;
   }
+  // _absorbs reports whether a run of declarations held at the place at
+  // is written into what stands before it: light writes two runs that
+  // follow each other as one, and a style rule's first among its own.
+  _absorbs(_) { return false; }
   _changed(text) {
     super._changed(text);
     this._refresh(this._text);
@@ -212,7 +218,9 @@ class CSSGroupingRule extends CSSRule {
     const rules = this.cssRules;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     const [part] = nestedParts(String(text));
-    if (!part || part.kind === "declarations" && !this._holdsRuns()) {
+    const run = part && part.kind === "declarations";
+    const taken = run && Array.from(declarations(part.text)).some(([name, value]) => declared(name, unmarked(value)) !== null);
+    if (!part || run && (!this._holdsRuns() || !taken)) {
       throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     }
     rules.splice(index, 0, this._ruleOf(part));
@@ -280,6 +288,7 @@ class CSSStyleRule extends CSSGroupingRule {
   }
   _children() { return this._nested; }
   _holdsRuns() { return true; }
+  _absorbs(at) { return at === 0; }
   get cssRules() {
     if (!this._rules) this._rules = CSSRuleList.from(this._children().map((part) => this._ruleOf(part)));
     return this._rules;
