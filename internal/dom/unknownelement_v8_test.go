@@ -1,6 +1,6 @@
 //go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
 
-package dom_test //nolint:lll // a page and its scripts are each one line
+package dom_test
 
 import "testing"
 
