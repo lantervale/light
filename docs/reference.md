@@ -90,7 +90,8 @@ Allow; the page's promise waits for the answer.
 ### Files of this machine
 
 Open file… (Cmd+O) asks the system's Open dialog for files: the first opens in the shown tab, each other in a tab
-beside it. A `file://` address typed, or given on the command line, opens as well. A file opens as a page of the
+beside it. A `file://` address typed, or given on the command line, opens as well
+(`file:///C:/Users/me/page.html` on Windows, where a network path's server is the host). A file opens as a page of the
 web would by its kind: a page, a text, a picture, or a download. Off macOS, where ember shows no Open dialog yet,
 Open file… opens nothing; a typed address does.
 

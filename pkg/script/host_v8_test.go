@@ -4,20 +4,11 @@ package script_test
 
 import (
 	"strconv"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/lantervale/light/pkg/script"
 )
-
-// cpu is the CPU time the process has used, user and system: on a
-// loaded machine it tells a call's cost where the wall clock does not.
-func cpu() time.Duration {
-	var usage syscall.Rusage
-	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &usage)
-	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano())
-}
 
 // BenchmarkAHostCall is a script calling a bound function that does
 // nothing, with the arguments light's DOM calls give: a name and a
