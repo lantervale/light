@@ -524,6 +524,9 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 		xml:      r.xmlOf,
 		scope:    scope,
 		shown: func(n *html.Node, pseudo string) bool {
+			if pseudo == modal {
+				return r.modals[n]
+			}
 			u := r.tree.Node(n)
 			return u != nil && shownSelectors()[pseudo].Matches(u)
 		},
