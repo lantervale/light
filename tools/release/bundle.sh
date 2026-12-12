@@ -50,51 +50,6 @@ case "$goos" in
 	*) lib=libwgpu_native.so ;;
 esac
 
-# windowsTar is Windows' own tar, bsdtar, which reads a zip: the tar on a
-# runner's PATH is Git's GNU tar now, which reads none, and Git's sh puts
-# it first whatever PATH it is given. It fails where none is found.
-windowsTar() {
-	for root in "${SYSTEMROOT:-}" "${SystemRoot:-}" "${WINDIR:-}" 'C:\Windows'; do
-		[ -n "$root" ] || continue
-		candidate=$(slashes "$root")/System32/tar.exe
-		if command -v cygpath > /dev/null 2>&1; then
-			candidate=$(cygpath -u "$candidate")
-		fi
-		if [ -f "$candidate" ]; then
-			printf %s "$candidate"
-			return 0
-		fi
-	done
-	return 1
-}
-
-# fetchWindows is fetch.sh for windows-amd64, unzipping with Windows' own
-# tar: fetch.sh unzips with the tar on PATH when it finds no unzip, and
-# that tar reads no zip on a runner now (ember#566). The archive is the
-# one fetch.sh names; the checksum below catches any other.
-fetchWindows() {
-	tmp=$(mktemp -d)
-	url="https://github.com/gfx-rs/wgpu-native/releases/download/$wgpu_version/wgpu-windows-x86_64-gnu-release.zip"
-	echo "bundle: $url, unzipped with $tarexe ($("$tarexe" --version 2>&1 | head -1))" >&2
-	curl -fsSL -o "$tmp/wgpu.zip" "$url"
-	mkdir -p "$tmp/x"
-	zip=$tmp/wgpu.zip
-	into=$tmp/x
-	if command -v cygpath > /dev/null 2>&1; then
-		zip=$(cygpath -w "$zip")
-		into=$(cygpath -w "$into")
-	fi
-	"$tarexe" -xf "$zip" -C "$into"
-	found=$(find "$tmp/x" -name "$lib" | head -1)
-	if [ -z "$found" ]; then
-		echo "bundle: $lib not in the release" >&2
-		exit 1
-	fi
-	mkdir -p "$(dirname "$src")"
-	cp "$found" "$src"
-	rm -rf "$tmp"
-}
-
 ember=$(slashes "$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)")
 wgpu=$dist/wgpu-$goos-$goarch
 rm -rf "$wgpu"
@@ -108,8 +63,6 @@ wgpu_version=$(tr -d '[:space:]' < "$wgpu/include/VERSION")
 if [ -n "${LIGHT_WGPU_LIB:-}" ]; then
 	mkdir -p "$(dirname "$src")"
 	cp "$LIGHT_WGPU_LIB" "$src"
-elif [ "$goos-$goarch" = windows-amd64 ] && tarexe=$(windowsTar); then
-	fetchWindows
 else
 	sh "$wgpu/scripts/fetch.sh" "$goos" "$goarch"
 fi
