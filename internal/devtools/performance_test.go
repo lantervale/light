@@ -245,3 +245,43 @@ func TestEachPassOfACauseIsLabelledByItselfAndATinyBlockByNothing(t *testing.T) 
 	}
 	s.clean()
 }
+
+func TestEachColumnOfTheCostsSortsThemByAClickOnItsHead(t *testing.T) {
+	s := show(t)
+	s.tall()
+	s.click("dt-tab-performance")
+	s.recordFrames()
+	if head := s.node("dt-perf-head").Text(); !strings.Contains(head, "Per frame ▾") {
+		t.Fatalf("the costs are not in the order of their time a frame: %q", head)
+	}
+	whats := func() []string {
+		var out []string
+		for _, row := range s.node("dt-perf-costs").Children()[1:] {
+			out = append(out, row.Children()[1].Text())
+		}
+		return out
+	}
+	first := whats()[0]
+	s.click("dt-perf-sort-1")
+	sorted := whats()
+	for i := 1; i < len(sorted); i++ {
+		if sorted[i-1] > sorted[i] {
+			t.Fatalf("a click on What does not sort A first: %q", sorted)
+		}
+	}
+	if head := s.node("dt-perf-sort-1").Text(); head != "What ▴" {
+		t.Fatalf("the head sorted by reads %q", head)
+	}
+	if details := s.node("dt-perf-details").Text(); !strings.Contains(details, first) {
+		t.Fatalf("sorting changes the cost chosen: %q", details)
+	}
+	s.click("dt-perf-sort-1")
+	if again := whats(); again[0] != sorted[len(sorted)-1] {
+		t.Fatalf("a second click does not turn the order round: %q", again)
+	}
+	s.click("dt-perf-sort-4")
+	if head := s.node("dt-perf-sort-4").Text(); head != "Frames ▾" {
+		t.Fatalf("a number's column sorts %q first", head)
+	}
+	s.clean()
+}

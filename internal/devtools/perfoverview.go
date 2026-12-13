@@ -86,27 +86,6 @@ func (f *performance) track(name, which string, frames []profiler.Frame) *ui.Nod
 		f.picture("dt-perf-track-"+which, trackSVG(frames, which)))
 }
 
-// costTable lists what the recording spent time on, the costliest first,
-// the chosen row marked: a click chooses one.
-func (f *performance) costTable(costs []profiler.Cost, frames int) *ui.Node {
-	table := ui.Div(ui.ID("dt-perf-costs"), ui.Class("dt-perf-costs"),
-		costRow("dt-perf-head", "Where", "What", "Per frame ▾", "Total", "Frames"))
-	for i, c := range costs {
-		choose := ui.OnClick(func() {
-			f.cost = i
-			f.p.Refresh()
-		})
-		row := costRow("dt-perf-cost", c.Where, c.What, ms(c.PerFrame()), seconds(c.Total), strconv.Itoa(c.Frames),
-			ui.TabIndex(0), choose)
-		toggle(row, "dt-chosen", i == f.cost)
-		table.Append(row)
-	}
-	if len(costs) == 0 {
-		table.Append(ui.Div(ui.Class("dt-none"), ui.Text(waitingText(frames))))
-	}
-	return table
-}
-
 func waitingText(frames int) string {
 	if frames == 0 {
 		return "The frames come in as the page draws."
@@ -138,8 +117,8 @@ func (f *performance) overviewPane(r *profiler.Recorder, costs []profiler.Cost, 
 	switch {
 	case f.goTab:
 		content.Append(f.functionRows(r)...)
-	case f.cost < len(costs):
-		content.Append(costDetails(costs, f.cost, frames)...)
+	case len(costs) > 0:
+		content.Append(costDetails(costs, f.chosenCost(costs), frames)...)
 	}
 	return ui.Div(ui.Class("dt-perf-pane"), tabs, content)
 }

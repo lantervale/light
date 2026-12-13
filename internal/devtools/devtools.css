@@ -270,6 +270,17 @@
 	cursor: pointer;
 }
 
+.dt-perf-sort {
+	padding: 0 8px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.dt-perf-sort:hover,
+.dt-perf-sort.dt-chosen {
+	color: var(--dt-strong);
+}
+
 .dt-perf-cost:hover {
 	background: var(--dt-hover);
 }

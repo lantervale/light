@@ -43,12 +43,14 @@ const (
 type performance struct {
 	p     *Panel
 	level profiler.Level
-	// opened is the frame shown, overview for none; cost the row of the
+	// opened is the frame shown, overview for none; cost the key of the
 	// costs chosen; lanes the frame's lanes opened, by id, and lane the
 	// one chosen; frameTab whether the frame's pane shows its numbers,
 	// goTab whether the overview's shows the Go call tree.
 	opened   int
-	cost     int
+	cost     string
+	// order is the column the costs are sorted by.
+	order costOrder
 	lanes    map[string]bool
 	lane     string
 	frameTab bool
@@ -84,7 +86,7 @@ const (
 func newPerformance(p *Panel) Tool {
 	p.host.Serve(hatchName, []byte(hatchSVG))
 	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{},
-		unfolded: map[string]bool{}}
+		unfolded: map[string]bool{}, order: defaultOrder}
 	f.bar = ui.Div(ui.Class("dt-bar"))
 	f.body = ui.Div(ui.Class("dt-perf-view"))
 	body := ui.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
@@ -171,7 +173,7 @@ func (f *performance) toggle() {
 	}
 	if r.Recording() {
 		r.Stop()
-		f.opened, f.cost = overview, 0
+		f.opened, f.cost = overview, ""
 		return
 	}
 	f.start()
@@ -183,7 +185,7 @@ func (f *performance) start() {
 		address = f.p.host.Address()
 	}
 	f.recorder().Start(f.level, address, time.Now())
-	f.opened, f.cost, f.wait = overview, 0, 0
+	f.opened, f.cost, f.wait = overview, "", 0
 }
 
 // reloadAndRecord loads the page again and records it from the start.
