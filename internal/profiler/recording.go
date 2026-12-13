@@ -215,7 +215,8 @@ const FrameSpan = "frame"
 // PassWhat is what a GPU pass draws, by its name: an element's picture
 // and its effects as one, by cause and element.
 func PassWhat(name string) string {
-	what := strings.TrimPrefix(strings.TrimPrefix(name, "effects "), "pass ")
+	whole, _, _ := strings.Cut(name, effectMark)
+	what := strings.TrimPrefix(strings.TrimPrefix(whole, effectsSpan), drawSpan)
 	switch what {
 	case "2d window":
 		return "Page picture"
@@ -223,6 +224,28 @@ func PassWhat(name string) string {
 		return "Pictures"
 	}
 	return what
+}
+
+// The words a GPU span's name begins with: drawing a picture, or an
+// effect on it; and what comes before the effect's own name.
+const (
+	drawSpan    = "pass "
+	effectsSpan = "effects "
+	effectMark  = " · "
+)
+
+// PassDoes is what a GPU pass does, by its name: "draw" a picture, an
+// effect by its name, as "blur horizontal, step 4 px", or "effect" when
+// it has none.
+func PassDoes(name string) string {
+	if !strings.HasPrefix(name, effectsSpan) {
+		return "draw"
+	}
+	_, does, named := strings.Cut(name, effectMark)
+	if !named {
+		return "effect"
+	}
+	return does
 }
 
 // runCost is where a run of the page's work goes among the costs, and

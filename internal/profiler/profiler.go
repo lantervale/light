@@ -1,7 +1,7 @@
 // Package profiler records what the frames of a tab cost while the
 // Performance tab of the developer tools records: each frame's time in
 // scripts, style, layout, paint and on the GPU, and a CPU profile of
-// light's Go over the same time, read back as its costliest functions.
+// light's Go over the same time, read back as its tree of calls.
 package profiler
 
 import (
@@ -23,17 +23,19 @@ const cpuSamples = "cpu"
 // that takes longer is slow.
 const Budget = time.Second / 60
 
-// Function is a Go function of a CPU profile: Flat is the time spent in
-// it, Cum in it and what it called.
-type Function struct {
-	Name      string
-	Flat, Cum time.Duration
+// Call is a Go function of a CPU profile where its caller called it:
+// Self is the time spent in it, Total in it and what it called, Calls
+// what it called, the costliest first.
+type Call struct {
+	Name        string
+	Self, Total time.Duration
+	Calls       []Call
 }
 
-// Short is f's name without the path of its package: the package's own
+// Short is c's name without the path of its package: the package's own
 // name and the function's.
-func (f Function) Short() string {
-	return f.Name[strings.LastIndex(f.Name, "/")+1:]
+func (c Call) Short() string {
+	return c.Name[strings.LastIndex(c.Name, "/")+1:]
 }
 
 // Recorder records frames and a CPU profile between Start and Stop, and
@@ -44,9 +46,8 @@ type Recorder struct {
 	rec, last *Recording
 	profile   bytes.Buffer
 	profiled  bool
-	top       []Function
+	tree      Call
 	err       error
-	shown     int
 }
 
 // Start clears the last recording and starts another of the page at
@@ -57,7 +58,7 @@ func (r *Recorder) Start(level Level, address string, now time.Time) {
 	r.Clear()
 	r.rec = &Recording{Level: level, Address: address, Began: now}
 	r.profile.Reset()
-	r.top = nil
+	r.tree = Call{}
 	r.err = pprof.StartCPUProfile(&r.profile)
 	r.profiled = r.err == nil
 	r.recording = true
@@ -70,19 +71,17 @@ func (r *Recorder) Add(f Frame) {
 	}
 }
 
-// Stop ends the recording and reads its profile's costliest functions,
-// shown of them at most.
-func (r *Recorder) Stop(shown int) {
+// Stop ends the recording and reads its profile's tree of calls.
+func (r *Recorder) Stop() {
 	if !r.recording {
 		return
 	}
 	r.recording = false
-	r.shown = shown
 	if !r.profiled {
 		return
 	}
 	pprof.StopCPUProfile()
-	r.top, r.err = Top(r.profile.Bytes(), shown)
+	r.tree, r.err = CallTree(r.profile.Bytes())
 }
 
 // Recording reports whether r records.
@@ -140,8 +139,8 @@ func (r *Recorder) Saved() ([]byte, error) {
 	return Save(r.Profile(), r.rec)
 }
 
-// Load shows the recording a file Save wrote holds, its profile's
-// costliest functions with it.
+// Load shows the recording a file Save wrote holds, its profile's tree
+// of calls with it.
 func (r *Recorder) Load(data []byte) error {
 	if r.recording {
 		return nil
@@ -155,77 +154,90 @@ func (r *Recorder) Load(data []byte) error {
 	r.profile.Reset()
 	r.profile.Write(cpu)
 	r.profiled = true
-	r.top, r.err = Top(cpu, cmp.Or(r.shown, loadedShown))
+	r.tree, r.err = CallTree(cpu)
 	return nil
 }
 
-// loadedShown is how many functions a profile opened before any
-// recording lists.
-const loadedShown = 30
-
-// Top are the costliest functions of the recording's profile.
-func (r *Recorder) Top() []Function { return r.top }
+// Tree is the recording's profile's tree of calls: a root holding all
+// of its time, over the outermost functions.
+func (r *Recorder) Tree() Call { return r.tree }
 
 // Err is why the recording has no profile, or it could not be read.
 func (r *Recorder) Err() error { return r.err }
 
-// Top reads a CPU profile in pprof's format and gives its shown
-// costliest functions by the time spent in them, then by name: a
-// function inlined into another counts as itself.
-func Top(data []byte, shown int) ([]Function, error) {
+// CallTree reads a CPU profile in pprof's format into its tree of calls:
+// a root holding all its time, over the outermost functions of its
+// samples, each over those it called.
+func CallTree(data []byte) (Call, error) {
 	p, err := profile.ParseData(data)
 	if err != nil {
-		return nil, fmt.Errorf("profiler: %w", err)
+		return Call{}, fmt.Errorf("profiler: %w", err)
 	}
 	at := slices.IndexFunc(p.SampleType, func(v *profile.ValueType) bool { return v.Type == cpuSamples })
 	if at < 0 {
-		return nil, fmt.Errorf("profiler: the profile has no cpu samples")
+		return Call{}, fmt.Errorf("profiler: the profile has no cpu samples")
 	}
-	byName := map[string]*Function{}
+	root := &calling{}
 	for _, s := range p.Sample {
 		spent := time.Duration(s.Value[at])
-		for i, name := range stack(s) {
-			f := byName[name]
-			if f == nil {
-				f = &Function{Name: name}
-				byName[name] = f
-			}
-			if i == 0 {
-				f.Flat += spent
-			}
-			f.Cum += spent
-		}
+		root.add(inC(frames(s)), spent)
 	}
-	var all []Function
-	for _, f := range byName {
-		all = append(all, *f)
+	return root.call(""), nil
+}
+
+// calling is a call of the tree as it is read: its time and its calls by
+// name.
+type calling struct {
+	self, total time.Duration
+	calls       map[string]*calling
+}
+
+// add counts spent in the stack under c, the innermost function first.
+func (c *calling) add(stack []string, spent time.Duration) {
+	c.total += spent
+	if len(stack) == 0 {
+		c.self += spent
+		return
 	}
-	slices.SortFunc(all, func(a, b Function) int {
-		if a.Flat != b.Flat {
-			return cmp.Compare(b.Flat, a.Flat)
+	outer := stack[len(stack)-1]
+	if c.calls == nil {
+		c.calls = map[string]*calling{}
+	}
+	next := c.calls[outer]
+	if next == nil {
+		next = &calling{}
+		c.calls[outer] = next
+	}
+	next.add(stack[:len(stack)-1], spent)
+}
+
+// call is c as a Call named name, its calls the costliest first.
+func (c *calling) call(name string) Call {
+	out := Call{Name: name, Self: c.self, Total: c.total}
+	for callee, under := range c.calls {
+		out.Calls = append(out.Calls, under.call(callee))
+	}
+	slices.SortFunc(out.Calls, func(a, b Call) int {
+		if a.Total != b.Total {
+			return cmp.Compare(b.Total, a.Total)
 		}
 		return cmp.Compare(a.Name, b.Name)
 	})
-	return all[:min(shown, len(all))], nil
+	return out
 }
 
 // unnamed is the name of what a sample spent where no function is
 // named: in code without symbols, such as a library's.
 const unnamed = "(no symbol)"
 
-// stack is the names of the functions of a sample, the innermost first,
-// each once: unnamed for a place without one, and a call into C under
-// the name of the Go function that made it (inC).
-func stack(s *profile.Sample) []string {
+// frames is the names of the functions of a sample, the innermost
+// first: unnamed for a place without one.
+func frames(s *profile.Sample) []string {
 	var names []string
 	for _, l := range s.Location {
-		for _, name := range locationNames(l) {
-			if !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-		}
+		names = append(names, locationNames(l)...)
 	}
-	return inC(names)
+	return names
 }
 
 // externalCode is where the runtime puts what a thread it did not start

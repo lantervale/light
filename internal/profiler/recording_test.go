@@ -136,3 +136,16 @@ func TestOverlappingGPUPassesCountEachMomentOnce(t *testing.T) {
 		t.Fatalf("each pass counts its own moments: %v", found)
 	}
 }
+
+func TestAPassIsGroupedByWhatItDrawsAndNamedByWhatItDoes(t *testing.T) {
+	for name, want := range map[string][2]string{
+		"pass backdrop-filter div.hero":                                 {"backdrop-filter div.hero", "draw"},
+		"effects backdrop-filter div.hero":                              {"backdrop-filter div.hero", "effect"},
+		"effects backdrop-filter div.hero · blur horizontal, step 4 px": {"backdrop-filter div.hero", "blur horizontal, step 4 px"},
+		"pass 2d window": {"Page picture", "draw"},
+	} {
+		if what, does := profiler.PassWhat(name), profiler.PassDoes(name); what != want[0] || does != want[1] {
+			t.Errorf("%q reads %q, %q; want %q", name, what, does, want)
+		}
+	}
+}

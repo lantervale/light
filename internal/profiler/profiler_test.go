@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,54 +51,67 @@ func written(t *testing.T, samples ...sample) []byte {
 	return out.Bytes()
 }
 
-func top(t *testing.T, data []byte, shown int) []profiler.Function {
+func tree(t *testing.T, data []byte) profiler.Call {
 	t.Helper()
-	functions, err := profiler.Top(data, shown)
+	root, err := profiler.CallTree(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return functions
+	return root
 }
 
-func TestTheTopFunctionsAreThoseThatSpentTheMostInThemselves(t *testing.T) {
+// outline is a call tree as lines, each call indented under its caller,
+// with its self and total time.
+func outline(c profiler.Call) []string {
+	var lines []string
+	var walk func(calls []profiler.Call, depth int)
+	walk = func(calls []profiler.Call, depth int) {
+		for _, call := range calls {
+			line := strings.Repeat("  ", depth) + call.Name + " " + call.Self.String() + "/" + call.Total.String()
+			lines = append(lines, line)
+			walk(call.Calls, depth+1)
+		}
+	}
+	walk(c.Calls, 0)
+	return lines
+}
+
+func TestTheCallTreeNestsEachFunctionUnderItsCallerTheCostliestFirst(t *testing.T) {
 	data := written(t,
 		sample{30 * time.Millisecond, []string{"paint", "draw", "main"}},
 		sample{20 * time.Millisecond, []string{"layout", "draw", "main"}},
 		sample{50 * time.Millisecond, []string{"script", "main"}},
+		sample{10 * time.Millisecond, []string{"main"}},
 	)
-	want := []profiler.Function{
-		{Name: "script", Flat: 50 * time.Millisecond, Cum: 50 * time.Millisecond},
-		{Name: "paint", Flat: 30 * time.Millisecond, Cum: 30 * time.Millisecond},
+	root := tree(t, data)
+	want := []string{
+		"main 10ms/110ms",
+		"  draw 0s/50ms",
+		"    paint 30ms/30ms",
+		"    layout 20ms/20ms",
+		"  script 50ms/50ms",
 	}
-	if got := top(t, data, 2); !reflect.DeepEqual(got, want) {
-		t.Fatalf("the top two are %v, want %v", got, want)
+	if got := outline(root); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the tree is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-
-	all := top(t, data, 10)
-	if len(all) != 5 {
-		t.Fatalf("%d functions, want 5", len(all))
-	}
-	if draw := (profiler.Function{Name: "draw", Cum: 50 * time.Millisecond}); all[3] != draw {
-		t.Errorf("draw reads %v, want %v: what it called counts in its cum", all[3], draw)
-	}
-	if all[4].Cum != 100*time.Millisecond {
-		t.Errorf("main, under all, reads %v", all[4])
+	if root.Total != 110*time.Millisecond {
+		t.Errorf("the root holds %v", root.Total)
 	}
 }
 
-func TestAFunctionCalledAgainInItsStackCountsOnce(t *testing.T) {
-	data := written(t, sample{10 * time.Millisecond, []string{"walk", "walk", "walk", "main"}})
-	want := profiler.Function{Name: "walk", Flat: 10 * time.Millisecond, Cum: 10 * time.Millisecond}
-	if got := top(t, data, 1); len(got) != 1 || got[0] != want {
-		t.Fatalf("got %v, want %v", got, want)
+func TestARecursiveCallNestsInItself(t *testing.T) {
+	data := written(t, sample{10 * time.Millisecond, []string{"walk", "walk", "main"}})
+	want := []string{"main 0s/10ms", "  walk 0s/10ms", "    walk 10ms/10ms"}
+	if got := outline(tree(t, data)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
 	}
 }
 
 func TestWhatRanWithoutANameCountsAsNoSymbol(t *testing.T) {
 	data := written(t, sample{10 * time.Millisecond, []string{"", "main"}})
-	want := profiler.Function{Name: "(no symbol)", Flat: 10 * time.Millisecond, Cum: 10 * time.Millisecond}
-	if got := top(t, data, 1); len(got) != 1 || got[0] != want {
-		t.Fatalf("got %v, want %v", got, want)
+	want := []string{"main 0s/10ms", "  (no symbol) 10ms/10ms"}
+	if got := outline(tree(t, data)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
 	}
 }
 
@@ -110,24 +124,21 @@ func TestACallIntoCIsNamedByTheGoFunctionThatMadeIt(t *testing.T) {
 		"github.com/lantervale/ember/internal/wgpu.(*Device).WriteBuffer",
 		"main",
 	}})
-	all := top(t, data, 10)
-	want := profiler.Function{Name: "wgpu (C): e_wgpuQueueWriteBuffer", Flat: 30 * time.Millisecond,
-		Cum: 30 * time.Millisecond}
-	if all[0] != want {
-		t.Fatalf("the C call reads %v, want %v", all[0], want)
+	want := []string{
+		"main 0s/30ms",
+		"  github.com/lantervale/ember/internal/wgpu.(*Device).WriteBuffer 0s/30ms",
+		"    wgpu (C): e_wgpuQueueWriteBuffer 30ms/30ms",
 	}
-	for _, f := range all {
-		if f.Name == "runtime.cgocall" || f.Name == "(no symbol)" {
-			t.Errorf("%s is listed apart from the call it made", f.Name)
-		}
+	if got := outline(tree(t, data)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
 	}
 }
 
 func TestTimeInAThreadOutsideGoIsNamedSo(t *testing.T) {
 	data := written(t, sample{20 * time.Millisecond, []string{"", "runtime._ExternalCode"}})
-	want := []profiler.Function{{Name: "C threads outside Go", Flat: 20 * time.Millisecond, Cum: 20 * time.Millisecond}}
-	if got := top(t, data, 5); !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %v, want %v", got, want)
+	want := []string{"C threads outside Go 20ms/20ms"}
+	if got := outline(tree(t, data)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
 	}
 }
 
@@ -137,14 +148,14 @@ func TestAFunctionIsShownByItsPackageAndName(t *testing.T) {
 		"runtime.cgocall": "runtime.cgocall",
 		"(no symbol)":     "(no symbol)",
 	} {
-		if got := (profiler.Function{Name: name}).Short(); got != want {
+		if got := (profiler.Call{Name: name}).Short(); got != want {
 			t.Errorf("%s reads %q, want %q", name, got, want)
 		}
 	}
 }
 
 func TestWhatIsNotAProfileIsRefused(t *testing.T) {
-	if _, err := profiler.Top([]byte("not a profile"), 5); err == nil {
+	if _, err := profiler.CallTree([]byte("not a profile")); err == nil {
 		t.Fatal("no error")
 	}
 }
@@ -165,6 +176,14 @@ func busy(until time.Time) {
 	}
 }
 
+// reached reports whether a call named name is in c or under it.
+func reached(c profiler.Call, name string) bool {
+	if c.Name == name {
+		return true
+	}
+	return slices.ContainsFunc(c.Calls, func(under profiler.Call) bool { return reached(under, name) })
+}
+
 func TestARecordingKeepsItsFramesAndProfilesWhatRanMeanwhile(t *testing.T) {
 	var r profiler.Recorder
 	r.Add(profiler.Frame{Took: time.Millisecond})
@@ -174,7 +193,7 @@ func TestARecordingKeepsItsFramesAndProfilesWhatRanMeanwhile(t *testing.T) {
 	}
 	r.Add(profiler.Frame{Took: 20 * time.Millisecond, Script: 5 * time.Millisecond})
 	busy(time.Now().Add(300 * time.Millisecond))
-	r.Stop(50)
+	r.Stop()
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -188,12 +207,8 @@ func TestARecordingKeepsItsFramesAndProfilesWhatRanMeanwhile(t *testing.T) {
 	if len(r.Profile()) == 0 {
 		t.Fatal("no profile")
 	}
-	var names []string
-	for _, f := range r.Top() {
-		names = append(names, f.Name)
-	}
-	if !slices.Contains(names, "github.com/lantervale/light/internal/profiler_test.busy") {
-		t.Errorf("the busy function is not among %v", names)
+	if !reached(r.Tree(), "github.com/lantervale/light/internal/profiler_test.busy") {
+		t.Errorf("the busy function is not in the call tree:\n%s", strings.Join(outline(r.Tree()), "\n"))
 	}
 	r.Add(profiler.Frame{Took: time.Second})
 	if len(r.Frames()) != 1 {
@@ -206,7 +221,7 @@ func TestARecordingIsClearedReopenedSavedAndLoadedBack(t *testing.T) {
 	r.Start(profiler.Frames, "https://site.test/", time.Now())
 	r.Add(profiler.Frame{Took: 20 * time.Millisecond})
 	busy(time.Now().Add(50 * time.Millisecond))
-	r.Stop(10)
+	r.Stop()
 	saved, err := r.Saved()
 	if err != nil {
 		t.Fatal(err)
