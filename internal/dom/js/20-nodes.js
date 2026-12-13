@@ -712,6 +712,26 @@ const longhandsOf = (property) => {
   if (!shorthandLonghands.has(property)) shorthandLonghands.set(property, host("longhandsOf", property));
   return shorthandLonghands.get(property);
 };
+// closed is a value with the parentheses, brackets and quotes it leaves
+// open closed at its end, as the CSS parser closes them where the value
+// ends: set alone, `calc(1px + 2px` is `calc(1px + 2px)`; written in the
+// style attribute as it came, the `;` after it would fall inside.
+const closed = (value) => {
+  const open = [];
+  let quote = "";
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") open.push(c === "(" ? ")" : "]");
+    else if ((c === ")" || c === "]") && open.length && open[open.length - 1] === c) open.pop();
+  }
+  return value + quote + open.reverse().join("");
+};
 const unmarked = (value) => value.replace(/\s*!important$/, "");
 const marked = (value) => /!important$/.test(value);
 // covered are the longhands a declaration of the property sets.
@@ -832,7 +852,7 @@ const styleMethods = {
     for (const longhand of longhands) {
       if (longhand !== property) style.map.delete(longhand);
     }
-    style.map.set(property, text.trim() + mark);
+    style.map.set(property, closed(text.trim()) + mark);
     style.write();
     return undefined;
   },
