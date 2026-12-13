@@ -400,7 +400,10 @@ The Performance tab records what each frame of the shown tab's page costs, and w
   - Frames: each frame's script, style, layout, paint and GPU time.
   - Frames and what they touched (the default): also the subtrees laid out, the stacking contexts painted and the GPU's
     passes by element and cause.
-  - Everything, with JS functions: also the functions under each script entry, as V8 samples them.
+  - Everything, with JS functions: also the functions under each script entry, as V8 samples them. V8's sampler
+    starts again at each entry, which slows a page with many scripts: Wikipedia's language panel opened 2.5 times
+    slower under it (210 ms against 85). Its functions show where a script spends its time, not how long a frame
+    takes: time with Frames and what they touched.
   - The last recording cleared can be opened again.
   - While the tab shows, light times the GPU's passes already, so a recording has their times from its first frame.
   - A driven light (`light drive`) records the same way over WebDriver, without the tab: see
@@ -1337,7 +1340,7 @@ own, record the [Performance](#performance) tab without its buttons:
 - `POST /session/{id}/light/recording` with `{"level": "frames"}`, `"touched"` or `"functions"` starts recording
   the session's window's page, as Record does with Frames, Frames and what they touched, or Everything, with JS
   functions (the functions only with the engine). Without a level (or with `null`) it records at `"touched"`,
-  the tab's default. It answers null; a level it does not know is `invalid argument`, its message naming the three,
+  the tab's default, the one to time with (`"functions"` slows a page with many scripts, as the tab says). It answers null; a level it does not know is `invalid argument`, its message naming the three,
   and a recording under way already (one at a time, as the CPU profile is the whole program's)
   is `unsupported operation`.
 - `DELETE /session/{id}/light/recording` stops it and answers the recording in base64: the file Save .pprof
