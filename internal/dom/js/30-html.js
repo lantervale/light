@@ -140,7 +140,8 @@ class HTMLImageElement extends HTMLElement {
   decode() {
     const state = host("imageState", this[REF]);
     const undecodable = () => new DOMException("The source image cannot be decoded.", "EncodingError");
-    if (state === "ready") return Promise.resolve();
+    // ui fetches no picture of an img it does not lay out: such an img's is taken as decoded.
+    if (state === "ready" || state === "unseen") return Promise.resolve();
     if (state !== "loading") return Promise.reject(undecodable());
 
     return new Promise((resolve, reject) => {

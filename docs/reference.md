@@ -893,6 +893,10 @@ not given one keeps them in memory.
   `<source>` whose `media` holds and whose `type` light draws, for the slot `sizes` gives and the screen's pixels
   a point (`img.currentSrc` reads it); it is chosen again when the view, the attributes or the sources change.
   Lazy loading is not done.
+- An `img` in the page is told of its picture once ui has it, by `load`, or by `error` when it could not be fetched
+  or read; `complete` and `decode()` follow it. One with `loading="lazy"` is told only once it is laid out. An `img`
+  out of the page fetches nothing, and its `decode()` resolves at once. The page's `load` does not wait for its
+  pictures.
 - **Local network**: a page asks only addresses as public as the one it came from. One that came from the
   Internet reaches neither the network around this machine (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
   `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`, `fe80::/10` and the other addresses the Internet does not route)
