@@ -358,7 +358,11 @@
 .dt-perf-tree {
 	display: flex;
 	flex-direction: column;
-	margin: -10px;
+}
+
+.dt-perf-pane-body.dt-perf-flush {
+	gap: 0;
+	padding: 0;
 }
 
 .dt-perf-fn-head,

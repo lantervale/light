@@ -116,6 +116,7 @@ func (f *performance) overviewPane(r *profiler.Recorder, costs []profiler.Cost, 
 	content := ui.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
 	switch {
 	case f.goTab:
+		content.AddClass("dt-perf-flush")
 		content.Append(f.functionRows(r)...)
 	case len(costs) > 0:
 		content.Append(costDetails(costs, f.chosenCost(costs), frames)...)
