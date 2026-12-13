@@ -369,6 +369,7 @@ func (r *Runtime) sheetOps() {
 		"supportsWhen":     supportsWhen,
 		"declare":          declare,
 		"longhandsOf":      longhandsOf,
+		"shorthandOf":      shorthandOf,
 		"registerProperty": r.registerProperty,
 	} {
 		r.ops[name] = do
@@ -807,6 +808,19 @@ func longhandsOf(a arguments) (any, error) {
 	}
 
 	return out, nil
+}
+
+// shorthandOf is a shorthand written from its longhands' values, in
+// longhandsOf's order; "" where they make none.
+func shorthandOf(a arguments) (any, error) {
+	given, _ := a[1].([]any)
+	values := make([]string, 0, len(given))
+	for _, v := range given {
+		text, _ := v.(string)
+		values = append(values, text)
+	}
+
+	return css.ShorthandOf(a.text(0), values), nil
 }
 
 // supportsWhen answers CSS.supports(condition), as an @supports rule

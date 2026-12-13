@@ -770,11 +770,11 @@ func TestXPathOnALargeDocument(t *testing.T) {
 		script := `document.evaluate(` + literal(t, c.expression) + `, document, null, 7, null).snapshotLength`
 		var first, best time.Duration
 		for i := range 5 {
-			start := time.Now()
+			start := cpu()
 			if got := s.eval(script); got != c.want {
 				t.Fatalf("%s finds %s nodes, want %s", c.expression, got, c.want)
 			}
-			took := time.Since(start)
+			took := cpu() - start
 			if i == 0 {
 				first, best = took, took
 			}
@@ -782,7 +782,7 @@ func TestXPathOnALargeDocument(t *testing.T) {
 		}
 		t.Logf("%s: %v at first, %v at best", c.expression, first, best)
 		if first > 2*time.Second {
-			t.Errorf("%s takes %v on 10,020 nodes", c.expression, first)
+			t.Errorf("%s takes %v of CPU time on 10,020 nodes", c.expression, first)
 		}
 	}
 	s.quiet()

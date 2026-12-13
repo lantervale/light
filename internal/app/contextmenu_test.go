@@ -125,9 +125,10 @@ func TestARightClickOnSelectedTextCopiesIt(t *testing.T) {
 		t.Fatalf("selected text offers %s", got)
 	}
 	s.choose("Copy")
+	family, _ := doc.ComputedValue(doc.ByID("words"), "font-family")
 	// as Chrome's copy writes it (ember's decision 0224): the text in a span of the styles it shows in
 	if got, markup := s.win.Clipboard(), s.win.ClipboardHTML(); got != "lower vaults" ||
-		!strings.HasPrefix(markup, `<span style="color: rgb(0, 0, 0); font-family: Go, sans-serif; font-size: 16px;`) ||
+		!strings.HasPrefix(markup, `<span style="color: rgb(0, 0, 0); font-family: `+family+`; font-size: 16px;`) ||
 		!strings.HasSuffix(markup, `">lower vaults</span>`) {
 		t.Fatalf("copied %q, as markup %q", got, markup)
 	}

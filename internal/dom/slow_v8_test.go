@@ -78,7 +78,7 @@ func slowlyWith(t *testing.T, body string, waits dom.Patience) *slow {
 func (s *slow) frames(what string, held func() bool) (int, time.Duration) {
 	s.t.Helper()
 	count, longest := 0, time.Duration(0)
-	for deadline := time.Now().Add(5 * time.Second); !held(); count++ {
+	for deadline := time.Now().Add(waitAtMost); !held(); count++ {
 		if time.Now().After(deadline) {
 			s.t.Fatalf("never %s; the console says\n%s", what, strings.Join(s.said, "\n"))
 		}
@@ -203,7 +203,7 @@ func TestAPageClosedWhileItsScriptRunsLongEndsIt(t *testing.T) {
 	if took := time.Since(began); took > time.Second || script.Live() != engines-1 {
 		t.Fatalf("closing took %s and left %d engines of %d", took, script.Live(), engines)
 	}
-	for deadline := time.Now().Add(2 * time.Second); runtime.NumGoroutine() > goroutines && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(waitAtMost); runtime.NumGoroutine() > goroutines && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if runtime.NumGoroutine() > goroutines || s.says("error") != 0 {
@@ -245,7 +245,7 @@ func TestALateScriptHoldsItsKinAndItsTab(t *testing.T) {
 		_, err := rt.Evaluate("1")
 		return err != nil
 	}
-	for deadline := time.Now().Add(3 * time.Second); !busy(framed) && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(waitAtMost); !busy(framed) && time.Now().Before(deadline); {
 		framed.Frame()
 		time.Sleep(time.Millisecond)
 	}
@@ -255,7 +255,7 @@ func TestALateScriptHoldsItsKinAndItsTab(t *testing.T) {
 	}
 	top.Fire(nil, "ping", nil)
 	on := false
-	for deadline := time.Now().Add(3 * time.Second); busy(framed) && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(waitAtMost); busy(framed) && time.Now().Before(deadline); {
 		top.Frame()
 		framed.Frame()
 		apart.Frame()

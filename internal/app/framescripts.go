@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"slices"
@@ -351,8 +352,9 @@ func (w *windows) Post(to int, message dom.Posted, target string) error {
 // wait a frame of the tab for each answer.
 func (set *framed) deliver() {
 	began := time.Now()
+	budget := cmp.Or(set.mailTime, mailTime)
 	set.sweep()
-	for round := 0; round < mailRounds && time.Since(began) < mailTime; round++ {
+	for round := 0; round < mailRounds && time.Since(began) < budget; round++ {
 		if len(set.mail) == 0 && !set.carries() {
 			break
 		}

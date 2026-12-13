@@ -62,6 +62,9 @@ type Options struct {
 	// ScriptBudget is how long one script of a page may run, the
 	// engine's own limit when 0.
 	ScriptBudget time.Duration
+	// MailTime is how long a frame of the tab may give the documents of
+	// a page what they posted each other, 4 ms when 0.
+	MailTime time.Duration
 	// Patient has a script that runs long go on while the window does,
 	// its user told and asked whether to stop it, in place of being
 	// stopped at ScriptBudget: for a light with somebody at its window.

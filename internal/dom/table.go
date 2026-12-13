@@ -1,12 +1,34 @@
 package dom
 
+import "maps"
+
 // opRemove is the operation that takes a node out of its parent.
 const opRemove = "remove"
 
 // table is every operation scripts ask of light, by its name.
 func (r *Runtime) table() map[string]op {
+	ops := map[string]op{}
+	for _, part := range r.tableParts() {
+		maps.Copy(ops, part)
+	}
+
+	return ops
+}
+
+// tableParts are the operations of the table by what they reach, no
+// name in two of them.
+func (r *Runtime) tableParts() []map[string]op {
+	return []map[string]op{
+		r.treeOps(),
+		r.elementOps(),
+		r.windowOps(),
+		r.otherOps(),
+	}
+}
+
+// treeOps are the operations of the tree (tree.go).
+func (r *Runtime) treeOps() map[string]op {
 	return map[string]op{
-		// the tree (tree.go)
 		"doc":           r.document,
 		"top":           r.topLevel,
 		"tag":           r.of(r.tag),
@@ -39,7 +61,12 @@ func (r *Runtime) table() map[string]op {
 		"keeper":        r.keptBy,
 		"release":       r.let,
 		"async":         r.of(r.async),
-		// elements (element.go)
+	}
+}
+
+// elementOps are the operations of elements (element.go).
+func (r *Runtime) elementOps() map[string]op {
+	return map[string]op{
 		"attr":         r.of(r.attr),
 		"setAttr":      r.of(r.setAttr),
 		"removeAttr":   r.of(r.removeAttr),
@@ -68,7 +95,12 @@ func (r *Runtime) table() map[string]op {
 		"scrollTo":     r.on(r.scrollTo),
 		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,
-		// the window (window.go)
+	}
+}
+
+// windowOps are the operations of the window (window.go).
+func (r *Runtime) windowOps() map[string]op {
+	return map[string]op{
 		"viewport":   r.viewport,
 		"scroll":     r.scroll,
 		"title":      r.title,
@@ -99,6 +131,14 @@ func (r *Runtime) table() map[string]op {
 		"text8":      decoded,
 		"body":       r.answered,
 		"random":     random,
+	}
+}
+
+// otherOps are the operations of the other windows, the questions asked
+// of the user, the documents scripts make, the site's databases and the
+// assistant.
+func (r *Runtime) otherOps() map[string]op {
+	return map[string]op{
 		// the other windows (windows.go)
 		"window":    r.window,
 		"channel":   r.port,

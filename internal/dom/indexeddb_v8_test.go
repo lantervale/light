@@ -55,7 +55,7 @@ func based(t *testing.T, site *idb.Site, script string) (*scripted, []string) {
 // lines are what the page said once its main ended.
 func (s *scripted) lines() []string {
 	s.t.Helper()
-	for end := time.Now().Add(5 * time.Second); s.eval("String(window.ended)") != "true"; {
+	for end := time.Now().Add(waitAtMost); s.eval("String(window.ended)") != "true"; {
 		if time.Now().After(end) {
 			s.t.Fatalf("the page never ended; it said %s, and its console %s", s.eval("out.join('\\n')"), s.said())
 		}
@@ -824,7 +824,7 @@ func TestTwoPagesShareTheirSiteDatabases(t *testing.T) {
 	says(t, got, "two reads 1 from one")
 	both := func(what string, held func() bool) {
 		t.Helper()
-		for end := time.Now().Add(2 * time.Second); !held(); {
+		for end := time.Now().Add(waitAtMost); !held(); {
 			if time.Now().After(end) {
 				t.Fatalf("%s never came; one said %s, two said %s", what, one.eval("out.join('|')"), two.eval("out.join('|')"))
 			}
