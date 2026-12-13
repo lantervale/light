@@ -1,0 +1,51 @@
+# Lints light on Linux as task lint does on a Mac: golangci-lint of go.mod, without and with the v8 tag, with the
+# configuration tk writes. The files built only for Linux are linted there, which no Mac does.
+name: lint
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CLANG_VERSION: '21'
+  GOWORK: 'off'
+  CGO_ENABLED: '1'
+  CGO_CXXFLAGS: -nostdinc++
+
+jobs:
+  lint:
+    name: Linux (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # As release.yml builds for Linux: GLFW's X11 and GLX headers, ALSA, Vulkan, and Clang for V8.
+      - name: Linux libraries and Clang for V8
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev \
+            libgl1-mesa-dev libasound2-dev libvulkan-dev
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" "$CLANG_VERSION"
+          echo "CC=clang-$CLANG_VERSION" >> "$GITHUB_ENV"
+          echo "CXX=clang++-$CLANG_VERSION" >> "$GITHUB_ENV"
+
+      - name: golangci-lint, without and with the v8 tag
+        run: task lint
