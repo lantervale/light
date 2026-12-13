@@ -98,12 +98,12 @@ func (f *performance) costTable(costs []profiler.Cost, frames int) *ui.Node {
 	for i, c := range costs {
 		key := costKey(c)
 		choose := ui.OnClick(func() {
-			f.cost = key
+			f.cost, f.selected = key, overview
 			f.p.Refresh()
 		})
 		row := costRow("dt-perf-cost", c.Where, c.What, ms(c.PerFrame()), seconds(c.Total), strconv.Itoa(c.Frames),
 			ui.TabIndex(0), choose)
-		toggle(row, "dt-chosen", i == chosen)
+		toggle(row, "dt-chosen", i == chosen && f.selected < 0)
 		table.Append(row)
 	}
 	if len(costs) == 0 {

@@ -2,6 +2,7 @@ package devtools
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,50 +23,91 @@ const (
 const (
 	barInk     = "#9bb4d8"
 	slowInk    = "#e22850"
+	chosenInk  = "#ffc94d"
+	cutInk     = "#fbfbfe"
 	inputInk   = "#8f8f9d"
 	networkInk = "#a7c7f2"
 	gcInk      = "#b9a3d6"
 )
 
-// chartSVG is the frames as one picture: a bar each, as high as the frame
-// took against the slowest or twice the budget, slow ones red, and the
-// budget's dotted line.
-func chartSVG(frames []profiler.Frame) string {
-	top := chartTop
-	for _, fr := range frames {
-		top = max(top, fr.Took)
+// chartScale is the time the chart's top stands for over frames: twice
+// the budget, or more for slower frames, but no more than outlierTimes
+// the frame slower than outlierShare of them, so that one frame far
+// slower than the rest does not flatten them.
+func chartScale(frames []profiler.Frame) time.Duration {
+	if len(frames) == 0 {
+		return chartTop
 	}
-	width := max(len(frames), 1) * barWidth
-	var b strings.Builder
-	b.WriteString(svgOpen(width, chartHeight))
+	took := make([]time.Duration, len(frames))
 	for i, fr := range frames {
+		took[i] = fr.Took
+	}
+	slices.Sort(took)
+	most := took[min(len(took)-1, int(float64(len(took))*outlierShare))]
+	return max(chartTop, min(took[len(took)-1], time.Duration(float64(most)*outlierTimes)))
+}
+
+// outlierShare and outlierTimes say how slow a frame is to be drawn cut
+// at the chart's top: slower than outlierTimes the one slower than
+// outlierShare of the frames shown.
+const (
+	outlierShare = 0.95
+	outlierTimes = 1.5
+)
+
+// gapPoints is about how many points wide the chart is drawn: a gap
+// between two bars is about a point there.
+const gapPoints = 1200
+
+// chartSVG is the frames a window shows as one picture: a bar each, as
+// high as the frame took against the slowest shown or twice the budget,
+// slow ones red, the one chosen amber, and the budget's dotted line.
+func chartSVG(frames []profiler.Frame, shown window, chosen int) string {
+	lo, hi := frameRange(len(frames), shown)
+	top := chartScale(frames[lo:hi])
+	width := max(shown.to-shown.from, 1) * barWidth
+	var b strings.Builder
+	b.WriteString(svgOpenWide(width, chartHeight))
+	gap := min(1, width/gapPoints)
+	for i := lo; i < hi; i++ {
+		fr := frames[i]
 		height := scaled(fr.Took, top, chartHeight)
 		ink := barInk
-		if fr.Slow() {
+		switch {
+		case i == chosen:
+			ink = chosenInk
+		case fr.Slow():
 			ink = slowInk
 		}
-		fmt.Fprintf(&b, `<rect x="%d" y="%.2f" width="%d" height="%.2f" fill="%s"/>`,
-			i*barWidth, chartHeight-height, barWidth-1, height, ink)
+		x := (float64(i) - shown.from) * barWidth
+		fmt.Fprintf(&b, `<rect x="%.3f" y="%.2f" width="%.3f" height="%.2f" fill="%s"/>`,
+			x, chartHeight-height, barWidth-gap, height, ink)
+		if fr.Took > top {
+			fmt.Fprintf(&b, `<rect x="%.3f" y="0" width="%.3f" height="3" fill="%s"/>`, x, barWidth-gap, cutInk)
+		}
 	}
 	budget := chartHeight - scaled(profiler.Budget, top, chartHeight)
-	fmt.Fprintf(&b, `<line x1="0" y1="%.2f" x2="%d" y2="%.2f" stroke="%s" stroke-dasharray="2 2"/>`,
+	fmt.Fprintf(&b, `<line x1="0" y1="%.2f" x2="%.3f" y2="%.2f" stroke="%s" stroke-dasharray="2 2"/>`,
 		budget, width, budget, slowInk)
 	b.WriteString("</svg>")
 	return b.String()
 }
 
-// trackSVG is a track under the chart: a mark for each frame that read
-// input, ended requests or collected garbage, as which says.
-func trackSVG(frames []profiler.Frame, which string) string {
-	width := max(len(frames), 1) * barWidth
+// trackSVG is a track under the chart over the frames a window shows: a
+// mark for each frame that read input, ended requests or collected
+// garbage, as which says.
+func trackSVG(frames []profiler.Frame, which string, shown window) string {
+	lo, hi := frameRange(len(frames), shown)
+	width := max(shown.to-shown.from, 1) * barWidth
 	var b strings.Builder
-	b.WriteString(svgOpen(width, trackHeight))
+	b.WriteString(svgOpenWide(width, trackHeight))
 	ink := map[string]string{inputTrack: inputInk, "network": networkInk, "gc": gcInk}[which]
-	for i, fr := range frames {
-		if !marked(fr, which) {
+	for i := lo; i < hi; i++ {
+		if !marked(frames[i], which) {
 			continue
 		}
-		fmt.Fprintf(&b, `<rect x="%d" y="0" width="%d" height="%d" fill="%s"/>`, i*barWidth, barWidth-1, trackHeight, ink)
+		fmt.Fprintf(&b, `<rect x="%.3f" y="0" width="%d" height="%d" fill="%s"/>`,
+			(float64(i)-shown.from)*barWidth, barWidth-1, trackHeight, ink)
 	}
 	b.WriteString("</svg>")
 	return b.String()
@@ -114,6 +156,12 @@ func previewSVG() string {
 	}
 	b.WriteString("</svg>")
 	return b.String()
+}
+
+// svgOpenWide is svgOpen for a width in fractions of a point.
+func svgOpenWide(width float64, height int) string {
+	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%.3f" height="%d" viewBox="0 0 %.3f %d" `+
+		`preserveAspectRatio="none" shape-rendering="crispEdges">`, width, height, width, height)
 }
 
 func svgOpen(width, height int) string {

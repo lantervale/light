@@ -192,6 +192,7 @@
 }
 
 .dt-perf-axis {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
@@ -201,6 +202,12 @@
 	font-size: 11px;
 }
 
+.dt-perf-budget-label {
+	position: absolute;
+	left: 6px;
+	transform: translateY(50%);
+}
+
 .dt-perf-picture {
 	display: block;
 	width: 100%;
@@ -208,8 +215,39 @@
 }
 
 .dt-perf-chartbox {
+	position: relative;
 	min-width: 0;
+	overflow: hidden;
 	cursor: pointer;
+}
+
+.dt-perf-hover {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	background: rgba(255, 255, 255, 0.14);
+	pointer-events: none;
+}
+
+#devtools.light .dt-perf-hover {
+	background: rgba(0, 0, 0, 0.1);
+}
+
+.dt-perf-tip {
+	position: absolute;
+	top: 4px;
+	padding: 2px 6px;
+	border: 1px solid var(--dt-rule);
+	border-radius: 3px;
+	background: var(--dt-bar);
+	color: var(--dt-strong);
+	font-size: 11px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.dt-perf-chartbox .dt-hidden {
+	display: none;
 }
 
 .dt-perf-chart {

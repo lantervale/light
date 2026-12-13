@@ -22,7 +22,7 @@ func (s *shown) recordLongFrame() {
 		Passes: []profiler.Pass{{Name: "effects backdrop-filter div.hero · blur horizontal, step 4 px", End: ms(300)},
 			{Name: "frame", End: ms(300)}}})
 	s.click(devtools.RecordID)
-	s.clickChart(0.5)
+	s.openChart(0.5)
 }
 
 // marks are the ruler's ticks: their labels and boxes.

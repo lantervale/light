@@ -22,6 +22,7 @@ const (
 	PreviousSlowID = "dt-perf-previous"
 	NextSlowID     = "dt-perf-next"
 	ResetZoomID    = "dt-perf-reset"
+	OpenFrameID    = "dt-perf-open-frame"
 )
 
 // PerformanceTab is the Performance tab's ID: while it shows, the screen
@@ -75,6 +76,13 @@ type performance struct {
 	area              zoomArea
 	// trackWidth is how wide a lane's track was last laid out, in points.
 	trackWidth float64
+	// selected is the frame chosen on the overview's chart, overview for
+	// none; chart is the chart's box, hover and tip the band and the tip
+	// over the frame under the pointer, hovered that frame.
+	selected   int
+	chart      *ui.Node
+	hover, tip *ui.Node
+	hovered    int
 	// drag is a press that pans, held whether the main button was down
 	// the frame before, dragged whether the last press was a drag, whose
 	// click is then swallowed; lastClick and lastClickAt are the last
@@ -104,7 +112,7 @@ const (
 func newPerformance(p *Panel) Tool {
 	p.host.Serve(hatchName, []byte(hatchSVG))
 	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{}, trackWidth: trackPoints,
-		unfolded: map[string]bool{}, order: defaultOrder}
+		unfolded: map[string]bool{}, order: defaultOrder, selected: overview}
 	f.bar = ui.Div(ui.Class("dt-bar"))
 	f.body = ui.Div(ui.Class("dt-perf-view"))
 	body := ui.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
@@ -145,7 +153,7 @@ func (f *performance) show() {
 	if box, ok := f.p.doc.BoxOf(f.area.across); ok && f.area.win == &f.frameWin && box.W > 0 {
 		f.trackWidth = float64(box.W)
 	}
-	f.area = zoomArea{}
+	f.area, f.chart, f.hover, f.tip = zoomArea{}, nil, nil, nil
 	switch {
 	case r == nil:
 		fill(f.bar)
@@ -178,8 +186,13 @@ func (f *performance) showRecording(r *profiler.Recorder) {
 // frames, changing that one text.
 func (f *performance) update(shown bool) {
 	r := f.recorder()
-	if shown && r != nil && !r.Recording() && f.follow(f.area) {
-		f.p.Refresh()
+	if shown && r != nil && !r.Recording() {
+		if f.follow(f.area) {
+			f.p.Refresh()
+		}
+		if f.opened == overview && r.Shown() != nil {
+			f.followHover(r.Frames())
+		}
 	}
 	if !shown || r == nil || !r.Recording() || f.counter == nil {
 		return
@@ -199,7 +212,7 @@ func (f *performance) toggle() {
 	}
 	if r.Recording() {
 		r.Stop()
-		f.opened, f.cost = overview, ""
+		f.opened, f.cost, f.overWin, f.selected = overview, "", window{}, overview
 		return
 	}
 	f.start()
@@ -211,7 +224,7 @@ func (f *performance) start() {
 		address = f.p.host.Address()
 	}
 	f.recorder().Start(f.level, address, time.Now())
-	f.opened, f.cost, f.wait = overview, "", 0
+	f.opened, f.cost, f.wait, f.overWin, f.selected = overview, "", 0, window{}, overview
 }
 
 // reloadAndRecord loads the page again and records it from the start.

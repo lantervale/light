@@ -21,21 +21,31 @@ func (s *shown) tall() {
 	s.frame()
 }
 
-// clickChart clicks the overview's chart at fraction of its width: the
-// bar of the frame there.
-func (s *shown) clickChart(fraction float32) {
+// chartAt is the point of the overview's chart at fraction of its
+// width: over the bar of the frame there.
+func (s *shown) chartAt(fraction float32) geom.Vec2 {
 	s.t.Helper()
-	box, ok := s.doc.BoxOf(s.node(devtools.ChartID))
+	box, ok := s.doc.BoxOf(s.node("dt-perf-chartbox"))
 	if !ok {
 		s.t.Fatal("the chart is not shown")
 	}
-	s.in.SetMouse(geom.V2(box.X+box.W*fraction, box.Y+box.H/2))
-	s.frame()
-	s.in.SetMouseButton(input.MouseLeft, true)
-	s.frame()
-	s.in.SetMouseButton(input.MouseLeft, false)
-	s.frame()
-	s.frame()
+	return geom.V2(box.X+box.W*fraction, box.Y+box.H/2)
+}
+
+// chooseChart clicks the overview's chart once at fraction of its width,
+// choosing the frame there.
+func (s *shown) chooseChart(fraction float32) {
+	s.t.Helper()
+	s.clickAt(s.chartAt(fraction))
+}
+
+// openChart clicks the overview's chart twice at fraction of its width,
+// opening the frame there.
+func (s *shown) openChart(fraction float32) {
+	s.t.Helper()
+	at := s.chartAt(fraction)
+	s.clickAt(at)
+	s.clickAt(at)
 }
 
 // texts are the texts of the children of the element named id.
@@ -148,7 +158,7 @@ func TestASlowFrameOpensIntoLanesThatOpenIntoWhatTheyHold(t *testing.T) {
 	s.tall()
 	s.click("dt-tab-performance")
 	s.recordFrames()
-	s.clickChart(0.75)
+	s.openChart(0.75)
 	if title := s.node("dt-perf-frame-title").Text(); !strings.Contains(title, "Frame 2") {
 		t.Fatalf("the slow frame opened is %q", title)
 	}
@@ -232,7 +242,7 @@ func TestEachPassOfACauseIsNamedByWhatItDoesAndATinyBlockByNothing(t *testing.T)
 			{Name: "effects backdrop-filter div.hero", Begin: ms(8), End: ms(9)},
 			{Name: "frame", End: ms(9)}}})
 	s.click(devtools.RecordID)
-	s.clickChart(0.5)
+	s.openChart(0.5)
 	s.click("dt-perf-lane-gpu")
 	if lanes := s.texts("dt-perf-lanes"); slicesHasPrefix(lanes, "blur") {
 		t.Fatalf("the passes show before their cause is opened: %q", lanes)

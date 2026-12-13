@@ -73,6 +73,22 @@ func TestTheCostsOfARecordingAddUpWhatEachThingTookAcrossItsFrames(t *testing.T)
 	}
 }
 
+func TestThePartOfARecordingCostsWhatItsOwnFramesTook(t *testing.T) {
+	rec := recorded()
+	part := profiler.CostsOf(rec.Frames[1:])
+	for _, c := range part {
+		if c.Frames > 1 {
+			t.Fatalf("a cost of one frame counts %d frames: %+v", c.Frames, c)
+		}
+	}
+	if whole := rec.Costs(); len(whole) < len(part) {
+		t.Fatalf("a part has more costs (%d) than the whole (%d)", len(part), len(whole))
+	}
+	if none := profiler.CostsOf(nil); len(none) != 0 {
+		t.Fatalf("no frames cost %v", none)
+	}
+}
+
 func TestARecordingSavedInAProfileIsReadBackWhole(t *testing.T) {
 	var cpu bytes.Buffer
 	if err := (&profile.Profile{

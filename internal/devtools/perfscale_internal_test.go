@@ -2,8 +2,11 @@ package devtools
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/lantervale/light/internal/profiler"
 )
 
 func TestATicksStepIsOneTwoOrFiveTimesAPowerOfTenWideEnoughForItsLabels(t *testing.T) {
@@ -75,5 +78,22 @@ func TestAnEmptyWindowIsTheWhole(t *testing.T) {
 	}
 	if got := (window{from: 10, to: 300}).in(100); got != (window{from: 10, to: 100}) {
 		t.Fatalf("a window past its whole is %+v", got)
+	}
+}
+
+func TestOneFrameFarSlowerThanTheRestIsCutAtTheChartsTop(t *testing.T) {
+	var frames []profiler.Frame
+	for range 99 {
+		frames = append(frames, profiler.Frame{Took: 30 * time.Millisecond})
+	}
+	frames = append(frames, profiler.Frame{Took: 390 * time.Millisecond})
+	if top := chartScale(frames); top != 45*time.Millisecond {
+		t.Fatalf("the chart's top is %v, want 45ms", top)
+	}
+	if svg := chartSVG(frames, window{to: 100}, -1); !strings.Contains(svg, cutInk) {
+		t.Fatal("the frame cut is not marked")
+	}
+	if top := chartScale([]profiler.Frame{{Took: time.Millisecond}}); top != chartTop {
+		t.Fatalf("frames under the budget's twice have a top of %v", top)
 	}
 }

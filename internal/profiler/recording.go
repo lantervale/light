@@ -158,9 +158,13 @@ func (c *costing) add(where, what string, took time.Duration) {
 // GPU pass by its cause and element, its effects and its own pass as one;
 // each stacking context painted and subtree laid out by name; styling;
 // each picture decoded; each script entry; garbage collection.
-func (r *Recording) Costs() []Cost {
+func (r *Recording) Costs() []Cost { return CostsOf(r.Frames) }
+
+// CostsOf are what frames spent time on, as Costs says: the costs of a
+// part of a recording.
+func CostsOf(frames []Frame) []Cost {
 	c := &costing{by: map[[2]string]*Cost{}}
-	for _, f := range r.Frames {
+	for _, f := range frames {
 		c.seen = map[[2]string]bool{}
 		c.addFrame(f)
 	}
