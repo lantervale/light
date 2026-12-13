@@ -15,6 +15,8 @@ import (
 type lane struct {
 	id, name string
 	tone     string
+	// hint says what the lane is, with the pointer over its name.
+	hint     string
 	blocks   []block
 	children []*lane
 }
@@ -213,15 +215,15 @@ func gpuLane(fr profiler.Frame, from time.Duration) *lane {
 			groups[what] = g
 			l.children = append(l.children, g)
 		}
-		g.blocks = append(g.blocks, block{label: what, begin: from + p.Begin, took: p.End - p.Begin})
+		g.blocks = append(g.blocks, block{label: profiler.PassDoes(p.Name), begin: from + p.Begin, took: p.End - p.Begin})
 	}
 	for _, g := range l.children {
 		first, last := g.blocks[0].begin, g.blocks[0].begin
+		names := passNames(g.blocks)
 		for i, b := range g.blocks {
 			first, last = min(first, b.begin), max(last, b.begin+b.took)
-			name := fmt.Sprintf("pass %d/%d", i+1, len(g.blocks))
-			pass := &lane{id: g.id + "-" + strconv.Itoa(i), name: name, tone: gpuTone}
-			pass.blocks = []block{{label: name + " · " + ms(b.took), begin: b.begin, took: b.took}}
+			pass := &lane{id: g.id + "-" + strconv.Itoa(i), name: names[i], tone: gpuTone, hint: passHint}
+			pass.blocks = []block{{label: names[i] + " · " + ms(b.took), begin: b.begin, took: b.took}}
 			g.children = append(g.children, pass)
 		}
 		if len(g.children) == 1 {
@@ -232,6 +234,29 @@ func gpuLane(fr profiler.Frame, from time.Duration) *lane {
 		l.blocks = append(l.blocks, whole)
 	}
 	return l
+}
+
+// passHint is what a GPU pass is, told with the pointer over one.
+const passHint = "A GPU pass: one draw of the frame's pictures, or one step of an effect on them, " +
+	"run by the GPU after the CPU's work"
+
+// passNames are the names of a cause's passes, in their order: what each
+// does, numbered when the cause does it more than once.
+func passNames(passes []block) []string {
+	count := map[string]int{}
+	for _, b := range passes {
+		count[b.label]++
+	}
+	seen := map[string]int{}
+	names := make([]string, len(passes))
+	for i, b := range passes {
+		names[i] = b.label
+		if count[b.label] > 1 {
+			seen[b.label]++
+			names[i] = fmt.Sprintf("%s (%d of %d)", b.label, seen[b.label], count[b.label])
+		}
+	}
+	return names
 }
 
 // cpuEnd is when the frame's CPU work ended: its last run or entry.
@@ -298,6 +323,9 @@ func (f *performance) laneRow(l *lane, depth int, span time.Duration) *ui.Node {
 	}
 	name := ui.Div(ui.Class("dt-perf-lane-name"), ui.Style("padding-left: "+strconv.Itoa(6+14*depth)+"px"),
 		ui.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), ui.Span(ui.Text(l.name)))
+	if l.hint != "" {
+		name.SetAttr("title", l.hint)
+	}
 	track := ui.Div(ui.Class("dt-perf-lane-track"),
 		ui.Div(ui.Class("dt-perf-budget"), ui.Style("left: "+percent(profiler.Budget, span))))
 	for _, b := range l.blocks {

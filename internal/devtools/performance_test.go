@@ -218,7 +218,7 @@ func TestSpaceRecordsWhileThePointerIsOverThePanel(t *testing.T) {
 	}
 }
 
-func TestEachPassOfACauseIsLabelledByItselfAndATinyBlockByNothing(t *testing.T) {
+func TestEachPassOfACauseIsNamedByWhatItDoesAndATinyBlockByNothing(t *testing.T) {
 	s := show(t)
 	s.tall()
 	s.click("dt-tab-performance")
@@ -226,19 +226,35 @@ func TestEachPassOfACauseIsLabelledByItselfAndATinyBlockByNothing(t *testing.T) 
 	s.recorder.Add(profiler.Frame{At: ms(16), Took: ms(10), Style: ms(0.05),
 		Runs: []profiler.Run{{ID: 1, Kind: "style", Begin: ms(1), Took: ms(0.05)}},
 		Passes: []profiler.Pass{
-			{Name: "effects backdrop-filter div.hero", End: ms(4)},
-			{Name: "effects backdrop-filter div.hero", Begin: ms(4), End: ms(7)},
-			{Name: "frame", End: ms(7)}}})
+			{Name: "effects backdrop-filter div.hero · blur horizontal, step 4 px", End: ms(4)},
+			{Name: "effects backdrop-filter div.hero · blur vertical, step 4 px", Begin: ms(4), End: ms(7)},
+			{Name: "effects backdrop-filter div.hero", Begin: ms(7), End: ms(8)},
+			{Name: "effects backdrop-filter div.hero", Begin: ms(8), End: ms(9)},
+			{Name: "frame", End: ms(9)}}})
 	s.click(devtools.RecordID)
 	s.clickChart(0.5)
 	s.click("dt-perf-lane-gpu")
+	if lanes := s.texts("dt-perf-lanes"); slicesHasPrefix(lanes, "blur") {
+		t.Fatalf("the passes show before their cause is opened: %q", lanes)
+	}
 	s.click("dt-perf-lane-gpu-0")
 	lanes := s.texts("dt-perf-lanes")
-	if !slicesHasPrefix(lanes, "pass 2/2pass 2/2 · 3.0 ms") {
-		t.Fatalf("the passes read %q", lanes)
+	for _, pass := range []string{"blur horizontal, step 4 px", "blur vertical, step 4 px",
+		"effect (1 of 2)", "effect (2 of 2)"} {
+		if !slicesHasPrefix(lanes, pass) {
+			t.Errorf("no pass %q among %q", pass, lanes)
+		}
 	}
 	if !slicesHasPrefix(lanes, "backdrop-filter div.herobackdrop-filter div.hero") {
 		t.Fatalf("the cause's row reads %q", lanes)
+	}
+	block := s.node("dt-perf-lane-gpu-0-1").Children()[1].Children()[1]
+	if title, _ := block.Attr("title"); !strings.HasPrefix(title, "blur vertical, step 4 px · 3.0 ms") {
+		t.Fatalf("a pass's block tells %q", title)
+	}
+	hint, _ := s.node("dt-perf-lane-gpu-0-1").Children()[0].Attr("title")
+	if !strings.HasPrefix(hint, "A GPU pass:") {
+		t.Fatalf("a pass's name tells %q with the pointer over it", hint)
 	}
 	if style := s.node("dt-perf-lane-style").Text(); style != "Style" {
 		t.Fatalf("a block too small for its label shows it: %q", style)
