@@ -52,9 +52,14 @@ type isolate struct {
 	// outermost's.
 	depth int
 	// watchdog stops the outermost run once its budget is spent, at
-	// due (Pause).
+	// due (Pause). armed numbers the outermost runs, and running says
+	// one is under way, under watch: a watchdog that fires as its run
+	// ends, and reaches the clock once it has, is that run's and acts on
+	// no other (#186).
 	watchdog *time.Timer
 	due      time.Time
+	armed    uint64
+	running  bool
 	// late is told of a run that outlasts its budget in place of
 	// stopping it (Options.Late), ran how long it was told the run has
 	// taken, wait how long the watchdog was last set for, and paused
@@ -344,7 +349,10 @@ func (c *context) within(enter func() error) error {
 	if outermost {
 		c.watch.Lock()
 		c.late, c.ran, c.wait, c.paused = c.opts.Late, 0, c.opts.budget(), false
-		watchdog = time.AfterFunc(c.wait, c.expire)
+		c.armed++
+		c.running = true
+		run := c.armed
+		watchdog = time.AfterFunc(c.wait, func() { c.expire(run) })
 		c.watchdog, c.due = watchdog, time.Now().Add(c.wait)
 		c.watch.Unlock()
 	}
@@ -353,7 +361,7 @@ func (c *context) within(enter func() error) error {
 	if outermost {
 		c.watch.Lock()
 		watchdog.Stop()
-		c.late = nil
+		c.late, c.running = nil, false
 		c.watch.Unlock()
 		for _, of := range c.contexts {
 			of.forget()
@@ -387,14 +395,15 @@ func (c *context) Pause() func() {
 	}
 }
 
-// expire is the watchdog: the budget is spent. The run is stopped,
-// unless its lateness is told of instead; a clock that fired as it was
-// being paused fires again once it goes on.
-func (c *context) expire() {
+// expire is the watchdog of the run numbered run: the budget is spent.
+// The run is stopped, unless its lateness is told of instead; a clock
+// that fired as it was being paused fires again once it goes on, and
+// one that fired as its run ended does nothing.
+func (c *context) expire(run uint64) {
 	c.watch.Lock()
 	defer c.watch.Unlock()
 	switch {
-	case c.gone || c.paused:
+	case c.gone || c.paused || !c.running || run != c.armed:
 	case c.late == nil:
 		c.expired = true
 		c.iso.TerminateExecution()
