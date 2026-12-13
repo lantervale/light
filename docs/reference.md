@@ -943,7 +943,9 @@ rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked 
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
 `new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
-`CustomEvent`, `URL`, `TextEncoder`, `atob`; messages (`MessageChannel` and its ports, a port sent through a port,
+`CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
+([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
+messages (`MessageChannel` and its ports, a port sent through a port,
 `window.postMessage` with its `targetOrigin`, `BroadcastChannel`, `structuredClone` with `transfer`). One context a
 page, closed when the tab leaves it.
 
@@ -1284,7 +1286,8 @@ Three more options are a test runner's, so they are `light drive`'s alone and un
 
 `task wpt` runs a subset of the [web-platform-tests](https://web-platform-tests.org) against light, with
 their own runner (`wpt run`) driving light over WebDriver. The subset (`tools/wpt/subset.txt`) is the whole of
-`dom/`, `domxpath/`, `url/`, `domparsing/`, `IndexedDB/`, `cors/`, `console/` and `hr-time/`, most of `encoding/`
+`dom/`, `domxpath/`, `url/`, `domparsing/`, `IndexedDB/`, `cors/`, `console/`, `hr-time/`, `ai/translator/` and
+`ai/language_detection/`, most of `encoding/`
 and `html/syntax/`, parts of `html/semantics/`, `css/` and `fetch/api/`, and a few tests of `html/dom/` and
 `css/CSS2/`. Within those, a test is left out only when it needs what light does not have (workers, shadow trees,
 custom elements, `window.open`, audio and video, WebSockets, `document.write`, frames of `blob:` addresses,
@@ -1366,6 +1369,12 @@ that run in `tools/wpt/results/2026-11-30.txt`. To run it again, check out that 
 (the ember its `go.mod` pins); a new dated result goes beside it, and `task wpt:table` puts the latest in the
 README's table. If another program holds port 8000, a `.wpt/wpt/config.json` gives the tests' servers others
 (`{"ports": {"http": [8010, 8001], …}}`, every port of `wptrunner`'s list).
+
+Since that run, `ai/translator/` and `ai/language_detection/` were added: 15 tests, in 4 seconds. A run of the
+web-platform-tests has no model, so light answers `"unavailable"`, as it does to any page while its model is off:
+of their 67 subtests, 12 pass (the language tags and the bad input), 25 end `PRECONDITION_FAILED` (they need a
+model that is there), and 30 fail before reaching light's APIs, on `test_driver.bless()`, whose click light's
+WebDriver refuses (`element click intercepted`).
 
 Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and 147,240 of 204,204 subtests passed
 (`tools/wpt/results/2026-11-20.json`). On 19 November 2026, 461 of 625 tests and 122,244 of 124,986 subtests passed, on a subset of `dom/`,
