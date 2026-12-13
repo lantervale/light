@@ -129,7 +129,7 @@ for (const part of ["protocol", "host", "hostname", "port", "pathname", "search"
 accessors(HTMLAnchorElement.prototype, { text: { get() { return this.textContent; }, set(v) { this.textContent = v; } } });
 
 class HTMLImageElement extends HTMLElement {
-  get complete() { return true; }
+  get complete() { return host("imageState", this[REF]) !== "loading"; }
   get naturalWidth() { return this.offsetWidth; }
   get naturalHeight() { return this.offsetHeight; }
   get width() { return this.offsetWidth || Number(this.getAttribute("width")) || 0; }
@@ -137,7 +137,24 @@ class HTMLImageElement extends HTMLElement {
   get height() { return this.offsetHeight || Number(this.getAttribute("height")) || 0; }
   set height(value) { this.setAttribute("height", value); }
   get currentSrc() { return absolute(host("shownSrc", this[REF])); }
-  decode() { return Promise.resolve(); }
+  decode() {
+    const state = host("imageState", this[REF]);
+    const undecodable = () => new DOMException("The source image cannot be decoded.", "EncodingError");
+    // ui fetches no picture of an img it does not lay out: such an img's is taken as decoded.
+    if (state === "ready" || state === "unseen") return Promise.resolve();
+    if (state !== "loading") return Promise.reject(undecodable());
+
+    return new Promise((resolve, reject) => {
+      const told = (event) => {
+        this.removeEventListener("load", told);
+        this.removeEventListener("error", told);
+        if (event.type === "load") resolve();
+        else reject(undecodable());
+      };
+      this.addEventListener("load", told);
+      this.addEventListener("error", told);
+    });
+  }
 }
 
 // typedIn are the input types whose value is what was typed in them,

@@ -347,6 +347,7 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 func (r *Runtime) settle(entered []*html.Node) {
 	for _, n := range entered {
 		r.prepare(n)
+		r.watchImagesIn(n)
 	}
 }
 
@@ -460,6 +461,7 @@ func (r *Runtime) setHTML(n *html.Node, a arguments) (any, error) {
 	r.empty(into)
 	for _, c := range made {
 		r.tree.Insert(into, c, nil)
+		r.watchImagesIn(c)
 	}
 	r.prepare(n)
 	return nothing()
