@@ -459,6 +459,21 @@ class MediaQueryList extends EventTarget {
 }
 withHandlers(MediaQueryList.prototype, ["change"]);
 
+// computedKnown is each element's computed values as read since the
+// tree last changed, and its version then: a script reading the same
+// properties again, as a positioning library walking the ancestors does
+// for each placement it tries, asks light once a property until the tree
+// changes, where each read was a call of its own.
+const computedKnown = new WeakMap();
+const valuesOf = (element) => {
+  const known = computedKnown.get(element);
+  if (known && known.version === bag.version) return known.values;
+  const values = new Map();
+  computedKnown.set(element, { version: bag.version, values });
+  treeRead();
+  return values;
+};
+
 // computed is the style of an element, or of its pseudo-element pseudo,
 // as ui computed it: every property after the cascade, a width and a
 // height as laid out. An element ui has not styled yet answers by what
@@ -469,8 +484,13 @@ const computedStyle = (element, pseudo) => {
   const of = pseudo == null ? "" : String(pseudo);
   const value = (name) => {
     name = kebab(String(name));
+    const known = of === "" ? valuesOf(element) : null;
+    if (known && known.has(name)) return known.get(name);
     const computed = host("computed", element[REF], name, of);
-    if (computed !== null) return computed;
+    if (computed !== null) {
+      if (known) known.set(name, computed);
+      return computed;
+    }
     const [, , width, height] = host("box", element[REF]);
     const laid = host("laid", element[REF]);
     if (own.has(name)) return own.get(name).replace(/\s*!important$/, "");
