@@ -17,6 +17,9 @@ func (r *Runtime) put(n *html.Node, name, value string) {
 	_, had := attribute(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
+	if name == "src" || name == "srcset" {
+		r.watchImage(n)
+	}
 	r.scriptAttr(n, name, had)
 }
 

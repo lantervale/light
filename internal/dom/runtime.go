@@ -292,6 +292,8 @@ type Runtime struct {
 	permission string
 	// modals are the dialogs shown modal (dialogs.go).
 	modals map[*html.Node]bool
+	// images are the imgs not yet told of their picture (images.go).
+	images []*html.Node
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time
@@ -341,6 +343,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
+	r.imageOps()
 	r.notificationOps()
 	r.seedSheets()
 	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
@@ -433,6 +436,7 @@ func (r *Runtime) Start() { r.whenFree(r.start) }
 
 func (r *Runtime) start() {
 	r.starting = true
+	r.watchImagesIn(r.tree.Root())
 	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
 		if s.Node != nil && prepared[s.Node] {
@@ -584,6 +588,7 @@ func (r *Runtime) frame() bool {
 	}
 	r.watchFocus()
 	r.watchTitle()
+	r.tellImages()
 	if r.state == interactive {
 		r.proceed()
 	}
