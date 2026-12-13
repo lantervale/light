@@ -267,6 +267,11 @@ func TestRoutingAnswersTheErrorsOfTheStandard(t *testing.T) {
 		{"GET", "/session/{s}/element/e1/shadow", "", 404, "no such shadow root"},
 		{"POST", "/session/{s}/shadow/r1/element", `{"using":"css selector","value":"p"}`, 404,
 			"no such shadow root"},
+		{"POST", "/session/{s}/light/recording", `{"level":1}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/recording", `{"level":"everything"}`, 400, "invalid argument"},
+		{"GET", "/session/{s}/light/recording", "", 405, "unknown method"},
+		{"POST", "/session/{s}/light/other", `{}`, 404, "unknown command"},
+		{"DELETE", "/session/other/light/recording", "", 404, "invalid session id"},
 	} {
 		if a := d.ask(c.method, c.path, c.body); a.status != c.status || a.code != c.code {
 			t.Errorf("%s %s %s is answered %d %q, want %d %q", c.method, c.path, c.body, a.status, a.code,
@@ -338,6 +343,12 @@ func TestCommandsReachTheBrowserAndAnswerItsValues(t *testing.T) {
 		{"DELETE", "actions", "", "ReleaseActions", `null`},
 		{"GET", "screenshot", "", "Screenshot", `"cG5n"`},
 		{"GET", "element/e1/screenshot", "", "ElementScreenshot e1", `"cG5n"`},
+		{"POST", "light/recording", `{"level":"frames"}`, "StartRecording frames", `null`},
+		{"POST", "light/recording", `{"level":"touched"}`, "StartRecording touched", `null`},
+		{"POST", "light/recording", `{"level":"functions"}`, "StartRecording functions", `null`},
+		{"POST", "light/recording", `{}`, "StartRecording touched", `null`},
+		{"POST", "light/recording", `{"level":null}`, "StartRecording touched", `null`},
+		{"DELETE", "light/recording", "", "StopRecording", `"cHByb2Y="`},
 	} {
 		d.browser.calls = nil
 		a := d.ask(c.method, "/session/{s}/"+c.path, c.body)
@@ -384,14 +395,25 @@ func TestEveryCodeHasTheStatusOfTheStandard(t *testing.T) {
 		webdriver.SessionNotCreated: 500, webdriver.StaleElementReference: 404, webdriver.DetachedShadowRoot: 404,
 		webdriver.Timeout: 500, webdriver.UnableToSetCookie: 500, webdriver.UnableToCaptureScreen: 500,
 		webdriver.UnexpectedAlertOpen: 500, webdriver.UnknownCommand: 404, webdriver.UnknownError: 500,
-		webdriver.UnknownMethod: 405, webdriver.UnsupportedOperation: 500,
+		webdriver.UnknownMethod: 405, webdriver.UnsupportedOperation: 500, webdriver.NoSuchRecording: 404,
 	} {
-		if got := code.Status(); got != status || !code.Known() {
-			t.Errorf("%q has the status %d, want %d", code, got, status)
+		standard := code != webdriver.NoSuchRecording
+		if got := code.Status(); got != status || code.Known() != standard {
+			t.Errorf("%q has the status %d, want %d, and is the standard's: %v", code, got, status, code.Known())
 		}
 	}
 	if webdriver.Code("made up").Known() {
 		t.Error("a made up code is known")
+	}
+}
+
+func TestAStopWithNoRecordingIsAnErrorNamingIt(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.browser.err = webdriver.Errorf(webdriver.NoSuchRecording, "no recording is under way")
+	a := d.ask("DELETE", "/session/{s}/light/recording", "")
+	if a.status != 404 || a.code != "no such recording" || !strings.Contains(a.text, "no recording is under way") {
+		t.Fatalf("a stop with no recording is answered %d %s", a.status, a.text)
 	}
 }
 
@@ -541,5 +563,25 @@ func TestACommandWaitsForTheOneBeforeIt(t *testing.T) {
 	}
 	if got := strings.Join(d.browser.calls, ","); got != "NewSession,Navigate http://a.test/,Title" {
 		t.Fatalf("the browser was asked %s", got)
+	}
+}
+
+// A recording asked at a level light has not is refused with the levels
+// it has, so the client learns them from the answer.
+func TestAnUnknownRecordingLevelIsRefusedWithTheLevels(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.browser.calls = nil
+	a := d.ask("POST", "/session/{s}/light/recording", `{"level":"everything"}`)
+	if a.status != 400 || a.code != "invalid argument" {
+		t.Fatalf("an unknown level is answered %d %q", a.status, a.code)
+	}
+	for _, level := range []string{"frames", "touched", "functions"} {
+		if !strings.Contains(a.text, level) {
+			t.Errorf("the refusal names no level %q: %s", level, a.text)
+		}
+	}
+	if len(d.browser.calls) != 0 {
+		t.Errorf("an unknown level still reaches the browser: %v", d.browser.calls)
 	}
 }

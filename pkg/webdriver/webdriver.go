@@ -43,6 +43,21 @@ const (
 	ByXPath           = "xpath"
 )
 
+// The levels of detail a recording keeps, as the light/recording
+// command is sent them: each keeps what the one before it does, and
+// more. A command that names none records at RecordTouched, as the
+// Performance tab does by default.
+const (
+	RecordFrames    = "frames"
+	RecordTouched   = "touched"
+	RecordFunctions = "functions"
+)
+
+// RecordingLevel reports whether level is one of a recording's levels.
+func RecordingLevel(level string) bool {
+	return level == RecordFrames || level == RecordTouched || level == RecordFunctions
+}
+
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.
 type Load struct {
@@ -182,4 +197,13 @@ type Browser interface {
 	// an element.
 	Screenshot(ctx context.Context) ([]byte, error)
 	ElementScreenshot(ctx context.Context, element string) ([]byte, error)
+
+	// StartRecording starts a recording of the current window's page
+	// at a level of detail (RecordFrames, RecordTouched or
+	// RecordFunctions), as the Performance tab's Record does.
+	// StopRecording stops it and answers it as a .pprof file, a no
+	// such recording error when none is under way. They are light's
+	// own commands, under /session/{id}/light/.
+	StartRecording(ctx context.Context, level string) error
+	StopRecording(ctx context.Context) ([]byte, error)
 }

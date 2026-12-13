@@ -62,6 +62,8 @@ func TestSomeCommandsLeaveAPromptAlone(t *testing.T) {
 		{"POST", "/session/{s}/window", `{"handle":"w1"}`},
 		{"GET", "/session/{s}/alert/text", ""},
 		{"POST", "/session/{s}/alert/text", `{"text":"typed"}`},
+		{"POST", "/session/{s}/light/recording", `{"level":"frames"}`},
+		{"DELETE", "/session/{s}/light/recording", ""},
 	} {
 		if a := d.ask(c.method, c.path, c.body); a.status != 200 || d.browser.prompt == nil {
 			t.Fatalf("%s %s with a prompt open is answered %d %s", c.method, c.path, a.status, a.text)

@@ -403,6 +403,8 @@ The Performance tab records what each frame of the shown tab's page costs, and w
   - Everything, with JS functions: also the functions under each script entry, as V8 samples them.
   - The last recording cleared can be opened again.
   - While the tab shows, light times the GPU's passes already, so a recording has their times from its first frame.
+  - A driven light (`light drive`) records the same way over WebDriver, without the tab: see
+    [Recording the Performance tab](#recording-the-performance-tab).
 - **While recording**, the tab only counts the frames: drawing them would cost the frames it measures.
 - **The overview**, once stopped:
   - a bar for each frame, red over 16.7 ms (60 frames a second), drawn as one picture. A frame far slower than the rest
@@ -1323,8 +1325,47 @@ actions and screenshots work.
 | Take Element Screenshot | The part of the element in the view, the same way. |
 | Get Element Shadow Root, Find From Shadow Root | `no such shadow root`: light has no shadow tree. |
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
+| Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
 
 With a window on screen, your own mouse and keys reach the page too.
+
+#### Recording the Performance tab
+
+Two commands of light's own, under `/session/{id}/light/` as other browsers have theirs under a name of their
+own, record the [Performance](#performance) tab without its buttons:
+
+- `POST /session/{id}/light/recording` with `{"level": "frames"}`, `"touched"` or `"functions"` starts recording
+  the session's window's page, as Record does with Frames, Frames and what they touched, or Everything, with JS
+  functions (the functions only with the engine). Without a level (or with `null`) it records at `"touched"`,
+  the tab's default. It answers null; a level it does not know is `invalid argument`, its message naming the three,
+  and a recording under way already (one at a time, as the CPU profile is the whole program's)
+  is `unsupported operation`.
+- `DELETE /session/{id}/light/recording` stops it and answers the recording in base64: the file Save .pprof
+  writes, light's CPU profile with the frames in it, which `go tool pprof` reads and Open a .pprof shows. With no
+  recording under way it is `no such recording`, light's own code, answered 404, never an empty profile.
+
+The recording is the Performance tab's own: its frames are the window's real ones, it shows in the tab once
+stopped, and a recording started from the tab is the one a `DELETE` stops. Neither command handles an open prompt.
+Deleting the session stops a recording under way. From Python, with nothing but the standard library:
+
+```python
+import base64, json, urllib.request
+
+def call(method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request("http://127.0.0.1:4444" + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req))["value"]
+
+s = "/session/" + call("POST", "/session", {"capabilities": {}})["sessionId"]
+call("POST", s + "/url", {"url": "https://en.wikipedia.org/wiki/Lantern"})
+call("POST", s + "/light/recording", {"level": "functions"})
+call("POST", s + "/execute/sync", {"script": "document.querySelector('a').click()", "args": []})
+open("lantern.pprof", "wb").write(base64.b64decode(call("DELETE", s + "/light/recording")))
+call("DELETE", s)
+```
+
+`go tool pprof -top lantern.pprof` then lists light's Go by its time, and the Performance tab opens the file.
 
 Three more options are a test runner's, so they are `light drive`'s alone and unknown to a light that browses:
 
