@@ -54,3 +54,36 @@ func TestTheKeysUINavigatesByReachThePageFirst(t *testing.T) {
 		t.Errorf("ArrowDown then a prevented Tab on a focused button: %s", got)
 	}
 }
+
+// A press in a modal dialog closed by any, dragged out and let go over
+// the page, does not light-dismiss it: its mousedown is where the button
+// went down. A click outside it does.
+func TestADragOutOfAModalDialogLeavesItOpenAndAClickOutsideClosesIt(t *testing.T) {
+	page := `<button id="outside" style="margin-top: 300px">outside</button>
+		<dialog id="d" closedby="any">inside</dialog><script>var d = document.getElementById("d");</script>`
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", page)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	outside := s.inPage("outside")
+	s.pageSays(`d.showModal()`)
+	s.frame()
+	s.frame()
+
+	s.in.SetMouse(s.inPage("d"))
+	s.frame()
+	s.in.SetMouseButton(input.MouseLeft, true)
+	s.frame()
+	s.in.SetMouse(outside)
+	s.frame()
+	s.release()
+	s.frame()
+	if got := s.pageSays(`d.open`); got != "true" {
+		t.Fatalf("after a drag out of the dialog, open %s", got)
+	}
+
+	s.clickAt(outside)
+	if got := s.pageSays(`d.open`); got != "false" {
+		t.Errorf("after a click outside the dialog, open %s", got)
+	}
+}

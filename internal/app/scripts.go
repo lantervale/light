@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -51,6 +52,9 @@ type running struct {
 	at       string
 	pressed  *ui.Node
 	keyboard bool
+	// pressedAt is where in the page the pointer went down, in its
+	// points.
+	pressedAt dom.Point
 	// acting is whether the scripts are being told of a click of the
 	// player's: what they do meanwhile is the player's act.
 	acting bool
@@ -225,16 +229,24 @@ func (s *Screen) click(page *web.Page, set *framed) {
 		}
 		if live != nil {
 			live.pressed, live.keyboard = target, true
+			live.pressedAt = pagePoint(live, at)
 		}
 	case target != nil && target == live.pressed:
-		zoom := live.page.Doc.Zoom()
-		if zoom <= 0 {
-			zoom = 1
-		}
+		up := pagePoint(live, at)
 		live.acting = true
-		live.rt.Click(target, at.X/zoom, at.Y/zoom, s.held())
+		live.rt.ClickFrom(target, live.pressedAt, up, s.held())
 		live.acting = false
 	}
+}
+
+// pagePoint is the place at of the window in the points of live's
+// page, which its zoom scales.
+func pagePoint(live *running, at geom.Vec2) dom.Point {
+	zoom := live.page.Doc.Zoom()
+	if zoom <= 0 {
+		zoom = 1
+	}
+	return dom.Point{X: at.X / zoom, Y: at.Y / zoom}
 }
 
 // keys tells the scripts of the document last clicked in of what the

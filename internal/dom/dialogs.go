@@ -14,11 +14,13 @@ func (r *Runtime) dialogOps() {
 // setModal notes the dialog n shown modal, or no longer: :modal matches
 // the dialogs shown modal. ui then shows it modal, above the page, which
 // a backdrop covers and which takes neither the pointer nor the focus;
-// its closing stays the page's (CallerCloses), the open attribute the
-// page's script takes off closing it in ui too.
+// its closing stays the page's (CallerCloses). Closed by the page's
+// script, it is closed in ui at once, its focus trap with it, so the
+// focus the script gives back next lands outside the dialog.
 func (r *Runtime) setModal(n *html.Node, a arguments) (any, error) {
 	if !a.flag(1) {
 		delete(r.modals, n)
+		r.unmodal(n)
 		return nothing()
 	}
 	r.modals[n] = true
@@ -26,4 +28,14 @@ func (r *Runtime) setModal(n *html.Node, a arguments) (any, error) {
 		r.doc.ShowModal(shown, ui.CallerCloses())
 	}
 	return nothing()
+}
+
+// unmodal closes in ui the dialog n the page's script closed, when ui
+// still has it open.
+func (r *Runtime) unmodal(n *html.Node) {
+	shown := r.tree.Node(n)
+	if shown == nil || !r.doc.Open(shown) {
+		return
+	}
+	r.doc.Close(shown, "")
 }

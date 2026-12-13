@@ -232,3 +232,23 @@ func TestUIShowsADialogTheScriptShowsModalAndClosesIt(t *testing.T) {
 		}
 	}
 }
+
+// A modal dialog the script closes gives the focus back at once to what
+// had it before, though the focus had moved in.
+func TestClosingAModalDialogGivesTheFocusBackAtOnce(t *testing.T) {
+	s := run(t, `<input id="i"><dialog id="d"><button id="b">b</button></dialog>`)
+	frame := s.window()
+	s.eval(`document.getElementById("i").focus(); document.getElementById("d").showModal()`)
+	s.rt.Frame()
+	frame()
+	s.eval(`document.getElementById("b").focus()`)
+	s.rt.Frame()
+	frame()
+	if got := s.eval(`document.activeElement.id`); got != "b" {
+		t.Fatalf("the focus in the modal dialog: %s", got)
+	}
+	got := s.eval(`document.getElementById("d").close(); document.activeElement.id`)
+	if got != "i" {
+		t.Errorf("the focus once the modal dialog closed: %s", got)
+	}
+}
