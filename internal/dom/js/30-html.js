@@ -490,6 +490,12 @@ const legacyEvents = {
   mouseevents: MouseEvent, storageevent: StorageEvent, svgevents: Event, touchevent: TouchEvent, uievent: UIEvent,
   uievents: UIEvent,
 };
+// basesKnown is each page document's base URL as last read: the tree's
+// version and the address it was read at, and the URL. A read in a tree
+// that has not changed since answers it again, where looking for the
+// base element searched the whole document each time (light#180).
+const basesKnown = new WeakMap();
+
 class Document extends Node {
   constructor(key, ref) {
     if (key !== token) {
@@ -538,9 +544,15 @@ class Document extends Node {
   get documentURI() { return this.URL; }
   get baseURI() {
     if (!this[PAGE]) return this.URL;
-    const base = this.querySelector("base[href]");
-    const href = base ? host("url", base.getAttribute("href"), window.location.href) : null;
-    return href ? href.href : window.location.href;
+    const at = window.location.href;
+    const known = basesKnown.get(this);
+    if (known && known.version === bag.version && known.at === at) return known.href;
+    const base = host("query", this[REF], "base[href]", false);
+    const href = base ? host("url", host("attribute", base, "own", "", "href"), at) : null;
+    const read = { version: bag.version, at, href: href ? href.href : at };
+    basesKnown.set(this, read);
+    treeRead();
+    return read.href;
   }
   get domain() { return this[PAGE] ? window.location.hostname : ""; }
   get referrer() { return ""; }
