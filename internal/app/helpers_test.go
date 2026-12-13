@@ -161,6 +161,20 @@ func (s *shown) rightClick(id string) {
 	s.rightClickAt(r.Center())
 }
 
+// rightClickUntilMenu right-clicks the middle of the screen's element id
+// until a menu opens: on a loaded machine a list can still be laid out
+// again between the press and the release, which then open nothing.
+func (s *shown) rightClickUntilMenu(id string) {
+	s.t.Helper()
+	opened := func() bool {
+		s.rightClick(id)
+		return s.menu.IsOpen()
+	}
+	if !s.framesUntil(opened) {
+		s.t.Fatalf("a right click on %q never opens a menu", id)
+	}
+}
+
 // inPage is the middle of the shown web page's element id, in the window.
 func (s *shown) inPage(id string) geom.Vec2 {
 	s.t.Helper()

@@ -302,7 +302,7 @@ func TestARightClickOnARequestCopiesOrOpensItsAddress(t *testing.T) {
 		return len(rows) >= 3 && !slices.ContainsFunc(rows, func(r netlog.Row) bool { return !r.Done })
 	})
 	s.frame()
-	s.rightClick(s.requestRow("/site.css"))
+	s.rightClickUntilMenu(s.requestRow("/site.css"))
 	if got, want := labels(s.entries()), "[Open in new tab Copy address - Copy as HAR (sanitized) "+
 		"Save as HAR (sanitized) Save all as HAR (sanitized) - Copy as HAR (with sensitive data) "+
 		"Save as HAR (with sensitive data) Save all as HAR (with sensitive data)]"; got != want {
@@ -315,7 +315,7 @@ func TestARightClickOnARequestCopiesOrOpensItsAddress(t *testing.T) {
 	s.rightClick(s.requestRow("/site.css"))
 	s.newTab()
 	s.click("tab-0")
-	s.rightClick(s.requestRow("/site.css"))
+	s.rightClickUntilMenu(s.requestRow("/site.css"))
 	s.choose("Open in new tab")
 	if got, want := s.opened(), "["+srv.URL+"/] "+srv.URL+"/site.css "+tabs.Home; got != want {
 		t.Fatalf("after opening the request the tabs are %s, want %s", got, want)
