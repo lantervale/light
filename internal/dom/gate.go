@@ -174,7 +174,8 @@ func (f *gatedFunction) Call(args ...any) (any, error) {
 	}
 	var value any
 	err := ErrAsking
-	f.g.runs(func() { f.g.r.inEngine(func() { value, err = f.fn.Call(args...) }) })
+	call := func() { value, err = f.fn.Call(args...) }
+	f.g.runs(func() { f.g.r.inEngine(func() { f.g.r.sampling(call) }) })
 	if fn, kept := value.(script.Function); kept {
 		value = &gatedFunction{g: f.g, fn: fn}
 	}
@@ -218,4 +219,15 @@ func (m *gatedModule) Run(done func(error)) {
 	if !m.g.runs(func() { m.g.r.inEngine(func() { m.m.Run(ended) }) }) {
 		done(ErrAsking)
 	}
+}
+
+// Sample runs do sampled by the engine's profiler, when the engine
+// samples; do runs alone otherwise.
+func (g *gate) Sample(do func()) script.Sampled {
+	sampler, ok := g.ctx.(script.Sampler)
+	if !ok {
+		do()
+		return script.Sampled{}
+	}
+	return sampler.Sample(do)
 }

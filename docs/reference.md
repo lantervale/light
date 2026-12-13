@@ -391,6 +391,42 @@ unless you scrolled up:
 Not there: the arrows alone for the history and Shift+Enter for a line of several (ember's text field keeps its
 keys to itself), completion, and values you can unfold.
 
+#### Performance
+
+The Performance tab records what each frame of the shown tab's page costs, and why.
+
+- **Before a recording**: Record (Space does it too while the pointer is over the panel), Reload and record, and Open a
+  .pprof. **Detail to record** chooses how much each frame keeps:
+  - Frames: each frame's script, style, layout, paint and GPU time.
+  - Frames and what they touched (the default): also the subtrees laid out, the stacking contexts painted and the GPU's
+    passes by element and cause.
+  - Everything, with JS functions: also the functions under each script entry, as V8 samples them.
+  - The last recording cleared can be opened again.
+  - While the tab shows, light times the GPU's passes already, so a recording has their times from its first frame.
+- **While recording**, the tab only counts the frames: drawing them would cost the frames it measures.
+- **The overview**, once stopped:
+  - a bar for each frame, red over 16.7 ms (60 frames a second), drawn as one picture; a click on a bar opens its frame;
+  - under it, the frames that read input, ended requests and collected garbage;
+  - the costs, the costliest first: each GPU pass by its cause and element (`backdrop-filter div.hero`), each
+    stacking context painted and subtree laid out by name, the restyles, each picture decoded on the frame, each script
+    entry and garbage collection, each with its time a frame, in all, and in how many frames;
+  - the details of the cost chosen, or the Go call tree of light's own CPU profile over the recording;
+  - Save .pprof writes the recording to the downloads folder: light's CPU profile, which `go tool pprof` reads, with
+    the frames in it (a comment `light-recording/1:` that pprof's tools pass over), so Open a .pprof shows the same tab
+    again.
+- **A frame opened**: its lanes on a ruler of milliseconds (Input, Script, Style, Layout, Picture, Paint, GPU), each
+  opening into what it holds: a script entry into its functions, a layout into its subtrees, a paint into its stacking
+  contexts, the GPU into its passes by cause, and those into each pass. Previous slow and Next slow walk the slow frames;
+  This frame lists its numbers.
+- What is measured and how far to trust it:
+  - The GPU's times are its own timestamps, read back a few frames later, and placed after the frame's CPU work. A tiled
+    GPU (Apple's) runs passes overlapped, so each pass counts from when the one before it ended: the parts add up to
+    the frame's GPU time.
+  - Script entries are light's calls into the page's engine (`tick` for its timers and frame callbacks, `event`…). With
+    JS functions recorded, an entry is named after the page's function that took most of it (`next · carousel.js:12`),
+    and opens into the page's functions, light's own passed through: laid out by their share of V8's samples, hatched,
+    not at the moments they ran (#178). V8 samples about once a millisecond, so a shorter entry may show none.
+
 ### Settings
 
 `light://config` (Cmd+,) shows them; a change applies at once and is written to `config.json`. A value out of its

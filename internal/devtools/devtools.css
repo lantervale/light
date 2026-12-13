@@ -132,3 +132,512 @@
 #dt-storage { flex: 1; min-width: 0; overflow-y: auto; padding: 0 8px 8px; }
 #dt-storage h4 { margin: 8px 0 4px; color: var(--dt-strong); font-size: 12px; }
 .dt-pair .dt-about { flex: none; color: var(--dt-faint); }
+
+.dt-perf,
+.dt-perf-view {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.dt-perf-faint {
+	color: var(--dt-faint);
+}
+
+.dt-perf-slow {
+	color: #e22850;
+}
+
+.dt-perf-title {
+	padding: 0 8px;
+	color: var(--dt-strong);
+}
+
+.dt-perf-mono {
+	font-family: monospace;
+	font-size: 11px;
+}
+
+#devtools .dt-perf-record {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	background: var(--dt-hover);
+}
+
+.dt-perf-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e22850;
+}
+
+#devtools .dt-perf-record.dt-recording {
+	color: #e22850;
+}
+
+#devtools .dt-off {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+.dt-perf-chartrow {
+	box-sizing: border-box;
+	display: grid;
+	flex: none;
+	grid-template-columns: 64px minmax(0, 1fr);
+	height: 97px;
+	border-bottom: 1px solid var(--dt-rule);
+}
+
+.dt-perf-axis {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 4px 6px;
+	border-right: 1px solid var(--dt-rule);
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+.dt-perf-picture {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.dt-perf-chartbox {
+	min-width: 0;
+	cursor: pointer;
+}
+
+.dt-perf-chart {
+	height: 96px;
+	pointer-events: none;
+}
+
+.dt-perf-track {
+	box-sizing: border-box;
+	display: grid;
+	flex: none;
+	grid-template-columns: 64px minmax(0, 1fr);
+	height: 19px;
+	border-bottom: 1px solid var(--dt-hair);
+}
+
+.dt-perf-track .dt-perf-picture {
+	height: 8px;
+	margin: 5px 0;
+}
+
+.dt-perf-track-name {
+	padding: 2px 6px;
+	border-right: 1px solid var(--dt-rule);
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+.dt-perf-split {
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr) 380px;
+	min-height: 0;
+}
+
+.dt-perf-costs {
+	min-width: 0;
+	overflow: auto;
+	border-right: 1px solid var(--dt-rule);
+}
+
+.dt-perf-head,
+.dt-perf-cost {
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: 80px minmax(0, 1fr) 90px 90px 70px;
+	align-items: center;
+	height: 22px;
+	border-bottom: 1px solid var(--dt-hair);
+}
+
+.dt-perf-head {
+	background: var(--dt-bar);
+	color: var(--dt-faint);
+}
+
+.dt-perf-cost {
+	cursor: pointer;
+}
+
+.dt-perf-cost:hover {
+	background: var(--dt-hover);
+}
+
+.dt-perf-cost.dt-chosen,
+.dt-perf-lane.dt-chosen {
+	background: var(--dt-selected);
+	color: var(--dt-selected-ink);
+}
+
+.dt-perf-cost.dt-chosen .dt-perf-where,
+.dt-perf-cost.dt-chosen .dt-perf-faint,
+.dt-perf-lane.dt-chosen .dt-perf-arrow {
+	color: var(--dt-selected-ink);
+}
+
+.dt-perf-where,
+.dt-perf-what {
+	padding: 0 8px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.dt-perf-where {
+	color: var(--dt-faint);
+}
+
+.dt-perf-num {
+	padding: 0 8px;
+	text-align: right;
+}
+
+.dt-perf-pane {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.dt-perf-tabs {
+	box-sizing: border-box;
+	display: flex;
+	flex: none;
+	height: 25px;
+	border-bottom: 1px solid var(--dt-rule);
+	background: var(--dt-bar);
+}
+
+#devtools .dt-perf-tab {
+	height: 24px;
+	border-radius: 0;
+}
+
+#devtools .dt-perf-tab.dt-chosen {
+	box-shadow: inset 0 -2px 0 var(--dt-accent);
+	color: var(--dt-strong);
+}
+
+.dt-perf-pane-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 10px;
+	overflow: auto;
+	line-height: 1.5;
+}
+
+.dt-perf-facts {
+	display: grid;
+	grid-template-columns: 140px minmax(0, 1fr);
+	row-gap: 2px;
+}
+
+.dt-perf-fn-head,
+.dt-perf-fn {
+	display: grid;
+	grid-template-columns: 72px 72px minmax(0, 1fr);
+	font-family: monospace;
+	font-size: 11px;
+}
+
+.dt-perf-fn-head {
+	color: var(--dt-faint);
+}
+
+.dt-perf-fn-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.dt-perf-frameview {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	border-right: 1px solid var(--dt-rule);
+}
+
+.dt-perf-ruler,
+.dt-perf-lane {
+	box-sizing: border-box;
+	display: grid;
+	flex: none;
+	grid-template-columns: 200px minmax(0, 1fr);
+	height: 22px;
+	border-bottom: 1px solid var(--dt-hair);
+}
+
+.dt-perf-ruler {
+	background: var(--dt-bar);
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+.dt-perf-marks,
+.dt-perf-lane-track {
+	position: relative;
+	overflow: hidden;
+}
+
+.dt-perf-mark {
+	position: absolute;
+	top: 4px;
+	padding-left: 3px;
+	border-left: 1px solid var(--dt-rule);
+}
+
+.dt-perf-lanes {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+.dt-perf-lane {
+	cursor: pointer;
+}
+
+.dt-perf-lane-name {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding-right: 6px;
+	overflow: hidden;
+	border-right: 1px solid var(--dt-rule);
+	white-space: nowrap;
+	font-size: 11px;
+}
+
+.dt-perf-arrow {
+	width: 10px;
+	color: var(--dt-faint);
+}
+
+.dt-perf-budget {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-left: 1px dotted #e22850;
+}
+
+.dt-perf-block {
+	position: absolute;
+	top: 3px;
+	bottom: 3px;
+	box-sizing: border-box;
+	padding: 0 4px;
+	overflow: hidden;
+	white-space: nowrap;
+	color: #15141a;
+	font-size: 11px;
+	line-height: 16px;
+}
+
+.dt-perf-input {
+	background: #e0e0e6;
+}
+
+.dt-perf-script {
+	background: #f5dc8a;
+}
+
+.dt-perf-style {
+	background: #d9c5ee;
+}
+
+.dt-perf-layout {
+	background: #c9bdf0;
+}
+
+.dt-perf-decode {
+	background: #f2c98a;
+}
+
+.dt-perf-paint {
+	background: #bfe3c6;
+}
+
+.dt-perf-gpu {
+	background: #b9d0f2;
+}
+
+.dt-perf-share,
+.dt-perf-hatch {
+	border: 1px dashed #d9b84a;
+	background-color: #fdf6e0;
+	background-image: url(dt-perf-hatch.svg);
+}
+
+.dt-perf-legend {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 22px;
+	padding: 0 8px;
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+.dt-perf-hatch {
+	width: 14px;
+	height: 10px;
+}
+
+.dt-perf-stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.dt-perf-stage > .dt-perf-picture {
+	position: absolute;
+	inset: 0;
+	opacity: 0.35;
+}
+
+.dt-perf-veil {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.92) 45%, #ffffff 75%);
+}
+
+#devtools:not(.light) .dt-perf-veil {
+	background: linear-gradient(180deg, rgba(28, 27, 34, 0.55) 0%, rgba(28, 27, 34, 0.92) 45%, #1c1b22 75%);
+}
+
+.dt-perf-front {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	overflow: auto;
+}
+
+#devtools .dt-perf-big {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 64px;
+	height: 64px;
+	border: 1px solid var(--dt-rule);
+	border-radius: 50%;
+	background: var(--dt-bg);
+}
+
+.dt-perf-big-dot {
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: #e22850;
+}
+
+.dt-perf-big-label {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	color: var(--dt-strong);
+	font-size: 15px;
+}
+
+.dt-kbd {
+	padding: 0 5px;
+	border: 1px solid var(--dt-rule);
+	border-radius: 3px;
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+.dt-perf-intro {
+	max-width: 520px;
+	color: var(--dt-faint);
+	text-align: center;
+	line-height: 1.6;
+}
+
+.dt-perf-links {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--dt-faint);
+}
+
+#devtools .dt-perf-links button {
+	color: var(--dt-accent);
+}
+
+.dt-perf-detail {
+	width: 520px;
+	border: 1px solid var(--dt-rule);
+	border-radius: 4px;
+	background: var(--dt-bg);
+}
+
+.dt-perf-detail-head {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--dt-rule);
+	background: var(--dt-bar);
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+#devtools .dt-perf-level {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--dt-hair);
+	border-radius: 0;
+	text-align: left;
+}
+
+#devtools .dt-perf-level.dt-chosen {
+	background: var(--dt-hover);
+}
+
+.dt-perf-radio {
+	flex: none;
+	box-sizing: border-box;
+	width: 12px;
+	height: 12px;
+	border: 1px solid var(--dt-faint);
+	border-radius: 50%;
+}
+
+.dt-perf-level.dt-chosen .dt-perf-radio {
+	border: 4px solid var(--dt-accent);
+}
+
+.dt-perf-level-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.dt-perf-recording {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	flex: 1;
+	color: var(--dt-faint);
+}

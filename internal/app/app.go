@@ -25,6 +25,7 @@ import (
 	"github.com/lantervale/light/internal/devtools/inspector"
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/menu"
+	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/downloads"
 	"github.com/lantervale/light/pkg/localnet"
@@ -202,6 +203,9 @@ type Screen struct {
 	// filesAsked are the Open dialogs asked, until the person answers
 	// (openfile.go).
 	filesAsked map[*platform.FileDialog]bool
+	// profileAsked is the Open dialog asked for a recording to show in
+	// the Performance tab, nil when none waits (performance.go).
+	profileAsked *platform.FileDialog
 	// savesAsked are the pages asked to be saved through the system's Save
 	// dialog, until the person answers (filedialogs.go).
 	savesAsked map[*platform.FileDialog]pageSave
@@ -213,6 +217,10 @@ type Screen struct {
 	archived map[int]bool
 	telling  bool
 	told     geom.Vec2
+	// profiler is the Performance tab's recording, and lastFrame what it
+	// read of the frame before (performance.go).
+	profiler  profiler.Recorder
+	lastFrame frameMark
 	// downloads is the navigation row's button, recent its list, and
 	// listed the list of the downloads page while it is shown.
 	downloads, progress, recent, listed *ui.Node
@@ -315,13 +323,18 @@ func (s *Screen) build() {
 			s.config.ToolsHeight = height
 			s.settings.touch()
 		},
-		Source:  func(address string, _ int) { s.openBehind(tabs.SourceOf(address)) },
-		Open:    s.openBehind,
-		Storage: s.storedBy,
-		Export:  func() { s.saveHAR(0, false) },
-		Title:   s.titled,
-		Version: s.opts.Version,
-		Timing:  s.timingOf,
+		Source:      func(address string, _ int) { s.openBehind(tabs.SourceOf(address)) },
+		Open:        s.openBehind,
+		Storage:     s.storedBy,
+		Export:      func() { s.saveHAR(0, false) },
+		Title:       s.titled,
+		Version:     s.opts.Version,
+		Timing:      s.timingOf,
+		Profiler:    &s.profiler,
+		SaveProfile: s.saveProfile,
+		Address:     func() string { return shownBy(s.browser.Tab().Current()) },
+		Reload:      s.reloadOrStop,
+		OpenProfile: s.askProfile,
 	})
 	s.tools.SetHeight(s.config.ToolsHeight)
 	s.doc.Body().Append(
@@ -387,6 +400,7 @@ func (s *Screen) tick() {
 	s.closeMenuWhenMoved()
 	s.follow()
 	s.sizePicture()
+	s.recordFrame()
 	s.tools.Update()
 	s.watchDownloads()
 	s.watchHistory()

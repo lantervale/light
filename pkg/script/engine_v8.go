@@ -67,6 +67,10 @@ type isolate struct {
 	watch         sync.Mutex
 	expired, gone bool
 	stopped       atomic.Bool
+	// profiler samples the calls Sample asks for, made the first time,
+	// and sampling is set while it does.
+	profiler *v8.CPUProfiler
+	sampling bool
 }
 
 // context is a V8 context in an isolate of its own, or in that of its
@@ -300,6 +304,9 @@ func (c *context) Close() {
 	c.ctx = nil
 	contexts.Add(-1)
 	if last {
+		if c.profiler != nil {
+			c.profiler.Dispose()
+		}
 		c.iso.Dispose()
 		c.gone = true
 		live.Add(-1)
@@ -615,4 +622,41 @@ func (o Options) memory() uint64 {
 		return o.Memory
 	}
 	return DefaultMemory
+}
+
+// sampleTitle names the profiles Sample takes.
+const sampleTitle = "light"
+
+// Sample runs do with V8's CPU profiler on, and gives the tree of the
+// functions it sampled. A call within another one sampled is sampled
+// with it.
+func (c *context) Sample(do func()) Sampled {
+	if c.sampling {
+		do()
+		return Sampled{}
+	}
+	if c.profiler == nil {
+		c.profiler = v8.NewCPUProfiler(c.iso)
+	}
+	c.sampling = true
+	c.profiler.StartProfiling(sampleTitle)
+	do()
+	profile := c.profiler.StopProfiling(sampleTitle)
+	c.sampling = false
+	defer profile.Delete()
+	return sampledOf(profile.GetTopDownRoot())
+}
+
+// sampledOf is the tree under node as Sampled.
+func sampledOf(node *v8.CPUProfileNode) Sampled {
+	s := Sampled{
+		Name:   node.GetFunctionName(),
+		Source: node.GetScriptResourceName(),
+		Line:   node.GetLineNumber(),
+		Hits:   node.GetHitCount(),
+	}
+	for i := range node.GetChildrenCount() {
+		s.Children = append(s.Children, sampledOf(node.GetChild(i)))
+	}
+	return s
 }

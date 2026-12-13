@@ -150,6 +150,7 @@ func (r *Runtime) through(touch func()) bool {
 	if p.running == nil && !p.parked {
 		p.running = r
 		defer r.left()
+		defer r.scriptedSince(time.Now())
 	}
 	switch {
 	case p.script:

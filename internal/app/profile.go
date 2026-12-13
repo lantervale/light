@@ -99,6 +99,12 @@ type Profile struct {
 	files *files.Transport
 	// saves runs the downloads.
 	saves *downloads.Manager
+	// gpu is what the GPU spent on the last frame it timed and gpuPasses
+	// that frame's passes, and stats the World's measures, for the
+	// Performance tab (performance.go).
+	gpu       time.Duration
+	gpuPasses []world.GPUSpan
+	stats     *world.Stats
 
 	// system is the system light runs on, as runtime.GOOS names it, and
 	// clock the seconds its frames have taken.
@@ -292,6 +298,9 @@ func (p *Profile) Update(f world.Frame) {
 		s.tellAnimations(told)
 	}
 	p.clock = f.Time.RealElapsed
+	p.stats = f.World.Stats()
+	p.gpu = gpuTime(f.World)
+	p.gpuPasses = p.stats.GPUSpans()
 	p.followSystem()
 	p.warn()
 	for _, s := range slices.Clone(p.screens) {
