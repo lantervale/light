@@ -80,8 +80,8 @@ func (r *Runtime) ClickFrom(n *ui.Node, down, up Point, held Keys) bool {
 }
 
 func (r *Runtime) clicked(n *ui.Node, down, up Point, held Keys) bool {
-	pressedAt := with(held, map[string]any{"clientX": down.X, "clientY": down.Y, button: 0, "detail": 1})
-	at := with(held, map[string]any{"clientX": up.X, "clientY": up.Y, button: 0, "detail": 1})
+	pressedAt := pointedAt(down, held)
+	at := pointedAt(up, held)
 	r.Fire(n, "mousedown", pressedAt)
 	r.Fire(n, "mouseup", at)
 	prevented := r.Fire(n, "click", at)
@@ -101,6 +101,11 @@ func (r *Runtime) submitted(n *ui.Node) (*ui.Node, *ui.Node) {
 		}
 	}
 	return nil, nil
+}
+
+// pointedAt is what a mouse event of the left button at p carries.
+func pointedAt(p Point, held Keys) map[string]any {
+	return with(held, map[string]any{"clientX": p.X, "clientY": p.Y, button: 0, "detail": 1})
 }
 
 // keyboard is what a click made without the pointer carries.
