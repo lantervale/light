@@ -131,6 +131,22 @@ func mean(picture image.Image, area image.Rectangle) color.NRGBA {
 	return color.NRGBA{R: part(r), G: part(g), B: part(b), A: math.MaxUint8}
 }
 
+// pictured is what a picture may show and how many of its points a CSS
+// pixel is: the page's view at the page's zoom, or in the chrome context
+// light's whole window, a point a pixel.
+func (d *Driver) pictured(s *Screen) (geom.Rect, float32) {
+	if d.chrome.Load() {
+		size := s.win.Size()
+		return geom.Rect{W: size.X, H: size.Y}, 1
+	}
+	view, _ := s.pageView()
+	zoom := float32(1)
+	if page := s.shownWeb(); page != nil && page.Doc.Zoom() > 0 {
+		zoom = page.Doc.Zoom()
+	}
+	return view, zoom
+}
+
 // picturing takes a picture of the part of the page's view that area
 // gives, in CSS pixels of the page, once the steps before it are done.
 func (d *Driver) picturing(f *flow, into *[]byte, area func(s *Screen) (geom.Rect, error)) {
@@ -148,11 +164,7 @@ func (d *Driver) picturing(f *flow, into *[]byte, area func(s *Screen) (geom.Rec
 				if bad != nil {
 					return bad
 				}
-				view, _ := s.pageView()
-				zoom := float32(1)
-				if page := s.shownWeb(); page != nil && page.Doc.Zoom() > 0 {
-					zoom = page.Doc.Zoom()
-				}
+				view, zoom := d.pictured(s)
 				part = within(part, view)
 				width, height := int(math.Round(float64(part.W/zoom))), int(math.Round(float64(part.H/zoom)))
 				if width <= 0 || height <= 0 {
@@ -173,6 +185,9 @@ func (d *Driver) picturing(f *flow, into *[]byte, area func(s *Screen) (geom.Rec
 // Screenshot is the page's view as a PNG: what light draws under its
 // tabs and its navigation row, a pixel a CSS pixel.
 func (d *Driver) Screenshot(ctx context.Context) ([]byte, error) {
+	if d.chrome.Load() {
+		return d.chromeScreenshot(ctx, "")
+	}
 	var picture []byte
 	err := d.flowing(ctx, func(f *flow) {
 		d.picturing(f, &picture, func(s *Screen) (geom.Rect, error) {
@@ -190,6 +205,9 @@ func (d *Driver) Screenshot(ctx context.Context) ([]byte, error) {
 // ElementScreenshot is the part of an element that is in the page's
 // view, once scrolled to.
 func (d *Driver) ElementScreenshot(ctx context.Context, element string) ([]byte, error) {
+	if d.isChromed(element) {
+		return d.chromeScreenshot(ctx, element)
+	}
 	var picture []byte
 	err := d.flowing(ctx, func(f *flow) {
 		var box webdriver.Rect

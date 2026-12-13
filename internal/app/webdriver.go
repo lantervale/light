@@ -74,6 +74,11 @@ type Driver struct {
 	handles map[*tabs.Tab]string
 	named   int
 
+	// chrome is whether the session's context is light's own window
+	// (SetContext), chromes the elements of it named.
+	chrome  atomic.Bool
+	chromes chromed
+
 	keys devices
 	// capture reads what a window shows, the engine's own way unless a
 	// test replaces it.
@@ -305,6 +310,8 @@ func (d *Driver) NewSession(ctx context.Context, _ webdriver.Settings) error {
 			}
 			s := d.p.screens[0]
 			d.tab, d.frame = s.browser.Tab(), nil
+			d.chrome.Store(false)
+			d.chromes = chromed{}
 			s.Open(blankAddress)
 			return nil
 		}).frames(settleFrames)

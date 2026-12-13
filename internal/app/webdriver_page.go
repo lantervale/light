@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
@@ -267,6 +268,9 @@ func (d *Driver) PageSource(ctx context.Context) (string, error) {
 // FindElements looks in the session's document, again each frame for
 // as long as wait while nothing is found.
 func (d *Driver) FindElements(ctx context.Context, by webdriver.Locator, wait time.Duration) ([]string, error) {
+	if d.isChromed(by.From) {
+		return d.chromeFind(ctx, by, wait)
+	}
 	var found []string
 	err := d.flowing(ctx, func(f *flow) {
 		began := time.Now()
@@ -294,54 +298,119 @@ func (d *Driver) ActiveElement(ctx context.Context) (string, error) {
 }
 
 func (d *Driver) ElementAttribute(ctx context.Context, element, name string) (*string, error) {
+	if d.isChromed(element) {
+		var value *string
+		err := d.chromeReading(ctx, element, func(_ *Screen, n *ui.Node) error {
+			if v, ok := n.Attr(name); ok {
+				value = &v
+			}
+			return nil
+		})
+		return value, err
+	}
 	var value *string
 	err := d.asking(ctx, &value, "attribute", element, name)
 	return value, err
 }
 
 func (d *Driver) ElementProperty(ctx context.Context, element, name string) (json.RawMessage, error) {
+	if d.isChromed(element) {
+		return nil, chromeUnsupported("properties")
+	}
 	var value json.RawMessage
 	err := d.asking(ctx, &value, "property", element, name)
 	return value, err
 }
 
 func (d *Driver) ElementCSSValue(ctx context.Context, element, name string) (string, error) {
+	if d.isChromed(element) {
+		var value string
+		err := d.chromeReading(ctx, element, func(s *Screen, n *ui.Node) error {
+			value, _ = s.doc.ComputedValue(n, name)
+			return nil
+		})
+		return value, err
+	}
 	var value string
 	err := d.asking(ctx, &value, "css", element, name)
 	return value, err
 }
 
 func (d *Driver) ElementText(ctx context.Context, element string) (string, error) {
+	if d.isChromed(element) {
+		var value string
+		err := d.chromeReading(ctx, element, func(s *Screen, n *ui.Node) error {
+			value = chromeText(s, n)
+			return nil
+		})
+		return value, err
+	}
 	var value string
 	err := d.asking(ctx, &value, "text", element)
 	return value, err
 }
 
 func (d *Driver) ElementTagName(ctx context.Context, element string) (string, error) {
+	if d.isChromed(element) {
+		var value string
+		err := d.chromeReading(ctx, element, func(_ *Screen, n *ui.Node) error {
+			value = n.TagName()
+			return nil
+		})
+		return value, err
+	}
 	var value string
 	err := d.asking(ctx, &value, "tag", element)
 	return value, err
 }
 
 func (d *Driver) ElementRect(ctx context.Context, element string) (webdriver.Rect, error) {
+	if d.isChromed(element) {
+		var value webdriver.Rect
+		err := d.chromeReading(ctx, element, func(s *Screen, n *ui.Node) error {
+			value = chromeRect(s, n)
+			return nil
+		})
+		return value, err
+	}
 	var value webdriver.Rect
 	err := d.asking(ctx, &value, "rect", element)
 	return value, err
 }
 
 func (d *Driver) ElementEnabled(ctx context.Context, element string) (bool, error) {
+	if d.isChromed(element) {
+		var value bool
+		err := d.chromeReading(ctx, element, func(_ *Screen, n *ui.Node) error {
+			_, disabled := n.Attr("disabled")
+			value = !disabled
+			return nil
+		})
+		return value, err
+	}
 	var value bool
 	err := d.asking(ctx, &value, "enabled", element)
 	return value, err
 }
 
 func (d *Driver) ElementSelected(ctx context.Context, element string) (bool, error) {
+	if d.isChromed(element) {
+		return false, chromeUnsupported("selection")
+	}
 	var value bool
 	err := d.asking(ctx, &value, "selected", element)
 	return value, err
 }
 
 func (d *Driver) ElementDisplayed(ctx context.Context, element string) (bool, error) {
+	if d.isChromed(element) {
+		var value bool
+		err := d.chromeReading(ctx, element, func(s *Screen, n *ui.Node) error {
+			value = chromeShown(s, n)
+			return nil
+		})
+		return value, err
+	}
 	var value bool
 	err := d.asking(ctx, &value, "displayed", element)
 	return value, err
@@ -354,6 +423,9 @@ func (d *Driver) ElementDisplayed(ctx context.Context, element string) (bool, er
 // something is answered null at once, as the standard has it, and goes
 // on once its prompt is answered.
 func (d *Driver) Execute(ctx context.Context, run webdriver.Script) (json.RawMessage, error) {
+	if err := d.noScript(); err != nil {
+		return nil, err
+	}
 	var args []json.RawMessage
 	if err := json.Unmarshal(run.Args, &args); err != nil {
 		return nil, webdriver.Errorf(webdriver.InvalidArgument, "args must be a list")

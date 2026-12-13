@@ -58,6 +58,17 @@ func RecordingLevel(level string) bool {
 	return level == RecordFrames || level == RecordTouched || level == RecordFunctions
 }
 
+// The contexts of a session, which light's own command
+// /session/{id}/light/context switches between, as Firefox's moz:context
+// does: ContextContent, the default, is the window's page, its elements,
+// its scripts and its view; ContextChrome is light's own window around
+// it, its tabs, its menus and its developer tools, whose elements the
+// element commands then find, read, click and picture.
+const (
+	ContextContent = "content"
+	ContextChrome  = "chrome"
+)
+
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.
 type Load struct {
@@ -206,4 +217,9 @@ type Browser interface {
 	// own commands, under /session/{id}/light/.
 	StartRecording(ctx context.Context, level string) error
 	StopRecording(ctx context.Context) ([]byte, error)
+
+	// SetContext makes ContextContent or ContextChrome the session's
+	// context, Context says which it is: light's own commands too.
+	SetContext(ctx context.Context, name string) error
+	Context(ctx context.Context) (string, error)
 }

@@ -177,9 +177,22 @@ func pageRoutes() []route {
 }
 
 // lightRoutes are light's own commands: a recording of the Performance
-// tab, started and stopped.
+// tab, started and stopped, and the session's context, the page or
+// light's own window.
 func lightRoutes() []route {
 	return []route{
+		{post, inLight + "context", func(s *Server, c *call) (any, error) {
+			name, invalid := c.param("context")
+			if invalid != nil {
+				return nil, invalid
+			}
+			if name != ContextContent && name != ContextChrome {
+				return nil, Errorf(InvalidArgument, fmt.Sprintf("%q is no context: %q or %q", name, ContextContent,
+					ContextChrome))
+			}
+			return nil, s.browser.SetContext(c.ctx, name)
+		}},
+		{get, inLight + "context", func(s *Server, c *call) (any, error) { return s.browser.Context(c.ctx) }},
 		{post, inLight + "recording", func(s *Server, c *call) (any, error) {
 			level := RecordTouched
 			if raw := c.body["level"]; len(raw) > 0 && !isNull(raw) {
