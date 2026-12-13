@@ -20,10 +20,11 @@ type Prompt struct {
 }
 
 // unprompted reports whether a command leaves an open prompt alone:
-// those the standard does not have handle the user prompts.
+// those the standard does not have handle the user prompts. light's
+// own leave it, as a recording does not touch the page.
 func unprompted(method, path string) bool {
 	switch {
-	case path == "status", path == "session", path == "session/{session}":
+	case path == "status", path == "session", path == "session/{session}", strings.HasPrefix(path, inLight):
 		return true
 	case path == inSession+"timeouts", path == inSession+"window/handles", strings.HasPrefix(path, inSession+"alert/"):
 		return true

@@ -2,6 +2,7 @@ package webdriver
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
 )
 
@@ -12,13 +13,16 @@ const (
 
 	inSession = "session/{session}/"
 	inElement = inSession + "element/{element}/"
+	// inLight is where light's own commands are, as other browsers have
+	// theirs under a name of their own.
+	inLight = inSession + "light/"
 )
 
-// routes are the commands of the standard light answers. Those it has
-// no route for (print, the computed role and label, the extensions of
-// other standards) are unknown commands.
+// routes are the commands of the standard light answers, and its own.
+// Those it has no route for (print, the computed role and label, the
+// extensions of other standards) are unknown commands.
 func routes() []route {
-	return append(append(sessionRoutes(), elementRoutes()...), pageRoutes()...)
+	return append(append(append(sessionRoutes(), elementRoutes()...), pageRoutes()...), lightRoutes()...)
 }
 
 func sessionRoutes() []route {
@@ -172,10 +176,30 @@ func pageRoutes() []route {
 	}
 }
 
-// shot is a PNG as a screenshot command answers it.
-func shot(png []byte, err error) (any, error) {
+// lightRoutes are light's own commands: a recording of the Performance
+// tab, started and stopped.
+func lightRoutes() []route {
+	return []route{
+		{post, inLight + "recording", said("level", func(s *Server, c *call, level string) error {
+			switch level {
+			case RecordFrames, RecordTouched, RecordFunctions:
+			default:
+				return Errorf(InvalidArgument, fmt.Sprintf("%q is no level of a recording: %q, %q or %q", level,
+					RecordFrames, RecordTouched, RecordFunctions))
+			}
+			return s.browser.StartRecording(c.ctx, level)
+		})},
+		{remove, inLight + "recording", func(s *Server, c *call) (any, error) {
+			return shot(s.browser.StopRecording(c.ctx))
+		}},
+	}
+}
+
+// shot is a file as a command answers it, in base64: a screenshot's
+// PNG, a recording's .pprof.
+func shot(data []byte, err error) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return base64.StdEncoding.EncodeToString(png), nil
+	return base64.StdEncoding.EncodeToString(data), nil
 }

@@ -40,6 +40,11 @@ const (
 	UnsupportedOperation    Code = "unsupported operation"
 )
 
+// NoSuchRecording is light's own code, of its extension commands: a
+// recording is stopped that is not under way. It is answered 404, as a
+// thing named that is not there is in the standard.
+const NoSuchRecording Code = "no such recording"
+
 // Status is the HTTP status the standard answers a code with.
 func (c Code) Status() int {
 	switch c {
@@ -47,7 +52,7 @@ func (c Code) Status() int {
 		InvalidElementState, InvalidSelector:
 		return http.StatusBadRequest
 	case InvalidSessionID, NoSuchAlert, NoSuchCookie, NoSuchElement, NoSuchFrame, NoSuchWindow, NoSuchShadowRoot,
-		StaleElementReference, DetachedShadowRoot, UnknownCommand:
+		StaleElementReference, DetachedShadowRoot, UnknownCommand, NoSuchRecording:
 		return http.StatusNotFound
 	case UnknownMethod:
 		return http.StatusMethodNotAllowed
@@ -67,6 +72,8 @@ func (c Code) Known() bool {
 		StaleElementReference, DetachedShadowRoot, Timeout, UnableToSetCookie, UnableToCaptureScreen,
 		UnexpectedAlertOpen, UnknownCommand, UnknownError, UnknownMethod, UnsupportedOperation:
 		return true
+	case NoSuchRecording:
+		return false
 	}
 	return false
 }
