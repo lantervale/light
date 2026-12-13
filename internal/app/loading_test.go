@@ -142,17 +142,15 @@ func (s *shown) tabName() string { return s.strip[s.browser.Active].name.Text() 
 // fails if a frame on the way shows an empty page area.
 func (s *shown) committed(address string) {
 	s.t.Helper()
-	for range 600 {
-		s.frame()
+	took := func() bool {
 		if !s.drawn() {
 			s.t.Fatalf("a frame of the way to %s shows an empty page", address)
 		}
-		if s.browser.Tab().Current() == address && s.session().pending == nil {
-			return
-		}
-		time.Sleep(2 * time.Millisecond)
+		return s.browser.Tab().Current() == address && s.session().pending == nil
 	}
-	s.t.Fatalf("%s never took the tab", address)
+	if !s.framesUntil(took) {
+		s.t.Fatalf("%s never took the tab", address)
+	}
 }
 
 func TestThePageShownStaysUntilTheNextOneIsReady(t *testing.T) {

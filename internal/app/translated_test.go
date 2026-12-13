@@ -89,15 +89,15 @@ func (s *shown) lands(fake *model.Fake, n int) {
 // translated gives the model's answers until the page is translated.
 func (s *shown) translated(fake *model.Fake) {
 	s.t.Helper()
-	for range 600 {
+	done := func() bool {
 		fake.Finish()
-		s.frame()
-		if t := s.rendered.pages[s.readable()]; t != nil && !t.running() && t.asked == nil {
-			s.frame()
-			return
-		}
+		t := s.rendered.pages[s.readable()]
+		return t != nil && !t.running() && t.asked == nil
 	}
-	s.t.Fatal("the page is never translated")
+	if !s.framesUntil(done) {
+		s.t.Fatal("the page is never translated")
+	}
+	s.frame()
 }
 
 // label is what the address field's translation label reads, "" when

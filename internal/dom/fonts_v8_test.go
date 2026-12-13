@@ -89,7 +89,7 @@ func TestFontsReadyAskedWhileAFontCameBetweenTwoFramesIsAnswered(t *testing.T) {
 	}
 	close(release)
 	<-came
-	for end := time.Now().Add(time.Second); s.eval(`document.fonts.status`) != "loaded" && time.Now().Before(end); {
+	for end := time.Now().Add(waitAtMost); s.eval(`document.fonts.status`) != "loaded" && time.Now().Before(end); {
 		time.Sleep(time.Millisecond)
 		s.layout()
 	}

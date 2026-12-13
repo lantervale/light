@@ -185,7 +185,7 @@ func TestTheDocumentsOfATabWaitTogether(t *testing.T) {
 		dom.Host{Ask: func(dom.Question) bool { return true }, Hold: hold})
 	other := hosted(t, `<script>window.heard = []; addEventListener("ping", () => heard.push("ping"));</script>`,
 		dom.Host{Ask: func(dom.Question) bool { return true }, Hold: hold})
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(waitAtMost)
 	for !asks.Asking() && time.Now().Before(deadline) {
 		asks.Frame()
 		time.Sleep(time.Millisecond)

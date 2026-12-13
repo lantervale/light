@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -128,13 +129,22 @@ type framed struct {
 	// kin are the documents of the page that share an engine, by what
 	// names them (framekin.go).
 	kin map[string]*dom.Kin
+	// mailTime is how long a frame of the tab may give them their mail,
+	// the package's mailTime when 0.
+	mailTime time.Duration
 }
 
 // frames are the frames of a page of the tab, made when first asked.
 func (s *Screen) framesOf(tab *tabs.Tab, top *web.Page) *framed {
 	session := s.sessionOf(tab)
 	if session.frames[top] == nil {
-		session.frames[top] = &framed{tab: tab, session: session, top: top, last: topWindow}
+		session.frames[top] = &framed{
+			tab:      tab,
+			session:  session,
+			top:      top,
+			last:     topWindow,
+			mailTime: s.opts.MailTime,
+		}
 	}
 	return session.frames[top]
 }

@@ -184,7 +184,7 @@ func TestAPageClosedWhileItAsksEndsItsScript(t *testing.T) {
 		rt.Answer(dom.Answer{OK: true})
 		rt.Close()
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(waitAtMost)
 	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
