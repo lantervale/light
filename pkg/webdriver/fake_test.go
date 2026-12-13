@@ -202,6 +202,12 @@ func (f *fake) Screenshot(context.Context) ([]byte, error) {
 func (f *fake) ElementScreenshot(_ context.Context, element string) ([]byte, error) {
 	return []byte("png"), f.note("ElementScreenshot " + element)
 }
+func (f *fake) SetContext(_ context.Context, name string) error {
+	return f.note("SetContext " + name)
+}
+func (f *fake) Context(context.Context) (string, error) {
+	return webdriver.ContextContent, f.note("Context")
+}
 func (f *fake) StartRecording(_ context.Context, level string) error {
 	return f.note("StartRecording " + level)
 }

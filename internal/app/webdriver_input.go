@@ -195,6 +195,9 @@ func (d *Driver) click(f *flow, at *geom.Vec2) {
 // ElementClick scrolls the element into view, clicks its middle
 // through the window's input, and waits for the page the click led to.
 func (d *Driver) ElementClick(ctx context.Context, element string, wait webdriver.Load) error {
+	if d.isChromed(element) {
+		return d.chromeClick(ctx, element)
+	}
 	return d.flowing(ctx, func(f *flow) {
 		var at geom.Vec2
 		d.aim(f, element, &at)
@@ -213,6 +216,9 @@ func (d *Driver) ElementClick(ctx context.Context, element string, wait webdrive
 // WebDriver names as presses, a modifier held until the null key or
 // the end.
 func (d *Driver) ElementSendKeys(ctx context.Context, element, text string) error {
+	if d.isChromed(element) {
+		return chromeUnsupported("typing into an element")
+	}
 	return d.flowing(ctx, func(f *flow) {
 		var at geom.Vec2
 		d.aim(f, element, &at)
@@ -259,6 +265,9 @@ func selectAll(system string) string {
 // keyboard keeps its text from a script. What is editable and no field
 // is emptied by the page's script.
 func (d *Driver) ElementClear(ctx context.Context, element string) error {
+	if d.isChromed(element) {
+		return chromeUnsupported("clearing an element")
+	}
 	var filled bool
 	if err := d.asking(ctx, &filled, "clear", element); err != nil || !filled {
 		return err

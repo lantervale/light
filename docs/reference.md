@@ -1370,6 +1370,33 @@ call("DELETE", s)
 
 `go tool pprof -top lantern.pprof` then lists light's Go by its time, and the Performance tab opens the file.
 
+#### Light's own window
+
+A session's element commands are the page's until it switches to light's own window, its tabs, its menus and its
+developer tools, as Firefox's chrome context does:
+
+- `POST /session/{id}/light/context` with `{"context": "chrome"}` or `{"context": "content"}` switches, and
+  `GET` answers which it is. A new session is in `"content"`; a context it does not know is `invalid argument`.
+- In `"chrome"`, Find Element(s), from the window or from an element, find light's elements by `css selector`
+  or `tag name` (another strategy is `invalid argument`). Their names begin with `chrome-` and never stand for a
+  page's element, in either context. A page's element is `no such element` there, and an element light drew again
+  since it was found is `stale element reference`: find it again.
+- Their text (what shows, a line between blocks), attributes (`id` and `class` among them), CSS values, tag name,
+  rect (in the window, in CSS pixels), whether they are displayed and enabled, and Element Click, which scrolls
+  the element into view and clicks its middle through the window's input. Take Screenshot pictures the whole
+  window and Take Element Screenshot an element's box.
+- Scripts do not run there (`unsupported operation`), nor do typing into an element, clearing one, its
+  properties or whether it is selected: the window's keys (Perform Actions) still reach it, F12 among them,
+  which opens and closes the developer tools.
+
+```python
+call("POST", s + "/light/context", {"context": "chrome"})
+call("POST", s + "/actions", {"actions": [{"type": "key", "id": "keys", "actions": [
+    {"type": "keyDown", "value": "\uE03C"}, {"type": "keyUp", "value": "\uE03C"}]}]})
+tab = call("POST", s + "/element", {"using": "css selector", "value": "#dt-tab-performance"})
+call("POST", s + "/element/" + tab["element-6066-11e4-a52e-4f735466cecf"] + "/click", {})
+```
+
 Three more options are a test runner's, so they are `light drive`'s alone and unknown to a light that browses:
 
 - `--host-map "web-platform.test=127.0.0.1;not-web-platform.test=127.0.0.1"`: names, and every name under them,
