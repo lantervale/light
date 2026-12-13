@@ -26,4 +26,5 @@ FileAPI
 hr-time
 uievents
 media
+ai
 web-animations
