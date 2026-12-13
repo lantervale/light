@@ -1,4 +1,4 @@
-## light v0.2.7
+## light v0.2.8
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,22 +7,26 @@ not a browser to live in.
 
 ## What is new
 
-light now runs on [ember v0.1.0](https://github.com/lantervale/ember/releases/tag/v0.1.0), the engine's first
-release. ember now passes 95.5% of the CSS 2.1 tests it can draw, up from 80%, so pages lay out and paint closer to
-Chrome:
+light now runs on [ember v0.2.0](https://github.com/lantervale/ember/releases/tag/v0.2.0). Through light, ember
+passed 78.1% of the css web-platform-tests in its last whole run.
 
-- **Text and encodings:** pages and style sheets are decoded in their declared charset, bidi control characters no
-  longer show as "?", right-to-left text reorders and breaks as Chrome does, and `monospace` defaults to 13px.
-- **Tables:** fixed layout, min/max heights, captions, anonymous tables inside inline elements, and the backgrounds
-  of rows and columns.
-- **Floats and positioning:** floats split across columns, relative offsets on inline blocks, and absolutely
-  positioned boxes among lines.
-- **New CSS:** `clip: rect()`.
-
-### Fixed
-
-- A tab's title in a script ember's own fonts lack (Arabic, for example) shows its letters, in the page's language,
-  instead of question marks.
+- **On macOS:** light's menus show in the menu bar; Open File…, Save Page As and files or links handed over by
+  the Finder go through the system's dialogs; Find in page sits in the Edit menu.
+- **Notifications:** the Notification API on the system's notifications, with a permission per site asked from
+  the address field and answered in the settings.
+- **Dialogs:** the dialog element, modal or not, with close requests, `closedby` and light dismiss; a page hears
+  its keys first, so Esc reaches its modal dialog.
+- **Pictures:** an img tells of its picture by `load` or `error`, `complete` and `decode()`.
+- **Fonts:** a page that names no font-family is drawn in Times, as in Chrome.
+- **Translation:** page scripts reach the on-device model through the Translator and Language Detector APIs.
+- **CSS from scripts:** CSS Typed OM's values and style maps, `CSS.registerProperty` and `@property`,
+  `@position-try`, nested style rules in CSSOM, `getComputedStyle` of a pseudo-element, iterable styles, web
+  animations, `getAnimations` of transitions, and animation and transition events.
+- **Selectors and elements:** `:has()` with `+` and `~`, `:dir()`, `:heading`, shadow-tree and highlight selectors,
+  unknown and custom elements, `dir=auto` without a strong character read as ltr.
+- **Scrolling and geometry:** an element scrolls by script, `scrollWidth` and `scrollHeight`, DOMMatrix of a
+  transform list.
+- **Tests:** the flaky app tests now wait on events with a guard, and lint runs from a clean clone and on Linux.
 
 ## What to download
 
@@ -88,3 +92,8 @@ The reference lists [what it does not do](https://github.com/lantervale/light/bl
 
 `light_<version>-checksums.txt` lists the SHA-256 of every file of the release and is signed with cosign
 (`.sigstore.json` beside it); each archive has its SBOM (`.sbom.json`).
+
+## Notes
+
+- The macOS build was made on a Mac, as GitHub's macOS runners started no job on the release day. The checksums
+  file is not signed.
