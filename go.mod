@@ -5,8 +5,9 @@ go 1.27.0
 require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
+	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
 	github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836
-	github.com/lantervale/ember v0.2.0
+	github.com/lantervale/ember v0.2.1-0.20261213193310-98b6bf66c806
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
 )

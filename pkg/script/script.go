@@ -65,6 +65,24 @@ type Context interface {
 	Close()
 }
 
+// Sampler is a Context that can sample the JS functions a call runs.
+// Sample runs do with the engine's CPU profiler on, and gives what it
+// saw: the functions, from the outermost, each with the samples taken in
+// it. The engine samples about once a millisecond, so a short call may
+// give none.
+type Sampler interface {
+	Sample(do func()) Sampled
+}
+
+// Sampled is a function the profiler saw running: its name, the source
+// and line it is at, the samples taken in it alone, and the functions it
+// called.
+type Sampled struct {
+	Name, Source string
+	Line, Hits   int
+	Children     []Sampled
+}
+
 // Import is one module another asks for: its specifier as written, and
 // the type its attributes name, "" for a script.
 type Import struct {

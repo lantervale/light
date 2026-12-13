@@ -2,7 +2,8 @@
 // tab's page, drawn with ui elements. Its frame is a tool bar of tabs,
 // the chosen tab's tool under it and a handle on its top edge that
 // sizes it; its tools are the tabs registered with Register: Console
-// (console.go), Network (network.go) and Warnings (warnings.go) here.
+// (console.go), Network (network.go), Performance (performance.go) and
+// Warnings (warnings.go) here.
 package devtools
 
 import (
@@ -17,6 +18,7 @@ import (
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -156,6 +158,9 @@ type Host struct {
 	// Pointer is where the pointer is in the window and whether its main
 	// button is down: the handle on the panel's edge follows it.
 	Pointer func() (at geom.Vec2, down bool)
+	// Wheel is this frame's wheel, trackpad scroll and pinch, which zoom
+	// and pan the Performance tab's charts; it may be nil.
+	Wheel func() Wheel
 	// Resized is told the height the player gave the panel, 0 for the
 	// one it has by itself.
 	Resized func(height int)
@@ -175,6 +180,16 @@ type Host struct {
 	// ended, a name and a time each, none for another address. It may
 	// be nil.
 	Timing func(address string) [][2]string
+	// Profiler records the frames of the tab's page and a CPU profile
+	// for the Performance tab (performance.go), nil for none, and
+	// SaveProfile saves its recording as a .pprof file. Address is the
+	// address of the tab's page, Reload loads it again, and OpenProfile
+	// asks the player for a .pprof to show in the tab.
+	Profiler    *profiler.Recorder
+	SaveProfile func()
+	Address     func() string
+	Reload      func()
+	OpenProfile func()
 }
 
 // rowID is the id of the element of a row, before its number.

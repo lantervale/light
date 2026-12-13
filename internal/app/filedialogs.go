@@ -52,10 +52,16 @@ func (p *Profile) readAnswers(w *world.World) {
 	}
 }
 
-// answered opens the files the person chose in an Open dialog, and saves
-// the page asked for where they chose, a download of its own: nothing
-// when they cancelled.
+// answered opens the files the person chose in an Open dialog, or the
+// recording they chose for the Performance tab, and saves the page asked
+// for where they chose, a download of its own: nothing when they
+// cancelled.
 func (s *Screen) answered(answer platform.DialogAnswered) {
+	if answer.Dialog == s.profileAsked {
+		s.profileAsked = nil
+		s.openProfile(answer.Paths)
+		return
+	}
 	if s.filesAsked[answer.Dialog] {
 		delete(s.filesAsked, answer.Dialog)
 		s.openFiles(answer.Paths)

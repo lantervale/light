@@ -239,6 +239,10 @@ type Runtime struct {
 	tree  *web.Tree
 	ops   map[string]op
 	began time.Time
+	// scripted is how long its scripts held the engine (ScriptTime), and
+	// noting what each entry into it was while profiled (Entries).
+	scripted time.Duration
+	noting   noting
 	// animations are those scripts run (animations.go).
 	animations animations
 
@@ -505,6 +509,7 @@ func (r *Runtime) enter(call string, args ...any) any {
 	if r.closed {
 		return nil
 	}
+	defer r.noted(call)()
 	value, err := r.entry.Call(append([]any{call}, args...)...)
 	r.failed(err)
 	return value

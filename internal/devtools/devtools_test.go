@@ -22,6 +22,7 @@ import (
 	"github.com/lantervale/ember/ui/align"
 
 	"github.com/lantervale/light/internal/devtools"
+	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -48,9 +49,15 @@ type shown struct {
 	named    string
 	served   map[string][]byte
 	closed   int
-	// exported counts the times the screen was asked to save a HAR file.
+	// exported counts the times the screen was asked to save a HAR file,
+	// profiles those it was asked to save a CPU profile.
 	exported int
-	warns    []error
+	profiles int
+	recorder *profiler.Recorder
+	// reloads and opens count the times the screen was asked to reload
+	// the page and to open a recording.
+	reloads, opens int
+	warns          []error
 	// unscripted is why the page runs no script, "" when it does.
 	unscripted string
 	// resized are the heights the screen was told, sources and opened
@@ -93,7 +100,7 @@ func site(t *testing.T) *httptest.Server {
 func show(t *testing.T) *shown {
 	t.Helper()
 	s := &shown{t: t, state: &devtools.State{Open: true}, log: netlog.New(100), srv: site(t),
-		served: map[string][]byte{}, said: console.New(100)}
+		served: map[string][]byte{}, said: console.New(100), recorder: &profiler.Recorder{}}
 	s.doc = ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
 		"column; }"+
 		" main { flex: 1; min-height: 0; }"), ui.CSS(devtools.Sheet),
@@ -121,13 +128,21 @@ func show(t *testing.T) *shown {
 		},
 		Unscripted: func() string { return s.unscripted },
 		Pointer:    func() (geom.Vec2, bool) { return s.in.Mouse(), s.in.Down(input.MouseLeft) },
-		Resized:    func(height int) { s.resized = append(s.resized, height) },
+		Wheel: func() devtools.Wheel {
+			return devtools.Wheel{By: s.in.Wheel(), Precise: s.in.WheelPrecise(), Pinch: s.in.Pinch()}
+		},
+		Resized: func(height int) { s.resized = append(s.resized, height) },
 		Source: func(address string, line int) {
 			s.sources = append(s.sources, address+"#"+strconv.Itoa(line))
 		},
-		Open:    func(address string) { s.opened = append(s.opened, address) },
-		Export:  func() { s.exported++ },
-		Version: "1.2.3",
+		Open:        func(address string) { s.opened = append(s.opened, address) },
+		Export:      func() { s.exported++ },
+		Version:     "1.2.3",
+		Profiler:    s.recorder,
+		SaveProfile: func() { s.profiles++ },
+		Address:     func() string { return "https://www.site.test/" },
+		Reload:      func() { s.reloads++ },
+		OpenProfile: func() { s.opens++ },
 	})
 	s.doc.Body().Append(ui.Main(), s.panel.Node())
 	win := platform.NewWindow(platform.Size(1024, 680))

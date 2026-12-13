@@ -1,0 +1,95 @@
+//go:build v8
+
+package dom_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/pkg/script"
+)
+
+func TestAScriptsRunCountsInTheScriptTime(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<script>
+const until = Date.now() + 61
+while (Date.now() < until) {}
+</script>`, dom.Host{})
+	if spent := s.rt.ScriptTime(); spent < 60*time.Millisecond {
+		t.Errorf("a script of 60 ms counts %v", spent)
+	}
+}
+
+func TestAnEvaluationCountsInTheScriptTime(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<p>still</p>`, dom.Host{})
+	before := s.rt.ScriptTime()
+	s.eval(`const until = Date.now() + 21; while (Date.now() < until) {}`)
+	if spent := s.rt.ScriptTime() - before; spent < 20*time.Millisecond {
+		t.Errorf("an evaluation of 20 ms counts %v", spent)
+	}
+}
+
+func TestAProfiledRuntimeNotesEachEntryIntoItsEngine(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<p id="p">still</p>`, dom.Host{})
+	s.rt.ProfileEntries(true)
+	s.eval(`setTimeout(() => { const until = Date.now() + 7; while (Date.now() < until) {} }, 0)`)
+	s.rt.Frame()
+	s.rt.Frame()
+	entries := s.rt.Entries()
+	if len(entries) == 0 {
+		t.Fatal("no entry noted")
+	}
+	var longest dom.Entry
+	for _, e := range entries {
+		if e.Took > longest.Took {
+			longest = e
+		}
+	}
+	if longest.Took < 6*time.Millisecond || longest.Kind == "" {
+		t.Fatalf("the timer's entry reads %+v", longest)
+	}
+	if len(s.rt.Entries()) != 0 {
+		t.Error("Entries does not hand them over once")
+	}
+	s.rt.ProfileEntries(false)
+	s.eval(`1`)
+	if len(s.rt.Entries()) != 0 {
+		t.Error("entries are noted once it stops")
+	}
+}
+
+func TestAnEntrySampledTellsThePagesFunctions(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<script>
+function spinForAWhile() { const until = Date.now() + 30; while (Date.now() < until) {} }
+</script>`, dom.Host{})
+	s.rt.ProfileEntries(true)
+	s.rt.ProfileFunctions(true)
+	s.eval(`setTimeout(spinForAWhile, 0)`)
+	s.rt.Frame()
+	s.rt.Frame()
+	found := false
+	for _, e := range s.rt.Entries() {
+		if hasFunction(e.Functions, "spinForAWhile") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("no entry tells of spinForAWhile")
+	}
+}
+
+func hasFunction(s script.Sampled, name string) bool {
+	if s.Name == name {
+		return true
+	}
+	for _, c := range s.Children {
+		if hasFunction(c, name) {
+			return true
+		}
+	}
+	return false
+}
