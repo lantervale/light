@@ -3,6 +3,7 @@ package app //nolint:testpackage // the driver is checked against the screen it 
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -64,5 +65,31 @@ func TestEndingTheSessionStopsItsRecording(t *testing.T) {
 	}
 	d.begin("{}")
 	d.fails(webdriver.NoSuchRecording, "DELETE", "/{s}/light/recording", "")
+	d.clean()
+}
+
+// The driver records at no level it does not know: one past the routes'
+// check is refused, never recorded as frames.
+func TestTheDriverRecordsAtNoLevelItDoesNotKnow(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	done := make(chan error, 1)
+	go func() { done <- d.driver.StartRecording(t.Context(), "everything") }()
+	var err error
+	d.until("the start is answered", func() bool {
+		select {
+		case err = <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	var refused *webdriver.Error
+	if !errors.As(err, &refused) || refused.Code != webdriver.InvalidArgument {
+		t.Fatalf("an unknown level is answered %v", err)
+	}
+	if d.profiler.Recording() {
+		t.Fatal("an unknown level still records")
+	}
 	d.clean()
 }

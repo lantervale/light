@@ -267,7 +267,6 @@ func TestRoutingAnswersTheErrorsOfTheStandard(t *testing.T) {
 		{"GET", "/session/{s}/element/e1/shadow", "", 404, "no such shadow root"},
 		{"POST", "/session/{s}/shadow/r1/element", `{"using":"css selector","value":"p"}`, 404,
 			"no such shadow root"},
-		{"POST", "/session/{s}/light/recording", `{}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/recording", `{"level":1}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/recording", `{"level":"everything"}`, 400, "invalid argument"},
 		{"GET", "/session/{s}/light/recording", "", 405, "unknown method"},
@@ -347,6 +346,8 @@ func TestCommandsReachTheBrowserAndAnswerItsValues(t *testing.T) {
 		{"POST", "light/recording", `{"level":"frames"}`, "StartRecording frames", `null`},
 		{"POST", "light/recording", `{"level":"touched"}`, "StartRecording touched", `null`},
 		{"POST", "light/recording", `{"level":"functions"}`, "StartRecording functions", `null`},
+		{"POST", "light/recording", `{}`, "StartRecording touched", `null`},
+		{"POST", "light/recording", `{"level":null}`, "StartRecording touched", `null`},
 		{"DELETE", "light/recording", "", "StopRecording", `"cHByb2Y="`},
 	} {
 		d.browser.calls = nil
@@ -562,5 +563,25 @@ func TestACommandWaitsForTheOneBeforeIt(t *testing.T) {
 	}
 	if got := strings.Join(d.browser.calls, ","); got != "NewSession,Navigate http://a.test/,Title" {
 		t.Fatalf("the browser was asked %s", got)
+	}
+}
+
+// A recording asked at a level light has not is refused with the levels
+// it has, so the client learns them from the answer.
+func TestAnUnknownRecordingLevelIsRefusedWithTheLevels(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.browser.calls = nil
+	a := d.ask("POST", "/session/{s}/light/recording", `{"level":"everything"}`)
+	if a.status != 400 || a.code != "invalid argument" {
+		t.Fatalf("an unknown level is answered %d %q", a.status, a.code)
+	}
+	for _, level := range []string{"frames", "touched", "functions"} {
+		if !strings.Contains(a.text, level) {
+			t.Errorf("the refusal names no level %q: %s", level, a.text)
+		}
+	}
+	if len(d.browser.calls) != 0 {
+		t.Errorf("an unknown level still reaches the browser: %v", d.browser.calls)
 	}
 }

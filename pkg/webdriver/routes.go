@@ -180,15 +180,20 @@ func pageRoutes() []route {
 // tab, started and stopped.
 func lightRoutes() []route {
 	return []route{
-		{post, inLight + "recording", said("level", func(s *Server, c *call, level string) error {
-			switch level {
-			case RecordFrames, RecordTouched, RecordFunctions:
-			default:
-				return Errorf(InvalidArgument, fmt.Sprintf("%q is no level of a recording: %q, %q or %q", level,
+		{post, inLight + "recording", func(s *Server, c *call) (any, error) {
+			level := RecordTouched
+			if raw := c.body["level"]; len(raw) > 0 && !isNull(raw) {
+				var invalid *Error
+				if level, invalid = c.param("level"); invalid != nil {
+					return nil, invalid
+				}
+			}
+			if !RecordingLevel(level) {
+				return nil, Errorf(InvalidArgument, fmt.Sprintf("%q is no level of a recording: %q, %q or %q", level,
 					RecordFrames, RecordTouched, RecordFunctions))
 			}
-			return s.browser.StartRecording(c.ctx, level)
-		})},
+			return nil, s.browser.StartRecording(c.ctx, level)
+		}},
 		{remove, inLight + "recording", func(s *Server, c *call) (any, error) {
 			return shot(s.browser.StopRecording(c.ctx))
 		}},

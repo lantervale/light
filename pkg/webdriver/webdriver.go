@@ -45,12 +45,18 @@ const (
 
 // The levels of detail a recording keeps, as the light/recording
 // command is sent them: each keeps what the one before it does, and
-// more.
+// more. A command that names none records at RecordTouched, as the
+// Performance tab does by default.
 const (
 	RecordFrames    = "frames"
 	RecordTouched   = "touched"
 	RecordFunctions = "functions"
 )
+
+// RecordingLevel reports whether level is one of a recording's levels.
+func RecordingLevel(level string) bool {
+	return level == RecordFrames || level == RecordTouched || level == RecordFunctions
+}
 
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.

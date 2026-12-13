@@ -1336,8 +1336,9 @@ own, record the [Performance](#performance) tab without its buttons:
 
 - `POST /session/{id}/light/recording` with `{"level": "frames"}`, `"touched"` or `"functions"` starts recording
   the session's window's page, as Record does with Frames, Frames and what they touched, or Everything, with JS
-  functions (the functions only with the engine). It answers null; a level it does not know is
-  `invalid argument`, and a recording under way already (one at a time, as the CPU profile is the whole program's)
+  functions (the functions only with the engine). Without a level (or with `null`) it records at `"touched"`,
+  the tab's default. It answers null; a level it does not know is `invalid argument`, its message naming the three,
+  and a recording under way already (one at a time, as the CPU profile is the whole program's)
   is `unsupported operation`.
 - `DELETE /session/{id}/light/recording` stops it and answers the recording in base64: the file Save .pprof
   writes, light's CPU profile with the frames in it, which `go tool pprof` reads and Open a .pprof shows. With no
