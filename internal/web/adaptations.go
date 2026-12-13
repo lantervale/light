@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,26 @@ const (
 	// maxIcons is how many of a site's icons are tried.
 	maxIcons = 3
 )
+
+// pageSheet is the sheet under a page's own giving it the page face: of
+// no weight, so any rule of the page wins.
+//
+//nolint:gochecknoglobals // made once from the system light runs on
+var pageSheet = `:where(html) { font-family: ` + pageFace(runtime.GOOS) + ` }`
+
+// pageFace is Chrome's default family, Times, by the names system
+// knows it by: a core font of macOS and Windows, one of its likenesses
+// on Linux, where none is sure to be installed.
+func pageFace(system string) string {
+	switch system {
+	case "darwin":
+		return "Times"
+	case "windows":
+		return `"Times New Roman"`
+	default:
+		return `"Times New Roman", "Liberation Serif", Tinos, "DejaVu Serif"`
+	}
+}
 
 // adaptation is one thing light does to a site's page for ui to
 // show it: ui reads a CSS subset checked against Chrome and refuses the
@@ -81,6 +102,12 @@ var adaptations = []adaptation{
 		name:   "system fonts",
 		what:   "font-family names the machine's fonts, where a ui Document knows only the engine's faces.",
 		option: ui.SystemFonts(),
+	},
+	{
+		name: "page face",
+		what: "A page that names no font-family is drawn in Times, as in Chrome, where a ui Document's own " +
+			"default is the engine's face.",
+		option: ui.CSS(pageSheet),
 	},
 	{
 		name: "page fonts",
