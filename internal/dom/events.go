@@ -227,7 +227,7 @@ const insertLineBreak = "insertLineBreak"
 
 // enter is what the events of Enter carry, with the keys held.
 func enter(held Keys) map[string]any {
-	return with(held, map[string]any{"key": "Enter", "code": "Enter"})
+	return with(held, map[string]any{"key": enterKey, "code": enterKey})
 }
 
 // with is init with the keys held.
@@ -240,15 +240,21 @@ func with(held Keys, init map[string]any) map[string]any {
 // with the keys held while the page had the keyboard: it goes to the
 // element that has the focus, the body with none.
 func (r *Runtime) Key(key, code string, held Keys) {
-	r.waiting = append(r.waiting, func() {
-		target := r.holder()
-		if target == nil {
-			target = r.doc.Body()
-		}
-		init := with(held, map[string]any{"key": key, "code": code})
-		r.Fire(target, "keydown", init)
-		r.Fire(target, "keyup", init)
-	})
+	r.waiting = append(r.waiting, func() { r.keyed(key, code, held) })
+}
+
+// keyed tells the scripts of the key pressed and released, on the
+// focused element, else the body, and reports whether they prevented
+// the keydown.
+func (r *Runtime) keyed(key, code string, held Keys) bool {
+	target := r.holder()
+	if target == nil {
+		target = r.doc.Body()
+	}
+	init := with(held, map[string]any{"key": key, "code": code})
+	prevented := r.Fire(target, "keydown", init)
+	r.Fire(target, "keyup", init)
+	return prevented
 }
 
 // activate is asked to follow a link that was activated. A click

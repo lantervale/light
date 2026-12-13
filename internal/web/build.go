@@ -319,6 +319,9 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 			opts = append(opts, ui.CSS(sheet.text, ui.From(sheet.from.String())))
 		}
 	}
+	if b.tree != nil {
+		opts = append(opts, ui.KeysFirst())
+	}
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}

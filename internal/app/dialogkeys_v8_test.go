@@ -30,3 +30,27 @@ func TestEscReachesAPageWhoseDialogIsShownModal(t *testing.T) {
 		}
 	}
 }
+
+// The keys ui moves the focus or presses by reach the page's keydown
+// first, on its focused button, and one the page prevents does nothing
+// more: Tab leaves the focus where it was.
+func TestTheKeysUINavigatesByReachThePageFirst(t *testing.T) {
+	page := `<button id="a">a</button><button id="b">b</button>
+		<script>var seen = [];
+		document.addEventListener("keydown", (e) => {
+			seen.push(e.key + " on " + e.target.id);
+			if (e.key === "Tab") e.preventDefault();
+		});</script>`
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", page)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	s.clickAt(s.inPage("a"))
+	s.release()
+	s.frame()
+	s.press(input.KeyDown)
+	s.press(input.KeyTab)
+	if got := s.pageSays(`seen.join() + " / " + document.activeElement.id`); got != `"ArrowDown on a,Tab on a / a"` {
+		t.Errorf("ArrowDown then a prevented Tab on a focused button: %s", got)
+	}
+}

@@ -172,6 +172,9 @@ type Host struct {
 	Cookies Cookies
 	// Viewport is the size of the page's view.
 	Viewport func() (width, height float32)
+	// Hears, when set, reports whether the page hears the keys pressed
+	// in the window: the last press was in it and nothing is over it.
+	Hears func() bool
 	// Titled is told the title a script gave the page.
 	Titled func(title string)
 	// Navigator is what navigator says of light and of its machine, and
@@ -337,6 +340,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
+	page.Tree.Pressed = r.pressed
 	return r, nil
 }
 
@@ -655,7 +659,7 @@ func (r *Runtime) Close() {
 		}
 	}
 	r.unbased()
-	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break = nil, nil, nil, nil
+	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)

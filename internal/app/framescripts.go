@@ -617,6 +617,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			}
 			return s.frameSize(f)
 		},
+		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Navigator: s.navigator(),
 		Window:    func() dom.Window { return s.around(1) },
 		Budget:    s.opts.ScriptBudget,
