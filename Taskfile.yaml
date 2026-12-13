@@ -53,8 +53,9 @@ tasks:
       - go test -tags v8 ./...
 
   lint:
-    desc: Lint light, without and with its JavaScript engine
+    desc: Lint light, without and with its JavaScript engine, with the golangci-lint of go.mod and the configuration tk writes (.golangci.yaml) when it is missing
     cmds:
+      - task: golangci:boilerplate
       - task: golangci:lint
       - task: golangci:lint
         vars: {CLI_ARGS: --build-tags v8}
