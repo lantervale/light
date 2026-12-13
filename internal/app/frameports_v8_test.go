@@ -151,7 +151,9 @@ func TestATalkBetweenFramesDoesNotWaitAFrameForEachAnswer(t *testing.T) {
 			addEventListener("message", (e) => e.source.postMessage(e.data, "*"));
 			parent.postMessage("a port", "*", [chan.port2]);</script>`),
 	})
-	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
+	// The frame's mail is given all the time it takes: a loaded machine
+	// lengthens the 4 ms a frame gives it, not the rounds counted here.
+	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), MailTime: time.Minute})
 	s.visit("https://site.test/")
 	s.running("", "a")
 	s.becomes("", `typeof port`, "object")

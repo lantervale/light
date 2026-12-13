@@ -30,7 +30,7 @@ const hexOf = `const hex = (bytes) => Array.from(new Uint8Array(bytes), (b) => b
 // read is what the page noted, by name.
 func (s *scripted) read(count int) map[string]any {
 	s.t.Helper()
-	for end := time.Now().Add(time.Second); s.eval(`done`) != strconv.Itoa(count); time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(waitAtMost); s.eval(`done`) != strconv.Itoa(count); time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			s.t.Fatalf("the page read %s of %d: %s; the console says %s", s.eval(`done`), count,
 				s.eval(`JSON.stringify(got)`), s.said())

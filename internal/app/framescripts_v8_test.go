@@ -43,14 +43,16 @@ func (s *shown) running(ids ...string) {
 func (s *shown) becomes(from, expression, want string) {
 	s.t.Helper()
 	got := ""
-	for range 400 {
-		s.frame()
-		if f := s.frameNamed(from); from == "" && s.session().scripts != nil || f != nil && f.run != nil {
-			if got = s.within(from, expression); got == want {
-				return
-			}
+	became := func() bool {
+		f := s.frameNamed(from)
+		if from == "" && s.session().scripts == nil || from != "" && (f == nil || f.run == nil) {
+			return false
 		}
-		time.Sleep(5 * time.Millisecond)
+		got = s.within(from, expression)
+		return got == want
+	}
+	if s.framesUntil(became) {
+		return
 	}
 	s.t.Fatalf("in %q, %s stayed %s, want %s; the console says %s", from, expression, got, want, s.said())
 }

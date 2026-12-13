@@ -57,12 +57,12 @@ func TestATabNamedInAScriptOfNoEngineFaceDrawsItsLetters(t *testing.T) {
 			s.doc.AddSheet(".tab .name { flex: none; overflow: visible; }")
 			want := fallenBack(t, s.doc, name, c.title)
 			var got float32
-			for range 600 {
-				s.frame()
-				if got = name.Box().W; math.Abs(float64(got-want)) < 0.5 {
-					return
-				}
-				time.Sleep(5 * time.Millisecond)
+			drawn := func() bool {
+				got = name.Box().W
+				return math.Abs(float64(got-want)) < 0.5
+			}
+			if s.framesUntil(drawn) {
+				return
 			}
 			t.Errorf("the tab's name is %v wide, where the machine's faces draw it %v wide: its letters are missing",
 				got, want)

@@ -15,6 +15,8 @@ import (
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/web"
 )
 
 const article = `<!doctype html><html class="site"><head><title> A  crypt </title>
@@ -101,14 +103,26 @@ func serveAsked(t *testing.T) (*httptest.Server, *asked) {
 // until runs frames until held holds, for what lands after a page shows.
 func (s *shown) until(what string, held func() bool) {
 	s.t.Helper()
-	for range 600 {
+	if !s.framesUntil(held) {
+		s.t.Fatalf("never %s", what)
+	}
+}
+
+// waitAtMost is how long a test waits for what it waits on: a guard
+// against a hang, long enough for a machine at load 100.
+const waitAtMost = 30 * time.Second
+
+// framesUntil runs frames until held, every 5 ms: false once waitAtMost
+// passed without it.
+func (s *shown) framesUntil(held func() bool) bool {
+	for began := time.Now(); time.Since(began) < waitAtMost; {
 		s.frame()
 		if held() {
-			return
+			return true
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	s.t.Fatalf("never %s", what)
+	return false
 }
 
 // visit opens address and runs frames until its fetch has landed and its
@@ -116,17 +130,18 @@ func (s *shown) until(what string, held func() bool) {
 func (s *shown) visit(address string) *ui.Document {
 	s.t.Helper()
 	s.Open(address)
-	for range 600 {
-		s.frame()
-		if page := s.session().pages[address]; page != nil && s.session().pending == nil {
-			s.frame()
-			s.frame()
-			return page.Doc
-		}
-		time.Sleep(5 * time.Millisecond)
+	var page *web.Page
+	landed := func() bool {
+		page = s.session().pages[address]
+		return page != nil && s.session().pending == nil
 	}
-	s.t.Fatalf("%s never loaded", address)
-	return nil
+	if !s.framesUntil(landed) {
+		s.t.Fatalf("%s never loaded", address)
+	}
+	s.frame()
+	s.frame()
+
+	return page.Doc
 }
 
 // loads is visit for a page that must load: a test fails on one that
