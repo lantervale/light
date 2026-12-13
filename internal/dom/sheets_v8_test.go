@@ -399,7 +399,7 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a value serialized", `box.style.color = "#FFF"; box.style.color`, "rgb(255, 255, 255)"},
 		{"a shorthand's longhand", `box.style.placeItems = "normal left"; box.style.alignItems + "|" + box.style.justifyItems`, "normal|left"},
 		{"the shorthand itself", `box.style.placeItems`, "normal left"},
-		{"a longhand set over its shorthand", `box.style.justifyItems = "center"; box.style.placeItems + "|" + box.style.alignItems + "|" + box.style.justifyItems`, "|normal|center"},
+		{"a longhand set over its shorthand", `box.style.justifyItems = "center"; box.style.placeItems + "|" + box.style.alignItems + "|" + box.style.justifyItems`, "normal center|normal|center"},
 		{"a shorthand set over its longhands", `box.style.margin = "1px 2px"; box.style.marginLeft = "3px"; box.style.margin = "4px"; box.style.marginLeft`, "4px"},
 		{"a logical shorthand", `box.style.marginInline = "5px 6px"; box.style.marginInlineEnd`, "6px"},
 		{"the longhands counted", `box.style.cssText = "margin: 1px; color: red"; box.style.length + " " + box.style[0] + " " + box.style[4]`, "5 margin-top color"},

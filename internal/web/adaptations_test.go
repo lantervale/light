@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ var tested = map[string]func(t *testing.T){
 	"scrolling viewport":  theViewportScrolls,
 	"overlay scrollbars":  theScrollbarTakesNoWidth,
 	"system fonts":        theMachinesFontsAreNamed,
+	"page face":           aPageThatNamesNoFamilyIsInTimes,
 	"page fonts":          TestAPagesFontsAreFetchedThroughTheLoaderAsTheirSheetAsksForThem,
 	"imported sheets":     TestAPagesImportedSheetsAreFetchedThroughTheLoaderAsTheirSheetAsksForThem,
 	"svg pictures":        svgPicturesAreDrawn,
@@ -304,6 +306,35 @@ func theMachinesFontsAreNamed(t *testing.T) {
 	doc, _ := built(t, `<p>Georgia or not</p>`, nil)
 	if !doc.SystemFonts() {
 		t.Error("the page's font-family names only the engine's faces")
+	}
+}
+
+func aPageThatNamesNoFamilyIsInTimes(t *testing.T) {
+	for _, c := range []struct {
+		page, family string
+	}{
+		{`<p id="p">text</p>`, pageFace(runtime.GOOS)},
+		{`<style>body { font-family: Georgia }</style><p id="p">text</p>`, "Georgia"},
+		{`<style>html { font-family: sans-serif }</style><p id="p">text</p>`, "sans-serif"},
+		{`<p id="p" style="font: 12px Arial">text</p>`, "Arial"},
+	} {
+		doc, _ := built(t, c.page, nil)
+		got, _ := doc.ComputedValue(doc.ByID("p"), "font-family")
+		if got != c.family {
+			t.Errorf("in %s, the text's family is %q, want %q", c.page, got, c.family)
+		}
+	}
+}
+
+func TestThePageFaceIsTimesByTheNameEachSystemKnowsItBy(t *testing.T) {
+	for system, want := range map[string]string{
+		"darwin":  "Times",
+		"windows": `"Times New Roman"`,
+		"linux":   `"Times New Roman", "Liberation Serif", Tinos, "DejaVu Serif"`,
+	} {
+		if got := pageFace(system); got != want {
+			t.Errorf("on %s the page face is %s, want %s", system, got, want)
+		}
 	}
 }
 

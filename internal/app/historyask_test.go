@@ -97,7 +97,7 @@ func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T
 		s.loads(srv.URL + "/ferry")
 		s.loads(srv.URL + "/knots")
 		s.Open(historyPage)
-		s.frame()
+		s.until("the history lists both visits", func() bool { return len(s.visits()) == 2 })
 		s.questions("ferry")
 		got := s.ids()
 		for _, row := range s.visits() {

@@ -68,7 +68,7 @@ They write nothing in your config or Downloads folders, and open no file.
 
 ```sh
 task test             # go vet ./... and go test ./..., without and with the v8 tag
-task lint             # golangci-lint, without and with the v8 tag (after task golangci:boilerplate, once)
+task lint             # golangci-lint of go.mod, without and with the v8 tag; writes .golangci.yaml when missing
 task model:build      # light-model, the helper that runs the model, into dist/ (its own Go module)
 task model:test       # its vet and tests
 task wpt              # the web-platform-tests of tools/wpt/subset.txt (see "Web platform tests")

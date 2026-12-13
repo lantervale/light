@@ -156,7 +156,7 @@ func (s *scripted) eval(expression string) string {
 // frames runs frames until held, for a second at most.
 func (s *scripted) frames(what string, held func() bool) {
 	s.t.Helper()
-	for end := time.Now().Add(time.Second); !held(); {
+	for end := time.Now().Add(waitAtMost); !held(); {
 		if time.Now().After(end) {
 			s.t.Fatalf("%s never came; the console says %s", what, s.said())
 		}
@@ -165,6 +165,10 @@ func (s *scripted) frames(what string, held func() bool) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// waitAtMost is how long a test waits for what it waits on: a guard
+// against a hang, long enough for a machine at load 100.
+const waitAtMost = 30 * time.Second
 
 // said is the console, a line a message.
 func (s *scripted) said() string {

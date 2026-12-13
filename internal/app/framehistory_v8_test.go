@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/lantervale/light/pkg/console"
 )
@@ -84,14 +83,11 @@ func (s *shown) goes(steps ...string) {
 		switch {
 		case strings.HasPrefix(step, "="):
 			want, got := step[1:], ""
-			for range 600 {
-				s.frame()
-				if got = s.standing(); got == want {
-					break
-				}
-				time.Sleep(5 * time.Millisecond)
+			stands := func() bool {
+				got = s.standing()
+				return got == want
 			}
-			if got != want {
+			if !s.framesUntil(stands) {
 				s.t.Fatalf("after %v the tab stands at\n%q, want\n%q; the console says %s", steps, got, want, s.said())
 			}
 		case step == "back" || step == "forward" || step == "reload":
