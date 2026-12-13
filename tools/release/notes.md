@@ -92,8 +92,3 @@ The reference lists [what it does not do](https://github.com/lantervale/light/bl
 
 `light_<version>-checksums.txt` lists the SHA-256 of every file of the release and is signed with cosign
 (`.sigstore.json` beside it); each archive has its SBOM (`.sbom.json`).
-
-## Notes
-
-- The macOS build was made on a Mac, as GitHub's macOS runners started no job on the release day. The checksums
-  file is not signed.
