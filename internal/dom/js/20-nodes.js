@@ -733,6 +733,19 @@ const longhandValue = (map, shorthand, longhand) => {
   const pair = declaration[1].find(([name]) => name === longhand);
   return pair === undefined ? "" : pair[1];
 };
+// composed is a shorthand the style does not declare itself, written
+// from the longhands it sets one by one, or through other shorthands;
+// "" when one is missing, when they differ in priority, or they make no
+// shorthand.
+const composed = (style, shorthand) => {
+  const longhands = longhandsOf(shorthand);
+  const values = longhands.map((longhand) => styleMethods.getPropertyValue(style, longhand));
+  if (values.some((value) => value === "")) return "";
+  const priorities = new Set(longhands.map((longhand) => styleMethods.getPropertyPriority(style, longhand)));
+  if (priorities.size > 1) return "";
+
+  return host("shorthandOf", shorthand, values);
+};
 // split stands each shorthand of the map, but the property itself, that
 // sets one of the longhands as the longhands it sets, in its place.
 const split = (map, property, longhands) => {
@@ -801,6 +814,7 @@ const styleMethods = {
   getPropertyValue(style, name) {
     const property = kebab(String(name));
     const by = holder(style, property);
+    if (by !== property && style.checked && longhandsOf(property) !== null) return composed(style, property);
     if (by === undefined) return "";
     if (by !== property) return longhandValue(style.map, by, property);
 
