@@ -41,6 +41,48 @@ const cssParts = (text) => {
   }
   return parts;
 };
+// nestedParts are the parts of a style rule's body in order: each rule
+// nested in it, and each run of declarations between them.
+const nestedParts = (text) => {
+  const parts = [];
+  let depth = 0, quote = "", start = 0, run = "";
+  const flushRun = () => {
+    if (run) parts.push({ kind: "declarations", text: run });
+    run = "";
+  };
+  const rule = (end) => {
+    flushRun();
+    parts.push({ kind: "rule", text: text.slice(start, end).trim() });
+    start = end;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+    } else if (c === "\\") i++;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 1;
+    } else if (c === "{" || c === "(" || c === "[") depth++;
+    else if (c === "}" || c === ")" || c === "]") {
+      depth--;
+      if (depth === 0 && c === "}") rule(i + 1);
+    } else if (c === ";" && depth === 0) {
+      const part = text.slice(start, i + 1).trim();
+      if (part.startsWith("@")) rule(i + 1);
+      else {
+        if (part) run = run ? `${run} ${part}` : part;
+        start = i + 1;
+      }
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail) run = run ? `${run} ${tail};` : `${tail};`;
+  flushRun();
+  return parts;
+};
 // cssBlock is a rule's text as what stands before its block and what
 // the block holds, the whole text and null for a rule without one.
 const cssBlock = (text) => {
@@ -80,6 +122,8 @@ class CSSRule {
     if (this._parent) this._parent._rewrite();
     else if (this._sheet) this._sheet._rewrite(this);
   }
+  // _refresh gives the rule its text as light now writes it.
+  _refresh(text) { this._text = text; }
 }
 define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES_RULE, SUPPORTS_RULE });
 
@@ -117,49 +161,72 @@ const ruleStyle = (rule, read, write, checked) => {
   });
 };
 
-class CSSStyleRule extends CSSRule {
-  get type() { return STYLE_RULE; }
-  // cssText is the rule's selector and its declarations as its style
-  // serializes them, those ui refused left out; a rule with rules nested
-  // in it keeps its text.
-  get cssText() {
-    const [selector, body] = cssBlock(this._text);
-    if (body === null || body.includes("{")) return this._text;
-
-    const declared = this.style.cssText;
-    const inside = declared ? ` ${declared} ` : " ";
-    return `${selector} {${inside}}`;
-  }
-  set cssText(_) {}
-  get selectorText() { return cssBlock(this._text)[0]; }
-  set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
-  get style() {
-    if (!this._style) {
-      this._style = ruleStyle(this, () => cssBlock(this._text)[1] || "",
-        (body) => this._changed(`${cssBlock(this._text)[0]} { ${body} }`), true);
-    }
-    return this._style;
-  }
-  set style(text) { this.style.cssText = text; }
-  get cssRules() { return (this._none = this._none || new CSSRuleList()); }
-}
-
-// A grouping rule holds rules: @media, @supports, @layer, @container.
+// A grouping rule holds rules: @media, @supports, @layer, @container,
+// and a style rule with rules nested in it.
 class CSSGroupingRule extends CSSRule {
+  // cssRules are the rules the block holds, as light writes them, and
+  // the runs of declarations between them, each a CSSNestedDeclarations.
   get cssRules() {
-    if (!this._rules) {
-      this._rules = CSSRuleList.from(cssParts(cssBlock(this._text)[1] || "").map((text) => ruleOf(text, this._sheet, this)));
-    }
+    if (!this._rules) this._rules = CSSRuleList.from(nestedParts(cssBlock(this._text)[1] || "").map((part) => this._ruleOf(part)));
     return this._rules;
   }
+  _ruleOf(part) {
+    if (part.kind === "rule") return ruleOf(part.text, this._sheet, this);
+    return new CSSNestedDeclarations(token, part.text, this._sheet, this);
+  }
+  // _children are the parts of the block the rules held are read from.
+  _children() { return nestedParts(cssBlock(this._text)[1] || ""); }
+  // _holdsRuns reports whether a run of declarations may stand among
+  // the rules held: in a group rule nested in a style rule.
+  _holdsRuns() { return Boolean(this._parent); }
+  // _refresh gives the rule its text as light now writes it, and the
+  // rules held theirs, kept when they match it in order, a run of
+  // declarations emptied by a script kept without a text; read again
+  // otherwise.
+  _refresh(text) {
+    this._text = text;
+    const held = this._rules;
+    if (!held) return;
+    const fresh = this._children();
+    let i = 0, lastRun = false;
+    for (const [at, rule] of held.entries()) {
+      const run = rule instanceof CSSNestedDeclarations;
+      if (run && rule._text.trim() === "") continue;
+      if (run && (i >= fresh.length || fresh[i].kind !== "declarations") && (lastRun || this._absorbs(at))) continue;
+      if (i >= fresh.length || (fresh[i].kind === "declarations") !== run) {
+        this._rules = null;
+        return;
+      }
+      rule._refresh(fresh[i].text);
+      lastRun = run;
+      i++;
+    }
+    if (i !== fresh.length) this._rules = null;
+  }
+  // _absorbs reports whether a run of declarations held at the place at
+  // is written into what stands before it: light writes two runs that
+  // follow each other as one, and a style rule's first among its own.
+  _absorbs(_) { return false; }
+  _changed(text) {
+    super._changed(text);
+    this._refresh(this._text);
+  }
   get conditionText() { return cssBlock(this._text)[0].replace(/^@[\w-]+\s*/, ""); }
+  // insertRule puts a rule, or a run of declarations, among the rules
+  // held; one light then drops as none was not inserted, a SyntaxError.
   insertRule(text, index = 0) {
     const rules = this.cssRules;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
-    const [part] = cssParts(String(text));
-    if (!part) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
-    rules.splice(index, 0, ruleOf(part, this._sheet, this));
+    const [part] = nestedParts(String(text));
+    const run = part && part.kind === "declarations";
+    const taken = run && Array.from(declarations(part.text)).some(([name, value]) => declared(name, unmarked(value)) !== null);
+    if (!part || run && (!this._holdsRuns() || !taken)) {
+      throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
+    }
+    rules.splice(index, 0, this._ruleOf(part));
+    const held = rules.length;
     this._rewrite();
+    if (this.cssRules.length !== held) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     return index;
   }
   deleteRule(index) {
@@ -173,6 +240,76 @@ class CSSGroupingRule extends CSSRule {
   }
 }
 class CSSConditionRule extends CSSGroupingRule {}
+
+// A style rule holds its own declarations and, as light writes it, the
+// rules nested in it, each on a line of its own: the parts of its body.
+class CSSStyleRule extends CSSGroupingRule {
+  get type() { return STYLE_RULE; }
+  get _parts() { return nestedParts(cssBlock(this._text)[1] || ""); }
+  // _lead is the rule's own declarations: its whole body when nothing
+  // is nested in it, else the body's first part when that is one of
+  // declarations.
+  get _lead() {
+    const body = cssBlock(this._text)[1];
+    if (body === null) return "";
+    const parts = this._parts;
+    if (!parts.some((part) => part.kind === "rule")) return body;
+    return parts.length && parts[0].kind === "declarations" ? parts[0].text : "";
+  }
+  // _nested are the body's parts after the rule's own declarations.
+  get _nested() {
+    const parts = this._parts;
+    if (!parts.some((part) => part.kind === "rule")) return [];
+    return parts.slice(parts.length && parts[0].kind === "declarations" ? 1 : 0);
+  }
+  // cssText is the rule's selector and its declarations as its style
+  // serializes them, those ui refused left out; a rule with rules
+  // nested in it is written as light writes it, each on its own line.
+  get cssText() {
+    if (this.cssRules.length) return this._text;
+    const declared = this.style.cssText;
+    const inside = declared ? ` ${declared} ` : " ";
+    return `${cssBlock(this._text)[0]} {${inside}}`;
+  }
+  set cssText(_) {}
+  get selectorText() { return cssBlock(this._text)[0]; }
+  set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
+  get style() {
+    if (!this._style) this._style = ruleStyle(this, () => this._lead, (body) => this._restyle(body), true);
+    return this._style;
+  }
+  set style(text) { this.style.cssText = text; }
+  // _restyle gives the rule its own declarations, the rules nested in
+  // it kept; a rule written among the declarations is none of them.
+  _restyle(body) {
+    const own = nestedParts(body).filter((part) => part.kind === "declarations").map((part) => part.text);
+    const rest = this._nested.map((part) => part.text);
+    this._changed(`${cssBlock(this._text)[0]} { ${[...own, ...rest].join(" ")} }`);
+  }
+  _children() { return this._nested; }
+  _holdsRuns() { return true; }
+  _absorbs(at) { return at === 0; }
+  get cssRules() {
+    if (!this._rules) this._rules = CSSRuleList.from(this._children().map((part) => this._ruleOf(part)));
+    return this._rules;
+  }
+  _rewrite() {
+    const inside = [this._lead, ...this.cssRules.map((rule) => rule.cssText)].filter(Boolean).join(" ");
+    this._changed(`${cssBlock(this._text)[0]} { ${inside} }`);
+  }
+}
+
+// The declarations of a style rule that stand after a rule nested in
+// it: a rule of their own, of the style rule's selectors.
+class CSSNestedDeclarations extends CSSRule {
+  get cssText() { return this._text; }
+  set cssText(_) {}
+  get style() {
+    if (!this._style) this._style = ruleStyle(this, () => this._text, (body) => this._changed(body), true);
+    return this._style;
+  }
+  set style(text) { this.style.cssText = text; }
+}
 class MediaList extends Array {
   static get [Symbol.species]() { return Array; }
   static of(text, write) {
@@ -471,7 +608,7 @@ class CSSStyleSheet extends StyleSheet {
     const at = this._rules.indexOf(rule);
     if (at < 0) return;
     const written = sheetHost("setRule", this._id, at, rule.cssText);
-    if (typeof written === "string") rule._text = written;
+    if (typeof written === "string") rule._refresh(written);
   }
 }
 const sheetOf = (id) => {
@@ -549,7 +686,7 @@ CSS.registerProperty = function registerProperty(definition) {
 };
 
 define(window, {
-  CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule,
+  CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
   CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
 });
