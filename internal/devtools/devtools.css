@@ -429,6 +429,7 @@
 
 .dt-perf-ruler {
 	background: var(--dt-bar);
+	padding-left: 0;
 	color: var(--dt-faint);
 	font-size: 11px;
 }
@@ -484,12 +485,16 @@
 	top: 3px;
 	bottom: 3px;
 	box-sizing: border-box;
-	padding: 0 4px;
+	min-width: 2px;
 	overflow: hidden;
 	white-space: nowrap;
 	color: #15141a;
 	font-size: 11px;
 	line-height: 16px;
+}
+
+.dt-perf-block.dt-perf-labelled {
+	padding: 0 4px;
 }
 
 .dt-perf-input {
@@ -687,4 +692,8 @@
 	gap: 8px;
 	flex: 1;
 	color: var(--dt-faint);
+}
+
+.dt-perf-ruler > .dt-perf-lane-name {
+	padding-left: 6px;
 }

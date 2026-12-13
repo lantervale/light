@@ -2,6 +2,7 @@ package devtools
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -51,19 +52,22 @@ func (f *performance) showFrame(r *profiler.Recorder) {
 	f.opened = min(f.opened, len(frames)-1)
 	fr := frames[f.opened]
 	lanes := frameLanes(fr)
-	span := frameSpan(fr, lanes)
-	f.showFrameBar(frames, fr)
-	view := ui.Div(ui.Class("dt-perf-frameview"),
-		ruler(span),
-		f.laneRows(lanes, span),
+	whole := float64(frameSpan(fr, lanes)) / float64(time.Millisecond)
+	shown := f.frameWin.in(whole)
+	f.showFrameBar(frames, fr, whole)
+	marks := ui.Div(ui.Class("dt-perf-marks"))
+	view := ui.Div(ui.ID("dt-perf-frameview"), ui.Class("dt-perf-frameview"),
+		f.ruler(marks, shown),
+		f.laneRows(lanes, shown),
 		ui.Div(ui.Class("dt-perf-legend"),
 			ui.Span(ui.Class("dt-perf-hatch")),
 			ui.Span(ui.Text("JS functions: placed by their share of the entry, not at the moment they ran"))))
 	fill(f.body, ui.Div(ui.Class("dt-perf-split"), view, f.framePane(fr, lanes)))
+	f.area = zoomArea{across: marks, down: view, whole: whole, win: &f.frameWin}
 	f.p.SetFoot(frameStatus(fr))
 }
 
-func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame) {
+func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame, whole float64) {
 	took := ui.Span(ui.Text(ms(fr.Took)))
 	toggle(took, "dt-perf-slow", fr.Slow())
 	title := fmt.Sprintf("Frame %d at %s", f.opened+1, seconds(fr.At))
@@ -73,6 +77,7 @@ func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame) {
 		ui.Span(ui.ID("dt-perf-frame-title"), ui.Class("dt-perf-title"), ui.Text(title)),
 		took,
 		ui.Div(ui.Class("dt-space")),
+		f.resetButton(&f.frameWin, whole),
 		f.p.Button(PreviousSlowID, "‹ Previous slow", func() { f.openSlow(frames, -1) }),
 		f.p.Button(NextSlowID, "Next slow ›", func() { f.openSlow(frames, 1) }))
 }
@@ -82,7 +87,7 @@ func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame) {
 func (f *performance) openSlow(frames []profiler.Frame, step int) {
 	for i := f.opened + step; i >= 0 && i < len(frames); i += step {
 		if frames[i].Slow() {
-			f.opened, f.lane = i, ""
+			f.opened, f.lane, f.frameWin = i, "", window{}
 			return
 		}
 	}
@@ -283,25 +288,50 @@ func frameSpan(fr profiler.Frame, lanes []*lane) time.Duration {
 	return span
 }
 
-// ruler marks the frame's milliseconds every 5.
-func ruler(span time.Duration) *ui.Node {
-	marks := ui.Div(ui.Class("dt-perf-marks"))
-	for at := time.Duration(0); at <= span; at += 5 * time.Millisecond {
-		label := strconv.Itoa(int(at.Milliseconds()))
-		mark := ui.Span(ui.Class("dt-perf-mark"), ui.Style("left: "+percent(at, span)), ui.Text(label))
+// ruler marks the milliseconds of the part of the frame shown, a tick
+// as often as their labels leave room for (tickStep), into marks.
+func (f *performance) ruler(marks *ui.Node, shown window) *ui.Node {
+	span := msDuration(shown.to - shown.from)
+	step := tickStep(span, f.trackWidth)
+	first := time.Duration(math.Ceil(shown.from/msOf(step))) * step
+	for at := first; msOf(at) <= shown.to; at += step {
+		mark := ui.Span(ui.Class("dt-perf-mark"), ui.Style("left: "+placed(msOf(at), shown)),
+			ui.Text(tickLabel(at, step)))
 		marks.Append(mark)
 	}
-	name := ui.Span(ui.Class("dt-perf-lane-name"), ui.Text("ms · click a row to open it"))
+	name := ui.Span(ui.Class("dt-perf-lane-name"), ui.Text("ms · wheel zooms, drag pans"))
 	return ui.Div(ui.Class("dt-perf-ruler"), name, marks)
 }
 
+// msOf is d in milliseconds, msDuration the other way.
+func msOf(d time.Duration) float64       { return float64(d) / float64(time.Millisecond) }
+func msDuration(v float64) time.Duration { return time.Duration(v * float64(time.Millisecond)) }
+
+// placed is where at is across the part shown, as a CSS percentage.
+func placed(at float64, shown window) string {
+	width := shown.to - shown.from
+	if width <= 0 {
+		return "0%"
+	}
+	return strconv.FormatFloat(100*(at-shown.from)/width, 'f', 3, 64) + "%"
+}
+
+// resetButton shows the whole again when win shows less of it, else is
+// nothing.
+func (f *performance) resetButton(win *window, whole float64) *ui.Node {
+	if !win.zoomed(whole) {
+		return ui.Span()
+	}
+	return f.p.Button(ResetZoomID, "Reset zoom", func() { *win = window{} })
+}
+
 // laneRows are the lanes shown, those opened shown with what they hold.
-func (f *performance) laneRows(lanes []*lane, span time.Duration) *ui.Node {
+func (f *performance) laneRows(lanes []*lane, shown window) *ui.Node {
 	rows := ui.Div(ui.ID("dt-perf-lanes"), ui.Class("dt-perf-lanes"))
 	var walk func(ls []*lane, depth int)
 	walk = func(ls []*lane, depth int) {
 		for _, l := range ls {
-			rows.Append(f.laneRow(l, depth, span))
+			rows.Append(f.laneRow(l, depth, shown))
 			if f.lanes[l.id] {
 				walk(l.children, depth+1)
 			}
@@ -313,7 +343,7 @@ func (f *performance) laneRows(lanes []*lane, span time.Duration) *ui.Node {
 
 // laneRow is one lane: its name, opening it when it holds more, and its
 // blocks on the frame's time with the budget's line.
-func (f *performance) laneRow(l *lane, depth int, span time.Duration) *ui.Node {
+func (f *performance) laneRow(l *lane, depth int, shown window) *ui.Node {
 	arrow := ""
 	if len(l.children) > 0 {
 		arrow = "▸"
@@ -326,60 +356,113 @@ func (f *performance) laneRow(l *lane, depth int, span time.Duration) *ui.Node {
 	if l.hint != "" {
 		name.SetAttr("title", l.hint)
 	}
-	track := ui.Div(ui.Class("dt-perf-lane-track"),
-		ui.Div(ui.Class("dt-perf-budget"), ui.Style("left: "+percent(profiler.Budget, span))))
-	for _, b := range l.blocks {
-		track.Append(blockNode(b, l.tone, span))
+	track := ui.Div(ui.Class("dt-perf-lane-track"))
+	if budget := msOf(profiler.Budget); budget >= shown.from && budget <= shown.to {
+		track.Append(ui.Div(ui.Class("dt-perf-budget"), ui.Style("left: "+placed(budget, shown))))
+	}
+	var drawn []int
+	for i, b := range l.blocks {
+		if msOf(b.begin+b.took) < shown.from || msOf(b.begin) > shown.to {
+			continue
+		}
+		track.Append(f.blockNode(b, l.tone, shown))
+		drawn = append(drawn, i)
 	}
 	choose := ui.OnClick(func() {
-		if len(l.children) > 0 {
-			f.lanes[l.id] = !f.lanes[l.id]
+		if f.swallowed() {
+			return
 		}
-		f.lane = l.id
-		f.p.Refresh()
+		if at := f.blockAt(track, drawn); at >= 0 && f.clickedTwice(l.id+"/"+strconv.Itoa(at)) {
+			f.fit(l.blocks[at])
+			f.p.Refresh()
+			return
+		}
+		f.choose(l)
 	})
 	row := ui.Div(ui.ID("dt-perf-lane-"+l.id), ui.Class("dt-perf-lane"), ui.TabIndex(0), name, track, choose)
 	toggle(row, "dt-chosen", l.id == f.lane)
 	return row
 }
 
-// trackPoints is about how many points wide a lane's track is, and
-// labelPoints a character of a label: a block shows its label when it
-// fits (fits).
+// blockSlack is how far beside a block a click still lands on it, in
+// points: a block of a moment is a sliver.
+const blockSlack = 3
+
+// blockAt is the place among its lane's blocks of the one under the
+// pointer on track, whose blocks drawn are those places; -1 for none.
+func (f *performance) blockAt(track *ui.Node, drawn []int) int {
+	if f.p.host.Pointer == nil {
+		return -1
+	}
+	at, _ := f.p.host.Pointer()
+	nth := 0
+	for _, n := range track.Children() {
+		if !n.HasClass("dt-perf-block") {
+			continue
+		}
+		box, ok := f.p.doc.BoxOf(n)
+		if ok && nth < len(drawn) && at.X >= box.X-blockSlack && at.X <= box.X+box.W+blockSlack &&
+			at.Y >= box.Y && at.Y <= box.Y+box.H {
+			return drawn[nth]
+		}
+		nth++
+	}
+	return -1
+}
+
+// choose chooses a lane, and opens or folds it when it holds more.
+func (f *performance) choose(l *lane) {
+	if len(l.children) > 0 {
+		f.lanes[l.id] = !f.lanes[l.id]
+	}
+	f.lane = l.id
+	f.p.Refresh()
+}
+
+// fitMargin is how much of a block's length the view leaves on each side
+// of it when it fits the view to it.
+const fitMargin = 0.05
+
+// fit shows b, the view's width its length and a margin on each side.
+func (f *performance) fit(b block) {
+	from, to := msOf(b.begin), msOf(b.begin+b.took)
+	margin := max((to-from)*fitMargin, 0.01)
+	f.frameWin = window{from: from - margin, to: to + margin}.held(f.area.whole)
+}
+
+// trackPoints is how many points wide a lane's track is before its first
+// layout, and labelPoints a character of a label: a block shows its label
+// when it fits (fits).
 const (
 	trackPoints = 840
 	labelPoints = 6.5
 )
 
-// blockNode is a block on its lane's track, its label in it when it fits
-// and over it with the pointer always.
-func blockNode(b block, tone string, span time.Duration) *ui.Node {
-	style := "left: " + percent(b.begin, span) + "; width: " + percent(max(b.took, span/1000), span)
+// blockNode is a block on its lane's track within the part shown, its
+// label in it when it fits and over it with the pointer always.
+func (f *performance) blockNode(b block, tone string, shown window) *ui.Node {
+	width := shown.to - shown.from
+	style := "left: " + placed(msOf(b.begin), shown) + "; width: " +
+		strconv.FormatFloat(100*max(msOf(b.took), width/1000)/width, 'f', 3, 64) + "%"
 	label := ""
-	if fits(b, span) {
+	if fits(b, width, f.trackWidth) {
 		label = b.label
 	}
 	n := ui.Div(ui.Class("dt-perf-block", "dt-perf-"+tone), ui.Style(style), ui.Text(label))
+	toggle(n, "dt-perf-labelled", label != "")
 	toggle(n, "dt-perf-share", b.share)
-	n.SetAttr("title", b.label+", "+ms(b.took)+" at "+ms(b.begin))
+	n.SetAttr("title", b.label+", "+ms(b.took)+" at "+ms(b.begin)+" · double-click to fit")
 	return n
 }
 
-// fits reports whether b's label fits in it on a track of trackPoints.
-func fits(b block, span time.Duration) bool {
+// fits reports whether b's label fits in it on a track of points showing
+// span milliseconds.
+func fits(b block, span, points float64) bool {
 	if span <= 0 {
 		return false
 	}
-	width := trackPoints * float64(b.took) / float64(span)
+	width := points * msOf(b.took) / span
 	return width >= labelPoints*float64(len([]rune(b.label)))+8
-}
-
-// percent is part of whole as a CSS percentage.
-func percent(part, whole time.Duration) string {
-	if whole <= 0 {
-		return "0%"
-	}
-	return strconv.FormatFloat(100*float64(part)/float64(whole), 'f', 3, 64) + "%"
 }
 
 // framePane is the details of the lane chosen, or the frame's numbers.

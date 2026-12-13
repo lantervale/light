@@ -75,7 +75,7 @@ func (f *performance) openAt(chart *ui.Node, n int) {
 	at, _ := f.p.host.Pointer()
 	i := int((at.X - box.X) / box.W * float32(n))
 	f.opened = min(max(i, 0), n-1)
-	f.lane = ""
+	f.lane, f.frameWin = "", window{}
 	f.p.Refresh()
 }
 

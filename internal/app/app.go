@@ -319,6 +319,10 @@ func (s *Screen) build() {
 			in := s.win.Input()
 			return in.Mouse(), in.Down(input.MouseLeft)
 		},
+		Wheel: func() devtools.Wheel {
+			in := s.win.Input()
+			return devtools.Wheel{By: in.Wheel(), Precise: in.WheelPrecise(), Pinch: in.Pinch()}
+		},
 		Resized: func(height int) {
 			s.config.ToolsHeight = height
 			s.settings.touch()

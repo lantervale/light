@@ -21,6 +21,7 @@ const (
 	AllFramesID    = "dt-perf-all"
 	PreviousSlowID = "dt-perf-previous"
 	NextSlowID     = "dt-perf-next"
+	ResetZoomID    = "dt-perf-reset"
 )
 
 // PerformanceTab is the Performance tab's ID: while it shows, the screen
@@ -47,10 +48,10 @@ type performance struct {
 	// costs chosen; lanes the frame's lanes opened, by id, and lane the
 	// one chosen; frameTab whether the frame's pane shows its numbers,
 	// goTab whether the overview's shows the Go call tree.
-	opened   int
-	cost     string
+	opened int
+	cost   string
 	// order is the column the costs are sorted by.
-	order costOrder
+	order    costOrder
 	lanes    map[string]bool
 	lane     string
 	frameTab bool
@@ -66,6 +67,23 @@ type performance struct {
 	body     *ui.Node
 	// counter is the count of frames while recording.
 	counter *ui.Node
+	// frameWin is the part of the frame opened its view shows, in
+	// milliseconds, overWin the part of the recording the overview shows,
+	// in frames; an empty window shows the whole. area is where the
+	// wheel and a drag zoom and pan the one shown.
+	frameWin, overWin window
+	area              zoomArea
+	// trackWidth is how wide a lane's track was last laid out, in points.
+	trackWidth float64
+	// drag is a press that pans, held whether the main button was down
+	// the frame before, dragged whether the last press was a drag, whose
+	// click is then swallowed; lastClick and lastClickAt are the last
+	// click, to tell a double click.
+	drag        dragging
+	held        bool
+	dragged     bool
+	lastClick   string
+	lastClickAt time.Time
 }
 
 //nolint:gochecknoinits // the registration of the Performance tab
@@ -85,7 +103,7 @@ const (
 
 func newPerformance(p *Panel) Tool {
 	p.host.Serve(hatchName, []byte(hatchSVG))
-	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{},
+	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{}, trackWidth: trackPoints,
 		unfolded: map[string]bool{}, order: defaultOrder}
 	f.bar = ui.Div(ui.Class("dt-bar"))
 	f.body = ui.Div(ui.Class("dt-perf-view"))
@@ -124,6 +142,10 @@ func (f *performance) recorder() *profiler.Recorder { return f.p.host.Profiler }
 
 func (f *performance) show() {
 	r := f.recorder()
+	if box, ok := f.p.doc.BoxOf(f.area.across); ok && f.area.win == &f.frameWin && box.W > 0 {
+		f.trackWidth = float64(box.W)
+	}
+	f.area = zoomArea{}
 	switch {
 	case r == nil:
 		fill(f.bar)
@@ -151,10 +173,14 @@ func (f *performance) showRecording(r *profiler.Recorder) {
 	f.p.SetFoot("Space starts and stops a recording while the pointer is over the panel")
 }
 
-// update counts the frames recorded so far every redrawEvery frames,
-// changing that one text.
+// update zooms and pans the chart shown by the wheel and a drag, and
+// while recording counts the frames recorded so far every redrawEvery
+// frames, changing that one text.
 func (f *performance) update(shown bool) {
 	r := f.recorder()
+	if shown && r != nil && !r.Recording() && f.follow(f.area) {
+		f.p.Refresh()
+	}
 	if !shown || r == nil || !r.Recording() || f.counter == nil {
 		return
 	}

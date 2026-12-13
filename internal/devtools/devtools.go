@@ -158,6 +158,9 @@ type Host struct {
 	// Pointer is where the pointer is in the window and whether its main
 	// button is down: the handle on the panel's edge follows it.
 	Pointer func() (at geom.Vec2, down bool)
+	// Wheel is this frame's wheel, trackpad scroll and pinch, which zoom
+	// and pan the Performance tab's charts; it may be nil.
+	Wheel func() Wheel
 	// Resized is told the height the player gave the panel, 0 for the
 	// one it has by itself.
 	Resized func(height int)

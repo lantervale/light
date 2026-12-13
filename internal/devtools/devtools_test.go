@@ -128,7 +128,10 @@ func show(t *testing.T) *shown {
 		},
 		Unscripted: func() string { return s.unscripted },
 		Pointer:    func() (geom.Vec2, bool) { return s.in.Mouse(), s.in.Down(input.MouseLeft) },
-		Resized:    func(height int) { s.resized = append(s.resized, height) },
+		Wheel: func() devtools.Wheel {
+			return devtools.Wheel{By: s.in.Wheel(), Precise: s.in.WheelPrecise(), Pinch: s.in.Pinch()}
+		},
+		Resized: func(height int) { s.resized = append(s.resized, height) },
 		Source: func(address string, line int) {
 			s.sources = append(s.sources, address+"#"+strconv.Itoa(line))
 		},
