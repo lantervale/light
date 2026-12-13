@@ -11,7 +11,7 @@ const window = globalThis;
 const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "attr", "attrs", "value", "selected", "selectedText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
-  "owner", "xml", "tagged", "markup"]);
+  "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
 // windowReads are the questions about windows that change nothing.
 const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
   "element", "aims"]);
