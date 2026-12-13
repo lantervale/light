@@ -7,7 +7,8 @@ require (
 	github.com/andybalholm/brotli v1.3.0
 	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
 	github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836
-	github.com/lantervale/ember v0.2.1-0.20261213193310-98b6bf66c806
+	github.com/lantervale/ember v0.2.1
+	github.com/stretchr/testify v1.12.1
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
 )
@@ -190,7 +191,6 @@ require (
 	github.com/ssgreg/nlreturn/v2 v2.2.1 // indirect
 	github.com/stbenjam/no-sprintf-host-port v0.3.1 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
-	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.4.1 // indirect
 	github.com/tetafro/godot v1.5.6 // indirect
 	github.com/timakin/bodyclose v0.0.0-20260723120731-857993a2939c // indirect
