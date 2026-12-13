@@ -154,10 +154,11 @@ func TestOverlappingGPUPassesCountEachMomentOnce(t *testing.T) {
 }
 
 func TestAPassIsGroupedByWhatItDrawsAndNamedByWhatItDoes(t *testing.T) {
+	const hero = "backdrop-filter div.hero"
 	for name, want := range map[string][2]string{
-		"pass backdrop-filter div.hero":                                 {"backdrop-filter div.hero", "draw"},
-		"effects backdrop-filter div.hero":                              {"backdrop-filter div.hero", "effect"},
-		"effects backdrop-filter div.hero · blur horizontal, step 4 px": {"backdrop-filter div.hero", "blur horizontal, step 4 px"},
+		"pass " + hero:    {hero, "draw"},
+		"effects " + hero: {hero, "effect"},
+		"effects " + hero + " · blur horizontal, step 4 px": {hero, "blur horizontal, step 4 px"},
 		"pass 2d window": {"Page picture", "draw"},
 	} {
 		if what, does := profiler.PassWhat(name), profiler.PassDoes(name); what != want[0] || does != want[1] {

@@ -405,23 +405,37 @@ The Performance tab records what each frame of the shown tab's page costs, and w
   - While the tab shows, light times the GPU's passes already, so a recording has their times from its first frame.
 - **While recording**, the tab only counts the frames: drawing them would cost the frames it measures.
 - **The overview**, once stopped:
-  - a bar for each frame, red over 16.7 ms (60 frames a second), drawn as one picture; a click on a bar opens its frame;
-  - under it, the frames that read input, ended requests and collected garbage;
-  - the costs, the costliest first: each GPU pass by its cause and element (`backdrop-filter div.hero`), each
-    stacking context painted and subtree laid out by name, the restyles, each picture decoded on the frame, each script
-    entry and garbage collection, each with its time a frame, in all, and in how many frames;
-  - the details of the cost chosen, or the Go call tree of light's own CPU profile over the recording;
+  - a bar for each frame, red over 16.7 ms (60 frames a second), drawn as one picture. A frame far slower than the rest
+    is cut at the chart's top with a white cap, so it does not flatten the others;
+  - the frame under the pointer is marked, and a tip gives its number, what it took, and its CPU and GPU time; a click
+    chooses it (amber, its numbers beside the costs, Open frame), a double click opens it;
+  - the wheel (or a pinch) zooms the frames around the pointer, a drag pans them, Reset zoom shows them all; the bar
+    above says which frames show (`Frames 41–218 of 269 · 2.7 s`);
+  - under the chart, the frames that read input, ended requests and collected garbage;
+  - the costs of the frames shown, the costliest a frame first: each GPU pass by its cause and element
+    (`backdrop-filter div.hero`), each stacking context painted and subtree laid out by name, the restyles, each picture
+    decoded on the frame, each script entry and garbage collection, each with its time a frame, in all, and in how many
+    frames. A click on a column's head sorts by it, again the other way round, its arrow saying which;
+  - the details of the cost or the frame chosen, or the **Go call tree** of light's own CPU profile over the recording:
+    each function under its caller, ▸ to open and ▾ to fold, with its own time, its time with what it called and its
+    share; the first levels open, and calls under half a percent of the profile left out;
   - Save .pprof writes the recording to the downloads folder: light's CPU profile, which `go tool pprof` reads, with
     the frames in it (a comment `light-recording/1:` that pprof's tools pass over), so Open a .pprof shows the same tab
     again.
 - **A frame opened**: its lanes on a ruler of milliseconds (Input, Script, Style, Layout, Picture, Paint, GPU), each
   opening into what it holds: a script entry into its functions, a layout into its subtrees, a paint into its stacking
-  contexts, the GPU into its passes by cause, and those into each pass. Previous slow and Next slow walk the slow frames;
+  contexts, the GPU into its passes by cause (folded until opened), and those into each pass, named by what it does
+  (`draw`, `blur horizontal, step 4 px`; a repeat numbered, `effect (1 of 2)`). The ruler ticks every 1, 2 or 5 times a
+  power of ten that leaves each label room. The wheel or a pinch zooms around the pointer, a drag pans, a double click
+  on a block fits the view to it, and Reset zoom shows the whole frame. Previous slow and Next slow walk the slow frames;
   This frame lists its numbers.
 - What is measured and how far to trust it:
   - The GPU's times are its own timestamps, read back a few frames later, and placed after the frame's CPU work. A tiled
     GPU (Apple's) runs passes overlapped, so each pass counts from when the one before it ended: the parts add up to
     the frame's GPU time.
+  - A `backdrop-filter: blur()` costs the GPU as if it covered the whole window, whatever its box: ember blurs the
+    whole backdrop and clips it after. On a 2× screen a blur of 20px takes about 13 ms a frame, even on a thin sticky
+    header.
   - Script entries are light's calls into the page's engine (`tick` for its timers and frame callbacks, `event`…). With
     JS functions recorded, an entry is named after the page's function that took most of it (`next · carousel.js:12`),
     and opens into the page's functions, light's own passed through: laid out by their share of V8's samples, hatched,

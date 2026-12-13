@@ -53,7 +53,7 @@ func (s *shown) loadProfile(stacks ...stack) {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if err := s.recorder.Load(saved); err != nil {
+	if err = s.recorder.Load(saved); err != nil {
 		s.t.Fatal(err)
 	}
 	s.panel.Refresh()
