@@ -84,7 +84,9 @@ tasks:
     platforms: [darwin]
     vars:
       VERSION:
-        sh: git describe --tags --always --dirty | sed 's/^v//'
+        sh: sh tools/release/ldflags.sh version
+      STAMP:
+        sh: sh tools/release/ldflags.sh
       WGPU:
         sh: ls "$(go list -m -f '{{"{{.Dir}}"}}' github.com/lantervale/ember)/internal/wgpu/lib/darwin-{{ARCH}}/libwgpu_native.dylib" 2>/dev/null || true
     env:
@@ -92,7 +94,7 @@ tasks:
       CGO_CFLAGS: -O2 -g -mmacosx-version-min=13.0
       CGO_LDFLAGS: -O2 -g -mmacosx-version-min=13.0
     cmds:
-      - go build -trimpath -tags v8 -ldflags "-s -w -X main.version={{.VERSION}}" -o dist/app/light ./cmd/light
+      - go build -trimpath -tags v8 -ldflags "-s -w {{.STAMP}}" -o dist/app/light ./cmd/light
       - LIGHT_OS=darwin LIGHT_ARCH={{ARCH}} LIGHT_BIN=dist/app/light LIGHT_VERSION={{.VERSION}} LIGHT_WGPU_LIB={{.WGPU}} sh tools/release/bundle.sh
       - rm -rf dist/light.app
       - ditto dist/stage/light_{{.VERSION}}_darwin_{{ARCH}}/light.app dist/light.app
