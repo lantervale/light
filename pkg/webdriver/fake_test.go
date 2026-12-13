@@ -202,3 +202,9 @@ func (f *fake) Screenshot(context.Context) ([]byte, error) {
 func (f *fake) ElementScreenshot(_ context.Context, element string) ([]byte, error) {
 	return []byte("png"), f.note("ElementScreenshot " + element)
 }
+func (f *fake) StartRecording(_ context.Context, level string) error {
+	return f.note("StartRecording " + level)
+}
+func (f *fake) StopRecording(context.Context) ([]byte, error) {
+	return []byte("pprof"), f.note("StopRecording")
+}

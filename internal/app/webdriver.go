@@ -311,11 +311,13 @@ func (d *Driver) NewSession(ctx context.Context, _ webdriver.Settings) error {
 	})
 }
 
-// EndSession lets go of the keys and buttons held and leaves light
-// with one window of one tab, on its start page.
+// EndSession lets go of the keys and buttons held, stops a recording
+// under way and leaves light with one window of one tab, on its start
+// page.
 func (d *Driver) EndSession(ctx context.Context) error {
 	return d.once(ctx, func() error {
 		d.release()
+		d.stopRecording()
 		d.tab, d.frame = nil, nil
 		for i, s := range d.p.screens {
 			if i > 0 {
