@@ -75,6 +75,10 @@ type Tree struct {
 	// before ui breaks its line, and reports whether the page's scripts
 	// kept it from that.
 	Break func(textarea *ui.Node, held Keys) bool
+	// Pressed, when set, is told of each key pressed in the page before
+	// ui acts on it, on the focused element, else the open modal dialog,
+	// else the body, and reports whether ui must not act on it.
+	Pressed func(e ui.Event) bool
 	// handlers is whether an element of the page has a script's handler.
 	handlers bool
 	// xml is a page read by XML's rules (documents.go), and prefixes
@@ -289,8 +293,22 @@ func (t *Tree) bind(root *html.Node, doc *ui.Document) {
 		t.keep(body, doc.Body())
 		t.b.attributes(body, doc.Body())
 		t.b.children(body, doc.Body())
+		t.hearKeys(doc.Body())
 	}
 	t.enter(top, nil)
+}
+
+// hearKeys has Pressed told of each key pressed in the page before ui
+// acts on it, and keeps ui from acting on the keys it says to.
+func (t *Tree) hearKeys(body *ui.Node) {
+	ui.OnKey(func(e ui.Event) {
+		if t.Pressed == nil {
+			return
+		}
+		if t.Pressed(e) {
+			e.PreventDefault()
+		}
+	}).Apply(body)
 }
 
 func (t *Tree) keep(n *html.Node, u *ui.Node) *ui.Node {

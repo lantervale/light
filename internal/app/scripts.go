@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -51,6 +52,9 @@ type running struct {
 	at       string
 	pressed  *ui.Node
 	keyboard bool
+	// pressedAt is where in the page the pointer went down, in its
+	// points.
+	pressedAt dom.Point
 	// acting is whether the scripts are being told of a click of the
 	// player's: what they do meanwhile is the player's act.
 	acting bool
@@ -225,40 +229,32 @@ func (s *Screen) click(page *web.Page, set *framed) {
 		}
 		if live != nil {
 			live.pressed, live.keyboard = target, true
+			live.pressedAt = pagePoint(live, at)
 		}
 	case target != nil && target == live.pressed:
-		zoom := live.page.Doc.Zoom()
-		if zoom <= 0 {
-			zoom = 1
-		}
+		up := pagePoint(live, at)
 		live.acting = true
-		live.rt.Click(target, at.X/zoom, at.Y/zoom, s.held())
+		live.rt.ClickFrom(target, live.pressedAt, up, s.held())
 		live.acting = false
 	}
 }
 
-// silent are the keys that type nothing, as scripts name them.
-func silent() []struct {
-	key  input.Key
-	name string
-} {
-	return []struct {
-		key  input.Key
-		name string
-	}{
-		{input.KeyEnter, "Enter"}, {input.KeyEscape, "Escape"}, {input.KeyBackspace, "Backspace"},
-		{input.KeyTab, "Tab"}, {input.KeyDelete, "Delete"}, {input.KeyLeft, "ArrowLeft"},
-		{input.KeyRight, "ArrowRight"}, {input.KeyUp, "ArrowUp"}, {input.KeyDown, "ArrowDown"},
-		{input.KeyHome, "Home"}, {input.KeyEnd, "End"},
+// pagePoint is the place at of the window in the points of live's
+// page, which its zoom scales.
+func pagePoint(live *running, at geom.Vec2) dom.Point {
+	zoom := live.page.Doc.Zoom()
+	if zoom <= 0 {
+		zoom = 1
 	}
+	return dom.Point{X: at.X / zoom, Y: at.Y / zoom}
 }
 
-// keys tells the scripts of the document last clicked in of the keys
-// pressed since: what they typed, and those that type nothing. A text
-// field with the keyboard keeps the second kind to itself.
+// keys tells the scripts of the document last clicked in of what the
+// keys pressed since typed. The keys that type nothing reach them
+// through ui, before it acts on them (dom.Host.Hears).
 func (s *Screen) keys(set *framed) {
 	in := s.win.Input()
-	if s.editing || s.overlaid() {
+	if !s.hearing() {
 		return
 	}
 	for _, live := range s.scripted(set) {
@@ -269,12 +265,13 @@ func (s *Screen) keys(set *framed) {
 		for _, r := range in.Text() {
 			live.rt.Key(string(r), codeOf(r), held)
 		}
-		for _, k := range silent() {
-			if in.Pressed(k.key) {
-				live.rt.Key(k.name, k.name, held)
-			}
-		}
 	}
+}
+
+// hearing reports whether the shown page may hear the keys: the
+// address field is not being edited and nothing of light's is over it.
+func (s *Screen) hearing() bool {
+	return !s.editing && !s.overlaid()
 }
 
 // codeOf is the code of the key that types r on a US keyboard, "" for
@@ -369,6 +366,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			zoom := live.page.Doc.Zoom()
 			return box.W / zoom, box.H / zoom
 		},
+		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
 		Window:    func() dom.Window { return s.around(live.page.Doc.Zoom()) },

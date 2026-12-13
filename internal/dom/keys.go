@@ -1,0 +1,80 @@
+package dom
+
+import (
+	"golang.org/x/net/html/atom"
+
+	device "github.com/lantervale/ember/input"
+	"github.com/lantervale/ember/ui"
+)
+
+// pressed is told of a key pressed in the page before ui acts on it
+// (web.Tree.Pressed), and reports whether ui must not: the scripts are
+// told at once, when the page hears the keys, of a key that types
+// nothing, as keydown then keyup. The keys that type are told with
+// their text by the screen, a field's by its own handlers (Tree.Heard).
+// Esc on a dialog shown modal is the page's: its script closes the
+// dialog or not, ui nothing.
+func (r *Runtime) pressed(e ui.Event) bool {
+	name, silent := named(e.Key)
+	if !silent || r.closed || !r.hears() || inField(e.Node) {
+		return false
+	}
+	held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
+	prevented := false
+	r.whenFree(func() { prevented = r.keyed(name, name, held) })
+
+	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0
+	return prevented || escapedModal
+}
+
+// hears reports whether the page hears the keys pressed in the window.
+func (r *Runtime) hears() bool {
+	return r.host.Hears == nil || r.host.Hears()
+}
+
+// inField reports whether n is a field, whose keys ui tells its own
+// handlers of.
+func inField(n *ui.Node) bool {
+	if n == nil {
+		return false
+	}
+	switch n.Tag().String() {
+	case atom.Input.String(), atom.Textarea.String(), atom.Select.String():
+		return true
+	}
+	return false
+}
+
+// enterKey is Enter as scripts name it, its key and its code.
+const enterKey = "Enter"
+
+// named is the name of a key that types nothing, as scripts know it,
+// and whether k is one.
+func named(k device.Key) (string, bool) {
+	switch k { //nolint:exhaustive // only the keys that type nothing are named here
+	case device.KeyEnter, device.KeyPadEnter:
+		return enterKey, true
+	case device.KeyEscape:
+		return "Escape", true
+	case device.KeyBackspace:
+		return "Backspace", true
+	case device.KeyTab:
+		return "Tab", true
+	case device.KeyDelete:
+		return "Delete", true
+	case device.KeyLeft:
+		return "ArrowLeft", true
+	case device.KeyRight:
+		return "ArrowRight", true
+	case device.KeyUp:
+		return "ArrowUp", true
+	case device.KeyDown:
+		return "ArrowDown", true
+	case device.KeyHome:
+		return "Home", true
+	case device.KeyEnd:
+		return "End", true
+	default:
+		return "", false
+	}
+}

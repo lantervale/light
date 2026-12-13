@@ -3,7 +3,10 @@
 package dom_test
 
 import (
+	"fmt"
 	"testing"
+
+	"github.com/lantervale/ember/ui/css"
 
 	"github.com/lantervale/light/internal/dom"
 )
@@ -204,4 +207,48 @@ func TestADialogAScriptOpensIsOpenInUIUntilItCloses(t *testing.T) {
 		}
 	}
 	s.quiet()
+}
+
+func TestUIShowsADialogTheScriptShowsModalAndClosesIt(t *testing.T) {
+	s := run(t, `<dialog id="d"><p>inside</p></dialog>`)
+	modal, err := css.ParseSelectors(":modal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ui := func() string {
+		s.rt.Frame()
+		s.layout()
+		n := s.byID("d")
+		return fmt.Sprint(s.page.Doc.Open(n), " ", modal[0].Matches(n))
+	}
+	for _, c := range []struct{ script, want string }{
+		{`document.getElementById("d").showModal()`, "true true"},
+		{`document.getElementById("d").close()`, "false false"},
+		{`document.getElementById("d").show()`, "true false"},
+	} {
+		s.eval(c.script)
+		if got := ui(); got != c.want {
+			t.Errorf("after %s, ui has the dialog open and modal: %s, want %s", c.script, got, c.want)
+		}
+	}
+}
+
+// A modal dialog the script closes gives the focus back at once to what
+// had it before, though the focus had moved in.
+func TestClosingAModalDialogGivesTheFocusBackAtOnce(t *testing.T) {
+	s := run(t, `<input id="i"><dialog id="d"><button id="b">b</button></dialog>`)
+	frame := s.window()
+	s.eval(`document.getElementById("i").focus(); document.getElementById("d").showModal()`)
+	s.rt.Frame()
+	frame()
+	s.eval(`document.getElementById("b").focus()`)
+	s.rt.Frame()
+	frame()
+	if got := s.eval(`document.activeElement.id`); got != "b" {
+		t.Fatalf("the focus in the modal dialog: %s", got)
+	}
+	got := s.eval(`document.getElementById("d").close(); document.activeElement.id`)
+	if got != "i" {
+		t.Errorf("the focus once the modal dialog closed: %s", got)
+	}
 }

@@ -63,14 +63,26 @@ type Keys = web.Keys
 // is then followed only if no script prevented the click; Frame forgets
 // it, so Click comes after Frame in the frame of the click.
 func (r *Runtime) Click(n *ui.Node, x, y float32, held Keys) bool {
+	return r.ClickFrom(n, Point{X: x, Y: y}, Point{X: x, Y: y}, held)
+}
+
+// Point is a place of the page's view.
+type Point struct{ X, Y float32 }
+
+// ClickFrom is Click of a press at down released at up, both on n: its
+// mousedown is told where the button went down, its mouseup and its
+// click where it came up, so a press in a modal dialog let go over its
+// backdrop is not a click outside it.
+func (r *Runtime) ClickFrom(n *ui.Node, down, up Point, held Keys) bool {
 	prevented := false
-	r.whenFree(func() { prevented = r.clicked(n, x, y, held) })
+	r.whenFree(func() { prevented = r.clicked(n, down, up, held) })
 	return prevented
 }
 
-func (r *Runtime) clicked(n *ui.Node, x, y float32, held Keys) bool {
-	at := with(held, map[string]any{"clientX": x, "clientY": y, button: 0, "detail": 1})
-	r.Fire(n, "mousedown", at)
+func (r *Runtime) clicked(n *ui.Node, down, up Point, held Keys) bool {
+	pressedAt := pointedAt(down, held)
+	at := pointedAt(up, held)
+	r.Fire(n, "mousedown", pressedAt)
 	r.Fire(n, "mouseup", at)
 	prevented := r.Fire(n, "click", at)
 	r.activation = activation{target: n, prevented: prevented}
@@ -89,6 +101,11 @@ func (r *Runtime) submitted(n *ui.Node) (*ui.Node, *ui.Node) {
 		}
 	}
 	return nil, nil
+}
+
+// pointedAt is what a mouse event of the left button at p carries.
+func pointedAt(p Point, held Keys) map[string]any {
+	return with(held, map[string]any{"clientX": p.X, "clientY": p.Y, button: 0, "detail": 1})
 }
 
 // keyboard is what a click made without the pointer carries.
@@ -227,7 +244,7 @@ const insertLineBreak = "insertLineBreak"
 
 // enter is what the events of Enter carry, with the keys held.
 func enter(held Keys) map[string]any {
-	return with(held, map[string]any{"key": "Enter", "code": "Enter"})
+	return with(held, map[string]any{"key": enterKey, "code": enterKey})
 }
 
 // with is init with the keys held.
@@ -240,15 +257,21 @@ func with(held Keys, init map[string]any) map[string]any {
 // with the keys held while the page had the keyboard: it goes to the
 // element that has the focus, the body with none.
 func (r *Runtime) Key(key, code string, held Keys) {
-	r.waiting = append(r.waiting, func() {
-		target := r.holder()
-		if target == nil {
-			target = r.doc.Body()
-		}
-		init := with(held, map[string]any{"key": key, "code": code})
-		r.Fire(target, "keydown", init)
-		r.Fire(target, "keyup", init)
-	})
+	r.waiting = append(r.waiting, func() { r.keyed(key, code, held) })
+}
+
+// keyed tells the scripts of the key pressed and released, on the
+// focused element, else the body, and reports whether they prevented
+// the keydown.
+func (r *Runtime) keyed(key, code string, held Keys) bool {
+	target := r.holder()
+	if target == nil {
+		target = r.doc.Body()
+	}
+	init := with(held, map[string]any{"key": key, "code": code})
+	prevented := r.Fire(target, "keydown", init)
+	r.Fire(target, "keyup", init)
+	return prevented
 }
 
 // activate is asked to follow a link that was activated. A click
