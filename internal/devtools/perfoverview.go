@@ -137,7 +137,7 @@ func (f *performance) overviewPane(r *profiler.Recorder, costs []profiler.Cost, 
 	content := ui.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
 	switch {
 	case f.goTab:
-		content.Append(functionRows(r)...)
+		content.Append(f.functionRows(r)...)
 	case f.cost < len(costs):
 		content.Append(costDetails(costs, f.cost, frames)...)
 	}
@@ -187,33 +187,6 @@ var whereSays = map[string]string{
 	"Picture":   "Time the frame spent decoding a picture itself; fetched pictures decode beside the frames.",
 	scriptPlace: "Time the page's scripts held the frame.",
 	"GC":        "Time garbage collection paused light.",
-}
-
-// functionRows are the costliest Go functions of the recording's CPU
-// profile, under a head, or why there are none.
-func functionRows(r *profiler.Recorder) []*ui.Node {
-	if r.Recording() {
-		return []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("The call tree comes when the recording stops."))}
-	}
-	if err := r.Err(); err != nil {
-		return []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("No CPU profile: "+err.Error()))}
-	}
-	rows := []*ui.Node{functionRow("dt-perf-fn-head", "Self", "Total", "Function", "")}
-	for _, fn := range r.Top() {
-		rows = append(rows, functionRow("dt-perf-fn", ms(fn.Flat), ms(fn.Cum), fn.Short(), fn.Name))
-	}
-	return rows
-}
-
-func functionRow(class, self, total, name, full string) *ui.Node {
-	row := ui.Div(ui.Class(class),
-		ui.Span(ui.Class("dt-perf-num"), ui.Text(self)),
-		ui.Span(ui.Class("dt-perf-num"), ui.Text(total)),
-		ui.Span(ui.Class("dt-perf-fn-name"), ui.Text(name)))
-	if full != "" {
-		row.SetAttr("title", full)
-	}
-	return row
 }
 
 // overviewStatus is the status bar under the overview: the slow frames,

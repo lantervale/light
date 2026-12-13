@@ -29,8 +29,6 @@ const (
 const PerformanceTab = "performance"
 
 const (
-	// functionsShown is how many Go functions the call tree lists.
-	functionsShown = 30
 	// redrawEvery is how many frames the count of frames waits to change
 	// while recording: each change is a cost of the recording that falls
 	// in the frames it measures.
@@ -55,6 +53,9 @@ type performance struct {
 	lane     string
 	frameTab bool
 	goTab    bool
+	// unfolded are the rows of the Go call tree opened or folded by the
+	// player, by their path.
+	unfolded map[string]bool
 	// pictures counts the pictures made, each served under a name of its
 	// own, as a Document keeps a picture by its name.
 	pictures int
@@ -82,7 +83,8 @@ const (
 
 func newPerformance(p *Panel) Tool {
 	p.host.Serve(hatchName, []byte(hatchSVG))
-	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{}}
+	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{},
+		unfolded: map[string]bool{}}
 	f.bar = ui.Div(ui.Class("dt-bar"))
 	f.body = ui.Div(ui.Class("dt-perf-view"))
 	body := ui.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
@@ -168,7 +170,7 @@ func (f *performance) toggle() {
 		return
 	}
 	if r.Recording() {
-		r.Stop(functionsShown)
+		r.Stop()
 		f.opened, f.cost = overview, 0
 		return
 	}
@@ -190,7 +192,7 @@ func (f *performance) reloadAndRecord() {
 		return
 	}
 	if r := f.recorder(); r.Recording() {
-		r.Stop(functionsShown)
+		r.Stop()
 	}
 	f.start()
 	if f.p.host.Reload != nil {
