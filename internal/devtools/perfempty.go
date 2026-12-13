@@ -21,9 +21,9 @@ type detail struct {
 var details = []detail{
 	{profiler.Frames, "Frames", "each frame’s script, style, layout, paint and GPU time", "lightest"},
 	{profiler.Touched, "Frames and what they touched",
-		"and the subtrees laid out, stacking contexts painted, GPU passes by element", "a little more"},
+		"and the subtrees laid out, stacking contexts painted, GPU passes by element", "a little more, for timing"},
 	{profiler.Functions, "Everything, with JS functions",
-		"and the functions under each script entry, sampled by V8", "heaviest"},
+		"and the functions under each script entry, sampled by V8", "heaviest: slows scripts"},
 }
 
 // showEmpty is the tab before a recording: a faded picture of what one
