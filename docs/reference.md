@@ -846,7 +846,9 @@ not given one keeps them in memory.
 - Built without the `v8` tag it runs no script: a page that builds itself in JavaScript shows little, and what a
   `noscript` holds is shown, as with JavaScript off. A font a script loads (Typekit…) is then replaced by the next
   family of its list.
-- **Fonts**: a page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and
+- **Fonts**: a page that names no `font-family` is drawn in Times, as in Chrome: `Times` on macOS, `Times New
+  Roman` on Windows, and on Linux the first of `Times New Roman`, `Liberation Serif`, `Tinos` and `DejaVu Serif`
+  the machine has, else ember's own face. A page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and
   WOFF2, and each is a row of the Network panel asked by its stylesheet, sent with the sheet's address as its
   `Referer` (the site alone to another site) and the cookies of its address. Until one lands the text is laid out
   in the next family and hidden as its `font-display` says, as in Chrome (up to 3 s for `auto` and `block`, never
@@ -1298,8 +1300,8 @@ task wpt -- /dom/nodes/Node-contains.html         # the tests given instead (add
 WPT_OUT=/tmp/report task wpt                      # the report elsewhere than .wpt/results
 ```
 
-It builds light with its JavaScript engine into `.wpt/light` and runs it hidden (`EMBER_HIDDEN=1`), one test at a
-time, in one light for the script tests and one for the reference tests. The report is `wptreport.json` (the format
+It builds light with its JavaScript engine into `.wpt/light` and runs it hidden (`EMBER_HIDDEN=1`) at 1×, as the
+references are drawn, whatever the display's scale (`EMBER_SCALE=1`), one test at a time, in one light for the script tests and one for the reference tests. The report is `wptreport.json` (the format
 wpt.fyi reads), `raw.log` (every event, the screenshots of a failed reference test included) and `summary.txt`: a
 line a test, with its status and its subtests passed over all. No result fails the task yet: there is no list of
 expected results to compare with.

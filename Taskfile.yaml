@@ -134,6 +134,8 @@ tasks:
     deps: [wpt:setup]
     env:
       EMBER_HIDDEN: 1
+      # The tests and their references are drawn at 1×, whatever the display's scale.
+      EMBER_SCALE: 1
     cmds:
       - go build -tags v8 -o .wpt/light ./cmd/light
       - mkdir -p "{{.WPT_OUT}}"
