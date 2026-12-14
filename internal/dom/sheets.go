@@ -363,6 +363,7 @@ func (r *Runtime) sheetOps() {
 		"adoptSheets":      r.adoptSheets,
 		"shownSrc":         r.on(shownSrc),
 		"computed":         r.on(r.computed),
+		"computedUnlaid":   r.on(r.computedUnlaid),
 		"computedStyle":    r.on(r.computedStyle),
 		"styleChanges":     r.on(r.styleChanges),
 		"supports":         supports,
@@ -529,6 +530,20 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 			return used, nil
 		}
 	}
+	return resolved(name, value, r.fontSizes(n, name)), nil
+}
+
+// computedUnlaid is one property of an element's computed style before
+// layout resolves it, as Typed OM's computedStyleMap reads it: a
+// transform's functions, an inset's auto; null where ui computes none.
+func (r *Runtime) computedUnlaid(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	name := a.text(1)
+	value, ok := r.doc.ComputedValueBeforeLayout(n, name)
+	if !ok {
+		return nothing()
+	}
+
 	return resolved(name, value, r.fontSizes(n, name)), nil
 }
 
