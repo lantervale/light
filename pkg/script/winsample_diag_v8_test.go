@@ -4,6 +4,8 @@ package script_test
 
 import (
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,5 +51,45 @@ func TestDiagnoseASampledEntrysCost(t *testing.T) {
 		ctx.Close()
 		iso.Dispose()
 	}
+	for _, n := range []int{1, 20_000} {
+		t.Logf("light's Sample on a page of %d: %v", n, sampledEntry(t, n))
+		t.Logf("raw on a page of %d: %v", n, rawSampledEntry(t, n))
+	}
 	t.Fatal("diagnostic: read the lines above")
+}
+
+// rawSampledEntry is a sampled entry through v8go alone, on a page of n
+// compiled functions, on a locked thread.
+func rawSampledEntry(t *testing.T, n int) time.Duration {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	iso := v8.NewIsolate()
+	defer iso.Dispose()
+	ctx := v8.NewContext(iso)
+	defer ctx.Close()
+
+	var source strings.Builder
+	for i := range n {
+		source.WriteString("function f" + strconv.Itoa(i) + "(x) { return x + " + strconv.Itoa(i) + "; }\n")
+	}
+	source.WriteString("let sum = 0; for (let i = 0; i < " + strconv.Itoa(n) + "; i++) sum = globalThis['f' + i](sum);")
+	if _, err := ctx.RunScript(source.String(), "big.js"); err != nil {
+		t.Fatal(err)
+	}
+
+	profiler := v8.NewCPUProfilerWithOptions(iso, v8.CPUProfilerOptions{EagerLogging: true, RecordSamples: true})
+	defer profiler.Dispose()
+
+	const entries = 20
+	begun := time.Now()
+	for range entries {
+		profiler.StartProfiling("diag")
+		if _, err := ctx.RunScript("sum = f0(sum)", "entry.js"); err != nil {
+			t.Fatal(err)
+		}
+		profiler.StopProfiling("diag").Delete()
+	}
+
+	return time.Since(begun) / entries
 }
