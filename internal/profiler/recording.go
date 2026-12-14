@@ -99,12 +99,22 @@ type Entry struct {
 	Functions []Share       `json:"functions,omitempty"`
 }
 
-// Share is a JS function's share of the samples of what called it, and
-// the shares of what it called.
+// Share is a JS function's share of the samples of what called it, when
+// it ran, and the shares of what it called. Ran is each stretch of
+// samples in a row it was in, from the entry's begin: a recording made
+// before light kept when V8 sampled has none, and its functions are
+// placed by their share.
 type Share struct {
-	Name     string  `json:"name"`
-	Share    float64 `json:"share"`
-	Children []Share `json:"children,omitempty"`
+	Name     string    `json:"name"`
+	Share    float64   `json:"share"`
+	Ran      []Stretch `json:"ran,omitempty"`
+	Children []Share   `json:"children,omitempty"`
+}
+
+// Stretch is a span of an entry, from its begin.
+type Stretch struct {
+	Begin time.Duration `json:"begin"`
+	Took  time.Duration `json:"took"`
 }
 
 // Request is a request that ended in a frame.
