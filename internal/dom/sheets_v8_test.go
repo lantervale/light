@@ -411,7 +411,7 @@ func TestAStyleReadsItsValuesAsTheCSSOMWritesThem(t *testing.T) {
 		{"a value null", `box.style.setProperty("color", null); box.style.color`, ""},
 		{"a priority null", `box.style.setProperty("color", "red", null); box.style.color`, "red"},
 		{"a rule's style", `(r => { r.style.color = "#000"; return r.style.color })(own.sheet.cssRules[0])`, "rgb(0, 0, 0)"},
-		{"a value read to six digits", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 2.64583cm)"},
+		{"a value read to six digits, in px as Chrome simplifies it", `box.style.fontSize = "16px"; box.style.width = "calc(4em + 2.6458333cm)"; box.style.width`, "calc(4em + 100px)"},
 		{"a value computed from every digit written", `getComputedStyle(box).width`, "164px"},
 	} {
 		if got := s.eval(c.script); got != c.want {
