@@ -3,6 +3,7 @@ package dom
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -300,6 +301,17 @@ func (r *Runtime) create(a arguments) (any, error) {
 		r.prefixes[n] = prefix
 	}
 	return r.own(n, a, 2), nil
+}
+
+// createNamed makes an element as create does, and answers its number
+// and its name as tag does, "12 span": what wraps it asks nothing more.
+func (r *Runtime) createNamed(a arguments) (any, error) {
+	made, err := r.create(a)
+	ref, is := made.(int)
+	if err != nil || !is {
+		return made, err
+	}
+	return strconv.Itoa(ref) + " " + r.nameOf(r.nodes[ref]), nil
 }
 
 func (r *Runtime) createText(a arguments) (any, error) {
@@ -647,6 +659,16 @@ func (r *Runtime) byID(a arguments) (any, error) {
 		})
 	}
 	return r.ref(found), nil
+}
+
+// global is what a script's bare name is, in one call: the frame of the
+// page of that name, as -1 - its window, else the element of that id,
+// 0 for none.
+func (r *Runtime) global(a arguments) (any, error) {
+	if w := r.windows().Named(OwnWindow, a.text(0)); w != NoWindow {
+		return -1 - w, nil
+	}
+	return r.byID(a)
 }
 
 // held are the numbers of the nodes that left the page, and of those

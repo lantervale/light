@@ -76,6 +76,15 @@ const wrap = (ref) => {
   wrappers.set(ref, node);
   return node;
 };
+// madeElement wraps an element light just made, from its number and its name
+// as createNamed answers them ("12 span").
+const madeElement = (answer) => {
+  const space = answer.indexOf(" ");
+  const ref = Number(answer.slice(0, space));
+  const node = objectOf(ref, answer.slice(space + 1));
+  wrappers.set(ref, node);
+  return node;
+};
 const wrapAll = (refs) => nodeList(refs.map(wrap));
 // kidsOf are the children of a node now, foundIn the elements under it
 // a selector matches: arrays, for light's own code.
@@ -428,6 +437,9 @@ const insert = (parent, child, before, replaced = null) => {
 const detach = (child) => {
   const keeps = bag.mixed && keptBy(child);
   if (keeps) return keeps.detach(child);
+  // Only an observer and a hook need the parent: light removes a node
+  // without one as nothing.
+  if (!watching && !treeHooked()) return void host("remove", child[REF]);
   const parent = child.parentNode;
   if (!parent) return;
   const previousSibling = watching ? child.previousSibling : null, nextSibling = watching ? child.nextSibling : null;
