@@ -12,6 +12,7 @@ import (
 func TestAFileTheSystemHandsOpensInATabOfItsOwnAsChosen(t *testing.T) {
 	page, below, _ := localSite(t)
 	s := show(t)
+	s.win.Minimize()
 	world.Emit(s.world, platform.FilesOpened{Paths: []string{page, below}})
 	address := files.Address(page)
 	s.until("the files' tabs", func() bool { return len(s.browser.Tabs) == 3 })
@@ -25,11 +26,15 @@ func TestAFileTheSystemHandsOpensInATabOfItsOwnAsChosen(t *testing.T) {
 	if s.browser.Tabs[2].Current() != files.Address(below) {
 		t.Fatalf("the second file opened at %s", s.browser.Tabs[2].Current())
 	}
+	if s.win.Minimized() {
+		t.Error("the files opened in a window left in the Dock")
+	}
 }
 
 func TestALinkTheSystemHandsOpensOnlyWhenItIsOfTheWeb(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{"/": typed("text/html", "<title>Linked</title>")})
 	s := show(t)
+	s.win.Minimize()
 	world.Emit(s.world, platform.LinkOpened{URL: "javascript:alert(1)"})
 	world.Emit(s.world, platform.LinkOpened{URL: "file:///etc/hosts"})
 	world.Emit(s.world, platform.LinkOpened{URL: srv.URL + "/"})
@@ -37,5 +42,8 @@ func TestALinkTheSystemHandsOpensOnlyWhenItIsOfTheWeb(t *testing.T) {
 	s.frame()
 	if len(s.browser.Tabs) != 2 || s.browser.Tab().Current() != srv.URL+"/" {
 		t.Fatalf("%d tabs, the shown one at %s", len(s.browser.Tabs), s.browser.Tab().Current())
+	}
+	if s.win.Minimized() {
+		t.Error("the link opened in a window left in the Dock")
 	}
 }
