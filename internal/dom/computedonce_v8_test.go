@@ -4,6 +4,7 @@ package dom_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -41,18 +42,31 @@ func TestReadingAComputedStyleAgainInATaskAsksLightOnce(t *testing.T) {
 	s := run(t, `<!DOCTYPE html><body><div id="box" style="width: 100px; overflow: hidden">box</div>`)
 	s.eval(`getComputedStyle(box).width`)
 
-	began := cpu()
-	s.eval(`(() => { const cs = getComputedStyle(box); let n = 0;
+	reads := perRound(s, `(() => { const cs = getComputedStyle(box); let n = 0;
 		for (let i = 0; i < 200; i++) for (const p of ["overflow", "overflowX", "overflowY", "display", "position",
 			"transform", "willChange", "contain", "direction", "width"]) n += cs[p].length;
 		return n })()`)
-	reads := cpu() - began
-
-	began = cpu()
-	s.eval(`(() => { let n = 0; for (let i = 0; i < 1000; i++) n += box.isConnected ? 1 : 0; return n })()`)
-	calls := cpu() - began
+	calls := perRound(s, `(() => { let n = 0; for (let i = 0; i < 1000; i++) n += box.isConnected ? 1 : 0; return n })()`)
 
 	if reads >= calls {
-		t.Errorf("2,000 reads of a computed style took %s of CPU, 1,000 host calls %s", reads, calls)
+		t.Errorf("2,000 reads of a computed style took %s of CPU a round, 1,000 host calls %s", reads, calls)
+	}
+}
+
+// measured is the least CPU perRound runs its script over: many ticks of
+// the coarsest CPU clock, Windows' 15.6 ms, so the ticks' rounding is lost
+// in it.
+const measured = 250 * time.Millisecond
+
+// perRound runs expr in s, each run a task of its own, over as many rounds
+// as take measured of CPU, and gives the CPU a round took.
+func perRound(s *scripted, expr string) time.Duration {
+	rounds, began := 0, cpu()
+	for {
+		s.eval(expr)
+		rounds++
+		if spent := cpu() - began; spent >= measured {
+			return spent / time.Duration(rounds)
+		}
 	}
 }

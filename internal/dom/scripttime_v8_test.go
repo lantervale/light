@@ -35,7 +35,7 @@ func TestAProfiledRuntimeNotesEachEntryIntoItsEngine(t *testing.T) {
 	s := &scripted{t: t}
 	s.start(`<p id="p">still</p>`, dom.Host{})
 	s.rt.ProfileEntries(true)
-	s.eval(`setTimeout(() => { const until = Date.now() + 7; while (Date.now() < until) {} }, 0)`)
+	s.eval(`setTimeout(() => { const until = Date.now() + 25; while (Date.now() < until) {} }, 0)`)
 	s.rt.Frame()
 	s.rt.Frame()
 	entries := s.rt.Entries()
