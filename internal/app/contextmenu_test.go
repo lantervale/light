@@ -126,6 +126,8 @@ func TestARightClickOnSelectedTextCopiesIt(t *testing.T) {
 	}
 	s.choose("Copy")
 	family, _ := doc.ComputedValue(doc.ByID("words"), "font-family")
+	// in an attribute a quoted family's quotes are &quot;, as Windows' "Times New Roman"
+	family = strings.ReplaceAll(family, `"`, "&quot;")
 	// as Chrome's copy writes it (ember's decision 0224): the text in a span of the styles it shows in
 	if got, markup := s.win.Clipboard(), s.win.ClipboardHTML(); got != "lower vaults" ||
 		!strings.HasPrefix(markup, `<span style="color: rgb(0, 0, 0); font-family: `+family+`; font-size: 16px;`) ||

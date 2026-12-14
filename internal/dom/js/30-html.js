@@ -65,13 +65,20 @@ const scrolledAbove = (element, until, axis) => {
   return scrolled;
 };
 // offsetFrom is an element's offsetLeft (axis 0) or offsetTop (axis 1):
-// from its offset parent's padding edge, or from the page where that
-// parent is the body or there is none, whatever the elements between
-// them scrolled.
+// from its offset parent's padding edge, or the border edge of its first
+// box where that parent is an inline, or from the page where that parent
+// is the body or there is none, whatever the elements between them
+// scrolled.
 const offsetFrom = (element, axis) => {
   const parent = offsetParentOf(element);
   const at = host("box", element[REF])[axis] + scrolledAbove(element, parent, axis);
   if (parent === null || parent === document.body) return Math.round(at + (axis ? window.scrollY : window.scrollX));
+  if (computedStyle(parent).getPropertyValue("display") === "inline") {
+    const first = parent.getClientRects()[0];
+    const edge = axis ? first.top : first.left;
+
+    return Math.round(at - edge);
+  }
   const side = axis ? "border-top-width" : "border-left-width";
   const border = parseFloat(computedStyle(parent).getPropertyValue(side)) || 0;
   return Math.round(at - host("box", parent[REF])[axis] - border);
