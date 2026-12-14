@@ -437,6 +437,9 @@ const insert = (parent, child, before, replaced = null) => {
 const detach = (child) => {
   const keeps = bag.mixed && keptBy(child);
   if (keeps) return keeps.detach(child);
+  if (shownDialogs.length > 0) {
+    dialogsLeaving(child);
+  }
   // Only an observer and a hook need the parent: light removes a node
   // without one as nothing.
   if (!watching && !treeHooked()) return void host("remove", child[REF]);
