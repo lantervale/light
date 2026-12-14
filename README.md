@@ -35,7 +35,7 @@ It exists to see how far that goes on the real web.
 | DOM and web APIs (`fetch`, storage, IndexedDB, frames, modules…) | **ours**, in Go |
 | Cookies, CORS, mixed content, request headers | **ours** |
 | Tabs, windows, history, bookmarks, downloads, developer tools | **ours**, drawn like the page, on the GPU |
-| JavaScript | V8, through [gost-dom/v8go](https://github.com/gost-dom/v8go) |
+| JavaScript | V8, through [lantervale/v8go-tommie](https://github.com/lantervale/v8go-tommie), our fork of [tommie/v8go](https://github.com/tommie/v8go) |
 | HTML parsing | [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html) |
 | Network | Go's standard library |
 

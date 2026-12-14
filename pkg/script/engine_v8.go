@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	v8 "github.com/gost-dom/v8go"
+	v8 "github.com/lantervale/v8go-tommie"
 )
 
 // Engine names the engine of this build.

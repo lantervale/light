@@ -1567,7 +1567,7 @@ What is borrowed, in full:
 
 | Part | From |
 |---|---|
-| JavaScript engine | V8, through [gost-dom/v8go](https://github.com/gost-dom/v8go) (prebuilt V8 libraries from [tommie/v8go](https://github.com/tommie/v8go)) |
+| JavaScript engine | V8, through [lantervale/v8go-tommie](https://github.com/lantervale/v8go-tommie), our fork of [tommie/v8go](https://github.com/tommie/v8go) with its ES modules and profiler options, until they are upstream |
 | HTML tokenizer and tree builder | [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html) |
 | GPU access | [wgpu-native](https://github.com/gfx-rs/wgpu-native), loaded at run time, through ember's own binding |
 | Window, keyboard and mouse | [GLFW](https://www.glfw.org) 3.3, through [go-gl/glfw](https://github.com/go-gl/glfw) |

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	v8 "github.com/gost-dom/v8go"
+	v8 "github.com/lantervale/v8go-tommie"
 )
 
 // packSource makes the function scripts call for a bound one, of its two

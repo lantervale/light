@@ -6,8 +6,8 @@ require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
 	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
-	github.com/gost-dom/v8go v0.0.0-20261122151726-225b867b1836
 	github.com/lantervale/ember v0.2.2
+	github.com/lantervale/v8go-tommie v0.45.1-0.20261214102651-563bc7ea47ec
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
@@ -196,13 +196,13 @@ require (
 	github.com/timakin/bodyclose v0.0.0-20260723120731-857993a2939c // indirect
 	github.com/timonwong/loggercheck v0.13.0 // indirect
 	github.com/tomarrell/wrapcheck/v2 v2.13.0 // indirect
-	github.com/tommie/v8go/deps/android_amd64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/android_arm64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/darwin_amd64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/darwin_arm64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/linux_amd64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/linux_arm64 v0.0.0-20261112083347-f9d7c8453194 // indirect
-	github.com/tommie/v8go/deps/windows_amd64 v0.0.0-20261112083347-f9d7c8453194 // indirect
+	github.com/tommie/v8go/deps/android_amd64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/android_arm64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/darwin_amd64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/darwin_arm64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/linux_amd64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/linux_arm64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
+	github.com/tommie/v8go/deps/windows_amd64 v0.0.0-20261212163214-c4f64f06ef74 // indirect
 	github.com/tommy-muehle/go-mnd/v2 v2.5.1 // indirect
 	github.com/ultraware/funlen v0.2.0 // indirect
 	github.com/ultraware/whitespace v0.2.0 // indirect
