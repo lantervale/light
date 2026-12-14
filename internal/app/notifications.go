@@ -115,12 +115,14 @@ func (p *Profile) readClicks(w *world.World) {
 	}
 }
 
-// noteClicked shows the tab of a notification clicked and tells its page.
+// noteClicked shows the tab of a notification clicked, in its window
+// raised in front of light's others, and tells its page.
 func (s *Screen) noteClicked(shown pageNote) {
 	at := slices.Index(s.browser.Tabs, shown.tab)
 	if at < 0 || s.sessionOf(shown.tab).scripts != shown.live {
 		return
 	}
 	s.selectTab(at)
+	s.win.Raise()
 	shown.live.rt.NotificationClicked(shown.note)
 }
