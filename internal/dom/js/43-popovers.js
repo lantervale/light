@@ -4,10 +4,11 @@
 // toggles.
 class ToggleEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
-    this.oldState = init.oldState === undefined ? "" : String(init.oldState);
-    this.newState = init.newState === undefined ? "" : String(init.newState);
-    this.source = init.source || null;
+    const given = dictionary(init);
+    super(type, given);
+    this.oldState = given.oldState === undefined ? "" : String(given.oldState);
+    this.newState = given.newState === undefined ? "" : String(given.newState);
+    this.source = given.source || null;
   }
 }
 
@@ -16,7 +17,9 @@ const popoverKinds = ["auto", "manual", "hint"];
 
 // isPopover reports whether element's popover attribute makes it one.
 const isPopover = (element) => {
-  if (!element.hasAttribute("popover")) return false;
+  if (!element.hasAttribute("popover")) {
+    return false;
+  }
   const value = element.getAttribute("popover").toLowerCase();
   return value === "" || popoverKinds.includes(value);
 };
@@ -30,8 +33,12 @@ const checkPopover = (element, showing) => {
   if (!isPopover(element)) {
     throw new DOMException("The element has no valid popover attribute.", "NotSupportedError");
   }
-  if (popoverOpen(element) !== showing) return false;
-  if (!element.isConnected) throw new DOMException("The popover is not in a document.", "InvalidStateError");
+  if (popoverOpen(element) !== showing) {
+    return false;
+  }
+  if (!element.isConnected) {
+    throw new DOMException("The popover is not in a document.", "InvalidStateError");
+  }
   if (element instanceof HTMLDialogElement && element.hasAttribute("open")) {
     throw new DOMException("The popover is a dialog already open.", "InvalidStateError");
   }
@@ -61,19 +68,37 @@ const toggled = (element, oldState, newState) => {
 // showing shows element as a popover, source its invoker, unless its
 // beforetoggle is cancelled.
 const showing = (element, source) => {
-  if (!checkPopover(element, false)) return;
-  const before = new ToggleEvent("beforetoggle", { cancelable: true, oldState: "closed", newState: "open", source });
+  if (!checkPopover(element, false)) {
+    return;
+  }
+  const before = new ToggleEvent("beforetoggle", {
+    cancelable: true,
+    oldState: "closed",
+    newState: "open",
+    source,
+  });
   const stands = dispatch(element, before);
-  if (!stands || !checkPopover(element, false)) return;
-  host("showPopover", element[REF], source ? source[REF] : 0);
+  if (!stands || !checkPopover(element, false)) {
+    return;
+  }
+  const sourceRef = source ? source[REF] : 0;
+  host("showPopover", element[REF], sourceRef);
   toggled(element, "closed", "open");
 };
 
 // hiding hides element as a popover.
 const hiding = (element) => {
-  if (!checkPopover(element, true)) return;
-  dispatch(element, new ToggleEvent("beforetoggle", { oldState: "open", newState: "closed" }));
-  if (!popoverOpen(element)) return;
+  if (!checkPopover(element, true)) {
+    return;
+  }
+  const before = new ToggleEvent("beforetoggle", {
+    oldState: "open",
+    newState: "closed",
+  });
+  dispatch(element, before);
+  if (!popoverOpen(element)) {
+    return;
+  }
   host("hidePopover", element[REF]);
   toggled(element, "open", "closed");
 };
@@ -97,8 +122,12 @@ define(HTMLElement.prototype, {
     }
     const open = popoverOpen(this);
     const wanted = force === undefined ? !open : Boolean(force);
-    if (wanted && !open) showing(this, source);
-    if (!wanted && open) hiding(this);
+    if (wanted && !open) {
+      showing(this, source);
+    }
+    if (!wanted && open) {
+      hiding(this);
+    }
     return popoverOpen(this);
   },
 });

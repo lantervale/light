@@ -78,8 +78,13 @@ func TestTogglePopoverSaysWhereItLeavesThePopover(t *testing.T) {
 	s := run(t, popovers)
 	script := `(() => {
 		const p = document.getElementById("manual");
-		return [p.togglePopover(), p.togglePopover(), p.togglePopover(false), p.togglePopover(true),
-			p.togglePopover({ force: true })].join(" ");
+		const said = [];
+		said.push(p.togglePopover());
+		said.push(p.togglePopover());
+		said.push(p.togglePopover(false));
+		said.push(p.togglePopover(true));
+		said.push(p.togglePopover({ force: true }));
+		return said.join(" ");
 	})()`
 	if got := s.eval(script); got != "true false false true true" {
 		t.Errorf("toggle, toggle, force off, force on, force on: %s", got)
