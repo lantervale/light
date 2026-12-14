@@ -98,12 +98,16 @@ type context struct {
 	answered *v8.Value
 	// errors makes an Error of a message, of the kind named.
 	errors *v8.Function
+	// packer makes a bound function of its two ways in (packSource),
+	// and yes and no are true and false, made once.
+	packer  *v8.Function
+	yes, no *v8.Value
 	modules
 }
 
 // forget releases the last answer of a bound function.
 func (c *context) forget() {
-	if c.answered != nil && c.answered != v8.Null(c.iso) && c.answered != v8.Undefined(c.iso) {
+	if a := c.answered; a != nil && a != v8.Null(c.iso) && a != v8.Undefined(c.iso) && a != c.yes && a != c.no {
 		c.answered.Release()
 	}
 	c.answered = nil
@@ -235,7 +239,7 @@ func (c *context) Bind(name string, fn Func) error {
 	if c.ctx == nil {
 		return ErrClosed
 	}
-	tmpl := v8.NewFunctionTemplateWithError(c.iso, func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
+	general := v8.NewFunctionTemplateWithError(c.iso, func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
 		defer info.Release()
 		c.forget()
 		args := make([]any, len(info.Args()))
@@ -257,19 +261,36 @@ func (c *context) Bind(name string, fn Func) error {
 				args[i] = c.plain(arg)
 			}
 		}
-		result, err := fn(args)
+		return c.answer(fn(args))
+	})
+	packed := v8.NewFunctionTemplateWithError(c.iso, func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
+		defer info.Release()
+		c.forget()
+		args, err := unpacked(info.Args()[0].String())
 		if err != nil {
 			return nil, c.exception(err)
 		}
-		value, err := c.value(result)
-		c.answered = value
-		return value, err
+		return c.answer(fn(args))
 	})
-	bound, err := c.fenced(tmpl.GetFunction(c.ctx))
+	both, err := c.packing(general.GetFunction(c.ctx), packed.GetFunction(c.ctx))
+	if err != nil {
+		return err
+	}
+	bound, err := c.fenced(both)
 	if err != nil {
 		return err
 	}
 	return c.ctx.Global().Set(name, bound)
+}
+
+// answer is what a bound function gave back, as the engine's.
+func (c *context) answer(result any, err error) (*v8.Value, error) {
+	if err != nil {
+		return nil, c.exception(err)
+	}
+	value, err := c.value(result)
+	c.answered = value
+	return value, err
 }
 
 func (c *context) Run(source, origin string) (any, error) {
@@ -567,7 +588,9 @@ func (c *context) value(plain any) (*v8.Value, error) {
 	switch p := plain.(type) {
 	case nil:
 		return v8.Null(c.iso), nil
-	case bool, string, float64, int32, int64, uint32, uint64:
+	case bool:
+		return c.boolean(p)
+	case string, float64, int32, int64, uint32, uint64:
 		return v8.NewValue(c.iso, p)
 	case int:
 		return v8.NewValue(c.iso, float64(p))
