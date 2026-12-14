@@ -350,6 +350,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
+	r.popoverOps()
 	r.imageOps()
 	r.notificationOps()
 	r.seedSheets()
