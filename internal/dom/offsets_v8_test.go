@@ -39,3 +39,23 @@ func TestOffsetsAreFromTheOffsetParent(t *testing.T) {
 	}
 	s.quiet()
 }
+
+// TestAnInlineOffsetParentsOffsetsAreFromItsFirstBoxsBorderEdge checks
+// offsetLeft and offsetTop of a box in a relatively positioned inline,
+// its border and padding taken in: they are from the border edge of the
+// inline's first box, its first client rect, left to right or right to
+// left.
+//
+//nolint:lll // a page and a script are one line each
+func TestAnInlineOffsetParentsOffsetsAreFromItsFirstBoxsBorderEdge(t *testing.T) {
+	s := run(t, `<body style="margin: 0; font: 20px/1 monospace">
+		<div style="width: 300px">XX <span id="ltr" style="position: relative; border: 10px solid; padding: 5px">XX<i id="a" style="display: inline-block; width: 5px; height: 5px"></i>XX</span> ZZ</div>
+		<div dir="rtl" style="width: 300px">XX <span id="rtl" style="position: relative">XX<i id="b" style="display: inline-block; width: 5px; height: 5px"></i>XX</span> ZZ</div></body>`)
+	const read = `["a", "b"].map(id => { const e = document.getElementById(id); const p = e.offsetParent;
+		const first = p.getClientRects()[0]; const r = e.getClientRects()[0];
+		return p.id + ":" + (e.offsetLeft === Math.round(r.left - first.left)) + "," + (e.offsetTop === Math.round(r.top - first.top)); }).join(" ")`
+	if got := s.eval(read); got != "ltr:true,true rtl:true,true" {
+		t.Errorf("offsets from the inline's first box: %s", got)
+	}
+	s.quiet()
+}
