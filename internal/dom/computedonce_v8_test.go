@@ -3,6 +3,7 @@
 package dom_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -36,20 +37,30 @@ func TestAComputedStyleFollowsWhatTheTaskChanges(t *testing.T) {
 
 // Reading the same properties of a computed style again in one task,
 // where nothing changes, asks light once a property, not once a read:
-// 2,000 reads take less CPU than 1,000 of the cheapest host call, where
-// each read was one of light's slowest.
+// 2,000 reads of one element's take a fraction of the CPU of 2,000 reads
+// that each ask light, those of 200 elements' 10 properties once each.
+// Each round first changes the page, so that no round answers from the
+// one before.
 func TestReadingAComputedStyleAgainInATaskAsksLightOnce(t *testing.T) {
-	s := run(t, `<!DOCTYPE html><body><div id="box" style="width: 100px; overflow: hidden">box</div>`)
+	s := run(t, `<!DOCTYPE html><body><div id="box" style="width: 100px; overflow: hidden">box</div>`+
+		strings.Repeat(`<div class="other" style="width: 100px; overflow: hidden">other</div>`, 200))
 	s.eval(`getComputedStyle(box).width`)
+	const properties = `["overflow", "overflowX", "overflowY", "display", "position", "transform", "willChange",
+		"contain", "direction", "width"]`
 
-	reads := perRound(s, `(() => { const cs = getComputedStyle(box); let n = 0;
-		for (let i = 0; i < 200; i++) for (const p of ["overflow", "overflowX", "overflowY", "display", "position",
-			"transform", "willChange", "contain", "direction", "width"]) n += cs[p].length;
+	again := perRound(s, `(() => { document.body.dataset.round = Math.random(); const cs = getComputedStyle(box);
+		let n = 0; for (let i = 0; i < 200; i++) for (const p of `+properties+`) n += cs[p].length;
 		return n })()`)
-	calls := perRound(s, `(() => { let n = 0; for (let i = 0; i < 1000; i++) n += box.isConnected ? 1 : 0; return n })()`)
+	asked := perRound(s, `(() => { document.body.dataset.round = Math.random(); let n = 0;
+		for (const other of document.querySelectorAll(".other")) { const cs = getComputedStyle(other);
+			for (const p of `+properties+`) n += cs[p].length; }
+		return n })()`)
 
-	if reads >= calls {
-		t.Errorf("2,000 reads of a computed style took %s of CPU a round, 1,000 host calls %s", reads, calls)
+	if again*3 > asked {
+		t.Errorf("2,000 reads of one computed style took %s of CPU a round, 2,000 that each ask light %s: "+
+			"want a third or less", again, asked)
+	} else {
+		t.Logf("2,000 reads again took %s a round, 2,000 that each ask light %s", again, asked)
 	}
 }
 
