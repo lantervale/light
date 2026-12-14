@@ -79,7 +79,7 @@ func TestInTheChromeContextTheElementsAreLightsOwnWindow(t *testing.T) {
 	d.ok("POST", "/{s}/element/"+d.chromeElement("#dt-tab-performance")+"/click", "{}")
 	levels := d.text("/{s}/element/" + d.chromeElement("#dt-perf-levels") + "/text")
 	if !strings.Contains(levels, "Frames and what they touched\nand the subtrees") ||
-		!strings.Contains(levels, "heaviest: slows scripts") {
+		!strings.Contains(levels, "heaviest: scripts a little slower") {
 		t.Fatalf("the Performance tab's levels read %q: a name, its line, its cost, each a line", levels)
 	}
 	third := d.chromeElement("#dt-perf-level-2")
