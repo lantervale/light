@@ -1,4 +1,4 @@
-## light v0.2.8
+## light v0.2.9
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,26 +7,24 @@ not a browser to live in.
 
 ## What is new
 
-light now runs on [ember v0.2.0](https://github.com/lantervale/ember/releases/tag/v0.2.0). Through light, ember
-passed 78.1% of the css web-platform-tests in its last whole run.
+light now runs on [ember v0.2.2](https://github.com/lantervale/ember/releases/tag/v0.2.2). Through light, ember
+passed 79.1% of the css web-platform-tests in its whole run of 13 December, before this release's CSS work.
 
-- **On macOS:** light's menus show in the menu bar; Open File…, Save Page As and files or links handed over by
-  the Finder go through the system's dialogs; Find in page sits in the Edit menu.
-- **Notifications:** the Notification API on the system's notifications, with a permission per site asked from
-  the address field and answered in the settings.
-- **Dialogs:** the dialog element, modal or not, with close requests, `closedby` and light dismiss; a page hears
-  its keys first, so Esc reaches its modal dialog.
-- **Pictures:** an img tells of its picture by `load` or `error`, `complete` and `decode()`.
-- **Fonts:** a page that names no font-family is drawn in Times, as in Chrome.
-- **Translation:** page scripts reach the on-device model through the Translator and Language Detector APIs.
-- **CSS from scripts:** CSS Typed OM's values and style maps, `CSS.registerProperty` and `@property`,
-  `@position-try`, nested style rules in CSSOM, `getComputedStyle` of a pseudo-element, iterable styles, web
-  animations, `getAnimations` of transitions, and animation and transition events.
-- **Selectors and elements:** `:has()` with `+` and `~`, `:dir()`, `:heading`, shadow-tree and highlight selectors,
-  unknown and custom elements, `dir=auto` without a strong character read as ltr.
-- **Scrolling and geometry:** an element scrolls by script, `scrollWidth` and `scrollHeight`, DOMMatrix of a
-  transform list.
-- **Tests:** the flaky app tests now wait on events with a guard, and lint runs from a clean clone and on Linux.
+- **Performance tab:** the developer tools record what each frame costs (scripts, style, layout, paint and the
+  GPU, and why), at three levels of detail, and save or open the recording as a `.pprof`.
+- **Faster pages:** a stylesheet a page adds restyles only what its rules can reach, and a whole restyle costs
+  about 40% less. Wikipedia's language panel opens the first time in about 365 ms instead of 620 ms.
+- **Faster scripts:** a call from a script into light costs about half what it did; a computed style answers a
+  property it already read without asking again; `document.baseURI` no longer searches the document.
+- **Pictures** are decoded at the size they are shown, which takes far less memory on large photos.
+- **On macOS:** a notification clicked, or a file or link the system hands over, brings its window back, also
+  from the Dock.
+- **WebDriver:** a session can start and stop a Performance recording and get its `.pprof`, and reach light's own
+  window (the developer tools) in a chrome context.
+- **DOM:** a range of text gives the rectangles of its characters; `computedStyleMap` reads computed values;
+  an inline offset parent's offsets are from its first box.
+- **Fixes:** `light --version` names the build's commit and date; a script's watchdog firing as its run ends no
+  longer stops the next run; the Windows checks are green again.
 
 ## What to download
 
