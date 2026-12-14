@@ -96,8 +96,9 @@ func TestBeforeARecordingThePerformanceTabOffersToRecordAndItsDetail(t *testing.
 	if !s.node("dt-perf-level-1").HasClass("dt-chosen") {
 		t.Fatal("Frames and what they touched is not the default")
 	}
-	if !strings.Contains(levels[2], "slows scripts") || !strings.Contains(levels[1], "for timing") {
-		t.Fatalf("the levels do not say JS functions slow the scripts and what they touched is for timing: %q", levels)
+	if !strings.Contains(levels[2], "scripts a little slower") || !strings.Contains(levels[1], "for timing") {
+		t.Fatalf("the levels do not say JS functions slow the scripts a little, and what they touched is for timing: %q",
+			levels)
 	}
 	s.click("dt-perf-level-2")
 	if !s.node("dt-perf-level-2").HasClass("dt-chosen") || s.node("dt-perf-level-1").HasClass("dt-chosen") {

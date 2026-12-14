@@ -23,7 +23,7 @@ var details = []detail{
 	{profiler.Touched, "Frames and what they touched",
 		"and the subtrees laid out, stacking contexts painted, GPU passes by element", "a little more, for timing"},
 	{profiler.Functions, "Everything, with JS functions",
-		"and the functions under each script entry, sampled by V8", "heaviest: slows scripts"},
+		"and the functions under each script entry, sampled by V8", "heaviest: scripts a little slower"},
 }
 
 // showEmpty is the tab before a recording: a faded picture of what one
