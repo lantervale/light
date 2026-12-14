@@ -63,6 +63,18 @@ const opened = (dialog) => {
   focusIn(dialog);
 };
 
+// dialogsLeaving runs HTML's removing steps for the modal dialogs at or
+// under node, about to leave its parent: each leaves the top layer, open
+// still and told nothing, and shows as a dialog not modal.
+const dialogsLeaving = (node) => {
+  for (const dialog of shownDialogs) {
+    const state = dialogState(dialog);
+    if (!state.modal || !node.contains(dialog)) continue;
+    state.modal = false;
+    host("setModal", dialog[REF], false, true);
+  }
+};
+
 // closeDialog closes the dialog with result as its return value, null
 // keeping the one it has; the focus goes back where it was before it
 // opened, and a task tells of it by close.

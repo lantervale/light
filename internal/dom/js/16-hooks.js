@@ -57,6 +57,11 @@ const textReplaced = (node, at, count, added) => {
 // emptied takes every child from a node about to be given new content,
 // one by one, when something follows the tree.
 const emptied = (node) => {
+  if (shownDialogs.length > 0) {
+    for (const child of kidsOf(node)) {
+      dialogsLeaving(child);
+    }
+  }
   if (!treeHooked()) return;
   for (const child of kidsOf(node)) {
     left(child);
