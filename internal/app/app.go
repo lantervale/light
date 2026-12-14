@@ -323,6 +323,9 @@ func (s *Screen) build() {
 			in := s.win.Input()
 			return devtools.Wheel{By: in.Wheel(), Precise: in.WheelPrecise(), Pinch: in.Pinch()}
 		},
+		Clock: func() time.Duration {
+			return time.Duration(float64(s.clock) * float64(time.Second))
+		},
 		Resized: func(height int) {
 			s.config.ToolsHeight = height
 			s.settings.touch()

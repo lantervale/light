@@ -125,7 +125,7 @@ func TestAfterARecordingTheOverviewChartsTheFramesAndListsTheCosts(t *testing.T)
 	s.recordFrames()
 	chart := s.node(devtools.ChartID)
 	src, _ := chart.Attr("src")
-	if _, served := s.served[src]; !served || !strings.HasSuffix(src, ".svg") {
+	if _, served := s.served.get(src); !served || !strings.HasSuffix(src, ".svg") {
 		t.Fatalf("the chart's picture %q is not served", src)
 	}
 	rows := s.texts("dt-perf-costs")
@@ -312,6 +312,21 @@ func TestEachColumnOfTheCostsSortsThemByAClickOnItsHead(t *testing.T) {
 	s.click("dt-perf-sort-4")
 	if head := s.node("dt-perf-sort-4").Text(); head != "Frames ▾" {
 		t.Fatalf("a number's column sorts %q first", head)
+	}
+	s.clean()
+}
+
+func TestADoubleClickOnTheChartIsCountedOnTheFramesClock(t *testing.T) {
+	s := show(t)
+	s.tall()
+	s.click("dt-tab-performance")
+	s.recordFrames()
+	at := s.chartAt(0.75)
+	s.clickAt(at)
+	time.Sleep(time.Second)
+	s.clickAt(at)
+	if title := s.node("dt-perf-frame-title").Text(); !strings.Contains(title, "Frame 2") {
+		t.Fatalf("a double click slowed down on the wall clock opens %q", title)
 	}
 	s.clean()
 }

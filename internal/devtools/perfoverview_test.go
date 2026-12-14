@@ -60,7 +60,7 @@ func TestAClickChoosesAFrameAndADoubleClickOpensIt(t *testing.T) {
 		t.Fatalf("the details of the frame chosen read %q", details)
 	}
 	src, _ := s.node(devtools.ChartID).Attr("src")
-	if !strings.Contains(string(s.served[src]), "#ffc94d") {
+	if picture, _ := s.served.get(src); !strings.Contains(string(picture), "#ffc94d") {
 		t.Fatal("the bar of the frame chosen is not marked")
 	}
 	s.click(devtools.OpenFrameID)

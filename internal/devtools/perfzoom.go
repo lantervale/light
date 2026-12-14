@@ -106,8 +106,8 @@ func cmpNode(n, otherwise *ui.Node) *ui.Node {
 // clickedTwice reports whether a click on what key names comes soon
 // enough after the last one on it to be a double click, and notes it.
 func (f *performance) clickedTwice(key string) bool {
-	now := time.Now()
-	twice := f.lastClick == key && now.Sub(f.lastClickAt) <= doubleClick
+	now := f.p.now()
+	twice := f.lastClick == key && now-f.lastClickAt <= doubleClick
 	f.lastClick, f.lastClickAt = key, now
 	if twice {
 		f.lastClick = ""

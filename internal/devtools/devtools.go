@@ -60,8 +60,10 @@ type Tool struct {
 //nolint:gochecknoglobals // the tabs every panel is made with
 var registered []Tab
 
-// Register adds a tab to the panels made after it.
+// Register adds a tab to the panels made after it, in place of the one
+// registered under its ID before.
 func Register(tab Tab) {
+	registered = slices.DeleteFunc(registered, func(t Tab) bool { return t.ID == tab.ID })
 	registered = append(registered, tab)
 	slices.SortStableFunc(registered, func(a, b Tab) int { return a.Order - b.Order })
 }
@@ -161,6 +163,10 @@ type Host struct {
 	// Wheel is this frame's wheel, trackpad scroll and pinch, which zoom
 	// and pan the Performance tab's charts; it may be nil.
 	Wheel func() Wheel
+	// Clock is the time the frames have taken, the clock the Document
+	// counts a double click by; nil reads the wall clock, as a run
+	// slowed down then parts the two clicks of a double click.
+	Clock func() time.Duration
 	// Resized is told the height the player gave the panel, 0 for the
 	// one it has by itself.
 	Resized func(height int)
@@ -234,9 +240,11 @@ type Panel struct {
 	// button was down the frame before.
 	height                int
 	dragging, moved, held bool
-	// tapped is when the handle was last pressed and let go where it
-	// was: a second time soon after gives the panel its own height.
-	tapped            time.Time
+	// tapped is whether the handle was pressed and let go where it was,
+	// at tappedAt on the panel's clock: a second time soon after gives
+	// the panel its own height.
+	tapped            bool
+	tappedAt          time.Duration
 	grabbed, grabbedH float32
 }
 
@@ -389,15 +397,15 @@ func (p *Panel) follow() {
 		p.root.RemoveClass("sizing")
 		switch {
 		case p.moved:
-			p.tapped = time.Time{}
+			p.tapped = false
 			if p.host.Resized != nil {
 				p.host.Resized(p.height)
 			}
-		case time.Since(p.tapped) < twice:
-			p.tapped = time.Time{}
+		case p.tapped && p.now()-p.tappedAt < twice:
+			p.tapped = false
 			p.resize(0)
 		default:
-			p.tapped = time.Now()
+			p.tapped, p.tappedAt = true, p.now()
 		}
 	case down && p.dragging:
 		if at.Y != p.grabbed || p.moved {
@@ -420,6 +428,20 @@ func (p *Panel) Show(state *State, log *netlog.Log, said *console.Lines, warning
 	p.state, p.log, p.console, p.warnings = state, log, said, warnings
 	p.doc.SetChecked(p.preserve, state.Preserve)
 	p.Refresh()
+}
+
+// begun is when a panel read the wall clock first, for now.
+//
+//nolint:gochecknoglobals // one start for every panel's wall clock
+var begun = time.Now()
+
+// now is the panel's clock: its Host's, or the wall clock's time since
+// begun.
+func (p *Panel) now() time.Duration {
+	if p.host.Clock != nil {
+		return p.host.Clock()
+	}
+	return time.Since(begun)
 }
 
 // Update follows the pointer on the handle, counts the console's errors

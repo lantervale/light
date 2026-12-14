@@ -3,6 +3,7 @@ package devtools_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
@@ -347,4 +348,42 @@ func TestATabRegisteredIsInTheToolBarAndShowsItsTool(t *testing.T) {
 	if s.visible("probe-body") || !s.visible("dt-rows") || !s.visible("dt-foot") {
 		t.Fatal("the Network tab does not come back")
 	}
+}
+
+func TestATabRegisteredAgainReplacesItself(t *testing.T) {
+	for _, label := range []string{"Once", "Twice"} {
+		devtools.Register(devtools.Tab{ID: "again", Label: label, Order: 900, Icon: `<path d="M3 8h10"/>`,
+			Build: func(*devtools.Panel) devtools.Tool { return devtools.Tool{Body: ui.Div()} }})
+	}
+	s := show(t)
+	tabs := 0
+	for _, n := range s.node("dt-tab-again").Parent().Children() {
+		if n.ID() == "dt-tab-again" {
+			tabs++
+		}
+	}
+	if tabs != 1 || !strings.Contains(s.node("dt-tab-again").Text(), "Twice") {
+		t.Fatalf("%d tabs, the first reads %q", tabs, s.node("dt-tab-again").Text())
+	}
+	s.clean()
+}
+
+func TestADoubleClickOnTheHandleIsCountedOnTheFramesClock(t *testing.T) {
+	s := show(t)
+	s.drag(-100)
+	handle, _ := s.doc.BoxOf(s.node("dt-handle"))
+	s.in.SetMouse(handle.Center())
+	s.frame()
+	for range 2 {
+		s.in.SetMouseButton(input.MouseLeft, true)
+		s.frame()
+		s.in.SetMouseButton(input.MouseLeft, false)
+		s.frame()
+		time.Sleep(time.Second)
+	}
+	s.frame()
+	if s.height() != 280 {
+		t.Fatalf("two clicks four frames apart, slowed down on the wall clock, leave the panel %v high", s.height())
+	}
+	s.clean()
 }

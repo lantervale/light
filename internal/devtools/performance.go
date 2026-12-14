@@ -91,7 +91,7 @@ type performance struct {
 	held        bool
 	dragged     bool
 	lastClick   string
-	lastClickAt time.Time
+	lastClickAt time.Duration
 }
 
 //nolint:gochecknoinits // the registration of the Performance tab

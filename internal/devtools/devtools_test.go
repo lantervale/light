@@ -12,7 +12,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/geom"
@@ -20,6 +22,7 @@ import (
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/align"
+	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/internal/profiler"
@@ -47,8 +50,11 @@ type shown struct {
 	in       *input.State
 	frame    func()
 	named    string
-	served   map[string][]byte
-	closed   int
+	served   *pictures
+	// world runs the frames, whose clock the panel counts double clicks
+	// by.
+	world  *world.World
+	closed int
 	// exported counts the times the screen was asked to save a HAR file,
 	// profiles those it was asked to save a CPU profile.
 	exported int
@@ -97,22 +103,43 @@ func site(t *testing.T) *httptest.Server {
 	return srv
 }
 
+// pictures are the pictures the panel served, by name: the panel puts
+// them on the test's goroutine, the Document's fetches read them on
+// theirs.
+type pictures struct {
+	mu     sync.Mutex
+	byName map[string][]byte
+}
+
+func (p *pictures) put(name string, picture []byte) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.byName[name] = picture
+}
+
+func (p *pictures) get(name string) ([]byte, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	picture, ok := p.byName[name]
+	return picture, ok
+}
+
 func show(t *testing.T) *shown {
 	t.Helper()
 	s := &shown{t: t, state: &devtools.State{Open: true}, log: netlog.New(100), srv: site(t),
-		served: map[string][]byte{}, said: console.New(100), recorder: &profiler.Recorder{}}
+		served: &pictures{byName: map[string][]byte{}}, said: console.New(100), recorder: &profiler.Recorder{}}
 	s.doc = ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
 		"column; }"+
 		" main { flex: 1; min-height: 0; }"), ui.CSS(devtools.Sheet),
 		ui.FetchImages(func(name string) ([]byte, error) {
-			if data, ok := s.served[name]; ok {
+			if data, ok := s.served.get(name); ok {
 				return data, nil
 			}
 			return nil, errors.New("not served")
 		}))
 	s.panel = devtools.New(s.doc, devtools.Host{
 		Point:  func(address string) { s.named = address },
-		Serve:  func(name string, picture []byte) { s.served[name] = picture },
+		Serve:  s.served.put,
 		Closed: func() { s.closed++ },
 		Evaluate: func(source string) (string, error) {
 			s.asked = append(s.asked, source)
@@ -131,6 +158,9 @@ func show(t *testing.T) *shown {
 		Wheel: func() devtools.Wheel {
 			return devtools.Wheel{By: s.in.Wheel(), Precise: s.in.WheelPrecise(), Pinch: s.in.Pinch()}
 		},
+		Clock: func() time.Duration {
+			return time.Duration(float64(s.world.Time().RealElapsed) * float64(time.Second))
+		},
 		Resized: func(height int) { s.resized = append(s.resized, height) },
 		Source: func(address string, line int) {
 			s.sources = append(s.sources, address+"#"+strconv.Itoa(line))
@@ -148,6 +178,7 @@ func show(t *testing.T) *shown {
 	win := platform.NewWindow(platform.Size(1024, 680))
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)
+	s.world = w
 	s.in = win.Input()
 	s.frame = func() {
 		s.panel.Update()
@@ -344,8 +375,9 @@ func TestASelectedRowShowsItsHeadersAndItsResponse(t *testing.T) {
 	s.click("dt-row-5")
 	img := s.node("dt-preview").Children()[0]
 	name, _ := img.Attr("src")
-	if !bytes.HasPrefix(s.served[name], []byte("\x89PNG")) {
-		t.Fatalf("the picture %q is not served: %d bytes", name, len(s.served[name]))
+	picture, _ := s.served.get(name)
+	if !bytes.HasPrefix(picture, []byte("\x89PNG")) {
+		t.Fatalf("the picture %q is not served: %d bytes", name, len(picture))
 	}
 	s.click("dt-row-4")
 	if body := s.node("dt-preview").Text(); !strings.Contains(body, "404 page not found") {
