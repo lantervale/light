@@ -8,7 +8,10 @@ import "testing"
 func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
 	s := run(t, `<head><style>#ruled { width: 10px; --accent: red }</style></head>
 		<body style="margin: 0"><div id="box" style="width: 50px; height: auto; transform: translate(10px, 0) rotate(45deg)">box</div>
-		<div id="ruled"></div>`)
+		<div id="ruled"></div>
+		<div id="moved" style="width: 200px; height: 100px; transform: translate(50%, 10%); background-size: 3.14%"></div>
+		<div id="anchor" style="anchor-name: --a; width: 50px; height: 50px"></div>
+		<div id="placed" style="position: absolute; position-anchor: --a; position-area: bottom; width: 20px"></div>`)
 	for _, c := range []struct{ name, script, want string }{
 		{"a length read", `(v => v.constructor.name + " " + v)(box.attributeStyleMap.get("width"))`, "CSSUnitValue 50px"},
 		{"a keyword read", `(v => v.constructor.name + " " + v.value)(box.attributeStyleMap.get("height"))`, "CSSKeywordValue auto"},
@@ -36,6 +39,10 @@ func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
 		{"an empty custom property", `(() => { try { CSSStyleValue.parse("--foo", "") } catch (e) { return e.name } })()`, "TypeError"},
 		{"a value of another property", `(() => { try { box.attributeStyleMap.set("height", CSSStyleValue.parse("width", "1px 2px")) } catch (e) { return e.name } })()`, "TypeError"},
 		{"a computed length", `String(ruled.computedStyleMap().get("width"))`, "10px"},
+		{"a computed transform keeps its functions", `(v => v[0].constructor.name + " " + v)(moved.computedStyleMap().get("transform"))`, "CSSTranslate translate(50%, 10%)"},
+		{"a computed inset under position-area", `(v => v.constructor.name + " " + v)(placed.computedStyleMap().get("top"))`, "CSSKeywordValue auto"},
+		{"a computed background-size of one value", `(v => v.constructor.name + " " + v)(moved.computedStyleMap().get("background-size"))`, "CSSUnitValue 3.14%"},
+		{"getComputedStyle still resolves", `getComputedStyle(moved).transform`, "matrix(1, 0, 0, 1, 100, 10)"},
 		{"a rule's declarations", `(m => String(m.get("width")) + " " + m.get("--accent").constructor.name)(document.styleSheets[0].cssRules[0].styleMap)`, "10px CSSUnparsedValue"},
 		{"a rule written", `document.styleSheets[0].cssRules[0].styleMap.set("width", CSS.px(20)); ruled.getBoundingClientRect().width`, "20"},
 		{"a value parsed", `(v => v.constructor.name + " " + v)(CSSStyleValue.parse("width", "calc(1% + 2em)"))`, "CSSMathSum calc(1% + 2em)"},

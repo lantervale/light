@@ -449,9 +449,41 @@ Object.defineProperty(Element.prototype, "attributeStyleMap", {
   configurable: true,
 });
 
+// shortestSizes is a background-size's layers without the auto a single
+// length or percentage implies: 3.14% for 3.14% auto, as Chrome's
+// computedStyleMap reads it.
+const shortestSizes = (value) => {
+  const layers = value.split(", ");
+  const shortest = layers.map((layer) => layer.replace(/^(\S+) auto$/, "$1"));
+
+  return shortest.join(", ");
+};
+
+// unlaidStyle is getComputedStyle(element) read before layout resolves
+// its values, as computedStyleMap reads them: what ui computes none of,
+// a shorthand or a custom property, is read as getComputedStyle reads it.
+const unlaidStyle = (element) => {
+  const style = getComputedStyle(element);
+  const getPropertyValue = (name) => {
+    const unlaid = host("computedUnlaid", element[REF], name);
+    if (unlaid === null) return style.getPropertyValue(name);
+    if (name === "background-size") return shortestSizes(unlaid);
+
+    return unlaid;
+  };
+
+  return {
+    get length() {
+      return style.length;
+    },
+    item: (i) => style.item(i),
+    getPropertyValue,
+  };
+};
+
 Object.defineProperty(Element.prototype, "computedStyleMap", {
   value() {
-    return mapOver(StylePropertyMapReadOnly, getComputedStyle(this));
+    return mapOver(StylePropertyMapReadOnly, unlaidStyle(this));
   },
   writable: true,
   enumerable: true,
