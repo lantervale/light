@@ -171,6 +171,37 @@ const textsIn = (state) => {
   return en instanceof Text ? text + en.data.substring(0, eo) : text;
 };
 
+// textRectsIn are the rectangles of the text a range holds: each text
+// node's part, line by line, in the text's order.
+const textRectsIn = (state) => {
+  const { sn, so, en, eo } = state;
+  const rects = [];
+  const add = (node, from, to) => {
+    if (from >= to) return;
+    for (const rect of host("textRects", node[REF], from, to)) rects.push(new DOMRect(...rect));
+  };
+  if (sn === en && sn instanceof Text) {
+    add(sn, so, eo);
+    return rects;
+  }
+  if (sn instanceof Text) add(sn, so, sn.data.length);
+  const stop = kidAt(en, eo) || followingIn(en, null, true);
+  let node = kidAt(sn, so) || followingIn(sn, null, true);
+  for (; node && node !== stop; node = followingIn(node, null)) {
+    if (node instanceof Text && node !== en && node !== sn) add(node, 0, node.data.length);
+  }
+  if (en instanceof Text) add(en, 0, eo);
+  return rects;
+};
+// boundsOf is the rectangle round rects.
+const boundsOf = (rects) => {
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  const right = Math.max(...rects.map((r) => r.right));
+  const bottom = Math.max(...rects.map((r) => r.bottom));
+  return new DOMRect(left, top, right - left, bottom - top);
+};
+
 class AbstractRange {
   constructor() { illegal(); }
   get startOffset() { return rangeState(this).so; }
@@ -292,10 +323,14 @@ class Range extends NodeRange {
     return fragment;
   }
   getBoundingClientRect() {
-    const { sn } = rangeState(this);
-    return sn instanceof Element ? sn.getBoundingClientRect() : new DOMRect();
+    const state = rangeState(this);
+    const rects = textRectsIn(state);
+    if (rects.length === 0) {
+      return state.sn instanceof Element ? state.sn.getBoundingClientRect() : new DOMRect();
+    }
+    return boundsOf(rects);
   }
-  getClientRects() { rangeState(this); return rectList([]); }
+  getClientRects() { return rectList(textRectsIn(rangeState(this))); }
   toString() { return textsIn(rangeState(this)); }
 }
 for (const [name, value] of Object.entries(HOW)) {
