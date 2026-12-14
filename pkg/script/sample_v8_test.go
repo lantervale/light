@@ -44,3 +44,60 @@ func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 		t.Fatalf("spin reads %+v", spin)
 	}
 }
+
+// A function V8 optimized in an entry is still named in the next: the
+// profiler logs the code as V8 makes it, where one started again at each
+// entry would miss the optimized code and give its samples to the caller.
+func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
+	ctx := open(t, script.Options{})
+	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
+		"page.js"); err != nil {
+		t.Fatal(err)
+	}
+	sampler, ok := ctx.(script.Sampler)
+	if !ok {
+		t.Fatal("a V8 context samples nothing")
+	}
+	for entry := range 3 {
+		sampled := sampler.Sample(func() {
+			if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
+				t.Error(err)
+			}
+		})
+		if spin, found := named(sampled, "spin"); !found || spin.Hits == 0 {
+			t.Fatalf("entry %d tells nothing of spin: %+v", entry, sampled)
+		}
+	}
+}
+
+func TestOnceSamplingStopsTheEngineKeepsNoProfilerAndSamplesAgainWhenAsked(t *testing.T) {
+	ctx := open(t, script.Options{})
+	sampler, ok := ctx.(script.Sampler)
+	if !ok {
+		t.Fatal("a V8 context samples nothing")
+	}
+	call := func(name string) func() {
+		return func() {
+			source := `function ` + name + `() { const until = Date.now() + 40; while (Date.now() < until) {} }; ` + name + `()`
+			if _, err := ctx.Run(source, "call.js"); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	sampler.Sample(call("before"))
+	if !script.Profiling(ctx) {
+		t.Fatal("no profiler kept between samples")
+	}
+	sampler.StopSampling()
+	if script.Profiling(ctx) {
+		t.Fatal("the profiler is kept once sampling stops")
+	}
+	if sampled := sampler.Sample(call("after")); !has(sampled, "after") {
+		t.Fatalf("a sample after sampling stopped tells nothing of what ran: %+v", sampled)
+	}
+}
+
+func has(s script.Sampled, name string) bool {
+	_, found := named(s, name)
+	return found
+}

@@ -93,3 +93,35 @@ func hasFunction(s script.Sampled, name string) bool {
 	}
 	return false
 }
+
+func TestFunctionsAreSampledAgainInARecordingAfterOneThatStopped(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<script>
+function first() { const until = Date.now() + 30; while (Date.now() < until) {} }
+function second() { const until = Date.now() + 30; while (Date.now() < until) {} }
+</script>`, dom.Host{})
+	sampledIn := func(name string) bool {
+		s.eval(`setTimeout(` + name + `, 0)`)
+		s.rt.Frame()
+		s.rt.Frame()
+		for _, e := range s.rt.Entries() {
+			if hasFunction(e.Functions, name) {
+				return true
+			}
+		}
+		return false
+	}
+	s.rt.ProfileEntries(true)
+	s.rt.ProfileFunctions(true)
+	if !sampledIn("first") {
+		t.Fatal("no entry of the first recording tells of first")
+	}
+	s.rt.ProfileFunctions(false)
+	if sampledIn("first") {
+		t.Fatal("an entry tells of first with its functions no longer profiled")
+	}
+	s.rt.ProfileFunctions(true)
+	if !sampledIn("second") {
+		t.Fatal("no entry of the second recording tells of second")
+	}
+}

@@ -70,8 +70,13 @@ type Context interface {
 // saw: the functions, from the outermost, each with the samples taken in
 // it. The engine samples about once a millisecond, so a short call may
 // give none.
+//
+// From the first Sample on, the engine logs the code it compiles, so
+// each Sample starts at once, however much code the page has; StopSampling
+// ends that, and a later Sample begins it again.
 type Sampler interface {
 	Sample(do func()) Sampled
+	StopSampling()
 }
 
 // Sampled is a function the profiler saw running: its name, the source

@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	v8 "github.com/gost-dom/v8go"
+	v8 "github.com/lantervale/v8go"
 )
 
 // The engine's binding compiles, links and runs modules, and no more:

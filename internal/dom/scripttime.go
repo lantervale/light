@@ -41,6 +41,9 @@ type noting struct {
 	// sampled, and sample is what it sampled, for the entry it is in.
 	engaged int
 	sample  script.Sampled
+	// sampled is whether the engine has sampled since it last stopped:
+	// it logs the code it compiles until told to stop.
+	sampled bool
 }
 
 // ProfileEntries has r note each entry into its engine from now on,
@@ -92,16 +95,24 @@ func unnoted() {}
 // sampling runs call, a call into the engine, sampled by its profiler
 // when r's functions are profiled and it is the outermost: on the side
 // that holds the engine, so the profiler and the script never run apart.
+// The first outermost call after its functions are no longer profiled
+// has the engine stop sampling.
 func (r *Runtime) sampling(call func()) {
 	n := &r.noting
 	sampler, can := r.ctx.(script.Sampler)
-	if !n.on || !n.functions || n.engaged > 0 || !can {
+	sampled := n.on && n.functions
+	if can && n.sampled && !sampled && n.engaged == 0 {
+		sampler.StopSampling()
+		n.sampled = false
+	}
+	if !sampled || n.engaged > 0 || !can {
 		n.engaged++
 		call()
 		n.engaged--
 		return
 	}
 	n.engaged++
+	n.sampled = true
 	n.sample = sampler.Sample(call)
 	n.engaged--
 }

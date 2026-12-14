@@ -231,3 +231,10 @@ func (g *gate) Sample(do func()) script.Sampled {
 	}
 	return sampler.Sample(do)
 }
+
+// StopSampling has the engine stop sampling, when it samples.
+func (g *gate) StopSampling() {
+	if sampler, ok := g.ctx.(script.Sampler); ok {
+		sampler.StopSampling()
+	}
+}
