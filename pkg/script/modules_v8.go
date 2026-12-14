@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	v8 "github.com/gost-dom/v8go"
+	v8 "github.com/lantervale/v8go-tommie"
 )
 
 // The engine's binding compiles, links and runs modules, and no more:
@@ -58,13 +58,6 @@ type module struct {
 	c       *context
 	mod     *v8.Module
 	imports []Import
-}
-
-type resolver func(spec string, attributes v8.ImportAttributes, from *v8.Module) (*v8.Module, error)
-
-func (r resolver) ResolveModule(_ *v8.Context, spec string, attributes v8.ImportAttributes,
-	from *v8.Module) (*v8.Module, error) {
-	return r(spec, attributes, from)
 }
 
 // importing gives the context the function import() calls.
@@ -115,7 +108,7 @@ func (c *context) Module(source, address string) (Module, error) {
 	if c.ctx == nil {
 		return nil, ErrClosed
 	}
-	mod, err := v8.CompileModule(c.iso, c.headed(c.calls(source, address), address), address)
+	mod, err := c.iso.CompileModule(c.headed(c.calls(source, address), address), address)
 	if err != nil {
 		return nil, c.unread(source, address)
 	}
@@ -133,7 +126,7 @@ func (c *context) JSON(text, address string) (Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	mod, err := v8.CompileModule(c.iso, "export default JSON.parse("+string(quoted)+");", address)
+	mod, err := c.iso.CompileModule("export default JSON.parse("+string(quoted)+");", address)
 	if err != nil {
 		return nil, &Error{Message: "SyntaxError: " + address + " is not valid JSON", Source: address}
 	}
@@ -168,26 +161,27 @@ func (c *context) headed(source, address string) string {
 // that never links has it name them all, and leaves it unlinked.
 func (c *context) imports(mod *v8.Module) []Import {
 	if c.unlinked == nil {
-		unlinked, err := v8.CompileModule(c.iso, unlinkedSource, unlinkedName)
+		unlinked, err := c.iso.CompileModule(unlinkedSource, unlinkedName)
 		if err != nil {
 			return nil
 		}
 		c.unlinked = unlinked
 	}
 	var found []Import
-	_ = mod.InstantiateModule(c.ctx, resolver(func(spec string, attributes v8.ImportAttributes,
+	listing := func(_ *v8.Context, spec string, attributes []v8.ImportAttribute,
 		from *v8.Module) (*v8.Module, error) {
 		if from.ScriptID() == c.unlinked.ScriptID() {
 			return nil, errors.New("it never links")
 		}
-		found = append(found, Import{Specifier: spec, Type: typeOf(c.ctx, attributes)})
+		found = append(found, Import{Specifier: spec, Type: typeOf(attributes)})
 		return c.unlinked, nil
-	}))
+	}
+	_ = mod.Instantiate(c.ctx, v8.ModuleResolverFunc(listing))
 	return found
 }
 
-func typeOf(ctx *v8.Context, attributes v8.ImportAttributes) string {
-	for _, a := range attributes.All(ctx) {
+func typeOf(attributes []v8.ImportAttribute) string {
+	for _, a := range attributes {
 		if a.Key == "type" {
 			return a.Value
 		}
@@ -228,9 +222,9 @@ func (m *module) Link(resolve func(from Module, what Import) (Module, error)) er
 	if c.ctx == nil {
 		return ErrClosed
 	}
-	err := m.mod.InstantiateModule(c.ctx, resolver(func(spec string, attributes v8.ImportAttributes,
+	linking := func(_ *v8.Context, spec string, attributes []v8.ImportAttribute,
 		from *v8.Module) (*v8.Module, error) {
-		to, err := resolve(c.read[from.ScriptID()], Import{Specifier: spec, Type: typeOf(c.ctx, attributes)})
+		to, err := resolve(c.read[from.ScriptID()], Import{Specifier: spec, Type: typeOf(attributes)})
 		if err != nil {
 			return nil, err
 		}
@@ -239,7 +233,8 @@ func (m *module) Link(resolve func(from Module, what Import) (Module, error)) er
 			return nil, errors.New("it is no module of this page")
 		}
 		return linked.mod, nil
-	}))
+	}
+	err := m.mod.Instantiate(c.ctx, v8.ModuleResolverFunc(linking))
 	if err != nil {
 		return c.failure(err, true)
 	}
@@ -261,15 +256,11 @@ func (m *module) Run(done func(error)) {
 	}
 	var thrown error
 	err := c.within(func() error {
-		value, err := m.mod.Evaluate(c.ctx)
+		promise, err := m.mod.Evaluate(c.ctx)
 		if err != nil {
 			return err
 		}
-		defer value.Release()
-		promise, err := value.AsPromise()
-		if err != nil {
-			return err
-		}
+		defer promise.Release()
 		switch promise.State() {
 		case v8.Rejected:
 			c.handled(promise)
@@ -403,9 +394,12 @@ func (c *context) settleImport(promised *v8.PromiseResolver, m Module, err error
 		err = &Error{Message: "TypeError: it is no module of this page"}
 	}
 	if err == nil {
-		namespace := read.mod.GetModuleNamespace()
-		promised.Resolve(namespace)
-		return
+		var namespace *v8.Object
+		namespace, err = read.mod.Namespace(c.ctx)
+		if err == nil {
+			promised.Resolve(namespace)
+			return
+		}
 	}
 	var thrown *thrownError
 	if errors.As(err, &thrown) {
@@ -619,7 +613,7 @@ func standing(source, word string, places ...[]int) string {
 
 // reads reports whether the engine reads source as a module.
 func (c *context) reads(source string) bool {
-	mod, err := v8.CompileModule(c.iso, source, "light:probe")
+	mod, err := c.iso.CompileModule(source, "light:probe")
 	if err != nil {
 		return false
 	}
