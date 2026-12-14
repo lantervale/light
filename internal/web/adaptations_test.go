@@ -313,7 +313,8 @@ func aPageThatNamesNoFamilyIsInTimes(t *testing.T) {
 	for _, c := range []struct {
 		page, family string
 	}{
-		{`<p id="p">text</p>`, pageFace(runtime.GOOS)},
+		{`<p id="p">text</p>`, familyText(pageFamilies(runtime.GOOS).Initial)},
+		{`<style>* { font: inherit }</style><p id="p">text</p>`, familyText(pageFamilies(runtime.GOOS).Initial)},
 		{`<style>body { font-family: Georgia }</style><p id="p">text</p>`, "Georgia"},
 		{`<style>html { font-family: sans-serif }</style><p id="p">text</p>`, "sans-serif"},
 		{`<p id="p" style="font: 12px Arial">text</p>`, "Arial"},
@@ -326,14 +327,29 @@ func aPageThatNamesNoFamilyIsInTimes(t *testing.T) {
 	}
 }
 
-func TestThePageFaceIsTimesByTheNameEachSystemKnowsItBy(t *testing.T) {
-	for system, want := range map[string]string{
-		"darwin":  "Times",
-		"windows": `"Times New Roman"`,
-		"linux":   `"Times New Roman", "Liberation Serif", Tinos, "DejaVu Serif"`,
+// familyText is families as getComputedStyle writes them: a name of
+// more than one word quoted.
+func familyText(families []string) string {
+	written := make([]string, len(families))
+	for i, family := range families {
+		written[i] = family
+		if strings.Contains(family, " ") {
+			written[i] = strconv.Quote(family)
+		}
+	}
+	return strings.Join(written, ", ")
+}
+
+func TestThePageFamiliesAreChromesByTheNamesEachSystemKnowsThem(t *testing.T) {
+	for system, want := range map[string][4]string{
+		"darwin":  {"Times", "Helvetica", "Courier", "Times"},
+		"windows": {"Times New Roman", "Arial", "Consolas", "Times New Roman"},
+		"linux":   {"Times New Roman", "Arial", "Courier New", "Times New Roman"},
 	} {
-		if got := pageFace(system); got != want {
-			t.Errorf("on %s the page face is %s, want %s", system, got, want)
+		f := pageFamilies(system)
+		got := [4]string{f.Serif[0], f.SansSerif[0], f.Monospace[0], f.Initial[0]}
+		if got != want {
+			t.Errorf("on %s the page's families are %v, want %v", system, got, want)
 		}
 	}
 }
