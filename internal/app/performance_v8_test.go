@@ -5,6 +5,7 @@ package app //nolint:testpackage // the screen is driven by what it holds: its e
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/internal/profiler"
@@ -39,16 +40,27 @@ func TestARecordingOfEverythingTellsThePagesFunctionsUnderItsEntries(t *testing.
 	s.click("dt-perf-level-2")
 	s.click(devtools.RecordID)
 	found := false
+	var entry profiler.Entry
 	s.until("an entry tells of spinAWhile", func() bool {
 		for _, f := range s.profiler.Frames() {
 			for _, e := range f.Entries {
 				if sharesNamed(e.Functions, "spinAWhile · busy.js:1") {
-					found = true
+					found, entry = true, e
 				}
 			}
 		}
 		return found
 	})
+	for _, fn := range entry.Functions {
+		if len(fn.Ran) == 0 {
+			t.Fatalf("%s is not placed when it ran: %+v", fn.Name, fn)
+		}
+		for _, ran := range fn.Ran {
+			if ran.Begin < 0 || ran.Took <= 0 || ran.Begin+ran.Took > entry.Took+time.Millisecond {
+				t.Fatalf("%s ran %+v, outside its entry of %v", fn.Name, ran, entry.Took)
+			}
+		}
+	}
 	s.click(devtools.RecordID)
 	if got := s.profiler.Shown().Level; got != profiler.Functions {
 		t.Fatalf("the recording keeps level %d", got)

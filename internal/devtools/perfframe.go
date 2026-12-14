@@ -59,12 +59,26 @@ func (f *performance) showFrame(r *profiler.Recorder) {
 	view := ui.Div(ui.ID("dt-perf-frameview"), ui.Class("dt-perf-frameview"),
 		f.ruler(marks, shown),
 		f.laneRows(lanes, shown),
-		ui.Div(ui.Class("dt-perf-legend"),
-			ui.Span(ui.Class("dt-perf-hatch")),
-			ui.Span(ui.Text("JS functions: placed by their share of the entry, not at the moment they ran"))))
+		frameLegend(fr))
 	fill(f.body, ui.Div(ui.Class("dt-perf-split"), view, f.framePane(fr, lanes)))
 	f.area = zoomArea{across: marks, down: view, whole: whole, win: &f.frameWin}
 	f.p.SetFoot(frameStatus(fr))
+}
+
+// frameLegend says how a frame's JS functions are placed: when V8
+// sampled them, or, in a recording that does not know, by their share of
+// the entry, hatched.
+func frameLegend(fr profiler.Frame) *ui.Node {
+	for _, e := range fr.Entries {
+		if len(e.Functions) > 0 && !timed(e.Functions) {
+			return ui.Div(ui.Class("dt-perf-legend"),
+				ui.Span(ui.Class("dt-perf-hatch")),
+				ui.Span(ui.Text("JS functions: placed by their share of the entry, not at the moment they ran")))
+		}
+	}
+	return ui.Div(ui.Class("dt-perf-legend"),
+		ui.Span(ui.Class("dt-perf-sampled-mark")),
+		ui.Span(ui.Text("JS functions: placed when V8 sampled them, about once a millisecond")))
 }
 
 func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame, whole float64) {
@@ -144,11 +158,15 @@ func entryName(e profiler.Entry) string {
 	return e.Kind + " · " + e.Name
 }
 
-// shareLanes are functions laid out in the span from begin for took by
-// their shares of it, each opening into what it called.
+// shareLanes are the functions sampled in an entry that began at begin
+// and took took, each opening into what it called: placed when they ran
+// when the recording knows, by their shares of it otherwise.
 func shareLanes(parent string, shares []profiler.Share, begin, took time.Duration) []*lane {
 	if len(shares) == 0 {
 		return nil
+	}
+	if timed(shares) {
+		return sampledLanes(parent, shares, begin)
 	}
 	row := &lane{id: parent + "-fns", name: "functions · by share", tone: "share"}
 	at := begin
@@ -158,6 +176,30 @@ func shareLanes(parent string, shares []profiler.Share, begin, took time.Duratio
 		row.blocks = append(row.blocks, block{label: label, begin: at, took: width, share: true})
 		row.children = append(row.children, shareLanes(parent+"-"+strconv.Itoa(i), s.Children, at, width)...)
 		at += width
+	}
+	return []*lane{row}
+}
+
+// timed reports whether each of shares tells when it ran.
+func timed(shares []profiler.Share) bool {
+	for _, s := range shares {
+		if len(s.Ran) == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// sampledLanes are functions placed when V8 sampled them in an entry
+// that began at begin, each opening into what it called.
+func sampledLanes(parent string, shares []profiler.Share, begin time.Duration) []*lane {
+	row := &lane{id: parent + "-fns", name: "functions · sampled", tone: "sampled"}
+	for i, s := range shares {
+		label := strconv.Itoa(int(100*s.Share)) + "% " + s.Name
+		for _, ran := range s.Ran {
+			row.blocks = append(row.blocks, block{label: label, begin: begin + ran.Begin, took: ran.Took})
+		}
+		row.children = append(row.children, shareLanes(parent+"-"+strconv.Itoa(i), s.Children, begin, 0)...)
 	}
 	return []*lane{row}
 }

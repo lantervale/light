@@ -3,7 +3,9 @@
 package script_test
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/lantervale/light/pkg/script"
 )
@@ -100,4 +102,45 @@ func TestOnceSamplingStopsTheEngineKeepsNoProfilerAndSamplesAgainWhenAsked(t *te
 func has(s script.Sampled, name string) bool {
 	_, found := named(s, name)
 	return found
+}
+
+func TestASampledCallTellsWhenItsFunctionsRan(t *testing.T) {
+	ctx := open(t, script.Options{})
+	if _, err := ctx.Run(`function spin(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }
+function first() { spin(25) }
+function then() { spin(25) }`, "page.js"); err != nil {
+		t.Fatal(err)
+	}
+	sampler, ok := ctx.(script.Sampler)
+	if !ok {
+		t.Fatal("a V8 context samples nothing")
+	}
+	began := time.Now()
+	sampled := sampler.Sample(func() {
+		if _, err := ctx.Run(`first(); then()`, "call.js"); err != nil {
+			t.Error(err)
+		}
+	})
+	took := time.Since(began)
+	first, _ := named(sampled, "first")
+	then, _ := named(sampled, "then")
+	firstAt, thenAt := at(first), at(then)
+	if len(firstAt) == 0 || len(thenAt) == 0 {
+		t.Fatalf("no times for first (%v) or then (%v): %+v", firstAt, thenAt, sampled)
+	}
+	if last, earliest := slices.Max(firstAt), slices.Min(thenAt); last >= earliest {
+		t.Fatalf("first was sampled at %v, after then at %v", last, earliest)
+	}
+	if latest := slices.Max(thenAt); latest > took {
+		t.Fatalf("then was sampled at %v, after the call's %v", latest, took)
+	}
+}
+
+// at is when s and what it called were sampled.
+func at(s script.Sampled) []time.Duration {
+	times := slices.Clone(s.At)
+	for _, c := range s.Children {
+		times = append(times, at(c)...)
+	}
+	return times
 }

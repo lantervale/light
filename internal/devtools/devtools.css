@@ -570,6 +570,17 @@
 	background-image: url(dt-perf-hatch.svg);
 }
 
+.dt-perf-sampled,
+.dt-perf-sampled-mark {
+	border: 1px solid #d9b84a;
+	background-color: #f6e7b4;
+}
+
+.dt-perf-sampled-mark {
+	width: 14px;
+	height: 10px;
+}
+
 .dt-perf-legend {
 	display: flex;
 	flex: none;

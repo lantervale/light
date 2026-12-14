@@ -656,7 +656,12 @@ func (c *context) Sample(do func()) Sampled {
 	profile := c.profiler.StopProfiling(sampleTitle)
 	c.sampling = false
 	defer profile.Delete()
-	return sampledOf(profile.GetTopDownRoot())
+	at := map[*v8.CPUProfileNode][]time.Duration{}
+	for i := range profile.GetSamplesCount() {
+		node := profile.GetSample(i)
+		at[node] = append(at[node], profile.GetSampleTimestamp(i)-profile.GetStartTime())
+	}
+	return sampledOf(profile.GetTopDownRoot(), at)
 }
 
 // StopSampling disposes of the profiler Sample made, and of its log of
@@ -669,16 +674,18 @@ func (c *context) StopSampling() {
 	c.profiler = nil
 }
 
-// sampledOf is the tree under node as Sampled.
-func sampledOf(node *v8.CPUProfileNode) Sampled {
+// sampledOf is the tree under node as Sampled, each node at the times
+// of its samples in at.
+func sampledOf(node *v8.CPUProfileNode, at map[*v8.CPUProfileNode][]time.Duration) Sampled {
 	s := Sampled{
 		Name:   node.GetFunctionName(),
 		Source: node.GetScriptResourceName(),
 		Line:   node.GetLineNumber(),
 		Hits:   node.GetHitCount(),
+		At:     at[node],
 	}
 	for i := range node.GetChildrenCount() {
-		s.Children = append(s.Children, sampledOf(node.GetChild(i)))
+		s.Children = append(s.Children, sampledOf(node.GetChild(i), at))
 	}
 	return s
 }
