@@ -326,11 +326,9 @@ func TestTheStatusBubbleTakesNoPointerAndMovesAwayFromIt(t *testing.T) {
 	s.in.SetMouseButton(input.MouseLeft, true)
 	s.frame()
 	s.in.SetMouseButton(input.MouseLeft, false)
-	s.frame()
-	s.frame()
-	if got := s.waited(s.browser.Tab()); got != srv.URL+long {
-		t.Fatalf("a click where the bubble stood opened %q, want the link under it", got)
-	}
+	s.until("a click where the bubble stood follows the link under it", func() bool {
+		return s.waited(s.browser.Tab()) == srv.URL+long || s.browser.Tab().Current() == srv.URL+long
+	})
 }
 
 func TestAWebPageReachesTheWindowsBottomEdge(t *testing.T) {

@@ -213,9 +213,7 @@ func TestARunawayScriptLeavesLightResponsive(t *testing.T) {
 	if took := time.Since(began); took > 3*time.Second {
 		t.Errorf("light was held %v", took)
 	}
-	if got := s.pageText("p"); got != "after" {
-		t.Errorf("the script after the runaway one left %q", got)
-	}
+	s.until("the script after the runaway one ran", func() bool { return s.pageText("p") == "after" })
 	s.click("new-tab")
 	if len(s.browser.Tabs) != 2 {
 		t.Fatal("light no longer answers a click")

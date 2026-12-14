@@ -227,7 +227,11 @@ func (l *Local) refresh() {
 	}
 	t, err := l.target(l.settings, false)
 	l.chosen, l.prefixes = t.chosen, [2]string{t.documentPrefix, t.queryPrefix}
-	if !l.loaded {
+	// The capabilities are the helper's own while it runs the chosen
+	// model, the chosen model's as the catalogue or its file tells them
+	// otherwise: a switch tells the new one's at once.
+	runsChosen := l.loaded && l.live == [2]string{t.model, t.embedding}
+	if !runsChosen {
 		l.caps = t.caps
 	}
 	l.caps.Embeddings = t.caps.Embeddings
