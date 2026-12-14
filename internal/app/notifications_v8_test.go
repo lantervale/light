@@ -72,8 +72,12 @@ func TestAPagesNotificationIsTheSystemsAndItsClickBringsItsTabForward(t *testing
 	if s.browser.Active != 1 {
 		t.Fatalf("tab %d shown after a new tab", s.browser.Active)
 	}
+	s.win.Minimize()
 	s.Notifier().SyncClicked(shown[0].ID)
 	s.until("the page's tab forward", func() bool { return s.browser.Active == 0 })
+	if s.win.Minimized() {
+		t.Error("the window of the tab clicked stays in the Dock")
+	}
 	s.until("click", func() bool { return s.pageSays(`seen.join()`) == `"show,click"` })
 }
 

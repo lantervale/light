@@ -14,7 +14,8 @@ type systemOpens struct {
 
 // readSystemOpens opens, in the window in front, each file the system
 // handed, as the person chose it, and each link of the web, each in a
-// tab of its own.
+// tab of its own, and raises that window: one left in the Dock would
+// show none of them.
 func (p *Profile) readSystemOpens(w *world.World) {
 	if len(p.screens) == 0 {
 		return
@@ -25,6 +26,7 @@ func (p *Profile) readSystemOpens(w *world.World) {
 			address := s.chooseFile(path)
 			s.openBeside(address, ahead)
 		}
+		s.win.Raise()
 	}
 	for opened := range p.systemOpens.links.Read(w) {
 		if !onTheWeb(opened.URL) {
@@ -32,6 +34,7 @@ func (p *Profile) readSystemOpens(w *world.World) {
 		}
 		s := p.front()
 		s.openBeside(opened.URL, ahead)
+		s.win.Raise()
 	}
 }
 
