@@ -72,8 +72,8 @@ type isolate struct {
 	watch         sync.Mutex
 	expired, gone bool
 	stopped       atomic.Bool
-	// profiler samples the calls Sample asks for, made the first time,
-	// and sampling is set while it does.
+	// profiler samples the calls Sample asks for, made the first time
+	// and kept until StopSampling, and sampling is set while it does.
 	profiler *v8.CPUProfiler
 	sampling bool
 }
@@ -668,7 +668,10 @@ func (c *context) Sample(do func()) Sampled {
 		return Sampled{}
 	}
 	if c.profiler == nil {
-		c.profiler = v8.NewCPUProfiler(c.iso)
+		// Logging the code eagerly, V8 keeps its log of it from one
+		// entry to the next, where lazily it would log all of it again
+		// at each.
+		c.profiler = v8.NewCPUProfilerWithOptions(c.iso, v8.CPUProfilerOptions{EagerLogging: true, RecordSamples: true})
 	}
 	c.sampling = true
 	c.profiler.StartProfiling(sampleTitle)
@@ -677,6 +680,16 @@ func (c *context) Sample(do func()) Sampled {
 	c.sampling = false
 	defer profile.Delete()
 	return sampledOf(profile.GetTopDownRoot())
+}
+
+// StopSampling disposes of the profiler Sample made, and of its log of
+// the code: not while a Sample runs.
+func (c *context) StopSampling() {
+	if c.profiler == nil || c.sampling {
+		return
+	}
+	c.profiler.Dispose()
+	c.profiler = nil
 }
 
 // sampledOf is the tree under node as Sampled.

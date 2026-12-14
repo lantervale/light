@@ -10,3 +10,10 @@ func Retained(ctx Context) int {
 	}
 	return c.ctx.RetainedValueCount()
 }
+
+// Profiling reports whether ctx's engine keeps a profiler, which logs the
+// code it compiles.
+func Profiling(ctx Context) bool {
+	c, ok := ctx.(*context)
+	return ok && c.profiler != nil
+}
