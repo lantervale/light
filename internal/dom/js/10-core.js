@@ -9,7 +9,7 @@ const window = globalThis;
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
 const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
-  "compare", "text", "html", "query", "matches", "closest", "byId", "attr", "attrs", "value", "selected", "selectedText",
+  "compare", "text", "html", "query", "matches", "closest", "byId", "global", "attr", "attrs", "value", "selected", "selectedText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
 // windowReads are the questions about windows that change nothing.

@@ -44,6 +44,11 @@ class Window extends EventTarget {}
 // globalNamed is the frame of that name, else the element of that id,
 // undefined for none.
 const globalNamed = (name) => {
+  if (indexOf(name) < 0) {
+    // light answers a frame's window w as -1 - w, an element by its number.
+    const found = host("global", name);
+    return found < 0 ? windowOf(-1 - found) : wrap(found) || undefined;
+  }
   const frame = framed(name);
   if (frame !== undefined) return frame;
   return wrap(host("byId", name)) || undefined;

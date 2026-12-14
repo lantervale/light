@@ -110,3 +110,32 @@ func BenchmarkALiveListAfterAGlobalName(b *testing.B) {
 	used := cpu() - began
 	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
 }
+
+// BenchmarkARemovalOfThePage is a page's script removing the last child
+// of an element it names by its id, as has-complexity.html does 25,000
+// times. It reports the CPU time of one, the name's lookup included.
+func BenchmarkARemovalOfThePage(b *testing.B) {
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	page := loader.Local(address, `<div id="container"></div>`, web.Links{})
+	rt, err := dom.New(page, dom.Host{Budget: time.Minute})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Start()
+	_, err = rt.Evaluate(`{ const held = document.getElementById("container"); for (let i = 0; i < ` + strconv.Itoa(b.N) +
+		`; ++i) held.appendChild(document.createElement("span")) }`)
+	if err != nil {
+		b.Fatal(err)
+	}
+	source := `for (let i = 0; i < ` + strconv.Itoa(b.N) + `; ++i) container.lastChild.remove()`
+	began := cpu()
+	b.ResetTimer()
+	_, err = rt.Evaluate(source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.StopTimer()
+	used := cpu() - began
+	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
+}

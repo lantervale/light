@@ -623,12 +623,13 @@ class Document extends Node {
     tag = String(tag);
     if (!validLocal(tag)) invalid("tag name", tag);
     const [media, xml] = infoOf(this);
-    return wrap(host("create", xml ? tag : asciiLower(tag), !xml || media === "application/xhtml+xml" ? "" : NO_NS, this[REF]));
+    return madeElement(host("createNamed", xml ? tag : asciiLower(tag), !xml || media === "application/xhtml+xml" ? "" : NO_NS,
+      this[REF]));
   }
   createElementNS(uri, name) {
     const [space, local, prefix] = qualified(uri, name);
     prefixed = prefixed || prefix !== null;
-    return wrap(host("create", local, space, this[REF], prefix));
+    return madeElement(host("createNamed", local, space, this[REF], prefix));
   }
   createTextNode(text) { return wrap(host("createText", String(text), this[REF])); }
   createComment(text) { return wrap(host("createComment", text === undefined ? "" : String(text), this[REF])); }
