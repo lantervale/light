@@ -10,13 +10,17 @@ import (
 	"github.com/lantervale/light/pkg/script"
 )
 
+// cpuTick is the coarsest CPU clock's step, Windows' 15.6 ms: script
+// time is CPU time, so a spin can count up to one tick less.
+const cpuTick = 16 * time.Millisecond
+
 func TestAScriptsRunCountsInTheScriptTime(t *testing.T) {
 	s := &scripted{t: t}
 	s.start(`<script>
 const until = Date.now() + 61
 while (Date.now() < until) {}
 </script>`, dom.Host{})
-	if spent := s.rt.ScriptTime(); spent < 60*time.Millisecond {
+	if spent := s.rt.ScriptTime(); spent < 60*time.Millisecond-cpuTick {
 		t.Errorf("a script of 60 ms counts %v", spent)
 	}
 }
@@ -26,7 +30,7 @@ func TestAnEvaluationCountsInTheScriptTime(t *testing.T) {
 	s.start(`<p>still</p>`, dom.Host{})
 	before := s.rt.ScriptTime()
 	s.eval(`const until = Date.now() + 21; while (Date.now() < until) {}`)
-	if spent := s.rt.ScriptTime() - before; spent < 20*time.Millisecond {
+	if spent := s.rt.ScriptTime() - before; spent < 20*time.Millisecond-cpuTick {
 		t.Errorf("an evaluation of 20 ms counts %v", spent)
 	}
 }

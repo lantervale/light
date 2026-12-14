@@ -25,37 +25,46 @@ func compiled(t *testing.T, ctx script.Context, n int) {
 	}
 }
 
-// The profiler costs a sampled entry little more than the entry, however
-// much code the page has compiled: V8 keeps its log of the code while
-// light samples, in place of writing it out again at each entry.
+// The profiler costs a sampled entry little more however much code the
+// page has compiled: V8 keeps its log of the code while light samples, in
+// place of writing it out again at each entry. Starting and stopping the
+// sampler has a cost of its own, about two timer ticks on Windows, so a
+// page of much code is compared with one of little.
 func TestASampledEntryCostsLittleMoreOnAPageWithMuchCode(t *testing.T) {
+	little := sampledEntry(t, 1)
+	much := sampledEntry(t, 20_000)
+	t.Logf("a sampled entry takes %v on a page of 1 function, %v on one of 20,000", little, much)
+
+	// Logging all the code again at each entry took 18 ms more an entry on
+	// an M4 at rest, and 166 under load; keeping the log takes about 0.2.
+	if much-little > 10*time.Millisecond {
+		t.Fatalf("a sampled entry takes %v more on a page of 20,000 functions, over 10ms", much-little)
+	}
+}
+
+// sampledEntry is what a sampled entry takes, on average, on a page of n
+// compiled functions.
+func sampledEntry(t *testing.T, n int) time.Duration {
+	t.Helper()
 	ctx := open(t, script.Options{})
-	compiled(t, ctx, 20_000)
+	compiled(t, ctx, n)
 	sampler, ok := ctx.(script.Sampler)
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
+
 	const entries = 50
 	entry := func() {
-		if _, err := ctx.Run(`sum = f1(sum)`, "entry.js"); err != nil {
+		if _, err := ctx.Run(`sum = f0(sum)`, "entry.js"); err != nil {
 			t.Error(err)
 		}
 	}
-	begun := time.Now()
-	for range entries {
-		entry()
-	}
-	t.Logf("an entry alone takes %v", time.Since(begun)/entries)
 	sampler.Sample(entry) // the first sets the profiler up
-	begun = time.Now()
+
+	begun := time.Now()
 	for range entries {
 		sampler.Sample(entry)
 	}
-	each := time.Since(begun) / entries
-	t.Logf("a sampled entry on a page of 20,000 functions takes %v", each)
-	// Logging all the code again at each entry took 18 ms an entry on an
-	// M4 at rest, and 166 under load; keeping the log takes about 0.2.
-	if each > 10*time.Millisecond {
-		t.Fatalf("a sampled entry takes %v, over 10ms", each)
-	}
+
+	return time.Since(begun) / entries
 }
