@@ -444,8 +444,10 @@ The Performance tab records what each frame of the shown tab's page costs, and w
     header.
   - Script entries are light's calls into the page's engine (`tick` for its timers and frame callbacks, `event`…). With
     JS functions recorded, an entry is named after the page's function that took most of it (`next · carousel.js:12`),
-    and opens into the page's functions, light's own passed through: laid out by their share of V8's samples, hatched,
-    not at the moments they ran (#178). V8 samples about once a millisecond, so a shorter entry may show none.
+    and opens into the page's functions, light's own passed through, placed when V8 sampled them: a function spans
+    each run of samples it was on the stack of, so its place is right to about a millisecond. V8 samples about once
+    a millisecond, so a shorter entry may show none. A .pprof saved before light kept the samples' times lays them out
+    by their share of the samples, hatched.
 
 ### Settings
 

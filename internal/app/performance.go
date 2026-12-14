@@ -197,7 +197,7 @@ func passesFrom(spans []world.GPUSpan) []profiler.Pass {
 func entriesFrom(entries []dom.Entry, start time.Time) []profiler.Entry {
 	out := make([]profiler.Entry, 0, len(entries))
 	for _, e := range entries {
-		shares, name := sharesOf(e.Functions)
+		shares, name := sharesOf(e.Functions, e.Took)
 		out = append(out, profiler.Entry{
 			Kind:      e.Kind,
 			Name:      name,

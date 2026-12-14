@@ -80,11 +80,12 @@ type Sampler interface {
 }
 
 // Sampled is a function the profiler saw running: its name, the source
-// and line it is at, the samples taken in it alone, and the functions it
-// called.
+// and line it is at, the samples taken in it alone and when each was
+// taken, from when Sample began, and the functions it called.
 type Sampled struct {
 	Name, Source string
 	Line, Hits   int
+	At           []time.Duration
 	Children     []Sampled
 }
 
