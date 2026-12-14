@@ -3,6 +3,7 @@ resources
 common
 docs
 fonts/ahem-extra
+fonts/noto
 images
 interfaces
 dom
