@@ -906,9 +906,11 @@ not given one keeps them in memory.
 - Built without the `v8` tag it runs no script: a page that builds itself in JavaScript shows little, and what a
   `noscript` holds is shown, as with JavaScript off. A font a script loads (Typekit…) is then replaced by the next
   family of its list.
-- **Fonts**: a page that names no `font-family` is drawn in Times, as in Chrome: `Times` on macOS, `Times New
-  Roman` on Windows, and on Linux the first of `Times New Roman`, `Liberation Serif`, `Tinos` and `DejaVu Serif`
-  the machine has, else ember's own face. A page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and
+- **Fonts**: a page that names no `font-family` is drawn in Times, as in Chrome, and `serif`, `sans-serif` and
+  `monospace` in Chrome's faces: `Times`, `Helvetica` and `Courier` on macOS; `Times New Roman`, `Arial` and
+  `Consolas` on Windows; on Linux the first the machine has of `Times New Roman`, `Liberation Serif`, `Tinos` and
+  `DejaVu Serif`, of `Arial`, `Liberation Sans`, `Arimo` and `DejaVu Sans`, and of `Courier New`, `Liberation
+  Mono`, `Cousine` and `DejaVu Sans Mono`; else ember's own face. A page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and
   WOFF2, and each is a row of the Network panel asked by its stylesheet, sent with the sheet's address as its
   `Referer` (the site alone to another site) and the cookies of its address. Until one lands the text is laid out
   in the next family and hidden as its `font-display` says, as in Chrome (up to 3 s for `auto` and `block`, never
