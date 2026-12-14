@@ -26,23 +26,36 @@ const (
 	maxIcons = 3
 )
 
-// pageSheet is the sheet under a page's own giving it the page face: of
-// no weight, so any rule of the page wins.
-//
-//nolint:gochecknoglobals // made once from the system light runs on
-var pageSheet = `:where(html) { font-family: ` + pageFace(runtime.GOOS) + ` }`
+// timesNewRoman is Chrome's default family on Windows and Linux.
+const timesNewRoman = "Times New Roman"
 
-// pageFace is Chrome's default family, Times, by the names system
-// knows it by: a core font of macOS and Windows, one of its likenesses
-// on Linux, where none is sure to be installed.
-func pageFace(system string) string {
+// pageFamilies are the faces Chrome draws the generic families and a
+// page that names no family with, by the names system knows them by:
+// core fonts of macOS and Windows, their likenesses on Linux, where none
+// is sure to be installed.
+func pageFamilies(system string) ui.Families {
 	switch system {
 	case "darwin":
-		return "Times"
+		return ui.Families{
+			Serif:     []string{"Times"},
+			SansSerif: []string{"Helvetica"},
+			Monospace: []string{"Courier"},
+			Initial:   []string{"Times"},
+		}
 	case "windows":
-		return `"Times New Roman"`
-	default:
-		return `"Times New Roman", "Liberation Serif", Tinos, "DejaVu Serif"`
+		return ui.Families{
+			Serif:     []string{timesNewRoman},
+			SansSerif: []string{"Arial"},
+			Monospace: []string{"Consolas"},
+			Initial:   []string{timesNewRoman},
+		}
+	}
+	serif := []string{timesNewRoman, "Liberation Serif", "Tinos", "DejaVu Serif"}
+	return ui.Families{
+		Serif:     serif,
+		SansSerif: []string{"Arial", "Liberation Sans", "Arimo", "DejaVu Sans"},
+		Monospace: []string{"Courier New", "Liberation Mono", "Cousine", "DejaVu Sans Mono"},
+		Initial:   serif,
 	}
 }
 
@@ -105,9 +118,10 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "page face",
-		what: "A page that names no font-family is drawn in Times, as in Chrome, where a ui Document's own " +
-			"default is the engine's face.",
-		option: ui.CSS(pageSheet),
+		what: "serif, sans-serif and monospace are drawn in Chrome's faces, Times, Helvetica and Courier on " +
+			"macOS, and a page that names no font-family in Times, as in Chrome (ui.GenericFamilies), where a " +
+			"ui Document's own are the engine's faces.",
+		option: ui.GenericFamilies(pageFamilies(runtime.GOOS)),
 	},
 	{
 		name: "page fonts",
