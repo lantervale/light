@@ -252,3 +252,51 @@ func TestClosingAModalDialogGivesTheFocusBackAtOnce(t *testing.T) {
 		t.Errorf("the focus once the modal dialog closed: %s", got)
 	}
 }
+
+// TestAModalDialogTakenFromThePageLeavesTheTopLayer takes a modal dialog
+// out of the page and puts it back, and another out with its parent's
+// content: as HTML's removing steps, each stays open but is modal no more,
+// in the script and in ui, and no close event is told.
+func TestAModalDialogTakenFromThePageLeavesTheTopLayer(t *testing.T) {
+	s := run(t, `<div id="box"><dialog id="inner"></dialog></div><dialog id="d"></dialog>
+		<script>var seen = [];
+			for (const dialog of document.querySelectorAll("dialog")) {
+				dialog.addEventListener("close", () => seen.push(dialog.id));
+			}
+		</script>`)
+	modal, err := css.ParseSelectors(":modal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `(() => {
+		const d = document.getElementById("d"), inner = document.getElementById("inner");
+		const box = document.getElementById("box");
+		d.showModal();
+		const parent = d.parentNode;
+		parent.removeChild(d);
+		parent.appendChild(d);
+		inner.showModal();
+		const kept = inner;
+		box.textContent = "";
+		box.appendChild(kept);
+		return [d.open, d.matches(":modal"), inner.open, inner.matches(":modal")].join(" ");
+	})()`
+	if got := s.eval(script); got != "true false true false" {
+		t.Errorf("open and modal, d and inner: %s, want true false true false", got)
+	}
+	s.rt.Frame()
+	s.layout()
+	for _, id := range []string{"d", "inner"} {
+		n := s.byID(id)
+		if !s.page.Doc.Open(n) || modal[0].Matches(n) {
+			t.Errorf("%s in ui: open %v, modal %v; want open, not modal", id, s.page.Doc.Open(n), modal[0].Matches(n))
+		}
+	}
+	for range 3 {
+		s.rt.Frame()
+	}
+	if got := s.eval(`seen.join(" ")`); got != "" {
+		t.Errorf("close events: %q, want none", got)
+	}
+	s.quiet()
+}
