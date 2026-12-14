@@ -88,6 +88,7 @@ func (r *Runtime) elementOps() map[string]op {
 		"activate":     r.on(r.activated),
 		submit:         r.on(r.submitForm),
 		"box":          r.on(r.box),
+		"textRects":    r.on(r.textRects),
 		"clientBox":    r.of(r.clientBox),
 		"laid":         r.on(r.laid),
 		"reveal":       r.on(r.reveal),

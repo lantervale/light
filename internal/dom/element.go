@@ -2,6 +2,7 @@ package dom
 
 import (
 	"strings"
+	"unicode/utf16"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -159,6 +160,39 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	b := n.Box()
 	return []float32{b.X, b.Y, b.W, b.H}, nil
+}
+
+// textRects are the rectangles of the characters from to to of the text
+// node n, counted in UTF-16 units as scripts count them: each line's
+// part, [x, y, w, h].
+func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	text := n.Text()
+	from := charactersIn(text, int(a.number(1)))
+	to := charactersIn(text, int(a.number(2)))
+
+	out := []any{}
+	for _, rect := range r.doc.TextRects(n, from, to) {
+		out = append(out, []float32{rect.X, rect.Y, rect.W, rect.H})
+	}
+
+	return out, nil
+}
+
+// charactersIn is how many characters of text its first units UTF-16
+// units hold.
+func charactersIn(text string, units int) int {
+	count := 0
+	for _, c := range text {
+		if units <= 0 {
+			break
+		}
+		units -= utf16.RuneLen(c)
+		count++
+	}
+
+	return count
 }
 
 // replaced are the elements whose box is a replaced element's, which
