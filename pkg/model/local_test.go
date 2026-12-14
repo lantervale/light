@@ -579,9 +579,10 @@ func TestSwitchingModelsEndsTheAnswerAndStartsTheHelperOnTheOther(t *testing.T) 
 		t.Fatalf("a model turned off answers: %v", err)
 	}
 	eventually(t, "the second helper is gone", func() bool { return !alive(helpers[1].PID) })
-	if got := b.Status(); got.State != model.Off || got.Loaded {
-		t.Fatalf("a model turned off is %+v", got)
-	}
+	eventually(t, "the model turned off is unloaded", func() bool {
+		got := b.Status()
+		return got.State == model.Off && !got.Loaded
+	})
 }
 
 func TestAModelTheManifestDoesNotKnowFails(t *testing.T) {
@@ -709,5 +710,24 @@ func TestAPageRequestWaitsBehindLightsOwnAndGivesItsTextOnce(t *testing.T) {
 	asked := b.helpers()[0].Asked
 	if want := []string{long, "a category", long}; !slices.Equal(asked, want) {
 		t.Fatalf("the helper was asked, in order, %d requests: %.40q", len(asked), asked)
+	}
+}
+
+func TestTheStatusTellsTheChosenModelsCapabilitiesAsSoonAsItIsChosen(t *testing.T) {
+	b := started(t, "ok")
+	b.install(big)
+	first, err := b.Generate(context.Background(), say("on the small one"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = first.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Status(); !got.Loaded || got.Capabilities.Context != 2048 {
+		t.Fatalf("the small model loaded is %+v", got)
+	}
+	b.Configure(model.Settings{On: true, GPU: true, ID: big})
+	if got := b.Status(); got.Chosen.ID != big || got.Capabilities.Context != 4096 {
+		t.Fatalf("once big is chosen, while small is still loaded, the status is %+v", got)
 	}
 }
