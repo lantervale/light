@@ -154,8 +154,9 @@ const requestIdleCallback = (callback) => setTimeout(() => callback({ didTimeout
 
 // tick runs what is due at time: the timers, oldest first, then the
 // frame callbacks asked for before it. It stops once it ran for budget
-// milliseconds, the rest left for the next, and says how many timers
-// and frames wait.
+// milliseconds, the rest left for the next, and says when the next of
+// what waits is due: time for a frame callback or a timer left over,
+// the earliest timer's time otherwise, -1 for nothing.
 const tick = (time, budget) => {
   if (running) {
     timers.delete(running);
@@ -178,7 +179,12 @@ const tick = (time, budget) => {
     frames = new Map();
     for (const callback of callbacks.values()) guarded(callback, window, [time]);
   }
-  return timers.size + frames.size;
+  if (frames.size) return time;
+  let next = -1;
+  for (const timer of timers.values()) {
+    if (next < 0 || timer.at < next) next = timer.at;
+  }
+  return next;
 };
 
 // ---- addresses

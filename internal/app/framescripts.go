@@ -519,6 +519,7 @@ func (s *Screen) runFrames(set *framed) {
 		}
 		if f.run != nil {
 			f.run.rt.Frame()
+			s.askFor(f.run.rt)
 		}
 		if f.loads && (f.run == nil || f.run.rt.Closed() || f.run.rt.Loaded()) {
 			f.loads = false
@@ -568,7 +569,8 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			session.said.Add(console.Line{Level: console.Level(m.Level), Text: m.Text, Source: m.Source, Line: m.Line,
 				Stack: m.Stack, Depth: m.Depth, At: m.At, Frame: label})
 		},
-		Ask: s.frameDialogs(f, live), Hold: &s.modalOf(f.set.tab).hold,
+		Wake: s.wake,
+		Ask:  s.frameDialogs(f, live), Hold: &s.modalOf(f.set.tab).hold,
 		Notifications: frameNotifications(),
 		Slow:          s.frameSlowed(f, live), Patience: s.patience(),
 		Navigate: func(address string, replace bool) {

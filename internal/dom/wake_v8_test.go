@@ -24,3 +24,28 @@ func TestAnAnswerLandingOffTheFrameWakesTheHost(t *testing.T) {
 	}
 	s.frames("the answer", func() bool { return s.eval(`window.got`) == "yes" })
 }
+
+func TestATimerDueLaterIsNextAtItsTime(t *testing.T) {
+	s := run(t, `<script>setTimeout(() => {}, 5000); setInterval(() => {}, 60000)</script>`)
+	s.rt.Frame()
+
+	now, at := s.rt.Next()
+
+	if now {
+		t.Fatal("a timer due in 5 s asks for the next frame at once")
+	}
+	if until := time.Until(at); until < 3*time.Second || until > 5*time.Second {
+		t.Errorf("the next frame is asked in %s, not at the 5 s timer", until)
+	}
+}
+
+func TestAFrameCallbackIsNextAtOnce(t *testing.T) {
+	s := run(t, `<script>requestAnimationFrame(function again() { requestAnimationFrame(again) })</script>`)
+	s.rt.Frame()
+
+	now, _ := s.rt.Next()
+
+	if !now {
+		t.Error("an animation frame callback waits for a wake")
+	}
+}

@@ -235,14 +235,17 @@ type Host struct {
 
 // Runtime is one page's scripts and what they see of the page.
 type Runtime struct {
-	ctx   script.Context
-	entry script.Function
-	host  Host
-	page  *web.Page
-	doc   *ui.Document
-	tree  *web.Tree
-	ops   map[string]op
-	began time.Time
+	// nextTimer is when, on the page's clock, the next timer or frame
+	// callback is due, -1 for none (tick in js/40-window.js).
+	nextTimer float64
+	ctx       script.Context
+	entry     script.Function
+	host      Host
+	page      *web.Page
+	doc       *ui.Document
+	tree      *web.Tree
+	ops       map[string]op
+	began     time.Time
 	// scripted is how long its scripts held the engine (ScriptTime), and
 	// noting what each entry into it was while profiled (Entries).
 	scripted time.Duration
@@ -606,7 +609,11 @@ func (r *Runtime) frame() bool {
 	if r.state == interactive {
 		r.proceed()
 	}
-	left, _ := r.enter("tick", r.now(), float64(frameBudget.Milliseconds())).(float64)
+	next, ticked := r.enter("tick", r.now(), float64(frameBudget.Milliseconds())).(float64)
+	if !ticked {
+		next = -1
+	}
+	r.nextTimer = next
 	if time.Since(r.swept) > sweepEvery {
 		r.swept = time.Now()
 		r.enter("sweep")
@@ -615,8 +622,33 @@ func (r *Runtime) frame() bool {
 	r.watchFonts()
 	r.watchPermission()
 	r.tree.Redraw()
-	return r.fonts.waited || left > 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
+	return r.fonts.waited || next >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0 || r.assisting.running != 0
+}
+
+// Next says when the page's scripts need their next frame, for a host
+// whose frames come on demand: now, for work left to this frame's
+// budget or waiting on the frame (a frame callback, a timer due, a
+// callback, a font); else at the next timer's time, zero for none. A
+// request or a sheet under way asks nothing: its answer wakes the host
+// as it lands (Host.Wake).
+func (r *Runtime) Next() (bool, time.Time) {
+	if r.closed {
+		return false, time.Time{}
+	}
+	pending := r.fonts.waited || len(r.waiting) > 0 || len(r.later) > 0 || r.assisting.running != 0
+	if pending {
+		return true, time.Time{}
+	}
+	if r.nextTimer < 0 {
+		return false, time.Time{}
+	}
+	if r.nextTimer <= r.now() {
+		return true, time.Time{}
+	}
+	after := time.Duration(r.nextTimer * float64(time.Millisecond))
+
+	return false, r.began.Add(after)
 }
 
 // take is what landed since the last frame.

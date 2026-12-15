@@ -135,9 +135,8 @@ func (s *Screen) runScripts() {
 			live.at = tab.Current()
 			live.rt.Arrived(live.at)
 		}
-		if live.rt.Frame() {
-			s.wake()
-		}
+		live.rt.Frame()
+		s.askFor(live.rt)
 		if page.Timing != nil && page.Timing.At(web.Loaded).IsZero() && live.rt.Loaded() {
 			page.Timing.Mark(web.Loaded)
 			s.tellTiming(page)
