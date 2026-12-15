@@ -55,8 +55,9 @@ const popoverInvalid = (message) => new DOMException(message, "InvalidStateError
 
 // checkPopover is HTML's check popover validity: false where the popover
 // already is as asked, an exception where it cannot be shown or hidden
-// and throwing is asked, false then otherwise.
-const checkPopover = (element, showing, throws) => {
+// and throwing is asked, false then otherwise. home, when given, is the
+// document the popover was in as its show began, which it must still be.
+const checkPopover = (element, showing, throws, home = null) => {
   if (popoverKindOf(element) === null) {
     if (!throws) {
       return false;
@@ -69,7 +70,7 @@ const checkPopover = (element, showing, throws) => {
   let problem = null;
   if (!element.isConnected) {
     problem = "The popover is not in a document.";
-  } else if (element.ownerDocument !== document) {
+  } else if (home !== null && element.ownerDocument !== home) {
     problem = "The popover moved to another document.";
   } else if (element instanceof HTMLDialogElement && element.hasAttribute("open")) {
     problem = "The popover is a dialog already open.";
@@ -169,13 +170,14 @@ const showingPopover = (element, source, throws) => {
   if (!checkPopover(element, false, throws)) {
     return;
   }
+  const home = element.ownerDocument;
   const kind = popoverKindOf(element);
   const nested = popoverBusy.has(element);
   if (!nested) {
     popoverBusy.add(element);
     const stands = dispatch(element, beforeToggleOf("closed", "open", source));
     popoverBusy.delete(element);
-    if (!stands || !checkPopover(element, false, throws)) {
+    if (!stands || !checkPopover(element, false, throws, home)) {
       return;
     }
   }
@@ -191,7 +193,7 @@ const showingPopover = (element, source, throws) => {
       throw popoverInvalid("The popover's ancestor is closing.");
     }
     hideUntil(ancestor, true, kind === "hint");
-    const kept = checkPopover(element, false, throws);
+    const kept = checkPopover(element, false, throws, home);
     if (popoverKindOf(element) !== kind) {
       if (throws) {
         throw popoverInvalid("The popover's type changed while it opened.");
