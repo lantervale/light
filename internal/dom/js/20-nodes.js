@@ -440,6 +440,9 @@ const detach = (child) => {
   if (shownDialogs.length > 0) {
     dialogsLeaving(child);
   }
+  if (shownAs.size > 0) {
+    popoversLeaving(child);
+  }
   // Only an observer and a hook need the parent: light removes a node
   // without one as nothing.
   if (!watching && !treeHooked()) return void host("remove", child[REF]);
@@ -1016,6 +1019,9 @@ class Element extends Node {
     if (name.startsWith("on")) forgetHandler(this, name.slice(2));
     if (name === "nonce") nonces.delete(this);
     if (watching) observed({ type: "attributes", target: this, attributeName: name, oldValue });
+    if (name === "popover") {
+      popoverAttributeChanged(this);
+    }
   }
   toggleAttribute(name, force) {
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
