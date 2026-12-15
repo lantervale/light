@@ -125,7 +125,7 @@ define(HTMLDialogElement.prototype, {
     }
     if (!this.isConnected) throw dialogInvalid("The dialog is not in a document.");
     if (this.matches(":popover-open")) throw dialogInvalid("The dialog is an open popover.");
-    hideAllPopovers(true);
+    popoversBeforeModal(this);
     this.setAttribute("open", "");
     state.modal = true;
     host("setModal", this[REF], true);

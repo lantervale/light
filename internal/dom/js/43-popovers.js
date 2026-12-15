@@ -31,33 +31,21 @@ const popoverKindOf = (element) => {
 // popoverOpen reports whether ui shows element as an open popover.
 const popoverOpen = (element) => host("popoverOpen", element[REF]);
 
-// The popovers the page shows by these methods, as HTML keeps them: the
-// auto and the hint ones in the order they opened (its showing auto and
-// hint popover lists), each one shown and the kind it was shown as, and
-// those in the middle of their beforetoggle (popover showing or hiding).
-const popoverStacks = { auto: [], hint: [] };
+// The popovers the page shows by these methods: the auto and the hint
+// ones in the order they opened, one list as ui keeps them (HTML's showing
+// auto and hint popover lists), each one shown and the kind it was shown
+// as, and those in the middle of their beforetoggle (popover showing or
+// hiding).
+const popoverStack = [];
 const shownAs = new Map();
 const popoverBusy = new WeakSet();
 
-// stackOf is the list of open popovers element is in, null for none.
-const stackOf = (element) => {
-  const kind = shownAs.get(element);
-  if (kind === "auto" || kind === "hint") {
-    return popoverStacks[kind];
-  }
-  return null;
-};
-
-// dropFromStack takes element out of its list, as it closes.
+// dropFromStack takes element out of the list, as it closes.
 const dropFromStack = (element) => {
-  const stack = stackOf(element);
   shownAs.delete(element);
-  if (!stack) {
-    return;
-  }
-  const at = stack.indexOf(element);
+  const at = popoverStack.indexOf(element);
   if (at >= 0) {
-    stack.splice(at, 1);
+    popoverStack.splice(at, 1);
   }
 };
 
@@ -81,6 +69,8 @@ const checkPopover = (element, showing, throws) => {
   let problem = null;
   if (!element.isConnected) {
     problem = "The popover is not in a document.";
+  } else if (element.ownerDocument !== document) {
+    problem = "The popover moved to another document.";
   } else if (element instanceof HTMLDialogElement && element.hasAttribute("open")) {
     problem = "The popover is a dialog already open.";
   }
@@ -113,11 +103,11 @@ const toggled = (element, oldState, newState) => {
   }, 0);
 };
 
-// popoverAncestor is the open popover of kind's list element is shown
-// under, by the tree or by source, its invoker: the latest one holding
-// either, null for none.
-const popoverAncestor = (element, source, kind) => {
-  const stack = popoverStacks[kind];
+// popoverAncestor is the open popover element is shown under, by the tree
+// or by source, its invoker: the latest of the list holding either, null
+// for none.
+const popoverAncestor = (element, source) => {
+  const stack = popoverStack;
   const holds = (popover) => {
     if (popover === element) {
       return false;
@@ -136,10 +126,14 @@ const popoverAncestor = (element, source, kind) => {
 
 // hideUntil hides the popovers of the list that opened after endpoint,
 // the latest first, all of them for none: HTML's hide all popovers until.
-const hideUntil = (stack, endpoint, fireEvents) => {
-  while (stack.length > 0) {
-    const top = stack[stack.length - 1];
+// hintsOnly stops at the first auto popover, as a hint opening does.
+const hideUntil = (endpoint, fireEvents, hintsOnly) => {
+  while (popoverStack.length > 0) {
+    const top = popoverStack[popoverStack.length - 1];
     if (top === endpoint) {
+      return;
+    }
+    if (hintsOnly && shownAs.get(top) === "auto") {
       return;
     }
     if (!popoverOpen(top)) {
@@ -147,17 +141,18 @@ const hideUntil = (stack, endpoint, fireEvents) => {
       continue;
     }
     hidingPopover(top, fireEvents, false);
-    if (stack[stack.length - 1] === top) {
+    if (popoverStack[popoverStack.length - 1] === top) {
       dropFromStack(top);
     }
   }
 };
 
-// hideAllPopovers hides every auto and hint popover, as a modal dialog
-// opening does.
-const hideAllPopovers = (fireEvents) => {
-  hideUntil(popoverStacks.hint, null, fireEvents);
-  hideUntil(popoverStacks.auto, null, fireEvents);
+// popoversBeforeModal hides the auto and hint popovers a modal dialog
+// opening closes: all of them but the one it is in and those that one
+// opened inside of.
+const popoversBeforeModal = (dialog) => {
+  const ancestor = popoverAncestor(dialog, null);
+  hideUntil(ancestor, true, false);
 };
 
 // beforeToggleOf is the beforetoggle event of a popover going from
@@ -191,21 +186,22 @@ const showingPopover = (element, source, throws) => {
     return;
   }
   if (kind === "auto" || kind === "hint") {
-    const ancestor = popoverAncestor(element, source, kind);
+    const ancestor = popoverAncestor(element, source);
     if (ancestor !== null && popoverBusy.has(ancestor)) {
       throw popoverInvalid("The popover's ancestor is closing.");
     }
-    if (kind === "auto") {
-      hideUntil(popoverStacks.hint, null, true);
-    }
-    hideUntil(popoverStacks[kind], ancestor, true);
-    if (popoverKindOf(element) !== kind || !checkPopover(element, false, false)) {
-      if (throws && popoverKindOf(element) !== kind) {
+    hideUntil(ancestor, true, kind === "hint");
+    const kept = checkPopover(element, false, throws);
+    if (popoverKindOf(element) !== kind) {
+      if (throws) {
         throw popoverInvalid("The popover's type changed while it opened.");
       }
       return;
     }
-    popoverStacks[kind].push(element);
+    if (!kept) {
+      return;
+    }
+    popoverStack.push(element);
   }
   shownAs.set(element, kind);
   const sourceRef = source ? source[REF] : 0;
@@ -221,16 +217,16 @@ const hidingPopover = (element, fireEvents, throws) => {
     dropFromStack(element);
     return;
   }
-  const stack = stackOf(element);
-  if (stack !== null) {
-    hideUntil(stack, element, fireEvents);
+  const listed = popoverStack.includes(element);
+  if (listed) {
+    hideUntil(element, fireEvents, false);
   }
   if (fireEvents && !popoverBusy.has(element)) {
     popoverBusy.add(element);
     dispatch(element, beforeToggleOf("open", "closed", null));
     popoverBusy.delete(element);
-    if (stack !== null && stack.includes(element)) {
-      hideUntil(stack, element, fireEvents);
+    if (popoverStack.includes(element)) {
+      hideUntil(element, fireEvents, false);
     }
   }
   if (!popoverOpen(element)) {

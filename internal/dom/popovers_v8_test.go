@@ -204,3 +204,30 @@ func TestShowModalClosesTheOpenAutoPopovers(t *testing.T) {
 		t.Errorf("open after showModal, events: %s, want false / closed outer", got)
 	}
 }
+
+func TestAnAutoPopoverInsideAHintKeepsItOpen(t *testing.T) {
+	s := run(t, `<div id="hint" popover="hint">hint<div id="auto" popover>auto</div></div>`)
+	script := `(() => {
+		const hint = document.getElementById("hint"), auto = document.getElementById("auto");
+		hint.showPopover();
+		auto.showPopover();
+		return [hint.matches(":popover-open"), auto.matches(":popover-open")].join(" ");
+	})()`
+	if got := s.eval(script); got != "true true" {
+		t.Errorf("hint and the auto inside it: %s, want true true", got)
+	}
+}
+
+func TestAModalDialogInsideAPopoverKeepsItOpen(t *testing.T) {
+	s := run(t, `<div id="outer" popover>outer<dialog id="d">dialog</dialog></div>
+		<div id="other" popover>other</div>`)
+	script := `(() => {
+		const outer = document.getElementById("outer");
+		outer.showPopover();
+		document.getElementById("d").showModal();
+		return outer.matches(":popover-open");
+	})()`
+	if got := s.eval(script); got != "true" {
+		t.Errorf("the popover a modal dialog opens in: open %s, want true", got)
+	}
+}
