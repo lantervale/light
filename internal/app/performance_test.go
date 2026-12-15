@@ -90,3 +90,17 @@ func TestARecordingIsOpenedFromAFileInThePerformanceTab(t *testing.T) {
 		t.Fatal("the opened recording is not shown")
 	}
 }
+
+func TestAFrameOutsideARecordingMeasuresNothing(t *testing.T) {
+	s := showWith(t, Options{Downloads: t.TempDir()})
+	s.frame()
+
+	allocs := testing.AllocsPerRun(20, s.recordFrame)
+
+	if s.lastFrame.measured {
+		t.Error("a frame outside a recording took a measured mark")
+	}
+	if allocs > 0 {
+		t.Errorf("a frame outside a recording allocates %.1f times for the Performance tab", allocs)
+	}
+}
