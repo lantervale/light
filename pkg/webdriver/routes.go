@@ -2,6 +2,7 @@ package webdriver
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 )
@@ -210,7 +211,28 @@ func lightRoutes() []route {
 		{remove, inLight + "recording", func(s *Server, c *call) (any, error) {
 			return shot(s.browser.StopRecording(c.ctx))
 		}},
+		{post, inLight + "devtools", (*Server).setDevtools},
+		{get, inLight + "devtools", func(s *Server, c *call) (any, error) { return s.browser.Devtools(c.ctx) }},
 	}
+}
+
+// setDevtools reads the state asked of the developer tools: open, a
+// boolean, and height, a whole number of pixels, 0 for the panel's own.
+func (s *Server) setDevtools(c *call) (any, error) {
+	var to Devtools
+	if raw := c.body["open"]; len(raw) > 0 && !isNull(raw) {
+		if err := json.Unmarshal(raw, &to.Open); err != nil {
+			return nil, Errorf(InvalidArgument, "open must be a boolean")
+		}
+	} else {
+		return nil, Errorf(InvalidArgument, "open, a boolean, says whether the developer tools show")
+	}
+	if raw := c.body["height"]; len(raw) > 0 && !isNull(raw) {
+		if err := json.Unmarshal(raw, &to.Height); err != nil || to.Height < 0 {
+			return nil, Errorf(InvalidArgument, "height must be a whole number of pixels, 0 for the panel's own")
+		}
+	}
+	return s.browser.SetDevtools(c.ctx, to)
 }
 
 // shot is a file as a command answers it, in base64: a screenshot's

@@ -1,0 +1,261 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+)
+
+// The builds a report compares: the light measured, and the one it is
+// measured against when -against names one.
+const (
+	BuildLight   = "light"
+	BuildAgainst = "against"
+)
+
+// Report is one run of the bench: what it ran with, the corpus it ran
+// on, and the results by target, scenario and build.
+type Report struct {
+	Provenance Provenance  `json:"provenance"`
+	Corpus     CorpusState `json:"corpus"`
+	Results    []Result    `json:"results"`
+}
+
+// CorpusState is the corpus a run measured: its recordings' checksums,
+// and which differ from the committed list, the gate machine's.
+type CorpusState struct {
+	Sums   map[string]string `json:"sums"`
+	Differ []string          `json:"differ,omitempty"`
+}
+
+// Result is one scenario on one target with one build: each run's
+// measures, their median and their spread, a share of the median.
+type Result struct {
+	Target   string     `json:"target"`
+	Scenario string     `json:"scenario"`
+	Build    string     `json:"build"`
+	Runs     []measures `json:"runs"`
+	Median   measures   `json:"median"`
+	Spread   measures   `json:"spread"`
+}
+
+// sample is one run's measures of a scenario on a target with a build.
+type sample struct {
+	target, scenario, build string
+	measures                measures
+}
+
+// aggregate groups samples by target, scenario and build, in the order
+// they first came, with each measure's median and spread over the runs.
+func aggregate(samples []sample) []Result {
+	var results []Result
+	index := map[[3]string]int{}
+	for _, s := range samples {
+		key := [3]string{s.target, s.scenario, s.build}
+		i, seen := index[key]
+		if !seen {
+			i = len(results)
+			index[key] = i
+			results = append(results, Result{Target: s.target, Scenario: s.scenario, Build: s.build})
+		}
+		results[i].Runs = append(results[i].Runs, s.measures)
+	}
+
+	for i := range results {
+		results[i].Median, results[i].Spread = summarize(results[i].Runs)
+	}
+
+	return results
+}
+
+// summarize is the median and the spread of each measure over runs.
+func summarize(runs []measures) (measures, measures) {
+	medians, spreads := measures{}, measures{}
+	for _, name := range measureNames() {
+		var values []float64
+		for _, run := range runs {
+			if v, ok := run[name]; ok {
+				values = append(values, v)
+			}
+		}
+		if len(values) == 0 {
+			continue
+		}
+		medians[name] = median(values)
+		spreads[name] = spread(values)
+	}
+
+	return medians, spreads
+}
+
+// writeJSON writes the report to path.
+func writeJSON(path string, r *Report) error {
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, data, 0o600)
+}
+
+// markdown lays the report out as tables, one a target, a row a
+// scenario, a column a measure: the median with its spread, and with a
+// second build both medians and how far the second is from the first.
+func markdown(r *Report) string {
+	var b strings.Builder
+	p := r.Provenance
+	fmt.Fprintf(&b, "## bench: %s, %d runs, hidden at %s fps, load %s → %s\n\n", p.Machine, p.Runs, p.HiddenFPS,
+		p.LoadBegin, p.LoadEnd)
+	for _, name := range buildNames(p.Builds) {
+		build := p.Builds[name]
+		fmt.Fprintf(&b, "- %s: light %s%s, ember %s%s (%s)\n", name, short(build.Light), modified(build.LightModified),
+			short(build.Ember), modified(build.EmberModified), build.EmberFrom)
+	}
+	if len(r.Corpus.Differ) > 0 {
+		fmt.Fprintf(&b, "- corpus differs from tools/bench/%s: %s\n", sumsFile, strings.Join(r.Corpus.Differ, ", "))
+	} else {
+		b.WriteString("- corpus: the committed one\n")
+	}
+	b.WriteString("\nSpread is the median absolute deviation over the median, across runs." +
+		" A budget tighter than it is noise.\n")
+
+	for _, target := range targets(r.Results) {
+		fmt.Fprintf(&b, "\n### %s\n\n", target)
+		b.WriteString(tableHead())
+		for _, scenario := range scenarioNames() {
+			light := find(r.Results, target, scenario, BuildLight)
+			if light == nil {
+				continue
+			}
+			against := find(r.Results, target, scenario, BuildAgainst)
+			b.WriteString(row(scenario, light, against))
+		}
+	}
+
+	return b.String()
+}
+
+// tableHead is the measures' header.
+func tableHead() string {
+	var b strings.Builder
+	b.WriteString("| scenario |")
+	for _, name := range measureNames() {
+		b.WriteString(" " + name + " |")
+	}
+	b.WriteString("\n|---|")
+	for range measureNames() {
+		b.WriteString("---:|")
+	}
+	b.WriteString("\n")
+
+	return b.String()
+}
+
+// row is one scenario's cells: median ±spread, and against a second
+// build, "a → b (+x%)".
+func row(scenario string, light, against *Result) string {
+	var b strings.Builder
+	b.WriteString("| " + scenario + " |")
+	for _, name := range measureNames() {
+		v, ok := light.Median[name]
+		if !ok {
+			b.WriteString(" |")
+			continue
+		}
+		cell := fmt.Sprintf("%s ±%.0f%%", number(v), light.Spread[name]*100)
+		if against != nil {
+			if w, has := against.Median[name]; has {
+				cell = fmt.Sprintf("%s → %s (%s)", number(v), number(w), change(v, w))
+			}
+		}
+		b.WriteString(" " + cell + " |")
+	}
+	b.WriteString("\n")
+
+	return b.String()
+}
+
+// change is how far to is from from, in percent with its sign; "new"
+// from 0.
+func change(from, to float64) string {
+	if from == 0 {
+		return "new"
+	}
+
+	return fmt.Sprintf("%+.1f%%", (to-from)/from*100)
+}
+
+// number prints a measure: whole for counts, two decimals otherwise.
+func number(v float64) string {
+	if v == float64(int64(v)) {
+		return fmt.Sprintf("%d", int64(v))
+	}
+
+	return fmt.Sprintf("%.2f", v)
+}
+
+func short(commit string) string {
+	if commit == "" {
+		return "?"
+	}
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+
+	return commit
+}
+
+func modified(yes bool) string {
+	if yes {
+		return "+changes"
+	}
+
+	return ""
+}
+
+// targets are the report's targets in the order they came.
+func targets(results []Result) []string {
+	var names []string
+	seen := map[string]bool{}
+	for _, r := range results {
+		if !seen[r.Target] {
+			seen[r.Target] = true
+			names = append(names, r.Target)
+		}
+	}
+
+	return names
+}
+
+// buildNames are the builds, the measured one first.
+func buildNames(builds map[string]Build) []string {
+	names := make([]string, 0, len(builds))
+	for name := range builds {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if names[i] == BuildLight {
+			return true
+		}
+		if names[j] == BuildLight {
+			return false
+		}
+		return names[i] < names[j]
+	})
+
+	return names
+}
+
+// find is the result of a scenario on a target with a build, nil for none.
+func find(results []Result, target, scenario, build string) *Result {
+	for i := range results {
+		r := &results[i]
+		if r.Target == target && r.Scenario == scenario && r.Build == build {
+			return r
+		}
+	}
+
+	return nil
+}

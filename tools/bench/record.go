@@ -35,7 +35,7 @@ type pauses struct {
 
 // recordingPauses are a recording's pauses.
 func recordingPauses() pauses {
-	return pauses{scroll: 200 * time.Millisecond, settle: 3 * time.Second}
+	return pauses{scroll: 200 * time.Millisecond, settle: 8 * time.Second}
 }
 
 // record records the pages named, every recording of the corpus with
@@ -105,7 +105,8 @@ func (r *recorder) recordPage(ctx context.Context, p Page) error {
 }
 
 // recordSite starts the replay recording into dir, drives a light through
-// the page and stops both.
+// the page, in the window the scenarios run in so the same pictures are
+// asked for, and stops both.
 func (r *recorder) recordSite(ctx context.Context, p Page, dir string) error {
 	replayAddress := "127.0.0.1:" + strconv.Itoa(r.replayPort)
 	replay, err := startReplay(ctx, r.replay, dir, replayAddress, true)
@@ -126,8 +127,41 @@ func (r *recorder) recordSite(ctx context.Context, p Page, dir string) error {
 		return err
 	}
 	defer func() { _ = s.Close(ctx) }()
+	if err = s.SetWindowRect(ctx, windowWidth, windowHeight); err != nil {
+		return err
+	}
 
-	return walkPage(ctx, s, p.URL, recordingPauses())
+	for _, tg := range measured(p) {
+		if err = exercise(ctx, s, tg, recordingPauses()); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// exercise loads a target and puts it through what the bench will: a
+// walk down the page and every scenario that fits, so that what the page
+// fetches on a scroll, a hover or a narrower window is kept too; then it
+// lets the page settle.
+func exercise(ctx context.Context, s *session, tg target, rest pauses) error {
+	if err := walkPage(ctx, s, tg.URL, pauses{scroll: rest.scroll}); err != nil {
+		return err
+	}
+	field, err := hasField(ctx, s)
+	if err != nil {
+		return err
+	}
+	for _, name := range scenarioNames() {
+		if name == ScenarioLoad || name == ScenarioRest || name == ScenarioDevtools || !scenarioFits(name, tg, field) {
+			continue
+		}
+		if err = runScenario(ctx, s, name); err != nil {
+			return fmt.Errorf("bench: %s while recording: %w", name, err)
+		}
+	}
+
+	return pause(ctx, rest.settle)
 }
 
 // buildReplay builds tools/replay into the corpus folder, so that the

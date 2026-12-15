@@ -72,3 +72,19 @@ func TestANameUnderAHostIsUnderIt(t *testing.T) {
 		t.Error("a name only ending in a host's letters is not under it")
 	}
 }
+
+func TestTheKitPagesAreMeasuredEachUnderTheirName(t *testing.T) {
+	kit, _ := pageNamed("kit")
+	home, _ := pageNamed("wikipedia-home")
+
+	targets := measured(kit)
+	one := measured(home)
+
+	if len(targets) != 3 || targets[0].Name != "kit/kit-09-button" ||
+		targets[0].URL != "https://kit.ember.test/kit-09-button.html" {
+		t.Errorf("kit targets %+v", targets)
+	}
+	if len(one) != 1 || one[0].Name != "wikipedia-home" || one[0].URL != home.URL {
+		t.Errorf("a page without paths is its own target: %+v", one)
+	}
+}

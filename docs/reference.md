@@ -1334,6 +1334,7 @@ actions and screenshots work.
 | Get Element Shadow Root, Find From Shadow Root | `no such shadow root`: light has no shadow tree. |
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
 | Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
+| Developer tools (light's own, below) | `POST` and `GET /session/{id}/light/devtools`. |
 
 With a window on screen, your own mouse and keys reach the page too.
 
@@ -1354,7 +1355,14 @@ own, record the [Performance](#performance) tab without its buttons:
 
 The recording is the Performance tab's own: its frames are the window's real ones, it shows in the tab once
 stopped, and a recording started from the tab is the one a `DELETE` stops. Neither command handles an open prompt.
-Deleting the session stops a recording under way. From Python, with nothing but the standard library:
+Deleting the session stops a recording under way.
+
+A harness that measures the developer tools themselves opens and sizes them with a third command of light's own,
+since WebDriver's pointer reaches the page alone: `POST /session/{id}/light/devtools` with `{"open": true,
+"height": 300}` opens the panel, as F12 does, and gives it a height in pixels as a drag of its split would (`0`, or
+no height, leaves it its own); `{"open": false}` closes it. It answers the state, `{"open": …, "height": …}`, as
+`GET /session/{id}/light/devtools` does; `open` missing or not a boolean, or a height below zero, is `invalid
+argument`. The height set this way is not kept in the settings, as a drag's is. From Python, with nothing but the standard library:
 
 ```python
 import base64, json, urllib.request

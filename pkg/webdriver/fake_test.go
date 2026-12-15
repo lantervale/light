@@ -3,6 +3,7 @@ package webdriver_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/lantervale/light/pkg/webdriver"
@@ -213,4 +214,10 @@ func (f *fake) StartRecording(_ context.Context, level string) error {
 }
 func (f *fake) StopRecording(context.Context) ([]byte, error) {
 	return []byte("pprof"), f.note("StopRecording")
+}
+func (f *fake) SetDevtools(_ context.Context, to webdriver.Devtools) (webdriver.Devtools, error) {
+	return to, f.note(fmt.Sprintf("SetDevtools %v %d", to.Open, to.Height))
+}
+func (f *fake) Devtools(context.Context) (webdriver.Devtools, error) {
+	return webdriver.Devtools{Open: true, Height: 300}, f.note("Devtools")
 }

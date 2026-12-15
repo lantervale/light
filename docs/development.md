@@ -91,6 +91,26 @@ The recordings are third-party content and stay out of the repository (`.bench/`
 its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `tools/bench/corpus.sum` is the list of
 the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
 
+`task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
+second, its load, five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
+resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, the tools
+open throughout. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
+measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
+percentile frame time, light's CPU per second over the scenario (from the recording's profile), the elements restyled
+and the frames drawn; the load adds the time to the page shown. Every scenario runs three times (`-runs`), and the
+table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
+the median: a budget tighter than the spread measures noise. The report goes to `.bench/report.json` with where it
+ran (both commits, the machine, the load average before and after, the corpus's checksums).
+
+```sh
+task bench                                            # every page and scenario, three runs
+task bench -- -pages wikipedia-home -scenarios rest,scroll -runs 5
+task bench -- -against /path/to/other/light           # the two lights alternate run by run; the table gives both and the change
+```
+
+Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
+Build nothing beside a run, and run one bench at a time.
+
 ## Development
 
 The tests need no GPU and no network: pages are served by a local test server, and clicks and keys are simulated.
