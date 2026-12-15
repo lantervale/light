@@ -177,6 +177,10 @@ type Host struct {
 	Hears func() bool
 	// Titled is told the title a script gave the page.
 	Titled func(title string)
+	// Wake, when set, is called from any goroutine when something landed
+	// for the next frame, an answer or a message: a host whose frames
+	// come on demand asks for that frame.
+	Wake func()
 	// Navigator is what navigator says of light and of its machine, and
 	// Window the window around the page's view, which screen and the
 	// window's own sizes are read from (navigator.go).
@@ -624,11 +628,17 @@ func (r *Runtime) take() []func() {
 	return list
 }
 
-// land leaves fn for the next frame, from any goroutine.
+// land leaves fn for the next frame, from any goroutine, and wakes the
+// host for that frame.
 func (r *Runtime) land(fn func()) {
 	r.landed.Lock()
-	defer r.landed.Unlock()
 	r.landed.list = append(r.landed.list, fn)
+	wake := r.host.Wake
+	r.landed.Unlock()
+
+	if wake != nil {
+		wake()
+	}
 }
 
 // Evaluate runs source as the console's line does, and gives its value
