@@ -61,6 +61,23 @@ It listens on this machine only (`127.0.0.1`, `::1` or `localhost`; any other ad
 answers 403 to a request whose `Host` is not this machine or that carries an `Origin`, and keeps its settings,
 history and cookies in memory unless `--dir` names a folder. [WebDriver](reference.md#webdriver) lists the commands.
 
+### Measuring a page's load
+
+A site's network moves a load's time more than most changes do. `tools/replay` records the answers a page gets, with
+the time each took, and serves them again as every host they came from, so two builds load the same page over the
+same network:
+
+```sh
+go run ./tools/replay -dir rec -record                 # forwards to the real hosts and keeps what they answer
+go run ./tools/replay -dir rec                         # answers from rec, 404 for anything not kept
+LIGHT_TIMING=1 EMBER_HIDDEN=1 go run -tags v8 ./cmd/light drive --address 127.0.0.1:4444 \
+  --host-map 'wikipedia.org=127.0.0.1:8443;wikimedia.org=127.0.0.1:8443' --trust-ca rec/ca.pem
+```
+
+It listens on `127.0.0.1:8443` (`-listen`) with certificates of its own authority, `rec/ca.pem`, made the first time.
+Record through light itself, driven to the page once, so the answers kept are those light asks for. A recording holds
+whatever the site sent, cookies included: keep it out of the repository.
+
 ## Development
 
 The tests need no GPU and no network: pages are served by a local test server, and clicks and keys are simulated.
