@@ -154,7 +154,7 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 		} else {
 			loaded = loader.Load(ctx, address, links)
 		}
-		s.landed <- func() { s.land(tab, address, l, loaded) }
+		s.landing(func() { s.land(tab, address, l, loaded) })
 	}()
 }
 

@@ -1,0 +1,37 @@
+package app
+
+import (
+	"log"
+	"os"
+
+	"github.com/lantervale/ember/platform"
+)
+
+// wake asks the frame to come: light's windows draw on demand
+// (platform.FramesOnDemand), so whatever ends off the frame, a page
+// loaded, a model's answer, a download's progress, a WebDriver command,
+// asks for the frame that shows it. Safe from any goroutine.
+func (p *Profile) wake() {
+	win := p.waker.Load()
+	if tracingWakes {
+		log.Printf("light: wake through %v", win != nil)
+	}
+	if win != nil {
+		win.RequestFrame()
+	}
+}
+
+var tracingWakes = os.Getenv("EMBER_TRACE_WAKES") != ""
+
+// follow keeps a window of the profile's to wake the frame through: the
+// first screen's, then another's once it closed.
+func (p *Profile) follow(win *platform.Window) { p.waker.Store(win) }
+
+// wake asks the frame to come for what ended off it on this screen.
+func (s *Screen) wake() { s.win.RequestFrame() }
+
+// landing brings land to the screen's frame and asks for that frame.
+func (s *Screen) landing(land func()) {
+	s.landed <- land
+	s.wake()
+}

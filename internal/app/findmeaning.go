@@ -235,6 +235,7 @@ func (s *Screen) mean() {
 	go func() {
 		defer cancel()
 		m.read <- asked.of(ctx, embeds, texts, words)
+		s.wake()
 	}()
 }
 

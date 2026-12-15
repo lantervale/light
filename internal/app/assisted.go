@@ -78,6 +78,7 @@ func (s *Screen) inquireThen(system, lead, data, then string, tokens int) *inqui
 		given, capped, err := fitted(ctx, m, room-tokens-spare, system+lead+then, data)
 		if err != nil {
 			a.begun <- begun{err: err}
+			s.wake()
 			return
 		}
 		stream, err := m.Generate(ctx, model.Request{
@@ -86,6 +87,7 @@ func (s *Screen) inquireThen(system, lead, data, then string, tokens int) *inqui
 			MaxTokens: tokens, Priority: model.Interactive,
 		})
 		a.begun <- begun{stream, capped, err}
+		s.wake()
 	}()
 	return a
 }

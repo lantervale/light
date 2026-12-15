@@ -460,7 +460,7 @@ func (s *Screen) navigate(f *frame, q wanted) {
 		default:
 			page = loader.Load(ctx, address, links)
 		}
-		s.landed <- func() { s.landFrame(f, l, page, trail.Last()) }
+		s.landing(func() { s.landFrame(f, l, page, trail.Last()) })
 	}()
 }
 

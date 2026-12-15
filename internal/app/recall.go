@@ -206,6 +206,7 @@ func (p *Profile) remember(page *web.Page) {
 			Priority: model.Background})
 		select {
 		case m.landing <- read:
+			p.wake()
 		case <-m.ctx.Done():
 		}
 	}()

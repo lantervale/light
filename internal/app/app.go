@@ -266,6 +266,9 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 		announced:  map[int]downloads.State{}, archived: map[int]bool{}, dimAfter: dimAfter,
 		notebook: func() bool { return rand.IntN(6) == 0 }} //nolint:gosec // a chance of the start page's look, no secret
 	s.browser = tabs.NewBrowser(address)
+	if p.waker.Load() == nil {
+		p.follow(win)
+	}
 	for _, item := range p.saves.Items() {
 		s.announced[item.ID] = item.State
 	}

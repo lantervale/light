@@ -201,6 +201,7 @@ func (s *Screen) progressing() {
 		if l := session.loads[at]; l != nil {
 			reached = l.timing.Reached()
 		}
+		s.wake()
 		floor, next := filled(reached), filled(reached+1)
 		s.lineAt = max(s.lineAt, floor)
 		s.lineAt += (next - s.lineAt) * 0.02

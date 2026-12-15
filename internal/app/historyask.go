@@ -127,7 +127,7 @@ func (s *Screen) askHistory(question string) {
 	go func() {
 		vectors, err := embedder.Embed(ctx, model.Texts{Texts: []string{question}, Kind: model.Query,
 			Priority: model.Interactive})
-		s.landed <- func() {
+		s.landing(func() {
 			if s.asking != a || a.asked != asked {
 				return
 			}
@@ -135,7 +135,7 @@ func (s *Screen) askHistory(question string) {
 				a.vector = vectors[0]
 			}
 			s.fillAsk()
-		}
+		})
 	}()
 	s.fillAsk()
 }

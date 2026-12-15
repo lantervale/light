@@ -42,6 +42,11 @@ var errDriverClosed = errors.New("light is ending")
 // done.
 type step func() (done bool, err error)
 
+// jobsWaiting is how many commands wait for the frame without their
+// server goroutine waiting on the hand-off: the frame is asked for once
+// a command is handed, so the hand-off must not wait for it.
+const jobsWaiting = 16
+
 // job is a command on its way from the driver's server to the frame.
 type job struct {
 	start func() step
@@ -94,7 +99,7 @@ func Drive(ctx context.Context, p *Profile, address string) (*Driver, error) {
 		return nil, err
 	}
 	p.opts.Driven = true
-	d := &Driver{p: p, listener: listener, jobs: make(chan *job), closed: make(chan struct{}),
+	d := &Driver{p: p, listener: listener, jobs: make(chan *job, jobsWaiting), closed: make(chan struct{}),
 		handles: map[*tabs.Tab]string{}}
 	d.capture = d.captured
 	d.server = &http.Server{Handler: webdriver.New(d, d.about()), ReadHeaderTimeout: headerWait}
@@ -154,7 +159,11 @@ func (d *Driver) Update(world.Frame) {
 			running.step = running.start()
 		}
 		done, err := running.step()
+		if tracingWakes {
+			log.Printf("light: WebDriver step done=%t err=%v", done, err)
+		}
 		if !done {
+			d.p.wake()
 			return
 		}
 		running.done <- err
@@ -167,6 +176,7 @@ func (d *Driver) run(ctx context.Context, start func() step) error {
 	handed := &job{start: start, done: make(chan error, 1)}
 	select {
 	case d.jobs <- handed:
+		d.p.wake()
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-d.closed:

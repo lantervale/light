@@ -54,16 +54,19 @@ func (p *Profile) consult(req model.Request, lead, data string) *consulted {
 		cut, _, err := fitted(ctx, m, room-req.MaxTokens-spare, req.System+lead, data)
 		if err != nil {
 			c.answer <- outcome{err: err}
+			p.wake()
 			return
 		}
 		req.Messages = []model.Message{{Role: model.User, Text: lead + asData(cut)}}
 		stream, err := m.Generate(ctx, req)
 		if err != nil {
 			c.answer <- outcome{err: err}
+			p.wake()
 			return
 		}
 		result, err := stream.Wait()
 		c.answer <- outcome{result.Text, err}
+		p.wake()
 	}()
 	return c
 }

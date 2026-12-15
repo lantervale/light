@@ -316,6 +316,7 @@ func (s *Screen) detect() {
 		}
 		select {
 		case s.landed <- func() { s.detectedAs(sample, answer, err) }:
+			s.wake()
 		case <-ctx.Done():
 		}
 	}()

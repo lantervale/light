@@ -790,6 +790,7 @@ func (s *Screen) readFile(path string) {
 		file, err := library.Inspect(context.Background(), path)
 		file.Path = path
 		c.read <- inspection{file, err}
+		s.wake()
 	}()
 	s.fillCard()
 }
