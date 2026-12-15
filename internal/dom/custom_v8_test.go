@@ -2,7 +2,10 @@
 
 package dom_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const defining = `const thrown = (fn) => { try { fn(); return "none" } catch (e) { return e.name } };
 	class Frame extends HTMLElement {
@@ -58,5 +61,41 @@ func TestADefinitionIsCheckedAndKept(t *testing.T) {
 	want := "NotSupportedError|NotSupportedError|SyntaxError|SyntaxError|SyntaxError|TypeError|true||turbo-frame|true"
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestAnElementMetBeforeItsDefinitionIsUpgradedByIt(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><body><turbo-frame id="early"></turbo-frame>
+		<div id="box"><turbo-frame></turbo-frame></div>`)
+	s.eval(`var early = document.getElementById("early"), loose = document.createElement("turbo-frame");
+		var plain = early instanceof HTMLElement && !("delegate" in early);
+		var seen = [];
+		customElements.whenDefined("turbo-frame").then((c) => seen.push(c === customElements.get("turbo-frame")));
+		` + defining + `
+		var Built = Frame;`)
+	got := s.eval(`[plain, early instanceof Built, early.delegate.built, early === document.getElementById("early"),
+		document.querySelector("#box turbo-frame") instanceof Built, loose instanceof Built].join("|")`)
+	if want := "true|true|1|true|true|false"; got != want {
+		t.Errorf("in the page: got %q, want %q", got, want)
+	}
+	s.frames("whenDefined resolved", func() bool { return s.eval(`seen.join()`) == "true" })
+	got = s.eval(`(() => { customElements.upgrade(loose); const twice = loose.delegate.built;
+		customElements.upgrade(loose); return [loose instanceof Built, twice, loose.delegate.built].join("|") })()`)
+	if want := "true|1|1"; got != want {
+		t.Errorf("upgraded by hand: got %q, want %q", got, want)
+	}
+}
+
+func TestAnElementWhoseConstructorThrewIsLeftAsItIs(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><body><x-broken id="b"></x-broken>`)
+	got := s.eval(`(() => { const b = document.getElementById("b"); let runs = 0;
+		customElements.define("x-broken", class extends HTMLElement {
+			constructor() { runs++; super(); throw new Error("no"); } });
+		customElements.upgrade(b); return [runs, b.localName].join("|") })()`)
+	if want := "1|x-broken"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if !strings.Contains(s.said(), "no") {
+		t.Errorf("the console says %q, not the constructor's error", s.said())
 	}
 }
