@@ -69,6 +69,14 @@ const (
 	ContextChrome  = "chrome"
 )
 
+// Devtools is the state of the developer tools of the session's window,
+// light's own command /session/{id}/light/devtools: whether the panel
+// is open, and the height it was given, 0 for its own.
+type Devtools struct {
+	Open   bool `json:"open"`
+	Height int  `json:"height"`
+}
+
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.
 type Load struct {
@@ -222,4 +230,10 @@ type Browser interface {
 	// context, Context says which it is: light's own commands too.
 	SetContext(ctx context.Context, name string) error
 	Context(ctx context.Context) (string, error)
+
+	// SetDevtools opens or closes the window's developer tools and gives
+	// the panel a height, Devtools says their state: light's own
+	// commands too, for a harness that measures the tools.
+	SetDevtools(ctx context.Context, to Devtools) (Devtools, error)
+	Devtools(ctx context.Context) (Devtools, error)
 }

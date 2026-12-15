@@ -35,6 +35,8 @@ func run(args []string) int {
 	switch args[0] {
 	case "record":
 		err = runRecord(ctx, args[1:])
+	case "run":
+		err = runRun(ctx, args[1:])
 	default:
 		usage()
 		return 2
@@ -49,7 +51,10 @@ func run(args []string) int {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
+	fmt.Fprintln(os.Stderr, "       bench run [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-out FILE]"+
+		" [-pages a,b] [-scenarios a,b] [-fps N]")
 	fmt.Fprintln(os.Stderr, "pages:", strings.Join(pageNames(), ", "))
+	fmt.Fprintln(os.Stderr, "scenarios:", strings.Join(scenarioNames(), ", "))
 }
 
 // pageNames are the names of the corpus's pages.
@@ -81,6 +86,45 @@ func runRecord(ctx context.Context, args []string) error {
 	r.root = root
 
 	return r.record(ctx, flags.Args())
+}
+
+// runRun parses the run command's flags, runs the bench and prints its
+// table, the report written as JSON.
+func runRun(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+	r := &runner{}
+	var pages, scenarios string
+	flags.StringVar(&r.corpus, "corpus", ".bench/corpus", "the folder the recordings are in")
+	flags.StringVar(&r.light, "light", ".bench/light", "the light measured")
+	flags.StringVar(&r.against, "against", "", "a second light, measured alternately with the first and compared")
+	flags.IntVar(&r.runs, "runs", 3, "how many times each scenario runs")
+	flags.StringVar(&r.out, "out", ".bench/report.json", "where the report goes")
+	flags.StringVar(&pages, "pages", "", "the pages run, a comma between; every one by default")
+	flags.StringVar(&scenarios, "scenarios", "", "the scenarios run, a comma between; every one by default")
+	flags.StringVar(&r.hiddenFPS, "fps", defaultHiddenFPS, "the frames a second the hidden light is paced at")
+	flags.IntVar(&r.replayPort, "replay-port", 8453, "the port the replay serves on")
+	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	r.pages, r.scenarios = splitList(pages), splitList(scenarios)
+
+	root, err := moduleRoot(ctx)
+	if err != nil {
+		return err
+	}
+	r.root = root
+
+	report, err := r.run(ctx)
+	if err != nil {
+		return err
+	}
+	if err = writeJSON(r.out, report); err != nil {
+		return err
+	}
+	_, err = os.Stdout.WriteString(markdown(report))
+
+	return err
 }
 
 // moduleRoot is light's folder, the module this command is run in.

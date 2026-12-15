@@ -116,7 +116,7 @@ func (s *session) WaitComplete(ctx context.Context) error {
 // Perform sends the actions of Perform Actions: sources as the standard
 // spells them.
 func (s *session) Perform(ctx context.Context, actions []map[string]any) error {
-	_, err := s.call(ctx, http.MethodPost, s.in("actions"), map[string]any{"actions": actions})
+	_, err := s.call(ctx, http.MethodPost, s.in(keyActions), map[string]any{keyActions: actions})
 
 	return err
 }
@@ -147,6 +147,21 @@ func (s *session) StopRecording(ctx context.Context) ([]byte, error) {
 // decodeBase64 is the bytes a command answered as a base64 string.
 func decodeBase64(encoded string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(encoded)
+}
+
+// SetWindowRect gives the window a size.
+func (s *session) SetWindowRect(ctx context.Context, width, height int) error {
+	_, err := s.call(ctx, http.MethodPost, s.in("window/rect"), map[string]any{"width": width, "height": height})
+
+	return err
+}
+
+// SetDevtools opens or closes light's developer tools and gives the
+// panel a height, 0 for its own.
+func (s *session) SetDevtools(ctx context.Context, open bool, height int) error {
+	_, err := s.call(ctx, http.MethodPost, s.in("light/devtools"), map[string]any{"open": open, "height": height})
+
+	return err
 }
 
 // Close ends the session.

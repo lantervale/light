@@ -28,6 +28,9 @@ type Page struct {
 	URL       string
 	Hosts     []string
 	Recording string
+	// Paths are the pages measured under the name, when more than the
+	// URL: the kit pages the bench runs its scenarios on.
+	Paths []string
 }
 
 // corpus is the fixed set of pages the bench measures, the strategy's
@@ -42,7 +45,13 @@ func corpus() []Page {
 		{Name: "wikipedia-home", Kind: KindRecorded, URL: "https://en.wikipedia.org/wiki/Main_Page", Hosts: wikipedia},
 		{Name: "wikipedia-article", Kind: KindRecorded, URL: "https://en.wikipedia.org/wiki/World_War_II", Hosts: wikipedia},
 		{Name: "github-repo", Kind: KindRecorded, URL: "https://github.com/golang/go", Hosts: github},
-		{Name: "kit", Kind: KindKit, URL: "https://" + kitHost + "/", Hosts: kit},
+		{
+			Name:  "kit",
+			Kind:  KindKit,
+			URL:   "https://" + kitHost + "/",
+			Hosts: kit,
+			Paths: []string{"/kit-09-button.html", "/kit-22-form.html", "/kit-24-table.html"},
+		},
 		{
 			Name:      "devtools",
 			Kind:      KindDevtools,
@@ -131,4 +140,28 @@ func underHosts(name string, hosts []string) bool {
 	}
 
 	return false
+}
+
+// measured are the addresses the scenarios run on for p, each with the
+// name it is reported under: the page's own, or its Paths under it.
+func measured(p Page) []target {
+	if len(p.Paths) == 0 {
+		return []target{{Name: p.Name, URL: p.URL, Page: p}}
+	}
+
+	base := strings.TrimSuffix(p.URL, "/")
+	targets := make([]target, 0, len(p.Paths))
+	for _, path := range p.Paths {
+		name := strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".html")
+		targets = append(targets, target{Name: p.Name + "/" + name, URL: base + path, Page: p})
+	}
+
+	return targets
+}
+
+// target is one address the scenarios run on, under its name.
+type target struct {
+	Name string
+	URL  string
+	Page Page
 }

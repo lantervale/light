@@ -1,0 +1,386 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/lantervale/light/internal/profiler"
+)
+
+// runner runs the scenarios on the corpus, N times, with one or two
+// lights, and reports.
+type runner struct {
+	root, corpus, light, against, out string
+	runs                              int
+	replayPort, driverPort            int
+	hiddenFPS                         string
+	pages, scenarios                  []string
+	replay, logs                      string
+}
+
+// runTimeout is the longest one run of one page may take.
+const runTimeout = 10 * time.Minute
+
+// defaultHiddenFPS paces the hidden light as a display would; a hidden
+// run without it draws frames as fast as they come, and its CPU means
+// nothing.
+const defaultHiddenFPS = "60"
+
+// run runs the bench and returns its report.
+func (r *runner) run(ctx context.Context) (*Report, error) {
+	pages, err := chosenPages(r.pages)
+	if err != nil {
+		return nil, err
+	}
+	if err = r.prepare(ctx); err != nil {
+		return nil, err
+	}
+	report := &Report{Provenance: Provenance{
+		At: time.Now(), Machine: machine(ctx), OS: runtime.GOOS, Arch: runtime.GOARCH, Go: runtime.Version(),
+		LoadBegin: loadAverage(ctx), HiddenFPS: r.hiddenFPS, Runs: r.runs, Builds: map[string]Build{},
+	}}
+	for name, bin := range r.builds() {
+		build, buildErr := buildOf(ctx, r.root, bin)
+		if buildErr != nil {
+			return nil, buildErr
+		}
+		report.Provenance.Builds[name] = build
+	}
+	if report.Corpus, err = r.corpusState(); err != nil {
+		return nil, err
+	}
+
+	var samples []sample
+	for _, p := range pages {
+		got, pageErr := r.runPage(ctx, p)
+		if pageErr != nil {
+			return nil, pageErr
+		}
+		samples = append(samples, got...)
+	}
+	report.Results = aggregate(samples)
+	report.Provenance.LoadEnd = loadAverage(ctx)
+
+	return report, nil
+}
+
+// prepare builds the replay, makes the logs folder and checks the lights.
+func (r *runner) prepare(ctx context.Context) error {
+	for _, bin := range r.builds() {
+		if _, err := os.Stat(bin); err != nil {
+			return fmt.Errorf("bench: no light at %s: %w", bin, err)
+		}
+	}
+	replay, err := buildReplay(ctx, r.root, r.corpus)
+	if err != nil {
+		return err
+	}
+	r.replay = replay
+	r.logs = filepath.Join(filepath.Dir(r.corpus), "logs")
+
+	return os.MkdirAll(r.logs, 0o750)
+}
+
+// builds are the lights measured, by build name.
+func (r *runner) builds() map[string]string {
+	builds := map[string]string{BuildLight: r.light}
+	if r.against != "" {
+		builds[BuildAgainst] = r.against
+	}
+
+	return builds
+}
+
+// corpusState is the corpus's checksums, and what differs from the
+// committed list; a recording the corpus lacks is an error.
+func (r *runner) corpusState() (CorpusState, error) {
+	sums, err := corpusSums(r.corpus, corpus())
+	if err != nil {
+		return CorpusState{}, err
+	}
+	state := CorpusState{Sums: sums}
+	committed, err := committedSums()
+	if err != nil {
+		return state, err
+	}
+	state.Differ = sumsDiffer(sums, committed)
+
+	return state, nil
+}
+
+// committedSums is tools/bench/corpus.sum, empty when there is none yet.
+func committedSums() (map[string]string, error) {
+	f, err := os.Open(filepath.Join("tools", "bench", sumsFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	return parseSums(f)
+}
+
+// chosenPages are the pages called names, every page for none.
+func chosenPages(names []string) ([]Page, error) {
+	if len(names) == 0 {
+		return corpus(), nil
+	}
+	var pages []Page
+	for _, name := range names {
+		p, err := pageNamed(name)
+		if err != nil {
+			return nil, err
+		}
+		pages = append(pages, p)
+	}
+
+	return pages, nil
+}
+
+// buildOrder is the order the builds run in for run i: alternating, so
+// that neither always goes first into a warm or a loaded machine.
+func buildOrder(i int, against bool) []string {
+	if !against {
+		return []string{BuildLight}
+	}
+	if i%2 == 0 {
+		return []string{BuildLight, BuildAgainst}
+	}
+
+	return []string{BuildAgainst, BuildLight}
+}
+
+// runPage serves the page's recording and runs every scenario on each
+// of its targets, run by run, build by build.
+func (r *runner) runPage(ctx context.Context, p Page) ([]sample, error) {
+	dir := filepath.Join(r.corpus, p.Recording)
+	if _, err := os.Stat(dir); err != nil {
+		return nil, fmt.Errorf("bench: %s has no recording at %s: run record first", p.Name, dir)
+	}
+	replayAddress := "127.0.0.1:" + strconv.Itoa(r.replayPort)
+	replay, err := startReplay(ctx, r.replay, dir, replayAddress, false)
+	if err != nil {
+		return nil, err
+	}
+	defer stop(replay)
+
+	var samples []sample
+	for i := range r.runs {
+		for _, build := range buildOrder(i, r.against != "") {
+			log.Printf("bench: %s, run %d of %d, %s", p.Name, i+1, r.runs, build)
+			got, runErr := r.runOnce(ctx, p, build, i, hostMap(p, replayAddress), filepath.Join(dir, "ca.pem"))
+			if runErr != nil {
+				return nil, runErr
+			}
+			samples = append(samples, got...)
+		}
+	}
+
+	return samples, nil
+}
+
+// runOnce starts a light, runs the scenarios on each target of p and
+// stops it.
+func (r *runner) runOnce(ctx context.Context, p Page, build string, i int, hosts, ca string) ([]sample, error) {
+	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	defer cancel()
+
+	logFile, err := os.Create(filepath.Join(r.logs, fmt.Sprintf("%s-%s-%d.log", p.Name, build, i+1)))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = logFile.Close() }()
+
+	driver := "127.0.0.1:" + strconv.Itoa(r.driverPort)
+	env := []string{"EMBER_HIDDEN_FPS=" + r.hiddenFPS}
+	light, err := startLightLogging(ctx, r.builds()[build], driver, hosts, ca, env, logFile)
+	if err != nil {
+		return nil, err
+	}
+	defer stop(light)
+
+	s, err := newSession(ctx, "http://"+driver)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = s.Close(ctx) }()
+	if err = s.SetWindowRect(ctx, windowWidth, windowHeight); err != nil {
+		return nil, err
+	}
+
+	var samples []sample
+	for _, tg := range measured(p) {
+		got, targetErr := r.runTarget(ctx, s, tg, build)
+		if targetErr != nil {
+			return nil, fmt.Errorf("bench: %s: %w", tg.Name, targetErr)
+		}
+		samples = append(samples, got...)
+	}
+
+	return samples, nil
+}
+
+// runTarget loads the target, the load recorded, opens the developer
+// tools on the devtools page, and records each scenario that fits.
+func (r *runner) runTarget(ctx context.Context, s *session, tg target, build string) ([]sample, error) {
+	if err := s.Navigate(ctx, "about:blank"); err != nil {
+		return nil, err
+	}
+	if err := pause(ctx, 300*time.Millisecond); err != nil {
+		return nil, err
+	}
+
+	var samples []sample
+	loaded, err := loadRecorded(ctx, s, tg.URL)
+	for attempt := 1; err != nil && attempt < loadAttempts && isNotReached(err); attempt++ {
+		log.Printf("bench: %s was not reached, loading again (%d of %d): %v", tg.Name, attempt+1, loadAttempts, err)
+		if err = pause(ctx, time.Second); err != nil {
+			return nil, err
+		}
+		loaded, err = loadRecorded(ctx, s, tg.URL)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", ScenarioLoad, err)
+	}
+	if r.wants(ScenarioLoad) {
+		samples = append(samples, sample{tg.Name, ScenarioLoad, build, loaded})
+	}
+
+	if tg.Page.Kind == KindDevtools {
+		if err = s.SetDevtools(ctx, true, splitFrom); err != nil {
+			return nil, err
+		}
+	}
+	field, err := hasField(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range scenarioNames() {
+		if name == ScenarioLoad || !r.wants(name) || !scenarioFits(name, tg, field) {
+			continue
+		}
+		got, scenarioErr := recorded(ctx, s, func() (measures, error) {
+			return nil, runScenario(ctx, s, name)
+		})
+		if scenarioErr != nil {
+			return nil, fmt.Errorf("%s: %w", name, scenarioErr)
+		}
+		samples = append(samples, sample{tg.Name, name, build, got})
+	}
+
+	return samples, nil
+}
+
+// loadAttempts is how many times a load is tried when the page is not
+// reached: a connection the replay dropped, not the page.
+const loadAttempts = 3
+
+// loadRecorded loads address within a recording, and measures it with
+// the time to the page shown.
+func loadRecorded(ctx context.Context, s *session, address string) (measures, error) {
+	return recorded(ctx, s, func() (measures, error) {
+		began := time.Now()
+		if navErr := s.Navigate(ctx, address); navErr != nil {
+			return nil, navErr
+		}
+		shown := ms(time.Since(began))
+		if waitErr := s.WaitComplete(ctx); waitErr != nil {
+			return nil, waitErr
+		}
+		return measures{MeasureShown: shown}, nil
+	})
+}
+
+// isNotReached reports whether err is light saying a page was not
+// reached, the connection's fault rather than the page's.
+func isNotReached(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "was not reached")
+}
+
+// wants reports whether the run includes the scenario: every one unless
+// some were named.
+func (r *runner) wants(scenario string) bool {
+	if len(r.scenarios) == 0 {
+		return true
+	}
+	for _, name := range r.scenarios {
+		if name == scenario {
+			return true
+		}
+	}
+
+	return false
+}
+
+// recorded runs do within a recording of the frames and measures it,
+// adding what do measured itself.
+func recorded(ctx context.Context, s *session, do func() (measures, error)) (measures, error) {
+	if err := s.StartRecording(ctx, "frames"); err != nil {
+		return nil, err
+	}
+	own, doErr := do()
+	data, stopErr := s.StopRecording(ctx)
+	if doErr != nil {
+		return nil, doErr
+	}
+	if stopErr != nil {
+		return nil, stopErr
+	}
+
+	rec, cpu, err := profiler.Open(data)
+	if err != nil {
+		return nil, err
+	}
+	m, err := measureRecording(rec, cpu)
+	if err != nil {
+		return nil, err
+	}
+	for name, v := range own {
+		m[name] = v
+	}
+
+	return m, nil
+}
+
+// startLightLogging is startLight with light's output written to w.
+func startLightLogging(ctx context.Context, bin, driver, hostMap, ca string, env []string, w *os.File) (*exec.Cmd,
+	error) {
+	args := []string{"drive", "--address", driver, "--host-map", hostMap, "--trust-ca", ca}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = append(append(os.Environ(), "EMBER_HIDDEN=1"), env...)
+	cmd.Stderr = w
+	cmd.Stdout = w
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("bench: starting light: %w", err)
+	}
+	if err := waitForDriver(ctx, "http://"+driver); err != nil {
+		stop(cmd)
+		return nil, fmt.Errorf("%w (its log: %s)", err, w.Name())
+	}
+
+	return cmd, nil
+}
+
+// splitList reads a comma-separated list of names, none for "".
+func splitList(list string) []string {
+	if strings.TrimSpace(list) == "" {
+		return nil
+	}
+	var names []string
+	for _, name := range strings.Split(list, ",") {
+		names = append(names, strings.TrimSpace(name))
+	}
+
+	return names
+}
