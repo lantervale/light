@@ -7,30 +7,21 @@ not a browser to live in.
 
 ## What is new
 
-### New
+light now runs on [ember v0.2.3](https://github.com/lantervale/ember/releases/tag/v0.2.3).
 
-- **devtools**: the frame view places JS functions when V8 sampled them
-- **web**: the generic families are drawn in Chrome's faces
-- **web**: a page's ruby elements are ember's
-- **dom**: showPopover(), hidePopover() and togglePopover()
-- **drive**: a host mapped with a port is dialled at that port
-- **tools**: replay a page's answers with their timings
-
-### Fixed
-
-- **devtools**: guard the test's pictures and count double clicks on the frames' clock
-- **model**: tell a switched model's capabilities at once, and wait in tests on what they check
-- **dom**: a modal dialog taken from the page leaves the top layer
-- **dom**: popovers follow HTML's show and hide algorithms
-- **dom**: the popover list follows ui's, and a modal dialog keeps its popover
-- **dom**: a popover opening stays in the document it began in
-- **web**: let go of the preloads a page's builder did not take
-- **tools**: the replay tool passes lint
-
-### Faster
-
-- **script**: V8 keeps its log of the code across sampled entries
-- **web**: ask for a page's sheets and scripts as its HTML comes
+- **Faster pages:** light asks for a page's stylesheets and scripts as its HTML comes in, and ember restyles far
+  less of a page when a script changes it. en.wikipedia.org draws in about 305 ms on a cold load.
+- **Less work at rest:** a frame where only an animated element moves replays the rest of the page instead of
+  painting it again.
+- **Ruby:** a page's `ruby` elements are laid out and drawn, each annotation over its base.
+- **Popovers and dialogs:** `showPopover()`, `hidePopover()` and `togglePopover()` follow HTML's algorithms; a
+  modal dialog and a popover are drawn in the top layer with their `::backdrop`, and a modal dialog taken from
+  the page leaves it.
+- **Fonts:** `serif`, `sans-serif` and `monospace` are drawn in the faces Chrome uses.
+- **Developer tools:** the Performance tab's frame view places JavaScript functions at the times V8 sampled
+  them, and V8 keeps its log of the code between sampled entries.
+- **Tools:** `tools/replay` records a page's answers with their timings and serves them again locally, so a load
+  can be measured without the network.
 
 ## What to download
 
