@@ -99,3 +99,43 @@ func TestAnElementWhoseConstructorThrewIsLeftAsItIs(t *testing.T) {
 		t.Errorf("the console says %q, not the constructor's error", s.said())
 	}
 }
+
+const telling = `var told = [];
+	class Told extends HTMLElement {
+		static observedAttributes = ["state"];
+		constructor() { super(); told.push("built " + this.id); }
+		connectedCallback() { told.push("connected " + this.id); }
+		disconnectedCallback() { told.push("disconnected " + this.id); }
+		attributeChangedCallback(name, was, is, space) { told.push([name, was, is, space].join(" ")); }
+	}`
+
+func TestAnElementOfAPagesOwnIsToldOfWhatBefallsIt(t *testing.T) {
+	for _, c := range []struct{ name, script, want string }{
+		{"one in the page when it is defined", telling + `
+			customElements.define("x-told", Told); told.join(",")`,
+			"built a,state  on ,connected a"},
+		{"one put in the page and taken out", telling + `customElements.define("x-told", Told); told.length = 0;
+			(() => { const e = document.createElement("x-told"); e.id = "b"; document.body.append(e); e.remove();
+			return told.join(",") })()`,
+			"built ,connected b,disconnected b"},
+		{"one written in by innerHTML, then wiped by textContent", telling + `customElements.define("x-told", Told);
+			told.length = 0; const box = document.getElementById("box");
+			box.innerHTML = '<x-told id="c" state="up"></x-told>'; box.textContent = ""; told.join(",")`,
+			"built c,state  up ,connected c,disconnected c"},
+		{"what it observes of its attributes", telling + `customElements.define("x-told", Told); told.length = 0;
+			(() => { const e = document.getElementById("a"); e.setAttribute("state", "down"); e.setAttribute("other", "1");
+			e.removeAttribute("state"); return told.join(",") })()`,
+			"state on down ,state down  "},
+		{"one out of the page hears nothing of its place", telling + `customElements.define("x-told", Told);
+			told.length = 0; (() => { const e = document.createElement("x-told"); const d = document.createElement("div");
+			d.append(e); d.remove(); return told.join(",") })()`,
+			"built "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := run(t, `<!DOCTYPE html><body><x-told id="a" state="on"></x-told><div id="box"></div>`)
+			if got := s.eval(c.script); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}

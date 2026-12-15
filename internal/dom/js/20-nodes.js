@@ -218,8 +218,10 @@ class Node extends EventTarget {
   get textContent() { return host("text", this[REF]); }
   set textContent(text) {
     const removed = watching ? kidsOf(this) : null;
+    const leaving = customEmptying(this);
     emptied(this);
     host("setText", this[REF], text === null || text === undefined ? "" : String(text));
+    customLeft(leaving);
     if (!watching) return;
     const added = kidsOf(this);
     if (removed.length || added.length) {
@@ -427,6 +429,7 @@ const insert = (parent, child, before, replaced = null) => {
   if (placed) detach(child);
   host("insert", into, ref, before ? before[REF] : 0);
   nodeEntered(parent, child);
+  customEntered([child]);
   if (watching && !hushed) {
     observed({
       type: "childList", target: parent, addedNodes: [child], removedNodes: [],
@@ -444,14 +447,20 @@ const detach = (child) => {
   if (shownAs.size > 0) {
     popoversLeaving(child);
   }
+  const leaving = customLeaving([child]);
   // Only an observer and a hook need the parent: light removes a node
   // without one as nothing.
-  if (!watching && !treeHooked()) return void host("remove", child[REF]);
+  if (!watching && !treeHooked()) {
+    host("remove", child[REF]);
+    customLeft(leaving);
+    return;
+  }
   const parent = child.parentNode;
   if (!parent) return;
   const previousSibling = watching ? child.previousSibling : null, nextSibling = watching ? child.nextSibling : null;
   nodeLeaving(child);
   host("remove", child[REF]);
+  customLeft(leaving);
   if (watching && !hushed) {
     observed({ type: "childList", target: parent, addedNodes: [], removedNodes: [child], previousSibling, nextSibling });
   }
@@ -1015,8 +1024,10 @@ class Element extends Node {
   setAttribute(name, value) {
     name = this._named(name);
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
-    const oldValue = watching ? this.getAttribute(name) : null;
+    const watched = observes(this, name);
+    const oldValue = watching || watched ? this.getAttribute(name) : null;
     host("setAttr", this[REF], name, String(value));
+    if (watched) attributeChanged(this, name, oldValue, String(value));
     if (name.startsWith("on")) forgetHandler(this, name.slice(2));
     if (name === "nonce") nonces.delete(this);
     if (watching) observed({ type: "attributes", target: this, attributeName: name, oldValue });
@@ -1041,8 +1052,11 @@ class Element extends Node {
   get innerHTML() { return host("html", this[REF], false); }
   set innerHTML(markup) {
     const removed = watching ? kidsOf(this) : null;
+    const leaving = customEmptying(this);
     emptied(this);
     host("setHTML", this[REF], markup === null ? "" : String(markup));
+    customLeft(leaving);
+    customWrittenIn(this);
     if (watching) observed({ type: "childList", target: this, removedNodes: removed, addedNodes: kidsOf(this) });
   }
   get outerHTML() { return host("html", this[REF], true); }
