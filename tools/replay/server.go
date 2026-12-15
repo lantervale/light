@@ -28,14 +28,16 @@ type answer struct {
 const chunks = 16
 
 // hopHeaders are those of one connection, never handed on.
-var hopHeaders = []string{
-	"Connection",
-	"Keep-Alive",
-	"Proxy-Connection",
-	"Transfer-Encoding",
-	"Upgrade",
-	"Te",
-	"Trailer",
+func hopHeaders() []string {
+	return []string{
+		"Connection",
+		"Keep-Alive",
+		"Proxy-Connection",
+		"Transfer-Encoding",
+		"Upgrade",
+		"Te",
+		"Trailer",
+	}
 }
 
 // server answers from what it kept, or, recording, forwards to the real host and keeps its answer.
@@ -141,18 +143,23 @@ func (s *server) replay(w http.ResponseWriter, got answer) {
 // forward asks the real host, keeps its answer with its timings and hands it on.
 func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 	address := s.scheme + "://" + r.Host + r.URL.RequestURI()
-	out, err := http.NewRequestWithContext(r.Context(), r.Method, address, r.Body)
+	out, err := http.NewRequestWithContext( //nolint:gosec // recording forwards to the host asked for
+		r.Context(),
+		r.Method,
+		address,
+		r.Body,
+	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	out.Header = r.Header.Clone()
-	for _, h := range hopHeaders {
+	for _, h := range hopHeaders() {
 		out.Header.Del(h)
 	}
 
 	began := time.Now()
-	got, err := s.upstream.Do(out)
+	got, err := s.upstream.Do(out) //nolint:gosec // recording forwards to the host asked for
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -167,7 +174,7 @@ func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 	last := time.Since(began)
 
 	header := got.Header.Clone()
-	for _, h := range hopHeaders {
+	for _, h := range hopHeaders() {
 		header.Del(h)
 	}
 	header.Del("Content-Length")

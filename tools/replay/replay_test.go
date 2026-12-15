@@ -29,7 +29,7 @@ func gzipped(t *testing.T, text string) []byte {
 }
 
 // recorded is the folder of a recording of the page at path of an origin answering with body.
-func recorded(t *testing.T, path string, body []byte) (dir, host string) {
+func recorded(t *testing.T, path string, body []byte) (string, string) {
 	t.Helper()
 	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Encoding", "gzip")
@@ -39,15 +39,18 @@ func recorded(t *testing.T, path string, body []byte) (dir, host string) {
 	}))
 	defer origin.Close()
 
-	dir = t.TempDir()
+	dir := t.TempDir()
 	s, err := open(dir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	trusting := origin.Client()
-	trusting.Transport.(*http.Transport).DisableCompression = true
-	s.upstream.Transport = trusting.Transport
-	host = origin.Listener.Addr().String()
+	transport, ok := origin.Client().Transport.(*http.Transport)
+	if !ok {
+		t.Fatal("the test server's client has no *http.Transport")
+	}
+	transport.DisableCompression = true
+	s.upstream.Transport = transport
+	host := origin.Listener.Addr().String()
 
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://"+host+path, nil))
