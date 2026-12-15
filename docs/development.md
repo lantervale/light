@@ -76,7 +76,20 @@ LIGHT_TIMING=1 EMBER_HIDDEN=1 go run -tags v8 ./cmd/light drive --address 127.0.
 
 It listens on `127.0.0.1:8443` (`-listen`) with certificates of its own authority, `rec/ca.pem`, made the first time.
 Record through light itself, driven to the page once, so the answers kept are those light asks for. A recording holds
-whatever the site sent, cookies included: keep it out of the repository.
+whatever the site sent, the cookies it set apart: keep it out of the repository.
+
+### The rendering bench's corpus
+
+The rendering bench (`tools/bench`, the harness of ember's rendering speed strategy, ember#751) measures a fixed
+corpus of pages: Wikipedia's home page, a long Wikipedia article, a GitHub repository page, ember's kit pages and
+light's developer tools over the home page. `task bench:record` records it into `.bench/corpus`, one folder a
+recording, with the replay tool above: each site is loaded once in a driven light and walked to its bottom, so what
+it fetches as it scrolls is kept; the kit pages are exported from the ember light builds with (`EMBER_UI_EXPORT`) and
+served as `kit.ember.test`. `task bench:record -- wikipedia-home` records one page again.
+
+The recordings are third-party content and stay out of the repository (`.bench/` is ignored). Each machine records
+its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `tools/bench/corpus.sum` is the list of
+the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
 
 ## Development
 
