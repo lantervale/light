@@ -211,6 +211,7 @@ func lightRoutes() []route {
 		{remove, inLight + "recording", func(s *Server, c *call) (any, error) {
 			return shot(s.browser.StopRecording(c.ctx))
 		}},
+		{get, inLight + "recording", func(s *Server, c *call) (any, error) { return s.browser.Recording(c.ctx) }},
 		{post, inLight + "devtools", (*Server).setDevtools},
 		{get, inLight + "devtools", func(s *Server, c *call) (any, error) { return s.browser.Devtools(c.ctx) }},
 	}

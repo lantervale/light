@@ -20,12 +20,16 @@ import (
 )
 
 // frameMark is what the Performance tab's recording read as the frame
-// before began: when, how long the shown page's scripts had run, and how
-// long garbage collection had paused the program.
+// before began: when, how long the shown page's scripts had run, how
+// long garbage collection had paused the program, how many bytes it had
+// allocated, and how often the window had been drawn again for each of
+// ember's reasons.
 type frameMark struct {
 	at       time.Time
 	scripted time.Duration
 	gc       time.Duration
+	alloc    uint64
+	drawn    map[string]int
 }
 
 // recordFrame turns the measures a recording needs on or off as the
@@ -37,7 +41,7 @@ func (s *Screen) recordFrame() {
 	now := time.Now()
 	s.measureRecording(s.profiler.Recording())
 	before := s.lastFrame
-	s.lastFrame = frameMark{at: now, scripted: s.scriptTime(), gc: gcPaused()}
+	s.lastFrame = frameMark{at: now, scripted: s.scriptTime(), gc: gcPaused(), alloc: allocated(), drawn: s.drawnFor()}
 	entries := s.takeEntries()
 	if !s.profiler.Recording() || before.at.IsZero() {
 		return
@@ -63,6 +67,8 @@ func (s *Screen) frameSince(before frameMark, now time.Time, entries []dom.Entry
 		LaidOut:  costs.LaidOut,
 		Pictures: costs.Pictures,
 		Decode:   costs.Decode,
+		Alloc:    s.lastFrame.alloc - min(s.lastFrame.alloc, before.alloc),
+		Repaints: repaintsBetween(before.drawn, s.lastFrame.drawn),
 		Inputs:   inputsOf(s.win.Input()),
 		Requests: s.requestsBetween(before.at, now),
 	}
@@ -228,6 +234,12 @@ func inputsOf(in *input.State) []string {
 // collection.
 const gcPauses = "/sched/pauses/total/gc:seconds"
 
+// heapAllocs is the runtime's count of bytes allocated on the heap.
+const heapAllocs = "/gc/heap/allocs:bytes"
+
+// drawnPrefix begins ember's counters of why a window was drawn again.
+const drawnPrefix = "ui "
+
 // gcPaused is how long garbage collection has paused the program so far,
 // from the runtime's histogram of its pauses, each counted at the middle
 // of its bucket.
@@ -244,6 +256,54 @@ func gcPaused() time.Duration {
 		seconds += float64(n) * bucketMiddle(low, high)
 	}
 	return time.Duration(seconds * float64(time.Second))
+}
+
+// allocated is how many bytes the program has allocated on its heap since
+// it started, as the runtime counts them.
+func allocated() uint64 {
+	sample := []metrics.Sample{{Name: heapAllocs}}
+	metrics.Read(sample)
+	if sample[0].Value.Kind() != metrics.KindUint64 {
+		return 0
+	}
+	return sample[0].Value.Uint64()
+}
+
+// drawnFor is how often the World has drawn a window again for each of
+// ember's reasons since it started: its "ui repaints: …" and "ui
+// replays…" counters, by name without the "ui " in front.
+func (s *Screen) drawnFor() map[string]int {
+	if s.stats == nil {
+		return nil
+	}
+	var drawn map[string]int
+	for _, c := range s.stats.Counted() {
+		if !strings.HasPrefix(c.Name, drawnPrefix) {
+			continue
+		}
+		if drawn == nil {
+			drawn = map[string]int{}
+		}
+		drawn[strings.TrimPrefix(c.Name, drawnPrefix)] = c.N
+	}
+	return drawn
+}
+
+// repaintsBetween is how often each reason drew the window again between
+// two marks: the reasons whose count grew, nil for none.
+func repaintsBetween(before, now map[string]int) map[string]int {
+	var repaints map[string]int
+	for name, n := range now {
+		grew := n - before[name]
+		if grew <= 0 {
+			continue
+		}
+		if repaints == nil {
+			repaints = map[string]int{}
+		}
+		repaints[name] = grew
+	}
+	return repaints
 }
 
 // bucketMiddle is the middle of a histogram's bucket, its finite end for

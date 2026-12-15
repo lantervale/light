@@ -43,20 +43,25 @@ type Recording struct {
 // the frame before to it, and in it the time of the page's scripts, of
 // styling, laying out and painting the page, of the GPU and of garbage
 // collection; how many elements it restyled, boxes it laid out and
-// pictures arrived in it, and the time it decoded pictures itself.
+// pictures arrived in it, and the time it decoded pictures itself; the
+// bytes the program allocated in it, and why the window drew it again,
+// by ember's reasons (a repaint: first, changed, transition, live, input,
+// size, canvas, state; a replay of the last picture), each counted.
 type Frame struct {
-	At       time.Duration `json:"at"`
-	Took     time.Duration `json:"took"`
-	Script   time.Duration `json:"script"`
-	Style    time.Duration `json:"style"`
-	Layout   time.Duration `json:"layout"`
-	Paint    time.Duration `json:"paint"`
-	GPU      time.Duration `json:"gpu"`
-	GC       time.Duration `json:"gc"`
-	Restyled int           `json:"restyled"`
-	LaidOut  int           `json:"laidOut"`
-	Pictures int           `json:"pictures"`
-	Decode   time.Duration `json:"decode"`
+	At       time.Duration  `json:"at"`
+	Took     time.Duration  `json:"took"`
+	Script   time.Duration  `json:"script"`
+	Style    time.Duration  `json:"style"`
+	Layout   time.Duration  `json:"layout"`
+	Paint    time.Duration  `json:"paint"`
+	GPU      time.Duration  `json:"gpu"`
+	GC       time.Duration  `json:"gc"`
+	Restyled int            `json:"restyled"`
+	LaidOut  int            `json:"laidOut"`
+	Pictures int            `json:"pictures"`
+	Decode   time.Duration  `json:"decode"`
+	Alloc    uint64         `json:"alloc,omitempty"`
+	Repaints map[string]int `json:"repaints,omitempty"`
 	// Runs are the page's runs of work, Passes the GPU's, Entries the
 	// scripts', in time from the frame's start; Inputs the input it
 	// read and Requests what ended in it.

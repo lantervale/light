@@ -153,7 +153,8 @@ func exercise(ctx context.Context, s *session, tg target, rest pauses) error {
 		return err
 	}
 	for _, name := range scenarioNames() {
-		if name == ScenarioLoad || name == ScenarioRest || name == ScenarioDevtools || !scenarioFits(name, tg, field) {
+		if name == ScenarioLoad || name == ScenarioTail || name == ScenarioRest || name == ScenarioDevtools ||
+			!scenarioFits(name, tg, field) {
 			continue
 		}
 		if err = runScenario(ctx, s, name); err != nil {

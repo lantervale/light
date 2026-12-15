@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/pprof/profile"
@@ -23,13 +24,20 @@ const (
 	MeasureRestyled    = "restyled"
 	MeasureFrames      = "frames"
 	MeasureShown       = "shown.ms"
+	MeasureAlloc       = "alloc.kb"
+	MeasureRepaints    = "repaints"
+	MeasureTail        = "tail.ms"
+	// repaintPrefix begins the measures of a reason the window was drawn
+	// again for, each the count over the scenario: "repaint.live" and
+	// the others.
+	repaintPrefix = "repaint."
 )
 
 // measureNames are the measures in the order the report shows them.
 func measureNames() []string {
 	return []string{
 		MeasureFrameMedian, MeasureFrameP95, MeasureStyle, MeasureLayout, MeasurePaint, MeasureGPU, MeasureGC,
-		MeasureCPU, MeasureRestyled, MeasureFrames, MeasureShown,
+		MeasureCPU, MeasureAlloc, MeasureRestyled, MeasureRepaints, MeasureFrames, MeasureShown, MeasureTail,
 	}
 }
 
@@ -49,7 +57,8 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 
 	took := make([]float64, len(frames))
 	var style, layout, paint, gpu, gc time.Duration
-	restyled := 0
+	restyled, repaints := 0, 0
+	var alloc uint64
 	for i, f := range frames {
 		took[i] = ms(f.Took)
 		style += f.Style
@@ -58,6 +67,11 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 		gpu += f.GPU
 		gc += f.GC
 		restyled += f.Restyled
+		alloc += f.Alloc
+		for reason, n := range f.Repaints {
+			m[repaintPrefix+shortReason(reason)] += float64(n)
+			repaints += n
+		}
 	}
 	n := float64(len(frames))
 	m[MeasureFrameMedian] = percentile(took, 50)
@@ -68,6 +82,8 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 	m[MeasureGPU] = ms(gpu) / n
 	m[MeasureGC] = ms(gc) / n
 	m[MeasureRestyled] = float64(restyled)
+	m[MeasureRepaints] = float64(repaints)
+	m[MeasureAlloc] = float64(alloc) / 1024 / n
 
 	span := recordingSpan(frames)
 	cpuTime, err := cpuOf(cpu)
@@ -79,6 +95,16 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 	}
 
 	return m, nil
+}
+
+// shortReason is ember's reason of a redraw as a measure names it:
+// "repaints: live" is "live", "replays + live" is "replays+live".
+func shortReason(reason string) string {
+	reason = strings.TrimPrefix(reason, "repaints: ")
+	reason = strings.ReplaceAll(reason, " + ", "+")
+	reason = strings.ReplaceAll(reason, " ", "-")
+
+	return reason
 }
 
 // recordingSpan is how long the frames of a recording cover: from the

@@ -10,8 +10,10 @@ import (
 
 func TestARecordingIsMeasuredFrameByFrame(t *testing.T) {
 	rec := &profiler.Recording{Frames: []profiler.Frame{
-		{At: 0, Took: 10 * time.Millisecond, Style: 2 * time.Millisecond, Layout: time.Millisecond, Restyled: 3},
-		{At: 10 * time.Millisecond, Took: 20 * time.Millisecond, Paint: 4 * time.Millisecond, GPU: 2 * time.Millisecond},
+		{At: 0, Took: 10 * time.Millisecond, Style: 2 * time.Millisecond, Layout: time.Millisecond, Restyled: 3,
+			Alloc: 3072, Repaints: map[string]int{"repaints: live": 2}},
+		{At: 10 * time.Millisecond, Took: 20 * time.Millisecond, Paint: 4 * time.Millisecond, GPU: 2 * time.Millisecond,
+			Repaints: map[string]int{"repaints: live": 1, "replays + live": 1}},
 		{At: 30 * time.Millisecond, Took: 30 * time.Millisecond, GC: 3 * time.Millisecond, Restyled: 1},
 	}}
 
@@ -22,7 +24,8 @@ func TestARecordingIsMeasuredFrameByFrame(t *testing.T) {
 	}
 	want := measures{
 		MeasureFrames: 3, MeasureFrameMedian: 20, MeasureFrameP95: 30, MeasureStyle: 2.0 / 3, MeasureLayout: 1.0 / 3,
-		MeasurePaint: 4.0 / 3, MeasureGPU: 2.0 / 3, MeasureGC: 1, MeasureRestyled: 4,
+		MeasurePaint: 4.0 / 3, MeasureGPU: 2.0 / 3, MeasureGC: 1, MeasureRestyled: 4, MeasureAlloc: 1,
+		MeasureRepaints: 4, "repaint.live": 3, "repaint.replays+live": 1,
 	}
 	for name, value := range want {
 		if math.Abs(m[name]-value) > 1e-9 {
