@@ -59,6 +59,8 @@ func pages() []site {
 		{downloadsName, saves, "The files saved from the web, in progress and done.", downloadsBody},
 		{configName, settings, "The start page, the downloads' folder, the history, the zoom, the network.",
 			configBody},
+		{tuningName, tuningTitle, "Values that trade memory, quality or care for speed, each with what higher " +
+			"and lower do.", tuningBody},
 		{scriptsName, "Scripts", "What light runs of a page's JavaScript: a counter, a list, tabs, a fetch.", nil},
 	}
 }

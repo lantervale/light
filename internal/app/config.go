@@ -103,6 +103,7 @@ func (s *Screen) apply() {
 		Exact: s.opts.ExactText,
 	})
 	s.browser.Start = c.StartPage
+	ui.KeepParsedSheets(c.SheetCache << 20)
 	if s.doc != nil {
 		s.doc.SetWheelScroll(c.ScrollFactor())
 	}
@@ -256,6 +257,13 @@ func configBody(s *Screen) []*ui.Node {
 			func(c *config.Config) *bool { return &c.PreserveLog }),
 		s.numberSetting("set-requests", "Requests kept", "In each tab's Network panel.",
 			config.MinRequests, config.MaxRequests, func(c *config.Config) *int { return &c.Requests }),
+		ui.H2(ui.Text(tuningTitle)),
+		ui.P(
+			ui.Class("hint"),
+			ui.Text("Values that trade memory, quality or care for speed are on the "),
+			s.anchor(own+tuningName, ui.ID("set-tuning-link"), ui.Text(tuningTitle)),
+			ui.Text(" page."),
+		),
 	)
 	if s.modelGiven() {
 		body = append(body, ui.H2(ui.ID("experimental"), ui.Text("Experimental")),

@@ -40,6 +40,9 @@ const (
 	MaxCategoryHours = 720
 	MinScrollSpeed   = 25
 	MaxScrollSpeed   = 400
+	// Megabytes of stylesheet text kept parsed; none at 0.
+	MinSheetCache = 0
+	MaxSheetCache = 256
 )
 
 // The appearances light's own pages are drawn in.
@@ -115,6 +118,10 @@ type Config struct {
 	// ToolsHeight is the height the developer tools were dragged to, 0
 	// for their own.
 	ToolsHeight int `json:"tools_height"`
+	// SheetCache is how many megabytes of stylesheet text the sheets
+	// kept parsed for every page may hold (ui.KeepParsedSheets), 0 for
+	// none: memory against parsing a sheet seen before again.
+	SheetCache int `json:"sheet_cache_mb"`
 	// Model is whether the language model that runs on this device is
 	// on: nothing of it is downloaded or started until it is. ModelID is
 	// the one chosen among those light knows (model.Known), "" for the
@@ -165,7 +172,7 @@ func Default() Config {
 	return Config{
 		StartPage: tabs.Home, SearchEngine: search.Default, KeepHistory: true, HistoryLimit: 2000, Zoom: 100,
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
-		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100,
+		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
 	}
 }
 
@@ -191,6 +198,7 @@ func (c Config) Valid() Config {
 	c.Redirects = within(c.Redirects, MinRedirects, MaxRedirects, d.Redirects)
 	c.Requests = within(c.Requests, MinRequests, MaxRequests, d.Requests)
 	c.ToolsHeight = within(c.ToolsHeight, MinToolsHeight, MaxToolsHeight, d.ToolsHeight)
+	c.SheetCache = within(c.SheetCache, MinSheetCache, MaxSheetCache, d.SheetCache)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validModel().validRecall().validTranslate()
 }
