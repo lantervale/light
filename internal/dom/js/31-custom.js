@@ -17,6 +17,12 @@ const building = [];
 // defining is whether a definition is being read, during which another
 // is refused.
 let defining = false;
+// awaited are the promises whenDefined gave for names not defined yet,
+// with what settles each.
+const awaited = new Map();
+// CUSTOM is an element's state once its class built it, "custom", or
+// failed to, "failed": it is built once.
+const CUSTOM = Symbol("custom");
 
 const reservedNames = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri",
   "font-face-format", "font-face-name", "missing-glyph"]);
@@ -47,11 +53,26 @@ const ofThePage = (node) => !(strangers || bag.mixed) || host("document", "owner
 const build = (definition, element) => {
   const entry = { element, taken: false };
   building.push(entry);
+  element[CUSTOM] = "failed";
   try {
-    return new definition.constructor();
+    const made = new definition.constructor();
+    made[CUSTOM] = "custom";
+    return made;
   } finally {
     building.pop();
   }
+};
+
+// upgrade has element built by its class, unless it was built, or tried.
+const upgrade = (element) => {
+  const definition = element[CUSTOM] ? undefined : definitionOf(element[TAG], element[NS]);
+  if (definition) builtQuietly(definition, element);
+};
+
+// upgradeIn has the elements of name in the page's document built by the
+// class just defined for it, in tree order.
+const upgradeIn = (name) => {
+  for (const ref of host("query", 0, CSS.escape(name), true)) upgrade(wrap(ref));
 };
 
 // built is build for an element a script asked for by its name, which
@@ -142,6 +163,12 @@ class CustomElementRegistry {
     }
     definitions.set(name, definition);
     definedNames.set(constructor, name);
+    if (definition.local === name) upgradeIn(name);
+    const waiting = awaited.get(name);
+    if (waiting) {
+      awaited.delete(name);
+      waiting.resolve(constructor);
+    }
   }
   get(name) {
     const definition = definitions.get(String(name));
@@ -156,9 +183,17 @@ class CustomElementRegistry {
     if (!validCustomName(name)) {
       return Promise.reject(new DOMException(`"${name}" is not a valid custom element name`, "SyntaxError"));
     }
-    return definitions.has(name) ? Promise.resolve(definitions.get(name).constructor) : new Promise(() => {});
+    if (definitions.has(name)) return Promise.resolve(definitions.get(name).constructor);
+    if (!awaited.has(name)) awaited.set(name, Promise.withResolvers());
+    return awaited.get(name).promise;
   }
-  upgrade() {}
+  // upgrade has root and the elements under it built by their classes,
+  // in the page's document or not.
+  upgrade(root) {
+    refOf(root, "The root");
+    if (root instanceof Element) upgrade(root);
+    for (const element of foundIn(root, "*")) upgrade(element);
+  }
 }
 
 // isConstructor reports whether f can be called with new.
