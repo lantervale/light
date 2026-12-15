@@ -383,6 +383,43 @@ func (r *Runtime) request(q Request, done func(Response)) func() {
 	}
 }
 
+// requestSheet asks the browser for a stylesheet and has done run at the
+// frame after the answer came, with the sheet parsed where it arrived,
+// on the fetch's goroutine, as the Document reads its sheets: the frame
+// parses nothing. The sheet is nil for an answer that is no sheet.
+func (r *Runtime) requestSheet(q Request, media string, done func(Response, *ui.PreparedSheet)) func() {
+	if r.host.Fetch == nil {
+		r.waiting = append(r.waiting, func() { done(Response{Err: errNoFetch}, nil) })
+		return func() {}
+	}
+	browser := r.doc.BrowserSheets()
+	prepare := func(answer Response) *ui.PreparedSheet {
+		if answer.Err != nil || answer.Status < 200 || answer.Status > 299 {
+			return nil
+		}
+		opts := []ui.SheetOption{ui.From(answer.Address), ui.Media(media)}
+		if browser {
+			opts = append(opts, ui.AsBrowser())
+		}
+		return ui.PrepareSheet(answer.Text, opts...)
+	}
+	live := true
+	stop := r.host.Fetch(q, func(answer Response) {
+		prepared := prepare(answer)
+		r.land(func() {
+			if live {
+				done(answer, prepared)
+			}
+		})
+	})
+	return func() {
+		live = false
+		if stop != nil {
+			stop()
+		}
+	}
+}
+
 // maxKept is the most a request that outlives its page carries.
 const maxKept = 64 << 10
 

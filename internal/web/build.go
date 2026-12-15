@@ -123,6 +123,22 @@ type stylesheet struct {
 	from *url.URL
 	// node is the style element or the link it is of.
 	node *html.Node
+	// prepared is the sheet parsed where its text arrived, on the fetch's
+	// goroutine, so the Document takes it without parsing.
+	prepared *ui.PreparedSheet
+}
+
+// prepare parses the sheet's text as the Document will read it, where
+// the text is: a style element's at once, a link's once fetched.
+func (s *stylesheet) prepare() {
+	opts := []ui.SheetOption{ui.AsBrowser()}
+	if s.from != nil {
+		opts = append(opts, ui.From(s.from.String()))
+	}
+	if media := attr(s.node, "media"); media != "" {
+		opts = append(opts, ui.Media(media))
+	}
+	s.prepared = ui.PrepareSheet(s.text, opts...)
 }
 
 // builder makes a page's Document: its sheets fetched first, then the
@@ -200,7 +216,8 @@ func (b *builder) load(ctx context.Context, root *html.Node) {
 		if n.Type == html.ElementNode {
 			switch {
 			case n.DataAtom == atom.Style && n.FirstChild != nil:
-				b.sheets = append(b.sheets, stylesheet{n.FirstChild.Data, b.base, n})
+				b.sheets = append(b.sheets, stylesheet{text: n.FirstChild.Data, from: b.base, node: n})
+				b.sheets[len(b.sheets)-1].prepare()
 			case n.DataAtom == atom.Script && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
@@ -304,9 +321,11 @@ func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 		answer, err = b.fetchSheet(ctx, address)
 	}
 	if err != nil || !answer.OK() {
+		into.prepare()
 		return
 	}
 	into.text, into.from = cut(answer.Code()), answer.URL
+	into.prepare()
 }
 
 // fetchSheet asks for the sheet at address.
@@ -336,7 +355,7 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 	}
 	for _, sheet := range b.sheets {
 		if b.tree == nil {
-			opts = append(opts, ui.CSS(sheet.text, ui.From(sheet.from.String())))
+			opts = append(opts, ui.CSSPrepared(sheet.prepared))
 		}
 	}
 	if b.tree != nil {
