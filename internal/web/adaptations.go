@@ -231,9 +231,12 @@ func options() []ui.DocumentOption {
 	return opts
 }
 
-// linked reports whether n is a link to a sheet the page is shown with.
+// linked reports whether n is a link to a sheet the page is shown with:
+// one with no href, or an empty one, links to nothing, as HTML has it.
 func linked(n *html.Node) bool {
-	return n.DataAtom == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet") && attr(n, "media") != "print"
+	sheet := n.DataAtom == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet")
+	addressed := strings.TrimSpace(attr(n, "href")) != ""
+	return sheet && addressed && attr(n, "media") != "print"
 }
 
 //nolint:gochecknoglobals,exhaustive // the elements left out, not every element there is
