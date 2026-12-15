@@ -74,8 +74,8 @@ const wrap = (ref) => {
   }
   node = ref < 0 && !bag.mixed ? new Text(token, ref) : objectOf(ref, host("tag", ref));
   wrappers.set(ref, node);
-  const definition = node instanceof HTMLElement ? definitionOf(node[TAG], node[NS]) : undefined;
-  return definition && ofThePage(node) ? builtQuietly(definition, node) : node;
+  if (node instanceof HTMLElement && ofThePage(node)) upgrade(node);
+  return node;
 };
 // madeElement wraps an element light just made, from its number and its name
 // as createNamed answers them ("12 span").
