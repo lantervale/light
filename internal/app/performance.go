@@ -85,7 +85,6 @@ func (s *Screen) frameSince(before frameMark, now time.Time, entries []dom.Entry
 		GPU:      s.gpu,
 		GC:       max(s.lastFrame.gc-before.gc, 0),
 		Restyled: costs.Restyled,
-		Wholes:   costs.WholeRestyles,
 		LaidOut:  costs.LaidOut,
 		Pictures: costs.Pictures,
 		Decode:   costs.Decode,
