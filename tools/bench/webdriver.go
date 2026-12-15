@@ -149,6 +149,27 @@ func decodeBase64(encoded string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(encoded)
 }
 
+// recordingProgress is how far the recording under way has come, as
+// light answers GET light/recording: frames, the last frame's start and
+// the last busy frame's start, -1 for none, in nanoseconds.
+type recordingProgress struct {
+	Frames int   `json:"frames"`
+	At     int64 `json:"at"`
+	BusyAt int64 `json:"busyAt"`
+}
+
+// Recording asks how far the recording under way has come.
+func (s *session) Recording(ctx context.Context) (recordingProgress, error) {
+	var progress recordingProgress
+	raw, err := s.call(ctx, http.MethodGet, s.in("light/recording"), nil)
+	if err != nil {
+		return progress, err
+	}
+	err = json.Unmarshal(raw, &progress)
+
+	return progress, err
+}
+
 // SetWindowRect gives the window a size.
 func (s *session) SetWindowRect(ctx context.Context, width, height int) error {
 	_, err := s.call(ctx, http.MethodPost, s.in("window/rect"), map[string]any{"width": width, "height": height})

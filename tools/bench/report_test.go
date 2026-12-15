@@ -26,6 +26,10 @@ func TestSamplesAggregateByTargetScenarioAndBuildWithMedianAndSpread(t *testing.
 	if _, has := light.Median[MeasureShown]; has {
 		t.Error("a measure no run has is not summarized")
 	}
+	reasons := aggregate([]sample{{"a", "rest", BuildLight, measures{"repaint.live": 3}}})
+	if reasons[0].Median["repaint.live"] != 3 {
+		t.Errorf("a reason's count is summarized too: %v", reasons[0].Median)
+	}
 }
 
 func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
@@ -34,7 +38,8 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 			BuildLight:   {Light: "41a5380f0d3a9999", Ember: "16d05ada", EmberFrom: "workspace"},
 			BuildAgainst: {Light: "8b56369", LightModified: true, Ember: "v0.2.3", EmberFrom: "binary"},
 		}},
-		Corpus: CorpusState{Differ: []string{"github-repo"}},
+		Corpus:   CorpusState{Differ: []string{"github-repo"}},
+		Failures: []string{"home, typing, light, run 2: the driver hung"},
 		Results: aggregate([]sample{
 			{"home", "rest", BuildLight, measures{MeasureCPU: 100, MeasureFrames: 300}},
 			{"home", "rest", BuildAgainst, measures{MeasureCPU: 80, MeasureFrames: 300}},
@@ -47,7 +52,8 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 	for _, want := range []string{
 		"### home", "| rest |", "100 → 80 (-20.0%)", "300 → 300 (+0.0%)", "| load |", "250.50 ±0%",
 		"light 41a5380f0d3a, ember 16d05ada (workspace)", "light 8b56369+changes, ember v0.2.3 (binary)",
-		"corpus differs from tools/bench/corpus.sum: github-repo",
+		"corpus differs from tools/bench/corpus.sum: github-repo", "**Failed**",
+		"- home, typing, light, run 2: the driver hung",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the markdown lacks %q:\n%s", want, text)

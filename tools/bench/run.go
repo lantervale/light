@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -25,10 +26,17 @@ type runner struct {
 	hiddenFPS                         string
 	pages, scenarios                  []string
 	replay, logs                      string
+	// failures are the scenarios that did not run to their end so far.
+	failures []string
 }
 
-// runTimeout is the longest one run of one page may take.
-const runTimeout = 10 * time.Minute
+// runTimeout is the longest one run of one page may take, and
+// scenarioTimeout the longest one scenario may: past it the scenario
+// fails, light is started anew and the run goes on.
+const (
+	runTimeout      = 10 * time.Minute
+	scenarioTimeout = 60 * time.Second
+)
 
 // defaultHiddenFPS paces the hidden light as a display would; a hidden
 // run without it draws frames as fast as they come, and its CPU means
@@ -68,6 +76,7 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 		samples = append(samples, got...)
 	}
 	report.Results = aggregate(samples)
+	report.Failures = r.failures
 	report.Provenance.LoadEnd = loadAverage(ctx)
 
 	return report, nil
@@ -190,13 +199,32 @@ func (r *runner) runPage(ctx context.Context, p Page) ([]sample, error) {
 	return samples, nil
 }
 
-// runOnce starts a light, runs the scenarios on each target of p and
-// stops it.
+// runOnce runs the scenarios on each target of p in a light of its own:
+// a target whose scenario fails is noted, and the next gets a fresh
+// light, since a hung one answers nothing more.
 func (r *runner) runOnce(ctx context.Context, p Page, build string, i int, hosts, ca string) ([]sample, error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 
-	logFile, err := os.Create(filepath.Join(r.logs, fmt.Sprintf("%s-%s-%d.log", p.Name, build, i+1)))
+	var samples []sample
+	for n, tg := range measured(p) {
+		logName := fmt.Sprintf("%s-%s-%d-%d.log", p.Name, build, i+1, n+1)
+		got, err := r.runInFreshLight(ctx, tg, build, hosts, ca, logName)
+		if err != nil {
+			return nil, err
+		}
+		samples = append(samples, got...)
+	}
+
+	return samples, nil
+}
+
+// runInFreshLight starts a light, runs the scenarios on one target and
+// stops it; a scenario that fails is noted in the failures with the run
+// it belongs to, and the target's other scenarios are given up.
+func (r *runner) runInFreshLight(ctx context.Context, tg target, build, hosts, ca, logName string) ([]sample,
+	error) {
+	logFile, err := os.Create(filepath.Join(r.logs, logName))
 	if err != nil {
 		return nil, err
 	}
@@ -219,16 +247,37 @@ func (r *runner) runOnce(ctx context.Context, p Page, build string, i int, hosts
 		return nil, err
 	}
 
-	var samples []sample
-	for _, tg := range measured(p) {
-		got, targetErr := r.runTarget(ctx, s, tg, build)
-		if targetErr != nil {
-			return nil, fmt.Errorf("bench: %s: %w", tg.Name, targetErr)
+	samples, err := r.runTarget(ctx, s, tg, build)
+	if err != nil {
+		failure := fmt.Sprintf("%s, %s, %s: %v (light's log: %s)", tg.Name, build, strings.TrimSuffix(logName, ".log"),
+			err, logFile.Name())
+		log.Printf("bench: failed: %s", failure)
+		r.failures = append(r.failures, failure)
+		if errors.Is(err, context.DeadlineExceeded) {
+			dumpGoroutines(light)
 		}
-		samples = append(samples, got...)
 	}
 
 	return samples, nil
+}
+
+// dumpGoroutines has a light that answers no more write every goroutine's
+// stack to its log, as Go does on SIGQUIT, so that where it waits can be
+// read; stop then finds it gone.
+func dumpGoroutines(cmd *exec.Cmd) {
+	if cmd.Process == nil {
+		return
+	}
+	_ = cmd.Process.Signal(syscall.SIGQUIT)
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
 }
 
 // runTarget loads the target, the load recorded, opens the developer
@@ -251,30 +300,44 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 		loaded, err = loadRecorded(ctx, s, tg.URL)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ScenarioLoad, err)
+		return samples, fmt.Errorf("%s: %w", ScenarioLoad, err)
 	}
 	if r.wants(ScenarioLoad) {
 		samples = append(samples, sample{tg.Name, ScenarioLoad, build, loaded})
 	}
+	tail, err := recorded(ctx, s, func() (measures, error) {
+		busy, quiet, waitErr := waitQuiet(ctx, s)
+		if waitErr != nil {
+			return nil, waitErr
+		}
+		if !quiet {
+			log.Printf("bench: %s did not go quiet within %s of its load", tg.Name, tailAtMost)
+		}
+		return measures{MeasureTail: ms(max(busy, 0))}, nil
+	})
+	if err != nil {
+		return samples, fmt.Errorf("%s: %w", ScenarioTail, err)
+	}
+	if r.wants(ScenarioTail) {
+		samples = append(samples, sample{tg.Name, ScenarioTail, build, tail})
+	}
 
 	if tg.Page.Kind == KindDevtools {
 		if err = s.SetDevtools(ctx, true, splitFrom); err != nil {
-			return nil, err
+			return samples, err
 		}
 	}
 	field, err := hasField(ctx, s)
 	if err != nil {
-		return nil, err
+		return samples, err
 	}
 	for _, name := range scenarioNames() {
-		if name == ScenarioLoad || !r.wants(name) || !scenarioFits(name, tg, field) {
+		if name == ScenarioLoad || name == ScenarioTail || !r.wants(name) || !scenarioFits(name, tg, field) {
 			continue
 		}
-		got, scenarioErr := recorded(ctx, s, func() (measures, error) {
-			return nil, runScenario(ctx, s, name)
-		})
+		got, scenarioErr := r.runOne(ctx, s, name)
 		if scenarioErr != nil {
-			return nil, fmt.Errorf("%s: %w", name, scenarioErr)
+			return samples, fmt.Errorf("%s: %w", name, scenarioErr)
 		}
 		samples = append(samples, sample{tg.Name, name, build, got})
 	}
@@ -306,6 +369,16 @@ func loadRecorded(ctx context.Context, s *session, address string) (measures, er
 // reached, the connection's fault rather than the page's.
 func isNotReached(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "was not reached")
+}
+
+// runOne records one scenario within its time.
+func (r *runner) runOne(ctx context.Context, s *session, name string) (measures, error) {
+	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
+	defer cancel()
+
+	return recorded(ctx, s, func() (measures, error) {
+		return nil, runScenario(ctx, s, name)
+	})
 }
 
 // wants reports whether the run includes the scenario: every one unless

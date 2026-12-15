@@ -92,12 +92,15 @@ its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `to
 the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
 
 `task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
-second, its load, five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
+second, its load, its tail (from the load complete until thirty frames restyle nothing and end no request, fifteen
+seconds at most: the scripts and sheets still landing), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
 resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, the tools
 open throughout. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
 measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
-percentile frame time, light's CPU per second over the scenario (from the recording's profile), the elements restyled
-and the frames drawn; the load adds the time to the page shown. Every scenario runs three times (`-runs`), and the
+percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
+frame, the elements restyled, how often the window was drawn again and for which of ember's reasons (`repaint.live`,
+`repaint.changed`, `repaint.input`…), and the frames drawn; the load adds the time to the page shown, the tail how
+long after the load its last busy frame began. Every scenario runs three times (`-runs`), and the
 table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
 the median: a budget tighter than the spread measures noise. The report goes to `.bench/report.json` with where it
 ran (both commits, the machine, the load average before and after, the corpus's checksums).

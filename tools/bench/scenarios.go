@@ -11,6 +11,7 @@ import (
 // is recorded on its own, after the page is loaded.
 const (
 	ScenarioLoad     = "load"
+	ScenarioTail     = "tail"
 	ScenarioRest     = "rest"
 	ScenarioScroll   = "scroll"
 	ScenarioPointer  = "pointer"
@@ -23,8 +24,8 @@ const (
 // scenarioNames are the scenarios in the order they run.
 func scenarioNames() []string {
 	return []string{
-		ScenarioLoad, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover, ScenarioResize, ScenarioDevtools,
-		ScenarioTyping,
+		ScenarioLoad, ScenarioTail, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover, ScenarioResize,
+		ScenarioDevtools, ScenarioTyping,
 	}
 }
 
@@ -33,6 +34,9 @@ const (
 	windowWidth  = 1280
 	windowHeight = 800
 	restFor      = 5 * time.Second
+	quietFrames  = 30
+	tailAtMost   = 15 * time.Second
+	tailPoll     = 100 * time.Millisecond
 	wheelNotch   = 120
 	wheelTicks   = 120
 	sweepSteps   = 40
@@ -61,8 +65,8 @@ func scenarioFits(name string, tg target, hasField bool) bool {
 }
 
 // runScenario runs the scenario called name on s, the page loaded, with
-// the recording under way; load is run by the caller, as it opens the
-// page.
+// the recording under way; load and tail are run by the caller, as they
+// open the page and wait for it.
 func runScenario(ctx context.Context, s *session, name string) error {
 	switch name {
 	case ScenarioRest:
@@ -82,6 +86,36 @@ func runScenario(ctx context.Context, s *session, name string) error {
 	}
 
 	return fmt.Errorf("bench: no scenario is called %q", name)
+}
+
+// waitQuiet waits, the recording under way, until the page has drawn
+// quietFrames frames without restyling an element or ending a request,
+// or tailAtMost has passed: the load's tail. It returns when the last
+// busy frame began, -1 for none, and whether the page went quiet.
+func waitQuiet(ctx context.Context, s *session) (time.Duration, bool, error) {
+	began := time.Now()
+	for {
+		progress, err := s.Recording(ctx)
+		if err != nil {
+			return 0, false, err
+		}
+		busy := time.Duration(progress.BusyAt)
+		quietFor := time.Duration(progress.At) - busy
+		if progress.Frames >= quietFrames && quietFor >= quietSpan() {
+			return busy, true, nil
+		}
+		if time.Since(began) > tailAtMost {
+			return busy, false, nil
+		}
+		if err = pause(ctx, tailPoll); err != nil {
+			return 0, false, err
+		}
+	}
+}
+
+// quietSpan is how long quietFrames frames last at the paced rate.
+func quietSpan() time.Duration {
+	return time.Second / 60 * quietFrames
 }
 
 // scroll turns the wheel down the page a notch a tick, and goes back to

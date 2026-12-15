@@ -21,6 +21,9 @@ type Report struct {
 	Provenance Provenance  `json:"provenance"`
 	Corpus     CorpusState `json:"corpus"`
 	Results    []Result    `json:"results"`
+	// Failures are the scenarios that did not run to their end, each
+	// "target, scenario, build, run: why"; their results lack that run.
+	Failures []string `json:"failures,omitempty"`
 }
 
 // CorpusState is the corpus a run measured: its recordings' checksums,
@@ -70,10 +73,11 @@ func aggregate(samples []sample) []Result {
 	return results
 }
 
-// summarize is the median and the spread of each measure over runs.
+// summarize is the median and the spread of each measure over runs,
+// the named ones and each reason the window was drawn again for.
 func summarize(runs []measures) (measures, measures) {
 	medians, spreads := measures{}, measures{}
-	for _, name := range measureNames() {
+	for _, name := range measuredNames(runs) {
 		var values []float64
 		for _, run := range runs {
 			if v, ok := run[name]; ok {
@@ -88,6 +92,28 @@ func summarize(runs []measures) (measures, measures) {
 	}
 
 	return medians, spreads
+}
+
+// measuredNames are the measures some run has: the named ones in their
+// order, then the others by name.
+func measuredNames(runs []measures) []string {
+	names := measureNames()
+	known := map[string]bool{}
+	for _, name := range names {
+		known[name] = true
+	}
+	var others []string
+	for _, run := range runs {
+		for name := range run {
+			if !known[name] {
+				known[name] = true
+				others = append(others, name)
+			}
+		}
+	}
+	sort.Strings(others)
+
+	return append(names, others...)
 }
 
 // writeJSON writes the report to path.
@@ -120,6 +146,12 @@ func markdown(r *Report) string {
 	}
 	b.WriteString("\nSpread is the median absolute deviation over the median, across runs." +
 		" A budget tighter than it is noise.\n")
+	if len(r.Failures) > 0 {
+		b.WriteString("\n**Failed** (their results lack that run):\n")
+		for _, f := range r.Failures {
+			b.WriteString("- " + f + "\n")
+		}
+	}
 
 	for _, target := range targets(r.Results) {
 		fmt.Fprintf(&b, "\n### %s\n\n", target)

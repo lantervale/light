@@ -427,7 +427,9 @@ The Performance tab records what each frame of the shown tab's page costs, and w
     share; the first levels open, and calls under half a percent of the profile left out;
   - Save .pprof writes the recording to the downloads folder: light's CPU profile, which `go tool pprof` reads, with
     the frames in it (a comment `light-recording/1:` that pprof's tools pass over), so Open a .pprof shows the same tab
-    again.
+    again. Each frame in it also holds the bytes the program allocated during it and why the window was drawn again,
+    by ember's reasons (`repaints: first`, `changed`, `transition`, `live`, `input`, `size`, `canvas`, `state`;
+    `replays` of the last picture), which the frame's facts show as "Allocated" and "Drawn again for".
 - **A frame opened**: its lanes on a ruler of milliseconds (Input, Script, Style, Layout, Picture, Paint, GPU), each
   opening into what it holds: a script entry into its functions, a layout into its subtrees, a paint into its stacking
   contexts, the GPU into its passes by cause (folded until opened), and those into each pass, named by what it does
@@ -1352,6 +1354,10 @@ own, record the [Performance](#performance) tab without its buttons:
 - `DELETE /session/{id}/light/recording` stops it and answers the recording in base64: the file Save .pprof
   writes, light's CPU profile with the frames in it, which `go tool pprof` reads and Open a .pprof shows. With no
   recording under way it is `no such recording`, light's own code, answered 404, never an empty profile.
+- `GET /session/{id}/light/recording` says how far the recording under way has come: `{"frames": 120, "at":
+  1983000000, "busyAt": 1204000000}`, the frames recorded, when the last began from the recording's start and when
+  the last one that restyled an element or ended a request began (-1 for none yet), in nanoseconds; a harness waits
+  by it for a page to go quiet after its load. `no such recording` with none under way.
 
 The recording is the Performance tab's own: its frames are the window's real ones, it shows in the tab once
 stopped, and a recording started from the tab is the one a `DELETE` stops. Neither command handles an open prompt.

@@ -215,6 +215,10 @@ func (f *fake) StartRecording(_ context.Context, level string) error {
 func (f *fake) StopRecording(context.Context) ([]byte, error) {
 	return []byte("pprof"), f.note("StopRecording")
 }
+func (f *fake) Recording(context.Context) (webdriver.Recording, error) {
+	return webdriver.Recording{Frames: 12, At: 200 * time.Millisecond, BusyAt: 50 * time.Millisecond},
+		f.note("Recording")
+}
 func (f *fake) SetDevtools(_ context.Context, to webdriver.Devtools) (webdriver.Devtools, error) {
 	return to, f.note(fmt.Sprintf("SetDevtools %v %d", to.Open, to.Height))
 }
