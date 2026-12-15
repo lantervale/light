@@ -355,3 +355,23 @@ func TestEveryAddressOfACheckedRequestIsAskedBeforeItIsSent(t *testing.T) {
 		t.Fatalf("refused at the address it is redirected to: %v, asked %v", err, asked)
 	}
 }
+
+func TestAStreamTeedHandsOverEachByteItReadsOnce(t *testing.T) {
+	srv := site(t)
+	s, err := fetch.New(nil).Open(t.Context(), srv.URL+"/moved", "*/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start := s.Peek(6); string(start) != "landed" {
+		t.Fatalf("it begins %q", start)
+	}
+	var seen strings.Builder
+	s.Tee(&seen)
+	a, err := s.Answer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(a.Body) != "landed from moved" || seen.String() != string(a.Body) {
+		t.Fatalf("the answer is %q and the tee saw %q", a.Body, seen.String())
+	}
+}
