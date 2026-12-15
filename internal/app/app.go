@@ -117,9 +117,14 @@ type Screen struct {
 	// a change, and relist what lists the history again on the page
 	// that shows it, which listed it when it had changed visitsSeen
 	// times.
-	fields     []func()
-	relist     func()
-	visitsSeen uint64
+	fields []func()
+	relist func()
+	// cacheLines are the states of the caches the Tuning page shows, by
+	// cache, nil while it shows none, and cacheLooked when they were
+	// last said (watchCaches).
+	cacheLines  map[cacheKey]*ui.Node
+	cacheLooked float32
+	visitsSeen  uint64
 	// shutSeen is how many times the tabs closed had changed when the
 	// start page last listed them.
 	shutSeen uint64
@@ -410,6 +415,7 @@ func (s *Screen) tick() {
 	s.recordFrame()
 	s.tools.Update()
 	s.watchDownloads()
+	s.watchCaches()
 	s.watchHistory()
 	s.watchShut()
 	s.watchBookmarks()
@@ -478,6 +484,7 @@ func (s *Screen) show() {
 	tab, session := s.browser.Tab(), s.session()
 	empty(s.view)
 	s.host, s.alone, s.listed, s.fields, s.relist, s.relistMarks = nil, nil, nil, nil, nil, nil
+	s.cacheLines = nil
 	s.view.Append(s.page(tab.Current()))
 	s.showTabs()
 	s.leave(tab, session)

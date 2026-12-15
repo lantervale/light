@@ -68,6 +68,7 @@ Each item shows the keys above that do the same. The program's own menu holds Hi
 | `light://history` | Every page visited, by day, filtered as you type |
 | `light://downloads` | The files saved, in progress and done |
 | `light://config` | The settings; a change applies at once ([Settings](#settings)) |
+| `light://tuning` | The values that trade memory, quality or care for speed ([Tuning](#tuning)) |
 | `light://about` | What light is, where its files are, and what it changes in a page before showing it |
 | `light://scripts` | A page that shows what light runs of JavaScript |
 | `light://categories` | The page categories, edited; there only while the model helps with them ([A model on this device](model.md)) |
@@ -491,6 +492,23 @@ The appearance and the languages follow the system while light runs: a Mac that 
 `--dir` (or `LIGHT_DIR`) names the folder the settings are kept in (see [below](#where-things-are-kept)); `light --help` lists the command line: `light [address]` (or `light browse [address]`) is the browser, `light drive` the one a test runner drives over [WebDriver](#webdriver).
 
 The page also has the model's section, how long a page keeps its category (`category_hours`, with the way to `light://categories`), and the sites never remembered (`recall_excluded`); `hide_summaries` keeps the start page's summaries hidden.
+
+### Tuning
+
+`light://tuning` (linked from the settings) shows the values that trade memory, quality or care for speed, each
+with what it does and what a higher and a lower value do. Like the settings, a change applies at once and is kept
+in `config.json`, and a value out of its bounds falls back to its default.
+
+| Value | Default | What higher and lower do |
+|-------|---------|--------------------------|
+| Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
+
+Under a value, the cache it bounds says what it holds against its limit, and its hits, misses and drops since it
+was last emptied. The **Caches** section lists the engine's other caches the same way (`ember/caches`): the shared
+ones once, those kept one a page summed over every page light holds, its windows', tabs' and frames', with the
+limit each page has (none is said while pages loaded before and after a change of it keep limits of their own). Each has an Empty button, and Empty all empties them all; a page drawn after draws the same
+pixels, at the cost of filling them again. The numbers are said again twice a second while the page shows.
 
 ### What light tells a site
 
