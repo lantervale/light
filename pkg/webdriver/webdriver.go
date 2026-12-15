@@ -69,6 +69,25 @@ const (
 	ContextChrome  = "chrome"
 )
 
+// Recording is how far a recording under way has come, light's own
+// GET /session/{id}/light/recording: the frames recorded, At the start of
+// the last from the recording's start, and BusyAt the start of the last
+// frame that restyled an element or ended a request, -1 for none yet: a
+// harness waits for the page to go quiet by it.
+type Recording struct {
+	Frames int           `json:"frames"`
+	At     time.Duration `json:"at"`
+	BusyAt time.Duration `json:"busyAt"`
+}
+
+// Devtools is the state of the developer tools of the session's window,
+// light's own command /session/{id}/light/devtools: whether the panel
+// is open, and the height it was given, 0 for its own.
+type Devtools struct {
+	Open   bool `json:"open"`
+	Height int  `json:"height"`
+}
+
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.
 type Load struct {
@@ -217,9 +236,18 @@ type Browser interface {
 	// own commands, under /session/{id}/light/.
 	StartRecording(ctx context.Context, level string) error
 	StopRecording(ctx context.Context) ([]byte, error)
+	// Recording says how far the recording under way has come, a no
+	// such recording error when none is.
+	Recording(ctx context.Context) (Recording, error)
 
 	// SetContext makes ContextContent or ContextChrome the session's
 	// context, Context says which it is: light's own commands too.
 	SetContext(ctx context.Context, name string) error
 	Context(ctx context.Context) (string, error)
+
+	// SetDevtools opens or closes the window's developer tools and gives
+	// the panel a height, Devtools says their state: light's own
+	// commands too, for a harness that measures the tools.
+	SetDevtools(ctx context.Context, to Devtools) (Devtools, error)
+	Devtools(ctx context.Context) (Devtools, error)
 }
