@@ -13,7 +13,7 @@ import (
 // asks for the frame that shows it. Safe from any goroutine.
 func (p *Profile) wake() {
 	win := p.waker.Load()
-	if tracingWakes {
+	if tracingWakes() {
 		log.Printf("light: wake through %v", win != nil)
 	}
 	if win != nil {
@@ -21,7 +21,9 @@ func (p *Profile) wake() {
 	}
 }
 
-var tracingWakes = os.Getenv("EMBER_TRACE_WAKES") != ""
+// tracingWakes reports whether EMBER_TRACE_WAKES asks the wakes to be
+// printed, as ember prints what asked for each frame.
+func tracingWakes() bool { return os.Getenv("EMBER_TRACE_WAKES") != "" }
 
 // follow keeps a window of the profile's to wake the frame through: the
 // first screen's, then another's once it closed.

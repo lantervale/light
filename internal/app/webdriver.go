@@ -159,7 +159,7 @@ func (d *Driver) Update(world.Frame) {
 			running.step = running.start()
 		}
 		done, err := running.step()
-		if tracingWakes {
+		if tracingWakes() {
 			log.Printf("light: WebDriver step done=%t err=%v", done, err)
 		}
 		if !done {
