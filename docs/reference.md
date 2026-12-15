@@ -136,8 +136,9 @@ What does not, in short:
 - **No canvas**: `getContext()` answers `null`, for 2D and WebGL alike. No audio or video: media files are
   downloaded.
 - **No workers, no service workers, no WebSockets, no EventSource.**
-- **No shadow trees and no custom elements** (`attachShadow` throws; `customElements` keeps names and upgrades
-  nothing).
+- **No shadow trees** (`attachShadow` throws). A custom element is built by its class when `createElement` or
+  the page's markup makes it, or when its definition comes after it; its lifecycle callbacks are not called yet
+  (#262).
 - **No HTTP cache**: every load asks for everything again.
 - **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
@@ -1075,7 +1076,7 @@ What does not:
   the element hears `load` when a document, or light's notice in place of one, shows in it, and `error` when light
   left it empty (see [Frames](#frames)); a browser says `load` there too.
 - Workers, service workers, WebSockets,
-  shadow trees, custom elements, canvas contexts, WebGL, media: absent, or answering with
+  shadow trees, canvas contexts, WebGL, media: absent, or answering with
   nothing. An `svg` is in the tree and scripts change it:
   it is drawn as one picture, again the frame after a change, with `currentColor` the colour of its text, but the
   page's rules do not reach the shapes inside it (`svg path { fill: … }`), and `foreignObject` and animations
