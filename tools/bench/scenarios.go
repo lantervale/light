@@ -12,6 +12,7 @@ import (
 const (
 	ScenarioLoad     = "load"
 	ScenarioTail     = "tail"
+	ScenarioReload   = "reload"
 	ScenarioRest     = "rest"
 	ScenarioScroll   = "scroll"
 	ScenarioPointer  = "pointer"
@@ -24,8 +25,8 @@ const (
 // scenarioNames are the scenarios in the order they run.
 func scenarioNames() []string {
 	return []string{
-		ScenarioLoad, ScenarioTail, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover, ScenarioResize,
-		ScenarioDevtools, ScenarioTyping,
+		ScenarioLoad, ScenarioTail, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover,
+		ScenarioResize, ScenarioDevtools, ScenarioTyping,
 	}
 }
 
@@ -65,8 +66,8 @@ func scenarioFits(name string, tg target, hasField bool) bool {
 }
 
 // runScenario runs the scenario called name on s, the page loaded, with
-// the recording under way; load and tail are run by the caller, as they
-// open the page and wait for it.
+// the recording under way; load, tail and reload are run by the caller,
+// as they open the page and wait for it.
 func runScenario(ctx context.Context, s *session, name string) error {
 	switch name {
 	case ScenarioRest:
