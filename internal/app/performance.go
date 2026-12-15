@@ -20,12 +20,14 @@ import (
 )
 
 // frameMark is what the Performance tab's recording read as the frame
-// before began: when, how long the shown page's scripts had run, how
-// long garbage collection had paused the program, how many bytes it had
-// allocated, and how often the window had been drawn again for each of
-// ember's reasons.
+// before began: when, and while a recording is under way (measured), how
+// long the shown page's scripts had run, how long garbage collection
+// had paused the program, how many bytes it had allocated, and how often
+// the window had been drawn again for each of ember's reasons. The first
+// frame of a recording only takes the mark the next is measured from.
 type frameMark struct {
 	at       time.Time
+	measured bool
 	scripted time.Duration
 	gc       time.Duration
 	alloc    uint64
@@ -39,14 +41,33 @@ type frameMark struct {
 // as it times passes, a few frames after.
 func (s *Screen) recordFrame() {
 	now := time.Now()
-	s.measureRecording(s.profiler.Recording())
+	recording := s.profiler.Recording()
+	s.measureRecording(recording)
 	before := s.lastFrame
-	s.lastFrame = frameMark{at: now, scripted: s.scriptTime(), gc: gcPaused(), alloc: allocated(), drawn: s.drawnFor()}
+	if !recording {
+		s.lastFrame = frameMark{at: now}
+		return
+	}
 	entries := s.takeEntries()
-	if !s.profiler.Recording() || before.at.IsZero() {
+	s.lastFrame = s.measuredMark(now)
+	if !before.measured {
 		return
 	}
 	s.profiler.Add(s.frameSince(before, now, entries))
+}
+
+// measuredMark reads what a recorded frame is measured from at now: the
+// runtime's and the World's counters, read only while a recording is
+// under way, since a frame outside one must cost nothing for it.
+func (s *Screen) measuredMark(now time.Time) frameMark {
+	return frameMark{
+		at:       now,
+		measured: true,
+		scripted: s.scriptTime(),
+		gc:       gcPaused(),
+		alloc:    allocated(),
+		drawn:    s.drawnFor(),
+	}
 }
 
 // frameSince is the frame from before to now: its costs, and as much of
@@ -64,6 +85,7 @@ func (s *Screen) frameSince(before frameMark, now time.Time, entries []dom.Entry
 		GPU:      s.gpu,
 		GC:       max(s.lastFrame.gc-before.gc, 0),
 		Restyled: costs.Restyled,
+		Wholes:   costs.WholeRestyles,
 		LaidOut:  costs.LaidOut,
 		Pictures: costs.Pictures,
 		Decode:   costs.Decode,
