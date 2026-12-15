@@ -122,6 +122,9 @@ const letGo = (element, key, value) => {
 const attrChanged = (element, space, local, oldValue) => {
   if (!space && local.startsWith("on")) forgetHandler(element, local.slice(2));
   if (!space && local === "nonce") nonces.delete(element);
+  if (!space && local === "popover") {
+    popoverAttributeChanged(element);
+  }
   if (watching) {
     observed({ type: "attributes", target: element, attributeName: local, attributeNamespace: space || null, oldValue });
   }

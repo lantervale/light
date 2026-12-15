@@ -62,6 +62,11 @@ const emptied = (node) => {
       dialogsLeaving(child);
     }
   }
+  if (shownAs.size > 0) {
+    for (const child of kidsOf(node)) {
+      popoversLeaving(child);
+    }
+  }
   if (!treeHooked()) return;
   for (const child of kidsOf(node)) {
     left(child);
