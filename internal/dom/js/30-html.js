@@ -1,8 +1,10 @@
 // ---- HTML elements
 
 class HTMLElement extends Element {
+  // A class a page defined reaches this by super(), without light's
+  // token: it gets the element being built (takeBuilt).
   constructor(key, ref, tag) {
-    if (key !== token) illegal();
+    if (key !== token) return takeBuilt(new.target);
     super(key, ref, tag);
   }
   get style() { return styleOf(this); }
@@ -630,8 +632,11 @@ class Document extends Node {
     tag = String(tag);
     if (!validLocal(tag)) invalid("tag name", tag);
     const [media, xml] = infoOf(this);
-    return madeElement(host("createNamed", xml ? tag : asciiLower(tag), !xml || media === "application/xhtml+xml" ? "" : NO_NS,
-      this[REF]));
+    const local = xml ? tag : asciiLower(tag);
+    const namespace = !xml || media === "application/xhtml+xml" ? "" : NO_NS;
+    const element = madeElement(host("createNamed", local, namespace, this[REF]));
+    const definition = this[REF] === pageRef ? definitionOf(local, namespace) : undefined;
+    return definition ? built(definition, element) : element;
   }
   createElementNS(uri, name) {
     const [space, local, prefix] = qualified(uri, name);
