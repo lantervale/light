@@ -5,7 +5,9 @@
 //	go run ./tools/replay -dir DIR           # answer from what was kept
 //
 // It listens on 127.0.0.1:8443 as every host it is asked for, with certificates of its own certificate authority
-// (DIR/ca.pem), which light is told to trust: light drive --trust-ca DIR/ca.pem --host-map 'example.org=127.0.0.1:8443'.
+// (DIR/ca.pem), which light is told to trust:
+//
+//	light drive --trust-ca DIR/ca.pem --host-map 'example.org=127.0.0.1:8443'
 package main
 
 import (
