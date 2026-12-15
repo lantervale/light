@@ -3,7 +3,9 @@ package devtools
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lantervale/ember/ui"
@@ -576,6 +578,8 @@ func frameNumbers(fr profiler.Frame) *ui.Node {
 		{"Boxes laid out", strconv.Itoa(fr.LaidOut)},
 		{"Pictures arrived", strconv.Itoa(fr.Pictures)},
 		{"Requests that ended", strconv.Itoa(len(fr.Requests))},
+		{"Allocated", kilobytes(fr.Alloc)},
+		{"Drawn again for", repaintsOf(fr)},
 	} {
 		facts.Append(ui.Span(ui.Class("dt-perf-faint"), ui.Text(fact[0])), ui.Span(ui.Text(fact[1])))
 	}
@@ -592,4 +596,27 @@ func frameStatus(fr profiler.Frame) string {
 	}
 	return "CPU " + ms(cpu) + " · GPU " + ms(fr.GPU) + " · restyled " + strconv.Itoa(fr.Restyled) +
 		" · laid out " + strconv.Itoa(fr.LaidOut) + " · " + plural(fr.Pictures, "picture") + " · " + gc
+}
+
+// kilobytes prints bytes in kilobytes, one decimal.
+func kilobytes(n uint64) string {
+	return strconv.FormatFloat(float64(n)/1024, 'f', 1, 64) + " kB"
+}
+
+// repaintsOf names why the window was drawn again in the frame, each
+// reason with its count, by name; "nothing" for a frame not drawn again.
+func repaintsOf(fr profiler.Frame) string {
+	if len(fr.Repaints) == 0 {
+		return "nothing"
+	}
+	names := make([]string, 0, len(fr.Repaints))
+	for name := range fr.Repaints {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, name+" "+strconv.Itoa(fr.Repaints[name]))
+	}
+	return strings.Join(parts, ", ")
 }

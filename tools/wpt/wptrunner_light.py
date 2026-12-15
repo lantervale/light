@@ -33,6 +33,13 @@ class LightBrowser(WebDriverBrowser):
         self.ca = ca
         self.script_budget = script_budget
 
+    def start(self, group_metadata, **kwargs):
+        # wptrunner keeps the port a browser first took for each of its
+        # starts; one another socket took meanwhile then fails every
+        # restart, until the run gives up. Each start takes a free one.
+        self._port = None
+        super().start(group_metadata, **kwargs)
+
     def make_command(self):
         command = [self.binary, "drive", "--address", f"{self.host}:{self.port}"]
         if self.hosts:

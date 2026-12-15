@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/lantervale/light/tools/internal/recording"
 )
 
 func gzipped(t *testing.T, text string) []byte {
@@ -102,7 +104,7 @@ func TestAReplayedAnswerTakesAsLongAsItCameIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slow := answer{
+	slow := recording.Answer{
 		Status: http.StatusOK,
 		Body:   []byte("slow"),
 		First:  40 * time.Millisecond,
@@ -146,5 +148,32 @@ func TestEachHostGetsACertificateTheAuthorityKeptSigned(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("the certificate does not verify against ca.pem: %v", err)
+	}
+}
+
+func TestACookieSetIsHandedOnButNotKept(t *testing.T) {
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Add("Set-Cookie", "session=secret; Secure")
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("hello"))
+	}))
+	defer origin.Close()
+	dir := t.TempDir()
+	s, err := open(dir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.upstream.Transport = origin.Client().Transport
+	host := origin.Listener.Addr().String()
+
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://"+host+"/", nil))
+	kept := s.kept["GET https://"+host+"/"]
+
+	if w.Header().Get("Set-Cookie") == "" {
+		t.Error("the recording did not hand the cookie on to the browser")
+	}
+	if kept.Header.Get("Set-Cookie") != "" {
+		t.Errorf("the recording kept the cookie: %v", kept.Header)
 	}
 }

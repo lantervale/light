@@ -269,10 +269,12 @@ func TestRoutingAnswersTheErrorsOfTheStandard(t *testing.T) {
 			"no such shadow root"},
 		{"POST", "/session/{s}/light/recording", `{"level":1}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/recording", `{"level":"everything"}`, 400, "invalid argument"},
-		{"GET", "/session/{s}/light/recording", "", 405, "unknown method"},
 		{"POST", "/session/{s}/light/context", `{"context":"devtools"}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/context", `{"context":1}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/context", `{}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/devtools", `{}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/devtools", `{"open":"yes"}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/devtools", `{"open":true,"height":-1}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/other", `{}`, 404, "unknown command"},
 		{"DELETE", "/session/other/light/recording", "", 404, "invalid session id"},
 	} {
@@ -355,6 +357,10 @@ func TestCommandsReachTheBrowserAndAnswerItsValues(t *testing.T) {
 		{"POST", "light/recording", `{}`, "StartRecording touched", `null`},
 		{"POST", "light/recording", `{"level":null}`, "StartRecording touched", `null`},
 		{"DELETE", "light/recording", "", "StopRecording", `"cHByb2Y="`},
+		{"GET", "light/recording", "", "Recording", `{"frames":12,"at":200000000,"busyAt":50000000}`},
+		{"POST", "light/devtools", `{"open":true,"height":240}`, "SetDevtools true 240", `{"open":true,"height":240}`},
+		{"POST", "light/devtools", `{"open":false}`, "SetDevtools false 0", `{"open":false,"height":0}`},
+		{"GET", "light/devtools", "", "Devtools", `{"open":true,"height":300}`},
 	} {
 		d.browser.calls = nil
 		a := d.ask(c.method, "/session/{s}/"+c.path, c.body)
