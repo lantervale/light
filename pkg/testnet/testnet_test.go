@@ -235,3 +235,25 @@ func TestAPageOfTheInternetStillDoesNotReachAMappedName(t *testing.T) {
 		t.Errorf("the user asking a mapped name gets %q, %v", got, failed)
 	}
 }
+
+func TestANameMappedWithAPortIsDialledThereWhateverItsAddressSays(t *testing.T) {
+	server := httptest.NewServer(said("replayed"))
+	defer server.Close()
+	transport, err := testnet.Transport(hosts(t, map[string]string{"wikipedia.org": "127.0.0.1:" + port(t, server)}), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer transport.CloseIdleConnections()
+	for _, address := range []string{"http://en.wikipedia.org/", "http://en.wikipedia.org:8080/"} {
+		got, failed := get(t.Context(), transport, address)
+		if failed != nil || got != "replayed" {
+			t.Errorf("%s answers %q, %v", address, got, failed)
+		}
+	}
+	for _, list := range []map[string]string{{"a.test": "127.0.0.1:"}, {"a.test": "127.0.0.1:http"},
+		{"a.test": "192.168.1.10:8443"}} {
+		if _, err = testnet.ParseHosts(list); err == nil {
+			t.Errorf("%v is taken", list)
+		}
+	}
+}

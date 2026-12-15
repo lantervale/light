@@ -18,7 +18,7 @@ import (
 type Drive struct {
 	Address string `required:"" env:"LIGHT_WEBDRIVER" placeholder:"HOST:PORT" help:"Where W3C WebDriver is served: an address of this machine only (127.0.0.1:4444). A driven light keeps its settings, history and cookies in memory unless --dir names a folder."`
 
-	HostMap      map[string]string `name:"host-map" placeholder:"NAME=ADDRESS;…" help:"Names, and the names under them, that light finds at an address of this machine (web-platform.test=127.0.0.1), whatever the system resolves them to."`
+	HostMap      map[string]string `name:"host-map" placeholder:"NAME=ADDRESS;…" help:"Names, and the names under them, that light finds at an address of this machine (web-platform.test=127.0.0.1), whatever the system resolves them to; with a port (127.0.0.1:8443), dialled there whatever port an address names."`
 	TrustCA      string            `name:"trust-ca" placeholder:"FILE" help:"A certificate authority (PEM) this run trusts beside the system's. Every certificate is still checked."`
 	ScriptBudget *time.Duration    `name:"script-budget" placeholder:"DURATION" help:"How long one script of a page may run before it is stopped, in place of the two seconds of every page."`
 

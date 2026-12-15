@@ -16,16 +16,20 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
 
 // Hosts are names with the address of this machine each one, and every
-// name under it, is at.
-type Hosts map[string]netip.Addr
+// name under it, is at: with a port, the one its servers are dialled at
+// whatever port an address of them names, as a replay of a site's
+// servers on a port of its own; without one (0), the address's.
+type Hosts map[string]netip.AddrPort
 
 // ParseHosts reads names and their addresses, which are of this machine
-// (127.0.0.1, ::1): a name is mapped nowhere else.
+// (127.0.0.1, ::1), with a port or none (127.0.0.1:8443): a name is
+// mapped nowhere else.
 func ParseHosts(list map[string]string) (Hosts, error) {
 	hosts := make(Hosts, len(list))
 	for name, address := range list {
@@ -33,16 +37,31 @@ func ParseHosts(list map[string]string) (Hosts, error) {
 		if _, numbers := netip.ParseAddr(key); key == "" || numbers == nil || strings.ContainsAny(key, " */:") {
 			return nil, fmt.Errorf("%q is not a host's name", name)
 		}
-		at, err := netip.ParseAddr(address)
+		at, err := parseAt(address)
 		if err != nil {
 			return nil, fmt.Errorf("%s is mapped to %q, which is not an address", name, address)
 		}
-		if !at.IsLoopback() {
-			return nil, fmt.Errorf("%s is mapped to %s, which is not this machine (127.0.0.1, ::1)", name, at)
+		if !at.Addr().IsLoopback() {
+			return nil, fmt.Errorf("%s is mapped to %s, which is not this machine (127.0.0.1, ::1)", name, at.Addr())
 		}
 		hosts[key] = at
 	}
 	return hosts, nil
+}
+
+// parseAt reads an address with a port or none: none is port 0.
+func parseAt(address string) (netip.AddrPort, error) {
+	if at, err := netip.ParseAddr(address); err == nil {
+		return netip.AddrPortFrom(at, 0), nil
+	}
+	at, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return netip.AddrPort{}, err
+	}
+	if at.Port() == 0 {
+		return netip.AddrPort{}, errors.New("no port")
+	}
+	return at, nil
 }
 
 func canonical(name string) string {
@@ -52,6 +71,26 @@ func canonical(name string) string {
 // Lookup is the address name is mapped to: its own, else the one of the
 // nearest name above it.
 func (h Hosts) Lookup(name string) (netip.Addr, bool) {
+	at, mapped := h.lookup(name)
+	return at.Addr(), mapped
+}
+
+// dial is where an address of host at port is dialled: on this machine
+// when host is mapped, at the port it is mapped with when it has one.
+func (h Hosts) dial(host, port string) (string, bool) {
+	at, mapped := h.lookup(host)
+	if !mapped {
+		return "", false
+	}
+	if at.Port() != 0 {
+		port = strconv.Itoa(int(at.Port()))
+	}
+	return net.JoinHostPort(at.Addr().String(), port), true
+}
+
+// lookup is the address name is mapped to, with its port: its own, else
+// the one of the nearest name above it.
+func (h Hosts) lookup(name string) (netip.AddrPort, bool) {
 	for name = canonical(name); name != ""; {
 		if at, mapped := h[name]; mapped {
 			return at, true
@@ -62,7 +101,7 @@ func (h Hosts) Lookup(name string) (netip.Addr, bool) {
 		}
 		name = above
 	}
-	return netip.Addr{}, false
+	return netip.AddrPort{}, false
 }
 
 // Transport is http.DefaultTransport's settings with the names of hosts
@@ -78,8 +117,8 @@ func Transport(hosts Hosts, caFile string) (*http.Transport, error) {
 	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
 	t.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		if host, port, err := net.SplitHostPort(address); err == nil {
-			if at, mapped := hosts.Lookup(host); mapped {
-				address = net.JoinHostPort(at.String(), port)
+			if at, mapped := hosts.dial(host, port); mapped {
+				address = at
 			}
 		}
 		return dialer.DialContext(ctx, network, address)
