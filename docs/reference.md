@@ -498,6 +498,12 @@ in `config.json`, and a value out of its bounds falls back to its default.
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
 
+Under a value, the cache it bounds says what it holds against its limit, and its hits, misses and drops since it
+was last emptied. The **Caches** section lists the engine's other caches the same way (`ember/caches`): the shared
+ones once, those kept one a page summed over every page light holds, its windows', tabs' and frames', with the
+limit each page has. Each has an Empty button, and Empty all empties them all; a page drawn after draws the same
+pixels, at the cost of filling them again. The numbers are said again twice a second while the page shows.
+
 ### What light tells a site
 
 Every value light sends a server or shows a page's scripts is true of light, of the machine or of the request. None

@@ -3,6 +3,8 @@
 package app //nolint:testpackage // the Tuning page is checked against the settings it writes and what it applies
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,4 +58,53 @@ func keys(pressed ...string) string {
 		steps = append(steps, `{"type":"keyDown","value":"`+key+`"}`, `{"type":"keyUp","value":"`+key+`"}`)
 	}
 	return `{"actions":[{"type":"key","id":"k","actions":[` + strings.Join(steps, ",") + `]}]}`
+}
+
+func TestTheTuningPageShowsWhatEachCacheHoldsAndEmptiesThem(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/s.css" {
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = w.Write([]byte("p { color: teal; }"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<title>styled</title><link rel="stylesheet" href="/s.css"><p>Some words to measure.`))
+	}))
+	t.Cleanup(srv.Close)
+	d := drive(t)
+	d.begin("{}")
+	d.open(srv.URL + "/")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+
+	sheets := d.text("/{s}/element/" + d.find("#tune-sheet-cache-state") + "/text")
+	if !strings.Contains(sheets, " of 16 MB.") || strings.Contains(sheets, "Holds 0 entries") {
+		t.Fatalf("the stylesheet cache, a page with a sheet loaded, says %q", sheets)
+	}
+	measured := d.text("/{s}/element/" + d.find("#cache-measured-text-state") + "/text")
+	if !strings.HasPrefix(measured, "In ") || !strings.Contains(measured, " a page)") {
+		t.Fatalf("the measured text, one cache a page, says %q", measured)
+	}
+	for _, said := range []string{"hits", "misses", "drops"} {
+		if !strings.Contains(measured, said) {
+			t.Errorf("the measured text does not tell its %s: %q", said, measured)
+		}
+	}
+
+	d.ok("POST", "/{s}/element/"+d.find("#tune-sheet-cache-empty")+"/click", "{}")
+	if got := d.text("/{s}/element/" + d.find("#tune-sheet-cache-state") + "/text"); !strings.Contains(got,
+		"Holds 0 entries of 16 MB.") {
+		t.Fatalf("the stylesheet cache emptied says %q", got)
+	}
+
+	d.ok("POST", "/{s}/light/context", `{"context":"content"}`)
+	d.open(srv.URL + "/again")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	d.ok("POST", "/{s}/element/"+d.find("#caches-empty-all")+"/click", "{}")
+	if got := d.text("/{s}/element/" + d.find("#tune-sheet-cache-state") + "/text"); !strings.Contains(got,
+		"Holds 0 entries of 16 MB.") {
+		t.Fatalf("after Empty all the stylesheet cache says %q", got)
+	}
+	d.clean()
 }

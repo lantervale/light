@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -20,6 +22,9 @@ type tunable struct {
 	does, higher, lower string
 	low, high           int
 	of                  func(*config.Config) *int
+	// cache is the name of the engine's cache it bounds, whose state the
+	// row shows under it; "" for none.
+	cache string
 }
 
 // tunables are the values the Tuning page shows, one row each: a value
@@ -37,27 +42,48 @@ func tunables() []tunable {
 		low:   config.MinSheetCache,
 		high:  config.MaxSheetCache,
 		of:    func(c *config.Config) *int { return &c.SheetCache },
+		cache: "parsed sheets",
 	}}
 }
 
 // tuningBody is the Tuning page: each value a field that applies as it
-// changes, with what it does and what higher and lower do.
+// changes, with what it does and what higher and lower do, and the
+// state of the cache it bounds under it; then the engine's other
+// caches, each emptied on its own or all at once.
 func tuningBody(s *Screen) []*ui.Node {
 	s.fields = nil
+	s.cacheLines = map[cacheKey]*ui.Node{}
+	states := s.cacheStates()
 	body := []*ui.Node{
 		ui.H1(ui.Text(tuningTitle)),
 		ui.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
 			"changes, and is kept with the settings.")),
 	}
+	bounded := map[string]bool{}
 	for _, t := range tunables() {
-		body = append(body, s.tuningRow(t))
+		body = append(body, s.tuningRow(t, states))
+		bounded[t.cache] = true
+	}
+	body = append(body,
+		ui.Div(
+			ui.ID("caches-head"),
+			ui.H2(ui.Text("Caches")),
+			ui.Button(ui.ID("caches-empty-all"), ui.Text("Empty all"), ui.OnClick(s.emptyAllShown)),
+		),
+		ui.P(ui.Class("hint"), ui.Text("What the engine keeps to draw again faster. Emptying one costs the time "+
+			"to fill it again, and draws the same pages.")),
+	)
+	for _, state := range states {
+		if !state.shared || !bounded[state.Name] {
+			body = append(body, s.cacheRow(state))
+		}
 	}
 	return body
 }
 
 // tuningRow is the row of t: its field, with what it does, then what
-// higher and lower do, under it.
-func (s *Screen) tuningRow(t tunable) *ui.Node {
+// higher and lower do, under it, and the state of the cache it bounds.
+func (s *Screen) tuningRow(t tunable, states []cacheState) *ui.Node {
 	hint := t.does + " In " + t.unit + ","
 	row := s.numberSetting(t.id, t.label, hint, t.low, t.high, t.of)
 	row.SetAttr("id", t.id+"-row")
@@ -65,5 +91,52 @@ func (s *Screen) tuningRow(t tunable) *ui.Node {
 		ui.Span(ui.Class("hint"), ui.Text(t.higher)),
 		ui.Span(ui.Class("hint"), ui.Text(t.lower)),
 	)
+	for _, state := range states {
+		if state.shared && state.Name == t.cache {
+			row.Append(s.cacheLine(t.id, state))
+		}
+	}
 	return row
+}
+
+// cacheRow is the row of a cache no value bounds: its name, its state
+// and its Empty button.
+func (s *Screen) cacheRow(state cacheState) *ui.Node {
+	id := cacheID(state)
+	label := strings.ToUpper(state.Name[:1]) + state.Name[1:]
+	switch {
+	case state.shared:
+		label += " (shared)"
+	case state.Name == glyphAtlas:
+		label += " (page fonts)"
+	}
+	row := ui.Div(
+		ui.ID(id+"-row"),
+		ui.Class("setting"),
+		ui.Label(ui.Text(label)),
+		s.cacheLine(id, state),
+	)
+	return row
+}
+
+// cacheLine is the state of a cache, kept up to date while the page
+// shows (watchCaches), with the button that empties it.
+func (s *Screen) cacheLine(id string, state cacheState) *ui.Node {
+	said := ui.Span(ui.ID(id+"-state"), ui.Class("hint"), ui.Text(state.said()))
+	s.cacheLines[cacheKey{state.Name, state.shared}] = said
+	empty := ui.Button(ui.ID(id+"-empty"), ui.Text("Empty"), ui.OnClick(func() {
+		s.emptyCache(state.Name, state.shared)
+		s.showCaches()
+	}))
+	line := ui.Div(ui.Class("cache"), said, empty)
+	return line
+}
+
+// cacheID is the id a cache's row is known by on the page.
+func cacheID(state cacheState) string {
+	id := "cache-" + strings.ReplaceAll(state.Name, " ", "-")
+	if state.shared {
+		id += "-shared"
+	}
+	return id
 }
