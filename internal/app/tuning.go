@@ -43,6 +43,20 @@ func tunables() []tunable {
 		high:  config.MaxSheetCache,
 		of:    func(c *config.Config) *int { return &c.SheetCache },
 		cache: "parsed sheets",
+	}, {
+		id:    "tune-measured-text",
+		label: "Measured text",
+		unit:  "MB",
+		does: "The text each page keeps measured in its fonts, so a word seen before is not shaped again when the " +
+			"page lays out again. It applies to the pages loaded from now on.",
+		higher: "Higher: a long article's every word stays measured across its layouts (16 MB holds the longest " +
+			"pages whole), for more memory a page.",
+		lower: "Lower: less memory a page; the oldest half leaves sooner and is shaped again at the next layout. " +
+			"0 keeps none, and every word is shaped at every layout.",
+		low:   config.MinMeasuredText,
+		high:  config.MaxMeasuredText,
+		of:    func(c *config.Config) *int { return &c.MeasuredText },
+		cache: "measured text",
 	}}
 }
 
@@ -74,7 +88,7 @@ func tuningBody(s *Screen) []*ui.Node {
 			"to fill it again, and draws the same pages.")),
 	)
 	for _, state := range states {
-		if !state.shared || !bounded[state.Name] {
+		if !bounded[state.Name] {
 			body = append(body, s.cacheRow(state))
 		}
 	}
@@ -92,7 +106,7 @@ func (s *Screen) tuningRow(t tunable, states []cacheState) *ui.Node {
 		ui.Span(ui.Class("hint"), ui.Text(t.lower)),
 	)
 	for _, state := range states {
-		if state.shared && state.Name == t.cache {
+		if state.Name == t.cache {
 			row.Append(s.cacheLine(t.id, state))
 		}
 	}

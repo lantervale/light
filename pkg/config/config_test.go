@@ -17,6 +17,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		StartPage: tabs.Home, SearchEngine: search.DuckDuckGo, KeepHistory: true, HistoryLimit: 2000, Zoom: 100,
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
+		MeasuredText: 16,
 	}
 	if c != want {
 		t.Fatalf("the defaults are %+v, want %+v", c, want)
@@ -219,6 +220,21 @@ func TestTheStylesheetCacheIsSixteenMegabytesUnlessSetWithinItsBounds(t *testing
 		c := config.Default()
 		c.SheetCache = set
 		if got := c.Valid().SheetCache; got != want {
+			t.Errorf("%d MB is kept as %d", set, got)
+		}
+	}
+}
+
+func TestTheMeasuredTextIsSixteenMegabytesAPageUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.MeasuredText != 16 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.MeasuredText, err)
+	}
+	for set, want := range map[int]int{0: 0, 64: 64, config.MaxMeasuredText: config.MaxMeasuredText, -1: 16,
+		config.MaxMeasuredText + 1: 16} {
+		c := config.Default()
+		c.MeasuredText = set
+		if got := c.Valid().MeasuredText; got != want {
 			t.Errorf("%d MB is kept as %d", set, got)
 		}
 	}

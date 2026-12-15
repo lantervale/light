@@ -497,11 +497,12 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 Under a value, the cache it bounds says what it holds against its limit, and its hits, misses and drops since it
 was last emptied. The **Caches** section lists the engine's other caches the same way (`ember/caches`): the shared
 ones once, those kept one a page summed over every page light holds, its windows', tabs' and frames', with the
-limit each page has. Each has an Empty button, and Empty all empties them all; a page drawn after draws the same
+limit each page has (none is said while pages loaded before and after a change of it keep limits of their own). Each has an Empty button, and Empty all empties them all; a page drawn after draws the same
 pixels, at the cost of filling them again. The numbers are said again twice a second while the page shows.
 
 ### What light tells a site

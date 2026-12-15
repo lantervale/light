@@ -17,6 +17,9 @@ type cacheState struct {
 	// many counts the caches of the name, one a Document or a face.
 	shared bool
 	many   int
+	// mixed is whether those caches keep limits of their own, as the
+	// pages loaded before and after their limit changed do.
+	mixed bool
 }
 
 // documents are the Documents light holds: each window's own, the pages
@@ -63,6 +66,9 @@ func (p *Profile) cacheStates() []cacheState {
 		}
 		state := &states[i]
 		state.many++
+		if st.Limit != state.Limit {
+			state.mixed = true
+		}
 		state.Entries += st.Entries
 		state.Bytes += st.Bytes
 		state.Hits += st.Hits
@@ -124,7 +130,7 @@ func (c cacheState) said() string {
 		where = fmt.Sprintf("In %d faces: ", c.many)
 	default:
 		where = fmt.Sprintf("In %d pages: ", c.many)
-		if limit != "" {
+		if limit != "" && !c.mixed {
 			held += " (" + limit + " a page)"
 		}
 	}
