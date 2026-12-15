@@ -629,8 +629,76 @@ class PerformanceObserver {
 }
 PerformanceObserver.supportedEntryTypes = [];
 
-// light has no shadow tree: a page that asks gets no node.
-class ShadowRoot extends DocumentFragment {}
+// ---- shadow roots
+//
+// A shadow root is kept by its host for the host's scripts, which fill
+// and read it as a fragment; light draws none: the host shows its own
+// children, where Chrome shows the shadow tree (docs/reference.md).
+
+// shadows are the shadow roots by host, and shadowStates what each was
+// attached with.
+const shadows = new WeakMap();
+const shadowStates = new WeakMap();
+// shadowHosts are the elements of HTML that may have a shadow root, but
+// those of a page's own.
+const shadowHosts = new Set(["article", "aside", "blockquote", "body", "div", "footer", "h1", "h2", "h3", "h4", "h5",
+  "h6", "header", "main", "nav", "p", "section", "span"]);
+
+class ShadowRoot extends DocumentFragment {
+  constructor(key, ref) {
+    if (key !== token) illegal();
+    super(token, ref);
+  }
+  get mode() { return shadowStates.get(this).mode; }
+  get host() { return shadowStates.get(this).host; }
+  get delegatesFocus() { return shadowStates.get(this).delegatesFocus; }
+  get clonable() { return shadowStates.get(this).clonable; }
+  get serializable() { return shadowStates.get(this).serializable; }
+  get slotAssignment() { return shadowStates.get(this).slotAssignment; }
+  get activeElement() { return null; }
+  get styleSheets() { return []; }
+  get adoptedStyleSheets() { return shadowStates.get(this).adopted; }
+  set adoptedStyleSheets(sheets) { shadowStates.get(this).adopted = Array.from(sheets); }
+  get innerHTML() { return host("html", this[REF], false); }
+  set innerHTML(markup) {
+    for (const child of kidsOf(this)) child.remove();
+    host("setHTML", this[REF], markup === null ? "" : String(markup));
+  }
+  getHTML() { return this.innerHTML; }
+  setHTMLUnsafe(markup) { this.innerHTML = markup; }
+}
+withHandlers(ShadowRoot.prototype, ["slotchange"]);
+
+// attachShadow gives element a shadow root of init's mode, as
+// Element.attachShadow does.
+const attachShadow = (element, init) => {
+  const mode = init && init.mode;
+  if (mode !== "open" && mode !== "closed") throw new TypeError(`"${mode}" is no mode of a shadow root`);
+  const local = element[TAG];
+  if (element[NS] !== "" || !(shadowHosts.has(local) || validCustomName(local))) {
+    throw new DOMException(`A ${local} cannot have a shadow root`, "NotSupportedError");
+  }
+  if (shadows.has(element)) throw new DOMException("This element has a shadow root", "NotSupportedError");
+  const root = new ShadowRoot(token, host("create", FRAGMENT, "", element.ownerDocument[REF]));
+  wrappers.set(root[REF], root);
+  shadowStates.set(root, {
+    host: element,
+    mode,
+    delegatesFocus: Boolean(init.delegatesFocus),
+    clonable: Boolean(init.clonable),
+    serializable: Boolean(init.serializable),
+    slotAssignment: init.slotAssignment === "manual" ? "manual" : "named",
+    adopted: [],
+  });
+  shadows.set(element, root);
+  return root;
+};
+
+// shadowOf is the shadow root a script sees of element: an open one.
+const shadowOf = (element) => {
+  const root = shadows.get(element);
+  return root && root.mode === "open" ? root : null;
+};
 
 class DOMParser {
   parseFromString(markup, type) { return parseDocument(markup, type); }

@@ -1128,8 +1128,8 @@ class Element extends Node {
     const [x, y] = scrollOffset(args, 0, 0);
     host("scrollBy", this[REF], x, y);
   }
-  attachShadow() { throw new DOMException("light has no shadow trees.", "NotSupportedError"); }
-  get shadowRoot() { return null; }
+  attachShadow(init) { return attachShadow(this, init); }
+  get shadowRoot() { return shadowOf(this); }
   animate(keyframes, options) { return animateElement(this, keyframes, options); }
   getAnimations() { return animationsOf(this); }
   setPointerCapture() {}
