@@ -168,7 +168,12 @@ func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, lin
 		if file := saved(stream); file != nil {
 			return file
 		}
+		scan := l.preload(ctx, stream)
 		answer, err := stream.Answer()
+		if scan != nil {
+			scan.close()
+			ctx = withPreloads(ctx, scan.p)
+		}
 		if err != nil {
 			return &Page{Address: address, Err: err}
 		}
@@ -191,6 +196,21 @@ func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, lin
 		}
 		address, ctx = to, l.refreshing(ctx, answer.URL)
 	}
+}
+
+// preload has what the HTML of stream links to asked for as it is read,
+// with the context its page's builder asks with (build); nil for an
+// answer that is no HTML.
+func (l *Loader) preload(ctx context.Context, stream *fetch.Stream) *scanner {
+	kind, media := content.Of(stream.Header.Get("Content-Type"), stream.Peek(sniffed), stream.Address)
+	if kind != content.Page || IsXML(media) {
+		return nil
+	}
+	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), stream.URL), stream.URL)
+	ctx = localnet.From(ctx, stream.Space)
+	scan := l.scan(ctx, &builder{loader: l, base: stream.URL})
+	stream.Tee(scan)
+	return scan
 }
 
 // refreshing is ctx for the navigation a page's refresh begins: the
@@ -298,6 +318,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing := timingOf(ctx)
 	timing.Mark(Parsed)
 	b := newBuilder(l, answer.URL, links)
+	b.preloads = preloadsOf(ctx)
 	if b.tree != nil {
 		b.tree.xml, b.tree.prefixes = IsXML(page.Media), prefixes
 	}
@@ -315,6 +336,9 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 		go func() { icon <- b.icon(ctx, at) }()
 	}
 	b.load(ctx, root)
+	// What the builder did not take, as a link a noscript holds, is let go
+	// with its answer: the page keeps its builder.
+	b.preloads = nil
 	timing.Mark(Gathered)
 	page.Title, page.Doc = titleOf(root), b.document(ctx, root)
 	if lang := language(answer.Header.Get("Content-Language")); lang != "" {

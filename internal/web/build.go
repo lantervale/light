@@ -18,6 +18,7 @@ import (
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/content"
+	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/identity"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -130,6 +131,9 @@ type builder struct {
 	loader *Loader
 	base   *url.URL
 	links  Links
+	// preloads are the sheets and scripts asked for as the page's HTML
+	// came, nil for none.
+	preloads *preloads
 	// sheets are the page's style elements and linked stylesheets in
 	// document order.
 	sheets []stylesheet
@@ -266,6 +270,10 @@ func (b *builder) script(ctx context.Context, n *html.Node, wg *sync.WaitGroup, 
 		defer wg.Done()
 		limit <- struct{}{}
 		defer func() { <-limit }()
+		if got := b.preloads.script(address); got != nil {
+			s.Source, s.Address, s.Skipped = got.source, got.address, got.skipped
+			return
+		}
 		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address)
 	}()
 }
@@ -288,11 +296,22 @@ func (b *builder) ordered() []Script {
 // text, and the address it came from after its redirects, which its
 // url() are fetched from. One that cannot be fetched stays empty.
 func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
-	answer, err := b.loader.Client.Get(asking(ctx, identity.Style), address, identity.Accept(identity.Style))
+	var answer *fetch.Answer
+	var err error
+	if got := b.preloads.sheet(address); got != nil {
+		answer, err = got.answer, got.err
+	} else {
+		answer, err = b.fetchSheet(ctx, address)
+	}
 	if err != nil || !answer.OK() {
 		return
 	}
 	into.text, into.from = cut(answer.Code()), answer.URL
+}
+
+// fetchSheet asks for the sheet at address.
+func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer, error) {
+	return b.loader.Client.Get(asking(ctx, identity.Style), address, identity.Accept(identity.Style))
 }
 
 func countStyles(n *html.Node) int {

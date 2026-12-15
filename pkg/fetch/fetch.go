@@ -234,6 +234,12 @@ func (s *Stream) Peek(n int) []byte {
 
 func (s *Stream) Read(p []byte) (int, error) { return s.read.Read(p) }
 
+// Tee has every byte of the body read from now on written to w as well,
+// those already peeked included, once each.
+func (s *Stream) Tee(w io.Writer) {
+	s.read = bufio.NewReaderSize(io.TeeReader(s.read, w), peeked)
+}
+
 // Close ends the answer, read whole or not.
 func (s *Stream) Close() error { return s.body.Close() }
 
