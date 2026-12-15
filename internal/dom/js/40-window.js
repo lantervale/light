@@ -632,14 +632,6 @@ PerformanceObserver.supportedEntryTypes = [];
 // light has no shadow tree: a page that asks gets no node.
 class ShadowRoot extends DocumentFragment {}
 
-const customElements = {
-  _defined: new Map(),
-  define(name, constructor) { customElements._defined.set(name, constructor); },
-  get(name) { return customElements._defined.get(name); },
-  whenDefined(name) { return customElements._defined.has(name) ? Promise.resolve(customElements._defined.get(name)) : new Promise(() => {}); },
-  upgrade() {},
-};
-
 class DOMParser {
   parseFromString(markup, type) { return parseDocument(markup, type); }
 }
