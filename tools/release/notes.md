@@ -1,4 +1,4 @@
-## light v0.2.9
+## light v0.2.10
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,24 +7,30 @@ not a browser to live in.
 
 ## What is new
 
-light now runs on [ember v0.2.2](https://github.com/lantervale/ember/releases/tag/v0.2.2). Through light, ember
-passed 79.1% of the css web-platform-tests in its whole run of 13 December, before this release's CSS work.
+### New
 
-- **Performance tab:** the developer tools record what each frame costs (scripts, style, layout, paint and the
-  GPU, and why), at three levels of detail, and save or open the recording as a `.pprof`.
-- **Faster pages:** a stylesheet a page adds restyles only what its rules can reach, and a whole restyle costs
-  about 40% less. Wikipedia's language panel opens the first time in about 365 ms instead of 620 ms.
-- **Faster scripts:** a call from a script into light costs about half what it did; a computed style answers a
-  property it already read without asking again; `document.baseURI` no longer searches the document.
-- **Pictures** are decoded at the size they are shown, which takes far less memory on large photos.
-- **On macOS:** a notification clicked, or a file or link the system hands over, brings its window back, also
-  from the Dock.
-- **WebDriver:** a session can start and stop a Performance recording and get its `.pprof`, and reach light's own
-  window (the developer tools) in a chrome context.
-- **DOM:** a range of text gives the rectangles of its characters; `computedStyleMap` reads computed values;
-  an inline offset parent's offsets are from its first box.
-- **Fixes:** `light --version` names the build's commit and date; a script's watchdog firing as its run ends no
-  longer stops the next run; the Windows checks are green again.
+- **devtools**: the frame view places JS functions when V8 sampled them
+- **web**: the generic families are drawn in Chrome's faces
+- **web**: a page's ruby elements are ember's
+- **dom**: showPopover(), hidePopover() and togglePopover()
+- **drive**: a host mapped with a port is dialled at that port
+- **tools**: replay a page's answers with their timings
+
+### Fixed
+
+- **devtools**: guard the test's pictures and count double clicks on the frames' clock
+- **model**: tell a switched model's capabilities at once, and wait in tests on what they check
+- **dom**: a modal dialog taken from the page leaves the top layer
+- **dom**: popovers follow HTML's show and hide algorithms
+- **dom**: the popover list follows ui's, and a modal dialog keeps its popover
+- **dom**: a popover opening stays in the document it began in
+- **web**: let go of the preloads a page's builder did not take
+- **tools**: the replay tool passes lint
+
+### Faster
+
+- **script**: V8 keeps its log of the code across sampled entries
+- **web**: ask for a page's sheets and scripts as its HTML comes
 
 ## What to download
 
