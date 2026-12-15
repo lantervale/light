@@ -202,6 +202,8 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 		waited.arrive()
 	}
 	page.Timing.Mark(web.Shown)
+	// The frame after this one marks the page drawn: it comes at once.
+	s.wake()
 	tab.Redirect(address, page.Address)
 	if page.Icon != nil {
 		s.pictures.Store(faviconOf(page.Address), page.Icon)
