@@ -1406,8 +1406,10 @@ Three more options are a test runner's, so they are `light drive`'s alone and un
 
 - `--host-map "web-platform.test=127.0.0.1;not-web-platform.test=127.0.0.1"`: names, and every name under them,
   that light finds at an address of this machine, where it dials. The system's hosts file is not read for them and
-  never written. Only `127.0.0.1` and `::1` are taken. The [local network](#what-it-does-not-do) rule is unchanged:
-  it looks at the address a name was dialled at, so a page of the Internet still does not reach a mapped name.
+  never written. Only `127.0.0.1` and `::1` are taken. An address with a port (`wikipedia.org=127.0.0.1:8443`) is
+  dialled at that port whatever port the page's address names, as for a recorded site replayed by a server that
+  cannot take port 443. The [local network](#what-it-does-not-do) rule is unchanged: it looks at the address a name
+  was dialled at, so a page of the Internet still does not reach a mapped name.
 - `--trust-ca FILE`: a certificate authority (PEM) trusted beside the system's, by this run's requests only. Every
   certificate is still checked, against its name and its dates; nothing is added to the system's trust store.
 - `--script-budget DURATION` (`10s`): how long one script of a page may run before light stops it, in place of 2
