@@ -336,6 +336,9 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 		go func() { icon <- b.icon(ctx, at) }()
 	}
 	b.load(ctx, root)
+	// What the builder did not take, as a link a noscript holds, is let go
+	// with its answer: the page keeps its builder.
+	b.preloads = nil
 	timing.Mark(Gathered)
 	page.Title, page.Doc = titleOf(root), b.document(ctx, root)
 	if lang := language(answer.Header.Get("Content-Language")); lang != "" {

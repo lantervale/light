@@ -1,6 +1,7 @@
 package web //nolint:testpackage // the loader's preloads are unexported
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -103,4 +104,65 @@ func takes(page *Page, text string) bool {
 		}
 	}
 	return false
+}
+
+func TestAPreloadTheBuilderNeverTakesIsLetGo(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/unused.css" {
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = fmt.Fprint(w, `p { margin: 1px }`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = fmt.Fprint(w, `<!doctype html><noscript><link rel="stylesheet" href="/unused.css"></noscript><p>held</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	nothing := func(string) {}
+	l := &Loader{Client: fetch.New(nil), Scripts: true}
+	page := l.Load(t.Context(), srv.URL+"/", Links{Open: nothing, Over: nothing})
+	if page.Err != nil {
+		t.Fatal(page.Err)
+	}
+	if page.Tree == nil || page.Tree.b.preloads != nil {
+		t.Fatal("the page keeps the preloads its builder left, and their answers with them")
+	}
+}
+
+func TestAPreloadOfAPageLeftMidLoadEnds(t *testing.T) {
+	left := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow.css" {
+			select {
+			case <-r.Context().Done():
+				close(left)
+			case <-time.After(holdAtMost):
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = fmt.Fprint(w, `<!doctype html><link rel="stylesheet" href="/slow.css">`+
+			"<!--"+strings.Repeat(" ", 2*sniffed)+"-->")
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+	ctx, leave := context.WithCancel(t.Context())
+	nothing := func(string) {}
+	l := &Loader{Client: fetch.New(nil)}
+	loaded := make(chan *Page, 1)
+	go func() { loaded <- l.Load(ctx, srv.URL+"/", Links{Open: nothing, Over: nothing}) }()
+	select {
+	case <-left:
+		t.Fatal("the sheet's request ended before the page was left")
+	case <-time.After(50 * time.Millisecond):
+	}
+	leave()
+	select {
+	case <-left:
+	case <-time.After(holdAtMost):
+		t.Fatal("the preload of a page left mid-load goes on")
+	}
+	<-loaded
 }
