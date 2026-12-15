@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -68,5 +69,17 @@ func TestTheDevtoolsDragRunsOnTheDevtoolsPageAndTypingWhereAFieldIs(t *testing.T
 	}
 	if !scenarioFits(ScenarioScroll, measured(home)[0], false) {
 		t.Error("the others run everywhere")
+	}
+}
+
+func TestTheReloadFollowsTheTailAndIsNoScenarioOfItsOwnToRun(t *testing.T) {
+	names := scenarioNames()
+
+	tail := slices.Index(names, ScenarioTail)
+	if tail < 0 || names[tail+1] != ScenarioReload || names[tail+2] != ScenarioRest {
+		t.Errorf("scenarios %v: the reload comes after the tail and before the rest", names)
+	}
+	if err := runScenario(t.Context(), nil, ScenarioReload); err == nil {
+		t.Error("the reload is the caller's, as load and tail are, not a scenario runScenario runs")
 	}
 }

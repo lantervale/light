@@ -321,6 +321,13 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 	if r.wants(ScenarioTail) {
 		samples = append(samples, sample{tg.Name, ScenarioTail, build, tail})
 	}
+	if r.wants(ScenarioReload) {
+		reloaded, reloadErr := r.reload(ctx, s, tg)
+		if reloadErr != nil {
+			return samples, fmt.Errorf("%s: %w", ScenarioReload, reloadErr)
+		}
+		samples = append(samples, sample{tg.Name, ScenarioReload, build, reloaded})
+	}
 
 	if tg.Page.Kind == KindDevtools {
 		if err = s.SetDevtools(ctx, true, splitFrom); err != nil {
@@ -332,7 +339,8 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 		return samples, err
 	}
 	for _, name := range scenarioNames() {
-		if name == ScenarioLoad || name == ScenarioTail || !r.wants(name) || !scenarioFits(name, tg, field) {
+		if name == ScenarioLoad || name == ScenarioTail || name == ScenarioReload || !r.wants(name) ||
+			!scenarioFits(name, tg, field) {
 			continue
 		}
 		got, scenarioErr := r.runOne(ctx, s, name)
@@ -369,6 +377,29 @@ func loadRecorded(ctx context.Context, s *session, address string) (measures, er
 // reached, the connection's fault rather than the page's.
 func isNotReached(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "was not reached")
+}
+
+// reload loads the page a second time in the same light, as a visitor
+// coming back to a page or going on to another of its site does, and
+// waits for its tail: what the light kept of the first load shows in
+// the time to shown.
+func (r *runner) reload(ctx context.Context, s *session, tg target) (measures, error) {
+	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
+	defer cancel()
+
+	if err := s.Navigate(ctx, "about:blank"); err != nil {
+		return nil, err
+	}
+	reloaded, err := loadRecorded(ctx, s, tg.URL)
+	if err != nil {
+		return nil, err
+	}
+	_, err = recorded(ctx, s, func() (measures, error) {
+		_, _, waitErr := waitQuiet(ctx, s)
+		return measures{}, waitErr
+	})
+
+	return reloaded, err
 }
 
 // runOne records one scenario within its time.
