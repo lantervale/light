@@ -29,3 +29,4 @@ uievents
 media
 ai
 web-animations
+custom-elements

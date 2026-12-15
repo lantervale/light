@@ -120,6 +120,10 @@ const letGo = (element, key, value) => {
   Object.assign(attrStates.get(attr), { element: null, owner: element.ownerDocument, value });
 };
 const attrChanged = (element, space, local, oldValue) => {
+  if (observes(element, local)) {
+    const row = attrRow(element, space, local);
+    attributeChanged(element, local, oldValue, row ? row[1] : null, space || null);
+  }
   if (!space && local.startsWith("on")) forgetHandler(element, local.slice(2));
   if (!space && local === "nonce") nonces.delete(element);
   if (!space && local === "popover") {
@@ -130,7 +134,7 @@ const attrChanged = (element, space, local, oldValue) => {
   }
 };
 const putAttr = (element, space, prefix, local, value) => {
-  const old = watching ? attrRow(element, space, local) : undefined;
+  const old = watching || observes(element, local) ? attrRow(element, space, local) : undefined;
   host("attribute", element[REF], "set", space, prefix || "", local, value);
   attrChanged(element, space, local, old ? old[1] : null);
 };
