@@ -137,8 +137,8 @@ What does not, in short:
   downloaded.
 - **No workers, no service workers, no WebSockets, no EventSource.**
 - **No shadow trees** (`attachShadow` throws). A custom element is built by its class when `createElement` or
-  the page's markup makes it, or when its definition comes after it; its lifecycle callbacks are not called yet
-  (#262).
+  the page's markup makes it, or when its definition comes after it, and told as it enters or leaves the page
+  and of the attributes it observes. No `attachInternals`, no customized built-in (`is`).
 - **No HTTP cache**: every load asks for everything again.
 - **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
