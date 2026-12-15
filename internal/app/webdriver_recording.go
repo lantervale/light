@@ -68,6 +68,36 @@ func (d *Driver) StopRecording(ctx context.Context) ([]byte, error) {
 	return data, err
 }
 
+// Recording says how far the recording under way has come: its frames,
+// and when the last one that restyled an element or ended a request
+// began, for a harness that waits for the page to go quiet.
+func (d *Driver) Recording(ctx context.Context) (webdriver.Recording, error) {
+	var state webdriver.Recording
+	err := d.once(ctx, func() error {
+		s := d.recording()
+		if s == nil {
+			return webdriver.Errorf(webdriver.NoSuchRecording,
+				"no recording is under way: POST /session/{id}/light/recording starts one")
+		}
+		state = progressOf(s.profiler.Frames())
+		return nil
+	})
+	return state, err
+}
+
+// progressOf is how far frames have come: their count, the last one's
+// start, and the start of the last busy one, -1 for none.
+func progressOf(frames []profiler.Frame) webdriver.Recording {
+	state := webdriver.Recording{Frames: len(frames), BusyAt: -1}
+	for _, f := range frames {
+		state.At = f.At
+		if f.Restyled > 0 || len(f.Requests) > 0 {
+			state.BusyAt = f.At
+		}
+	}
+	return state
+}
+
 // recording is the screen whose recording is under way, nil for none.
 func (d *Driver) recording() *Screen {
 	for _, s := range d.p.screens {

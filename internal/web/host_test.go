@@ -41,6 +41,19 @@ func (a *asked) has(path string) bool {
 	return slices.Contains(a.paths, path)
 }
 
+// times is how many times path was asked for.
+func (a *asked) times(path string) int {
+	a.Lock()
+	defer a.Unlock()
+	n := 0
+	for _, p := range a.paths {
+		if p == path {
+			n++
+		}
+	}
+	return n
+}
+
 // named is the address a page's links last named under the pointer.
 type named struct{ address string }
 

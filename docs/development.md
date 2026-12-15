@@ -76,7 +76,52 @@ LIGHT_TIMING=1 EMBER_HIDDEN=1 go run -tags v8 ./cmd/light drive --address 127.0.
 
 It listens on `127.0.0.1:8443` (`-listen`) with certificates of its own authority, `rec/ca.pem`, made the first time.
 Record through light itself, driven to the page once, so the answers kept are those light asks for. A recording holds
-whatever the site sent, cookies included: keep it out of the repository.
+whatever the site sent, the cookies it set apart: keep it out of the repository.
+
+### The rendering bench's corpus
+
+The rendering bench (`tools/bench`, the harness of ember's rendering speed strategy, ember#751) measures a fixed
+corpus of pages: Wikipedia's home page, a long Wikipedia article, a GitHub repository page, ember's kit pages and
+light's developer tools over the home page. `task bench:record` records it into `.bench/corpus`, one folder a
+recording, with the replay tool above: each site is loaded once in a driven light and walked to its bottom, so what
+it fetches as it scrolls is kept; the kit pages are exported from the ember light builds with (`EMBER_UI_EXPORT`) and
+served as `kit.ember.test`. `task bench:record -- wikipedia-home` records one page again.
+
+The recordings are third-party content and stay out of the repository (`.bench/` is ignored). Each machine records
+its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `tools/bench/corpus.sum` is the list of
+the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
+
+`task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
+second, its load, its tail (from the load complete until thirty frames restyle nothing and end no request, fifteen
+seconds at most: the scripts and sheets still landing), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
+resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, the tools
+open throughout. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
+measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
+percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
+frame, the elements restyled, how often the window was drawn again and for which of ember's reasons (`repaint.live`,
+`repaint.changed`, `repaint.input`…), and the frames drawn; the load adds the time to the page shown, the tail how
+long after the load its last busy frame began. Every scenario runs three times (`-runs`), and the
+table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
+the median: a budget tighter than the spread measures noise. The report goes to `.bench/report.json` with where it
+ran (both commits, the machine, the load average before and after, the corpus's checksums).
+
+```sh
+task bench                                            # every page and scenario, three runs
+task bench -- -pages wikipedia-home -scenarios rest,scroll -runs 5
+task bench -- -against /path/to/other/light           # the two lights alternate run by run; the table gives both and the change
+```
+
+Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
+Build nothing beside a run, and run one bench at a time.
+
+`tools/bench/budgets.json` holds the budgets: for every cost measure of every scenario (the frames are no cost), the
+gate machine's median, the spread it was measured at and the **allowance**, how much worse a run may be before it is
+over budget: twice that spread, five percent at least, so a noisy measure is held to its noise and a steady one close
+(a change under what the bench tells apart, a twentieth of a millisecond a frame, is never over).
+`task bench:budgets` sets the file from the last report (the gate machine's, after `task bench -- -runs 5`), and
+`task bench -- -check` prints each measure against its budget, the ones over first, with its value, the budget, the
+change, the allowance and both spreads, then the measures without a budget, and exits 3 when one is over; the gate
+runs it on each rendering PR. A budget made tighter by hand, as a phase's target is met, fails until the work lands.
 
 ## Development
 

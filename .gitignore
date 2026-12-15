@@ -11,3 +11,5 @@
 /.wpt/
 /tools/wpt/*.egg-info/
 /tools/wpt/__pycache__/
+# the rendering bench's light and its corpus of recordings (task bench:record); third-party content, never committed
+/.bench/

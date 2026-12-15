@@ -111,6 +111,26 @@ func TestARedirectedPageIsBuiltFromItsFinalAddress(t *testing.T) {
 	}
 }
 
+func TestAStylesheetLinkWithoutAnAddressAsksForNothing(t *testing.T) {
+	srv, seen := answers(t, map[string]answer{
+		"/crypt/": typed("text/html", `<title>The crypt</title>
+<link rel="stylesheet" data-href="/themes/dark.css">
+<link rel="stylesheet" href="">
+<link rel="stylesheet" href="/site.css">`),
+		"/site.css": typed("text/css", `body { margin: 0; }`),
+	})
+	s := show(t)
+
+	s.visit(srv.URL + "/crypt/")
+
+	if n := seen.times("/crypt/"); n != 1 {
+		t.Errorf("the page was asked for %d times, want once: a link with no href is no stylesheet's", n)
+	}
+	if !seen.has("/site.css") {
+		t.Error("the stylesheet with an address was not asked for")
+	}
+}
+
 func TestAStatusIsShownAsABrowserShowsIt(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
 		"/own-404": {status: 404, header: map[string]string{"Content-Type": "text/html"},

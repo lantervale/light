@@ -113,6 +113,27 @@ tasks:
       - goreleaser --version | grep -E 'GitVersion'
       - goreleaser build --snapshot --clean --single-target --id light-{{OS}}
 
+  bench:record:
+    desc: Record the rendering bench's corpus (ember#751) into .bench/corpus, ignored by git - the live sites once each through tools/replay, ember's kit pages exported; task bench:record -- wikipedia-home records one page
+    env:
+      EMBER_HIDDEN: 1
+    cmds:
+      - go build -tags v8 -o .bench/light ./cmd/light
+      - go run ./tools/bench record -light .bench/light {{.CLI_ARGS}}
+
+  bench:
+    desc: Run the rendering bench (ember#751) on the recorded corpus - every page and scenario, three runs, the table on stdout and the report in .bench/report.json; task bench -- -pages wikipedia-home -scenarios rest -runs 5, -against BIN compares two lights, -check holds the run to tools/bench/budgets.json (exit 3 past one)
+    env:
+      EMBER_HIDDEN: 1
+    cmds:
+      - go build -tags v8 -o .bench/light ./cmd/light
+      - go run ./tools/bench run -light .bench/light {{.CLI_ARGS}}
+
+  bench:budgets:
+    desc: Set the rendering bench's budgets (tools/bench/budgets.json) from the last report in .bench/report.json - the gate machine's, five runs; task bench:budgets -- -report FILE reads another
+    cmds:
+      - go run ./tools/bench budgets {{.CLI_ARGS}}
+
   wpt:setup:
     desc: Fetch web-platform-tests at the commit wpt.lock pins into .wpt/wpt (ignored by git) or WPT_DIR - a shallow clone of the folders in tools/wpt/sparse.txt, its manifest, its own Python virtualenv with its requirements, and light's product for its runner (tools/wpt)
     set: [errexit, pipefail]
