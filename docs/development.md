@@ -114,6 +114,15 @@ task bench -- -against /path/to/other/light           # the two lights alternate
 Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
 Build nothing beside a run, and run one bench at a time.
 
+`tools/bench/budgets.json` holds the budgets: for every cost measure of every scenario (the frames are no cost), the
+gate machine's median, the spread it was measured at and the **allowance**, how much worse a run may be before it is
+over budget: twice that spread, five percent at least, so a noisy measure is held to its noise and a steady one close
+(a change under what the bench tells apart, a twentieth of a millisecond a frame, is never over).
+`task bench:budgets` sets the file from the last report (the gate machine's, after `task bench -- -runs 5`), and
+`task bench -- -check` prints each measure against its budget, the ones over first, with its value, the budget, the
+change, the allowance and both spreads, then the measures without a budget, and exits 3 when one is over; the gate
+runs it on each rendering PR. A budget made tighter by hand, as a phase's target is met, fails until the work lands.
+
 ## Development
 
 The tests need no GPU and no network: pages are served by a local test server, and clicks and keys are simulated.
