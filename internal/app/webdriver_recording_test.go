@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/webdriver"
@@ -24,6 +25,13 @@ func TestARecordingStartedOverWebDriverIsThePerformanceTabs(t *testing.T) {
 	}
 	d.fails(webdriver.UnsupportedOperation, "POST", "/{s}/light/recording", `{"level":"frames"}`)
 	d.until("frames are recorded", func() bool { return len(d.profiler.Frames()) >= 5 })
+	var progress webdriver.Recording
+	if err := json.Unmarshal([]byte(d.ok("GET", "/{s}/light/recording", "")), &progress); err != nil {
+		t.Fatalf("the recording's progress is no JSON: %v", err)
+	}
+	if progress.Frames < 5 || progress.At <= 0 {
+		t.Fatalf("the progress says %+v of a recording of %d frames", progress, len(d.profiler.Frames()))
+	}
 
 	var encoded string
 	if err := json.Unmarshal([]byte(d.ok("DELETE", "/{s}/light/recording", "")), &encoded); err != nil {
@@ -48,6 +56,7 @@ func TestARecordingStartedOverWebDriverIsThePerformanceTabs(t *testing.T) {
 		t.Fatalf("the profile holds %d frames at level %d", len(rec.Frames), rec.Level)
 	}
 
+	d.fails(webdriver.NoSuchRecording, "GET", "/{s}/light/recording", "")
 	a := d.fails(webdriver.NoSuchRecording, "DELETE", "/{s}/light/recording", "")
 	if a.message == "" {
 		t.Fatal("a stop with no recording says nothing of why")
@@ -92,4 +101,23 @@ func TestTheDriverRecordsAtNoLevelItDoesNotKnow(t *testing.T) {
 		t.Fatal("an unknown level still records")
 	}
 	d.clean()
+}
+
+func TestARecordingsProgressNamesTheLastBusyFrame(t *testing.T) {
+	frames := []profiler.Frame{
+		{At: 0, Restyled: 3},
+		{At: 16 * time.Millisecond, Requests: []profiler.Request{{}}},
+		{At: 32 * time.Millisecond},
+		{At: 48 * time.Millisecond},
+	}
+
+	got := progressOf(frames)
+	none := progressOf(nil)
+
+	if got.Frames != 4 || got.At != 48*time.Millisecond || got.BusyAt != 16*time.Millisecond {
+		t.Errorf("progress %+v", got)
+	}
+	if none.Frames != 0 || none.BusyAt != -1 {
+		t.Errorf("no frames: %+v", none)
+	}
 }

@@ -1,28 +1,17 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
-)
 
-// answer is one answer as it came: its status, headers and body, and how long after it was asked for its headers
-// and its last byte came.
-type answer struct {
-	Status int           `json:"status"`
-	Header http.Header   `json:"header"`
-	Body   []byte        `json:"body"`
-	First  time.Duration `json:"first"`
-	Last   time.Duration `json:"last"`
-}
+	"github.com/lantervale/light/tools/internal/recording"
+)
 
 // chunks is how many writes a body is spread over when it is replayed.
 const chunks = 16
@@ -49,7 +38,7 @@ type server struct {
 	authority
 
 	mu   sync.Mutex
-	kept map[string]answer
+	kept map[string]recording.Answer
 }
 
 // open is the server of dir: its certificate authority, made the first time, and the answers kept there.
@@ -58,7 +47,7 @@ func open(dir string, record bool) (*server, error) {
 		dir:    dir,
 		record: record,
 		scheme: "https",
-		kept:   map[string]answer{},
+		kept:   map[string]recording.Answer{},
 		upstream: &http.Client{
 			Transport: &http.Transport{
 				DisableCompression: true,
@@ -94,7 +83,7 @@ func (s *server) mode() string {
 
 // key names a request by its method and address.
 func key(r *http.Request) string {
-	return r.Method + " https://" + r.Host + r.URL.RequestURI()
+	return recording.Key(r.Method, r.Host, r.URL.RequestURI())
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +104,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // replay writes got with the timings it came with: its headers after First, its body spread up to Last.
-func (s *server) replay(w http.ResponseWriter, got answer) {
+func (s *server) replay(w http.ResponseWriter, got recording.Answer) {
 	began := time.Now()
 	time.Sleep(got.First)
 
@@ -140,7 +129,8 @@ func (s *server) replay(w http.ResponseWriter, got answer) {
 	}
 }
 
-// forward asks the real host, keeps its answer with its timings and hands it on.
+// forward asks the real host, keeps its answer with its timings and hands it on. The cookies the host sets go
+// to the browser, never into the recording: a replay needs none, and a recording holds no one's session.
 func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 	address := s.scheme + "://" + r.Host + r.URL.RequestURI()
 	out, err := http.NewRequestWithContext( //nolint:gosec // recording forwards to the host asked for
@@ -173,13 +163,16 @@ func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 	}
 	last := time.Since(began)
 
-	header := got.Header.Clone()
+	handed := got.Header.Clone()
 	for _, h := range hopHeaders() {
-		header.Del(h)
+		handed.Del(h)
 	}
-	header.Del("Content-Length")
-	header.Del("Alt-Svc")
-	s.keep(key(r), answer{
+	handed.Del("Content-Length")
+	handed.Del("Alt-Svc")
+
+	header := handed.Clone()
+	header.Del("Set-Cookie")
+	s.keep(key(r), recording.Answer{
 		Status: got.StatusCode,
 		Header: header,
 		Body:   body,
@@ -187,7 +180,7 @@ func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 		Last:   last,
 	})
 
-	for name, values := range header {
+	for name, values := range handed {
 		w.Header()[name] = values
 	}
 	w.WriteHeader(got.StatusCode)
@@ -195,7 +188,7 @@ func (s *server) forward(w http.ResponseWriter, r *http.Request) {
 }
 
 // keep adds got to the answers kept, saved at once.
-func (s *server) keep(name string, got answer) {
+func (s *server) keep(name string, got recording.Answer) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -206,22 +199,15 @@ func (s *server) keep(name string, got answer) {
 	}
 }
 
-func (s *server) answers() string {
-	return filepath.Join(s.dir, "answers.json")
-}
-
 func (s *server) save() error {
-	data, err := json.Marshal(s.kept)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(s.answers(), data, 0o600)
+	return recording.Save(s.dir, s.kept)
 }
 
 func (s *server) load() error {
-	data, err := os.ReadFile(s.answers())
+	kept, err := recording.Load(s.dir)
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(data, &s.kept)
+	s.kept = kept
+	return nil
 }
