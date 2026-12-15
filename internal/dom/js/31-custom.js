@@ -63,10 +63,49 @@ const build = (definition, element) => {
   }
 };
 
-// upgrade has element built by its class, unless it was built, or tried.
+// upgrade has element built by its class, unless it was built, or
+// tried, and tells it of the attributes it observes and of its place in
+// the page, as the spec's upgrade does; it reports whether it did.
 const upgrade = (element) => {
   const definition = element[CUSTOM] ? undefined : definitionOf(element[TAG], element[NS]);
-  if (definition) builtQuietly(definition, element);
+  if (!definition || !ofThePage(element)) return false;
+  builtQuietly(definition, element);
+  for (const [, value, space, , local] of attrRows(element)) {
+    attributeChanged(element, local, null, value, space || null);
+  }
+  if (element.isConnected) react(element, "connectedCallback", []);
+  return true;
+};
+
+// builtDefinition is the definition that built element, undefined for
+// none.
+const builtDefinition = (element) =>
+  (element[CUSTOM] === "custom" ? definitionOf(element[TAG], element[NS]) : undefined);
+
+// react calls the callback name of the class that built element, if it
+// has one, with args; what it throws is reported.
+const react = (element, name, args) => {
+  const definition = builtDefinition(element);
+  const callback = definition && definition.callbacks[name];
+  if (!callback) return;
+  try {
+    callback.apply(element, args);
+  } catch (error) {
+    report(error);
+  }
+};
+
+// observes reports whether the class that built element observes its
+// attribute local.
+const observes = (element, local) => {
+  const definition = builtDefinition(element);
+  return definition !== undefined && definition.observedAttributes.includes(local);
+};
+
+// attributeChanged tells element of its attribute local, of namespace
+// space, going from was to is, when its class observes it.
+const attributeChanged = (element, local, was, is, space = null) => {
+  if (observes(element, local)) react(element, "attributeChangedCallback", [local, was, is, space]);
 };
 
 // upgradeIn has the elements of name in the page's document built by the
@@ -113,6 +152,73 @@ const takeBuilt = (target) => {
   Object.setPrototypeOf(entry.element, target.prototype);
   return entry.element;
 };
+
+// customUnder are the numbers of the elements of the names defined
+// under node, in tree order.
+const customUnder = (node) => {
+  const names = [...definitions.values()].filter((d) => d.local === d.name).map((d) => CSS.escape(d.name));
+  return names.length === 0 ? [] : host("query", node[PAGE] ? 0 : node[REF], names.join(","), true);
+};
+
+// customRefs is customUnder, node first when it is one of them.
+const customRefs = (node) => {
+  const found = customUnder(node);
+  return node instanceof Element && definitionOf(node[TAG], node[NS]) ? [node[REF], ...found] : found;
+};
+
+// met is the object a script has for the node of ref, undefined while
+// it has none.
+const met = (ref) => {
+  const kept = wrappers.get(ref);
+  return kept instanceof WeakRef ? kept.deref() : kept;
+};
+
+// customEntered tells the elements of the names defined that nodes put
+// in the page brought of their place, upgrading those not built yet:
+// one no script met yet is, and told, as it is first met.
+const customEntered = (nodes) => {
+  if (definitions.size === 0) return;
+  for (const node of nodes) {
+    if (node.isConnected) tellEntered(customRefs(node));
+  }
+};
+
+// customWrittenIn is customEntered for what was just written in parent.
+const customWrittenIn = (parent) => {
+  if (definitions.size > 0 && parent.isConnected) tellEntered(customUnder(parent));
+};
+
+// tellEntered tells the elements of refs, just put in the page, of it.
+const tellEntered = (refs) => {
+  for (const ref of refs) {
+    const element = met(ref);
+    if (element && !upgrade(element)) react(element, "connectedCallback", []);
+    if (!element) wrap(ref);
+  }
+};
+
+// customLeft tells elements, taken out of the page, that they left it.
+const customLeft = (elements) => {
+  for (const element of elements) react(element, "disconnectedCallback", []);
+};
+
+// customLeaving are the elements built by the classes defined that
+// nodes, about to leave the page, take out of it.
+const customLeaving = (nodes) => {
+  if (definitions.size === 0) return [];
+  const connected = nodes.filter((node) => node.isConnected);
+  return builtOf(connected.flatMap(customRefs));
+};
+
+// customEmptying are the elements built by the classes defined under
+// parent, whose content is about to be replaced.
+const customEmptying = (parent) => {
+  if (definitions.size === 0 || !parent.isConnected) return [];
+  return builtOf(customUnder(parent));
+};
+
+// builtOf are the elements of refs a class built.
+const builtOf = (refs) => refs.map(met).filter((element) => element && element[CUSTOM] === "custom");
 
 // callbacksOf are the reactions prototype names, each a function or
 // undefined.

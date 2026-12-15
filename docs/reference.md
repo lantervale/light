@@ -140,8 +140,9 @@ What does not, in short:
   the host shows its own children, where Chrome shows the shadow tree instead, the children only where a `<slot>`
   takes them. Its content is in no document: not connected, its styles applying nowhere, its custom elements told
   of no place.
-- **Custom elements in part**: one is built by its class when `createElement` or the page's markup makes it, or
-  when its definition comes after it; its lifecycle callbacks are not called yet (#262).
+- **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
+  `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
+  leaves the page and of the attributes it observes.
 - **No HTTP cache**: every load asks for everything again.
 - **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
