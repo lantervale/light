@@ -1,4 +1,4 @@
-## light v0.2.11
+## light v0.2.12
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,23 +7,15 @@ not a browser to live in.
 
 ## What is new
 
-light now runs on [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4).
+light v0.2.12 fixes v0.2.11, on the same [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4).
 
-- **Nothing to do, nothing drawn:** light draws a frame only when something asks for one: an event, an animation,
-  a timer coming due, an answer arriving. A page that does not move costs no CPU at rest (108 ms a second before);
-  a page that animates costs what it did.
-- **Lighter style:** ember computes a style for far less time and memory. On github.com, a pointer sweeping the
-  page costs 0.33 ms of style a frame instead of 20, and a style kept for an element about 745 bytes instead of
-  10.6 KB.
-- **Layout kept between frames:** pictures arriving in a long article cost about 2.6 ms of layout instead of 47,
-  and text measured once is not measured again.
-- **Custom elements:** a page's own elements are built by their classes, upgraded when their class is defined and
-  told what happens to them; github.com's README and file list now arrive.
-- **Stylesheets:** a page's sheets are parsed as they arrive, and a sheet read lately on any page is not parsed
-  again.
-- **Tuning:** `light://tuning` holds the values that trade memory for speed, each with what a higher and a lower
-  value mean: the memory kept for parsed stylesheets and for measured text (16 MB each by default).
-- **Fixes:** a slider or a text selection dragged follows the pointer at once.
+- **Developer tools:** the Storage tab no longer freezes light, then closes it, on a site that stores a large
+  value (en.wikipedia.org keeps about 900,000 characters). A value past 200 characters is shown cut, with its
+  size, and Copy puts the whole value on the clipboard.
+
+light v0.2.11 brought frames on demand (a page that does not move costs no CPU at rest), a lighter style, layout
+kept between frames, custom elements and the Tuning page: its
+[notes](https://github.com/lantervale/light/releases/tag/v0.2.11) say more.
 
 ## What to download
 
