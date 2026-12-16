@@ -239,3 +239,30 @@ func TestTheMeasuredTextIsSixteenMegabytesAPageUnlessSetWithinItsBounds(t *testi
 		}
 	}
 }
+
+func TestTheToolsWidthsAreKeptWithinTheirBounds(t *testing.T) {
+	read, err := config.Decode([]byte(`{"tools_widths": "network.domain=140, network.file=12, storage.side=99999,` +
+		` =200, inspector.styles=x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.ToolsWidths != "network.domain=140" || read.Width("network.domain") != 140 || read.Width("x") != 0 {
+		t.Fatalf("the widths read are %q", read.ToolsWidths)
+	}
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.ToolsWidths != "" {
+		t.Fatalf("a file written before keeps %q, %v", older.ToolsWidths, err)
+	}
+
+	c := config.Default()
+	c = c.WithWidth("storage.side", 260)
+	c = c.WithWidth("network.domain", 140)
+	c = c.WithWidth("storage.side", 300)
+	if c.ToolsWidths != "network.domain=140,storage.side=300" {
+		t.Fatalf("two widths set, one twice, are kept as %q", c.ToolsWidths)
+	}
+	c = c.WithWidth("network.domain", 0)
+	if c.ToolsWidths != "storage.side=300" || c.Valid() != c {
+		t.Fatalf("a width forgotten leaves %q", c.ToolsWidths)
+	}
+}

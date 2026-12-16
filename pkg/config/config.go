@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/lantervale/light/pkg/identity"
@@ -35,6 +38,10 @@ const (
 	// A height of the developer tools out of these is their own.
 	MinToolsHeight = 120
 	MaxToolsHeight = 4000
+	// A width of a column or a pane of the developer tools out of these
+	// is its own.
+	MinToolsWidth = 40
+	MaxToolsWidth = 2000
 	// Hours a page keeps the category the model gave it; none at 0.
 	MinCategoryHours = 0
 	MaxCategoryHours = 720
@@ -121,6 +128,11 @@ type Config struct {
 	// ToolsHeight is the height the developer tools were dragged to, 0
 	// for their own.
 	ToolsHeight int `json:"tools_height"`
+	// ToolsWidths are the widths the developer tools' columns and panes
+	// were dragged to, as "network.domain=140,storage.side=260", by key
+	// (<table>.<column>, <tab>.<pane>); one not there has its own. Width
+	// reads one, WithWidth sets one.
+	ToolsWidths string `json:"tools_widths"`
 	// SheetCache is how many megabytes of stylesheet text the sheets
 	// kept parsed for every page may hold (ui.KeepParsedSheets), 0 for
 	// none: memory against parsing a sheet seen before again.
@@ -207,6 +219,7 @@ func (c Config) Valid() Config {
 	c.Redirects = within(c.Redirects, MinRedirects, MaxRedirects, d.Redirects)
 	c.Requests = within(c.Requests, MinRequests, MaxRequests, d.Requests)
 	c.ToolsHeight = within(c.ToolsHeight, MinToolsHeight, MaxToolsHeight, d.ToolsHeight)
+	c.ToolsWidths = joinWidths(splitWidths(c.ToolsWidths))
 	c.SheetCache = within(c.SheetCache, MinSheetCache, MaxSheetCache, d.SheetCache)
 	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
@@ -237,6 +250,54 @@ func (c Config) ScrollFactor() float32 {
 		return -factor
 	}
 	return factor
+}
+
+// Width is the width the developer tools' column or pane of key was
+// dragged to, 0 for its own.
+func (c Config) Width(key string) int {
+	return splitWidths(c.ToolsWidths)[key]
+}
+
+// WithWidth is c with the width of key's column or pane set, 0 or one
+// out of bounds forgetting it.
+func (c Config) WithWidth(key string, width int) Config {
+	widths := splitWidths(c.ToolsWidths)
+	delete(widths, key)
+	if key != "" {
+		widths[key] = width
+	}
+	c.ToolsWidths = joinWidths(widths)
+	return c
+}
+
+// splitWidths are the widths of ToolsWidths by key, those of no key, no
+// number or out of bounds left out.
+func splitWidths(kept string) map[string]int {
+	widths := map[string]int{}
+	for pair := range strings.SplitSeq(kept, ",") {
+		key, value, _ := strings.Cut(pair, "=")
+		key = strings.TrimSpace(key)
+		width, err := strconv.Atoi(strings.TrimSpace(value))
+		if key == "" || err != nil || width < MinToolsWidth || width > MaxToolsWidth {
+			continue
+		}
+		widths[key] = width
+	}
+	return widths
+}
+
+// joinWidths is widths as ToolsWidths holds them, by key in order, those
+// out of bounds left out.
+func joinWidths(widths map[string]int) string {
+	var pairs []string
+	for _, key := range slices.Sorted(maps.Keys(widths)) {
+		width := widths[key]
+		if width < MinToolsWidth || width > MaxToolsWidth {
+			continue
+		}
+		pairs = append(pairs, key+"="+strconv.Itoa(width))
+	}
+	return strings.Join(pairs, ",")
 }
 
 func within(value, low, high, fallback int) int {
