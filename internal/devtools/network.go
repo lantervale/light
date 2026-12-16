@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -16,10 +15,23 @@ import (
 )
 
 // columns are the table's, in their order: a row's cell of each is
-// dt-<name>.
+// dt-<id>. File fills what the others leave.
 //
 //nolint:gochecknoglobals // a table
-var columns = []string{"Status", "Method", "Domain", "File", "Initiator", "Type", "Transferred", "Size", "Duration"}
+var columns = []Column{
+	{ID: "status", Name: "Status", Width: 58},
+	{ID: "method", Name: "Method", Width: 58},
+	{ID: "domain", Name: "Domain", Width: 160},
+	{ID: "file", Name: "File"},
+	{ID: "initiator", Name: "Initiator", Width: 160},
+	{ID: "type", Name: "Type", Width: 62},
+	{ID: "transferred", Name: "Transferred", Width: 86, Number: true},
+	{ID: "size", Name: "Size", Width: 78, Number: true},
+	{ID: "duration", Name: "Duration", Width: 70, Number: true},
+}
+
+// besideDetails is how many columns show while the details do.
+const besideDetails = 4
 
 // kinds are the chips that choose the requests listed by what they are.
 // There is none for WebSockets: light opens none.
@@ -38,6 +50,7 @@ var kinds = []struct {
 // them, a row each, and the details of the selected one beside them.
 type network struct {
 	p                     *Panel
+	table                 *Table
 	filter, rows, details *ui.Node
 	chips                 map[netlog.Type]*ui.Node
 	// seen is the log's version as last listed.
@@ -45,7 +58,17 @@ type network struct {
 }
 
 func newNetwork(p *Panel) Tool {
-	n := &network{p: p, chips: make(map[netlog.Type]*ui.Node), rows: ui.Div(ui.ID("dt-rows")),
+	table := p.Table("network", columns)
+	table.Unsorts = true
+	table.Sorted = func(column int, descending bool) {
+		p.state.Sort = column + 1
+		if descending {
+			p.state.Sort = -p.state.Sort
+		}
+	}
+	rows := table.Node()
+	rows.SetAttr("id", "dt-rows")
+	n := &network{p: p, table: table, chips: make(map[netlog.Type]*ui.Node), rows: rows,
 		details: ui.Div(ui.ID("dt-details"))}
 	n.filter = ui.Input(ui.ID("dt-filter"), ui.Placeholder("Filter URLs"), ui.Attr("aria-label", "Filter URLs"))
 	ui.On(n.filter, ui.EventInput, func() {
@@ -95,96 +118,72 @@ func (n *network) list() {
 	n.seen = p.log.Version()
 	all := p.log.Rows()
 	kept := netlog.Filter(all, p.state.Filter, p.state.Kind)
-	sorted(kept, p.state.Sort)
-	fill(n.rows, n.head())
-	for _, r := range kept {
-		n.rows.Append(n.row(r))
+	sort := p.state.Sort
+	n.table.SortBy(max(sort, -sort)-1, sort < 0)
+	rows := make([]Row, len(kept))
+	for i, r := range kept {
+		rows[i] = n.row(r)
 	}
+	n.table.Fill(rows)
 	n.detail(all)
 	p.SetFoot(summary(len(all), kept, p.log.Dropped()))
 }
 
-// head is the table's first line: the name of each column, which a
-// click sorts the rows by, a second the other way, and a third no
-// more.
-func (n *network) head() *ui.Node {
-	head := ui.Div(ui.Class("dt-row"), ui.Class("dt-head"))
-	for i, name := range columns {
-		column := i + 1
-		cell := ui.Span(ui.ID("dt-column-"+strings.ToLower(name)), ui.Class("dt-"+strings.ToLower(name)),
-			ui.Attr("role", "button"), ui.TabIndex(0), ui.Span(ui.Text(name)), ui.OnClick(func() {
-				switch n.p.state.Sort {
-				case column:
-					n.p.state.Sort = -column
-				case -column:
-					n.p.state.Sort = 0
-				default:
-					n.p.state.Sort = column
-				}
-				n.list()
-			}))
-		switch n.p.state.Sort {
-		case column:
-			cell.Append(n.p.Icon("up"))
-		case -column:
-			cell.Append(n.p.Icon("down"))
-		}
-		head.Append(cell)
-	}
-	return head
-}
-
-// sorted puts rows in the order of a column, numbered from 1, the last
-// first for one below 0; 0 leaves them as they were asked.
-func sorted(rows []netlog.Row, column int) {
-	if column == 0 {
-		return
-	}
-	by := []func(a, b netlog.Row) int{
-		func(a, b netlog.Row) int { return cmp.Compare(a.Status, b.Status) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Method, b.Method) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Host(), b.Host()) },
-		func(a, b netlog.Row) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Initiator, b.Initiator) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Kind(), b.Kind()) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Transferred, b.Transferred) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Size, b.Size) },
-		func(a, b netlog.Row) int { return cmp.Compare(a.Took, b.Took) },
-	}[max(column, -column)-1]
-	slices.SortStableFunc(rows, func(a, b netlog.Row) int {
-		if column < 0 {
-			return by(b, a)
-		}
-		return by(a, b)
-	})
-}
-
-func (n *network) row(r netlog.Row) *ui.Node {
+// row is a request's row of the table, a cell and a key each column.
+func (n *network) row(r netlog.Row) Row {
 	p := n.p
 	domain := ui.Span(ui.Class("dt-domain"))
 	if r.Secure() {
 		domain.Append(p.Icon("lock"))
 	}
 	domain.Append(ui.Span(ui.Text(r.Host())))
-	row := ui.Div(ui.Class("dt-row"), ui.ID(rowID+strconv.Itoa(r.ID)), ui.TabIndex(0), n.status(r),
-		ui.Span(ui.Class("dt-method"), ui.Text(r.Method)), domain,
+	classes := []string{"dt-row"}
+	if r.Failed() {
+		classes = append(classes, "failed")
+	}
+	if r.Blocked {
+		classes = append(classes, "blocked")
+	}
+	if !r.Failed() && r.Status >= 300 {
+		classes = append(classes, "redirect")
+	}
+	if r.ID == p.state.Selected {
+		classes = append(classes, "selected")
+	}
+	args := []ui.Arg{
+		ui.ID(rowID + strconv.Itoa(r.ID)),
+		ui.Class(classes...),
+		ui.TabIndex(0),
+		ui.OnClick(func() {
+			p.state.Selected = r.ID
+			n.list()
+		}),
+		ui.OnPointerEnter(func() { p.host.Point(r.Address) }),
+		ui.OnPointerLeave(func() { p.host.Point("") }),
+	}
+	cells := []*ui.Node{
+		n.status(r),
+		ui.Span(ui.Class("dt-method"), ui.Text(r.Method)),
+		domain,
 		ui.Span(ui.Class("dt-file"), ui.Text(r.Name())),
 		ui.Span(ui.Class("dt-initiator"), ui.Text(r.Initiator)),
 		ui.Span(ui.Class("dt-type"), ui.Text(r.Kind())),
 		ui.Span(ui.Class("dt-transferred"), ui.Text(transferred(r))),
 		ui.Span(ui.Class("dt-size"), ui.Text(size(r.Size))),
 		ui.Span(ui.Class("dt-duration"), ui.Text(took(r))),
-		ui.OnClick(func() {
-			p.state.Selected = r.ID
-			n.list()
-		}),
-		ui.OnPointerEnter(func() { p.host.Point(r.Address) }),
-		ui.OnPointerLeave(func() { p.host.Point("") }))
-	toggle(row, "failed", r.Failed())
-	toggle(row, "blocked", r.Blocked)
-	toggle(row, "redirect", !r.Failed() && r.Status >= 300)
-	toggle(row, "selected", r.ID == p.state.Selected)
-	return row
+	}
+	keys := []Key{
+		Number(float64(r.Status)),
+		Text(r.Method),
+		Text(r.Host()),
+		Text(r.Name()),
+		Text(r.Initiator),
+		Text(r.Kind()),
+		Number(float64(r.Transferred)),
+		Number(float64(r.Size)),
+		Number(float64(r.Took)),
+	}
+	return Row{Args: args, Cells: cells, Keys: keys}
 }
 
 // status is a row's first cell: the answer's code on the colour of its
@@ -213,7 +212,11 @@ func (n *network) detail(all []netlog.Row) {
 	p := n.p
 	at := slices.IndexFunc(all, func(r netlog.Row) bool { return r.ID == p.state.Selected })
 	toggle(n.details, "shown", at >= 0)
-	toggle(n.rows, "beside", at >= 0)
+	if at >= 0 {
+		n.table.Narrow(besideDetails)
+	} else {
+		n.table.Narrow(0)
+	}
 	if at < 0 {
 		p.state.Selected = 0
 		fill(n.details)
