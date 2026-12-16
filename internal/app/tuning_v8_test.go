@@ -1,0 +1,105 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package app //nolint:testpackage // the Tuning page is checked against the settings it writes and what it applies
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/pkg/config"
+)
+
+func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	if limit, _ := ui.KeptSheets(); limit != 16<<20 {
+		t.Fatalf("light keeps %d bytes of sheets parsed at first, not 16 MB", limit)
+	}
+
+	row := d.text("/{s}/element/" + d.find("#tune-sheet-cache-row") + "/text")
+	for _, said := range []string{"Stylesheet cache", "Higher:", "Lower:", "0 keeps none"} {
+		if !strings.Contains(row, said) {
+			t.Errorf("the row does not say %q: %q", said, row)
+		}
+	}
+
+	field := d.find("#tune-sheet-cache")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "\uE003", "4", "\uE007"))
+	if d.config.SheetCache != 4 {
+		t.Fatalf("the setting is %d MB after 4 was typed", d.config.SheetCache)
+	}
+	if limit, _ := ui.KeptSheets(); limit != 4<<20 {
+		t.Fatalf("ember keeps %d bytes of sheets parsed, not 4 MB", limit)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	if err != nil || kept.SheetCache != 4 {
+		t.Fatalf("the file holds %d MB, %v", kept.SheetCache, err)
+	}
+	ui.KeepParsedSheets(16 << 20)
+}
+
+// keys are Perform Actions pressing and letting go of each key in turn,
+// as light's own window hears them.
+func keys(pressed ...string) string {
+	var steps []string
+	for _, key := range pressed {
+		steps = append(steps, `{"type":"keyDown","value":"`+key+`"}`, `{"type":"keyUp","value":"`+key+`"}`)
+	}
+	return `{"actions":[{"type":"key","id":"k","actions":[` + strings.Join(steps, ",") + `]}]}`
+}
+
+func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
+	var handed []int
+	keepMeasuredText = func(limit int) { handed = append(handed, limit) }
+	t.Cleanup(func() { keepMeasuredText = ui.KeepMeasuredText })
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	if len(handed) == 0 || handed[len(handed)-1] != 16<<20 {
+		t.Fatalf("ember is handed %v bytes of measured text at first, not 16 MB", handed)
+	}
+
+	row := d.text("/{s}/element/" + d.find("#tune-measured-text-row") + "/text")
+	for _, said := range []string{"Measured text", "from now on", "Higher:", "Lower:", "0 keeps none"} {
+		if !strings.Contains(row, said) {
+			t.Errorf("the row does not say %q: %q", said, row)
+		}
+	}
+
+	field := d.find("#tune-measured-text")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "\uE003", "4", "\uE007"))
+	if d.config.MeasuredText != 4 {
+		t.Fatalf("the setting is %d MB after 4 was typed", d.config.MeasuredText)
+	}
+	if handed[len(handed)-1] != 4<<20 {
+		t.Fatalf("ember is handed %v bytes of measured text after 4 MB was typed", handed)
+	}
+
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "0", "\uE007"))
+	if d.config.MeasuredText != 0 || handed[len(handed)-1] != 0 {
+		t.Fatalf("0 typed keeps %d MB and hands ember %v bytes", d.config.MeasuredText, handed)
+	}
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "4", "\uE007"))
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	if err != nil || kept.MeasuredText != 4 {
+		t.Fatalf("the file holds %d MB, %v", kept.MeasuredText, err)
+	}
+}

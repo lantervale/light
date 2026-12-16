@@ -29,6 +29,13 @@ const (
 	zoomStep = 10
 )
 
+// keepMeasuredText hands ember how much text each page loaded from now
+// on keeps measured; a test sees what light hands it, as ember says
+// nothing of it back.
+//
+//nolint:gochecknoglobals // the seam between light's setting and ember's
+var keepMeasuredText = ui.KeepMeasuredText
+
 // current is the loader of the settings as they stand; a load keeps the
 // one it began with.
 func (s *Screen) current() *web.Loader { return s.loader.Load() }
@@ -103,6 +110,8 @@ func (s *Screen) apply() {
 		Exact: s.opts.ExactText,
 	})
 	s.browser.Start = c.StartPage
+	ui.KeepParsedSheets(c.SheetCache << 20)
+	keepMeasuredText(c.MeasuredText << 20)
 	if s.doc != nil {
 		s.doc.SetWheelScroll(c.ScrollFactor())
 	}
@@ -256,6 +265,13 @@ func configBody(s *Screen) []*ui.Node {
 			func(c *config.Config) *bool { return &c.PreserveLog }),
 		s.numberSetting("set-requests", "Requests kept", "In each tab's Network panel.",
 			config.MinRequests, config.MaxRequests, func(c *config.Config) *int { return &c.Requests }),
+		ui.H2(ui.Text(tuningTitle)),
+		ui.P(
+			ui.Class("hint"),
+			ui.Text("Values that trade memory, quality or care for speed are on the "),
+			s.anchor(own+tuningName, ui.ID("set-tuning-link"), ui.Text(tuningTitle)),
+			ui.Text(" page."),
+		),
 	)
 	if s.modelGiven() {
 		body = append(body, ui.H2(ui.ID("experimental"), ui.Text("Experimental")),
