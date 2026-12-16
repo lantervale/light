@@ -7,7 +7,7 @@ not a browser to live in.
 
 ## What is new
 
-light v0.2.13 runs on [ember v0.2.5](https://github.com/lantervale/ember/releases/tag/v0.2.5), gives its
+light v0.2.13 runs on [ember v0.2.6](https://github.com/lantervale/ember/releases/tag/v0.2.6), gives its
 developer tools a new Storage tab and tables you can sort and resize, and fixes copy and paste on macOS.
 
 - **Storage:** a sidebar lists the page's cookies, local storage and session storage with their counts, and its
@@ -19,11 +19,16 @@ developer tools a new Storage tab and tables you can sort and resize, and fixes 
 - **Sort and resize:** a click on a column header sorts by it, a second click reverses. A header's divider is
   dragged to resize its column, a double-click resets it. The Network tab's columns, the Storage tab's panes and
   the Inspector's panes resize the same way, and every width is kept with the settings.
-  Every column and pane boundary of the developer tools is a divider, in the Performance tab too, and a
-  table too wide for its pane scrolls sideways instead of hiding its last columns.
-- **Copy and paste on macOS:** Cmd+C, Cmd+X, Cmd+V, Cmd+Z and Cmd+Shift+Z work at the first press again, in the
-  address bar and in a page's fields. Since the native menu came, the Edit menu let go of the Command key the
-  hand still held, so a paste often took two presses and a copy could be lost.
+  Every boundary between two columns or two panes of the developer tools is a divider, in the Performance
+  tab too. Every area scrolls both ways and shows its scrollbars; a table too wide for its pane, Network's with
+  a request open included, scrolls sideways instead of hiding its last columns. A selected row is light blue
+  with its text in its usual colour.
+- **Copy and paste on macOS:** Cmd+A, Cmd+C, Cmd+X, Cmd+V, Cmd+Z and Cmd+Shift+Z work at the first press
+  again, in the address bar and in a page's fields. Since the native menu came, an Edit item pressed by its
+  shortcut reached a focused field without its Command key, so it needed a second press; the menu, the Dock,
+  dialogs and notifications also wake light at once.
+- **Scrollbars:** a page's scrolling boxes show their scrollbars, drawn as Chrome draws them, light or dark;
+  they were laid out but painted in no visible colour.
 
 v0.2.12 fixed the Storage tab freezing light on a site that stores a large value; v0.2.11 brought frames on demand,
 a lighter style, custom elements and the Tuning page: their
