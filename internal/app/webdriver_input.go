@@ -175,6 +175,22 @@ func (d *Driver) inWindow(s *Screen, at geom.Vec2) (geom.Vec2, error) {
 	return point, nil
 }
 
+// pointIn is where a pointer action's point is in the window: in light's
+// own window, the window's points as they are; else the page's, from
+// where its document begins.
+func (d *Driver) pointIn(s *Screen, at geom.Vec2) (geom.Vec2, error) {
+	if !d.chrome.Load() {
+		return d.inWindow(s, at)
+	}
+	size := s.win.Size()
+	window := geom.Rect{W: size.X, H: size.Y}
+	if !window.Contains(at) {
+		return at, webdriver.Errorf(webdriver.MoveTargetOutOfBounds, fmt.Sprintf("%v, %v is out of the window",
+			at.X, at.Y))
+	}
+	return at, nil
+}
+
 // click adds a press and a release of the left button at a point of
 // the window, each on a frame of its own as the window hears them.
 func (d *Driver) click(f *flow, at *geom.Vec2) {
@@ -423,7 +439,7 @@ func (d *Driver) pointing(f *flow, each webdriver.Step) {
 		if action.Origin == webdriver.OriginPointer {
 			at = at.Add(d.keys.pointers[each.Source.ID])
 		}
-		point, err := d.inWindow(s, at)
+		point, err := d.pointIn(s, at)
 		if err != nil {
 			return err
 		}
@@ -443,6 +459,21 @@ func (d *Driver) pointing(f *flow, each webdriver.Step) {
 				return err
 			}
 			return move(s, geom.Vec2{})
+		})
+		return
+	}
+	if d.isChromed(action.Element) {
+		f.do(func() error {
+			s, err := d.window()
+			if err != nil {
+				return err
+			}
+			n, err := d.chromeNode(s, action.Element)
+			if err != nil {
+				return err
+			}
+			box, _ := s.doc.BoxOf(n)
+			return move(s, box.Center())
 		})
 		return
 	}

@@ -183,24 +183,24 @@ func TestAColumnsNameSortsTheRows(t *testing.T) {
 	s.load()
 	files := func() string { return strings.Join(s.column("file"), ",") }
 	asked := files()
-	s.click("dt-column-file")
+	s.click("dt-column-network-file")
 	host := strings.TrimPrefix(s.srv.URL, "http://")
 	if got, want := files(), host+",gone.css,map.png,old,site.css"; got != want || s.state.Sort != 4 {
 		t.Fatalf("by their file the rows are %s, want %s", got, want)
 	}
-	if len(s.node("dt-column-file").Children()) != 2 {
+	if len(s.node("dt-column-network-file").Children()) != 2 {
 		t.Error("the column sorted by shows no arrow")
 	}
 	s.clean()
-	s.click("dt-column-file")
+	s.click("dt-column-network-file")
 	if got, want := files(), "site.css,old,map.png,gone.css,"+host; got != want {
 		t.Fatalf("the other way the rows are %s, want %s", got, want)
 	}
-	s.click("dt-column-file")
+	s.click("dt-column-network-file")
 	if got := files(); got != asked || s.state.Sort != 0 {
 		t.Fatalf("after a third click the rows are %s, want %s", got, asked)
 	}
-	s.click("dt-column-status")
+	s.click("dt-column-network-status")
 	if got := strings.Join(s.column("status"), ","); got != "200,200,200,302,404" {
 		t.Fatalf("by their status the rows are %s", got)
 	}

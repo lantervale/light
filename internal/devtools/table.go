@@ -86,9 +86,14 @@ type Table struct {
 	// widths are the widths dragged since the table was made, by column.
 	widths map[int]int
 	grips  []*ui.Node
+	// shown is how many columns show, from the first; 0 for all.
+	shown int
 	// Sorted is told the column and the way the rows were sorted by a
-	// click; it may be nil.
+	// click, -1 for the order given; it may be nil.
 	Sorted func(column int, descending bool)
+	// Unsorts has a third click on the sorted column give the rows their
+	// own order back.
+	Unsorts bool
 }
 
 // Table is a table of the panel, by its ID, empty until filled.
@@ -121,6 +126,19 @@ func (t *Table) SortBy(column int, descending bool) {
 	t.descending = descending
 }
 
+// Narrow shows the first n columns only, 0 all of them, as when details
+// show beside the table.
+func (t *Table) Narrow(n int) {
+	if n >= len(t.columns) {
+		n = 0
+	}
+	if n == t.shown {
+		return
+	}
+	t.shown = n
+	t.draw()
+}
+
 // Fill shows rows, in the order the table is sorted by.
 func (t *Table) Fill(rows []Row) {
 	t.rows = rows
@@ -142,6 +160,7 @@ func (t *Table) draw() {
 		for i, cell := range r.Cells {
 			cell.AddClass("dt-cell")
 			toggle(cell, "dt-number", t.columns[i].Number)
+			toggle(cell, "dt-off", !t.showing(i))
 			row.Append(cell)
 		}
 		row.SetStyle(template)
@@ -181,6 +200,7 @@ func (t *Table) head() *ui.Node {
 			ui.OnClick(func() { t.clicked(i) }),
 		)
 		toggle(cell, "dt-number", column.Number)
+		toggle(cell, "dt-off", !t.showing(i))
 		if i == t.sorted {
 			cell.AddClass("sorted")
 			toggle(cell, "descending", t.descending)
@@ -204,9 +224,12 @@ func (t *Table) clicked(column int) {
 	if t.p.pressedGrip {
 		return
 	}
-	if t.sorted == column {
+	switch {
+	case t.sorted == column && t.descending && t.Unsorts:
+		t.sorted, t.descending = -1, false
+	case t.sorted == column:
 		t.descending = !t.descending
-	} else {
+	default:
 		t.sorted, t.descending = column, false
 	}
 	t.draw()
@@ -261,14 +284,23 @@ func (t *Table) width(column int) int {
 
 // template is the columns' widths as the rows' grid has them.
 func (t *Table) template() string {
-	tracks := make([]string, len(t.columns))
+	var tracks []string
 	for i := range t.columns {
-		tracks[i] = "minmax(0, 1fr)"
-		if width := t.width(i); width > 0 {
-			tracks[i] = strconv.Itoa(width) + "px"
+		if !t.showing(i) {
+			continue
 		}
+		track := "minmax(0, 1fr)"
+		if width := t.width(i); width > 0 {
+			track = strconv.Itoa(width) + "px"
+		}
+		tracks = append(tracks, track)
 	}
 	return "grid-template-columns: " + strings.Join(tracks, " ")
+}
+
+// showing reports whether column shows (Narrow).
+func (t *Table) showing(column int) bool {
+	return t.shown == 0 || column < t.shown
 }
 
 // restyle gives every row the columns' widths again.

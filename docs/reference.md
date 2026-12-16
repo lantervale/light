@@ -304,6 +304,10 @@ errors in red (a click shows them), Preserve log and the close button. The top e
 to size the panel, between 120 points and the window less 80; a double click on it gives the panel its own height
 back. The height is kept between runs (`tools_height` in `config.json`).
 
+A table's column with a width of its own has a divider on its header's right edge: drag it to size the column, from
+40 to 2,000 points; a double click gives the column its own width back. The column that fills the rest has none. The
+widths are kept between runs (`tools_widths` in `config.json`, as `network.domain=140`).
+
 #### Inspector
 
 The Inspector tab shows the page as its markup, in three panes, read-only:
@@ -340,7 +344,8 @@ and declarations ember's ui refused (those are in Warnings). A page of light's o
 - The chips keep one kind: All, HTML, CSS, JS, XHR (what scripts asked for through `fetch`, `XMLHttpRequest` or
   `sendBeacon`, whatever was answered, and their preflights), Fonts, Images, Media, Other. There is none for WebSockets: light opens none. The field
   filters by address.
-- A click on a column's name sorts by it, a second the other way, a third no more.
+- A click on a column's name sorts by it, a second the other way, a third no more; sizes and durations sort as
+  numbers. File fills what the other columns leave.
 - A click on a row shows its headers and its response beside the table, the `Cookie` header it was sent with and
   the `Set-Cookie` headers it was answered among them; the pointer over a row names its address
   in the status bubble. The bin empties the list; a new page does too, unless Preserve log is checked.
