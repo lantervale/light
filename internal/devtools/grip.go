@@ -2,8 +2,10 @@ package devtools
 
 import (
 	"math"
+	"strconv"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/ui"
 )
 
 // grip is a divider the player drags to size what is beside it: a
@@ -82,4 +84,47 @@ func (p *Panel) keepWidth(key string, width int) {
 	if p.host.SetWidth != nil {
 		p.host.SetWidth(key, width)
 	}
+}
+
+// edge is how a pane is sized by the divider on one of its edges: its
+// own width, the least and the most it is dragged to, and whether the
+// divider is on its left edge.
+type edge struct {
+	own, least, most int
+	left             bool
+}
+
+// edgeGrip is the divider, named id, that sizes pane: the screen keeps
+// the width by key, a double click gives the pane its own back.
+func (p *Panel) edgeGrip(id, key string, pane *ui.Node, e edge) *ui.Node {
+	node := ui.Span(
+		ui.ID(id),
+		ui.Class("dt-grip"),
+	)
+	if e.left {
+		node.AddClass("dt-grip-left")
+	}
+	width := e.own
+	if kept := p.keptWidth(key); kept > 0 {
+		width = min(max(kept, e.least), e.most)
+	}
+	apply := func() {
+		pane.SetStyle("width: " + strconv.Itoa(width) + "px")
+	}
+	p.grips[node] = &grip{
+		left:  e.left,
+		width: func() int { return width },
+		set: func(dragged int) {
+			width = min(max(dragged, e.least), e.most)
+			apply()
+		},
+		keep: func() { p.keepWidth(key, width) },
+		reset: func() {
+			width = e.own
+			apply()
+			p.keepWidth(key, 0)
+		},
+	}
+	apply()
+	return node
 }

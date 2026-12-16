@@ -43,7 +43,7 @@ func TestTheStorageTabListsTheDatabasesOfThePagesSite(t *testing.T) {
 	s.click("dt-tab-storage")
 	s.visit("http://site.test/next")
 	text := s.node("dt-storage").Text()
-	for _, want := range []string{"IndexedDB", "notes", "version 2", "pages", "1 record", "by-title"} {
+	for _, want := range []string{"IndexedDB", "notes · v2", "pages"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the tab lacks %q in %q", want, text)
 		}

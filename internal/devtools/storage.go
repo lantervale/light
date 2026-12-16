@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/lantervale/ember/ui"
@@ -15,9 +14,29 @@ import (
 
 const storageTab = "storage"
 
-// shownRunes is how much of a kept name or value the tab shows: a site
-// may keep a megabyte under one key, which no line should hold whole.
-const shownRunes = 200
+// The kinds of what a site keeps, by their IDs.
+const (
+	cookiesKind = "cookies"
+	localKind   = "local"
+	sessionKind = "session"
+)
+
+// The names of the columns more than one table has.
+const (
+	domainColumn = "Domain"
+	sizeColumn   = "Size"
+	sizeID       = "size"
+)
+
+const (
+	// shownRunes is how much of a kept name or value a row shows: a site
+	// may keep a megabyte under one key, which no line should hold whole.
+	shownRunes = 200
+	// previewBytes is how much of a value the detail shows.
+	previewBytes = 4096
+	// largeValue is the size past which a value is marked large.
+	largeValue = 100_000
+)
 
 // Stored is what the site of a tab's page keeps in the browser.
 type Stored struct {
@@ -25,10 +44,77 @@ type Stored struct {
 	Site string
 	// Cookies are those a request of the page to itself carries.
 	Cookies []cookies.Cookie
-	// Local is the site's localStorage, a key and its value each.
-	Local [][2]string
+	// Local is the site's localStorage and Session the tab's
+	// sessionStorage for it, a key and its value each.
+	Local, Session [][2]string
 	// Databases are the site's IndexedDB databases.
 	Databases []idb.Info
+}
+
+// kind is a kind of what a site keeps, which the sidebar lists and a
+// table shows.
+type kind struct {
+	// id names it: its sidebar item is dt-storage-side-<id>, its table
+	// storage-<id>; a row of it is dt-storage-<row>-<key>.
+	id, row string
+	// name is what the sidebar calls it, about what the detail calls one
+	// of its entries, and empty what its table says with none.
+	name, about, empty string
+}
+
+//nolint:gochecknoglobals // a table
+var storedKinds = []kind{
+	{id: cookiesKind, row: "cookie", name: "Cookies", about: "Cookie", empty: "No cookie goes to this page."},
+	{id: localKind, row: localKind, name: "Local storage", about: "Local storage key",
+		empty: "The site stores nothing."},
+	{id: sessionKind, row: sessionKind, name: "Session storage", about: "Session storage key",
+		empty: "This tab keeps nothing for the site."},
+}
+
+// keyColumns are the columns of local and session storage.
+//
+//nolint:gochecknoglobals // a table
+var keyColumns = []Column{
+	{ID: "key", Name: "Key", Width: 300},
+	{ID: "value", Name: "Value"},
+	{ID: sizeID, Name: sizeColumn, Width: 110, Number: true},
+}
+
+// cookieColumns are the columns of the cookies.
+//
+//nolint:gochecknoglobals // a table
+var cookieColumns = []Column{
+	{ID: "name", Name: "Name", Width: 210},
+	{ID: "value", Name: "Value"},
+	{ID: "domain", Name: domainColumn, Width: 140},
+	{ID: "expires", Name: "Expires", Width: 130},
+	{ID: "flags", Name: "Flags", Width: 170},
+	{ID: sizeID, Name: sizeColumn, Width: 80, Number: true},
+}
+
+// storageState is what the Storage tab keeps of one tab: the kind shown,
+// the entry selected in each, and what the filter holds.
+type storageState struct {
+	Section  string
+	Selected map[string]string
+	Filter   string
+}
+
+// entry is one thing a site keeps: a key and its value, and the cookie
+// it is for a cookie.
+type entry struct {
+	key, value string
+	cookie     *cookies.Cookie
+}
+
+// storage is the Storage tab: a sidebar of what the page's site keeps,
+// the table of the kind chosen, and the detail of the entry selected.
+type storage struct {
+	p      *Panel
+	kept   Stored
+	tables map[string]*Table
+
+	sideList, filter, summary, table, detail *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Storage tab
@@ -38,89 +124,304 @@ func init() {
 			`.8-5 1.8M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/>`})
 }
 
-// newStorage is the Storage tab: the cookies and the localStorage of
-// the page's site, as they stood when the panel was last shown.
+// newStorage is the Storage tab, read again from the screen each time it
+// is shown and at a click on Refresh.
 func newStorage(p *Panel) Tool {
-	list := ui.Div(ui.ID("dt-storage"))
-	return Tool{Body: ui.Div(ui.Class("dt-body"), list),
-		Show: func() {
-			fill(list)
-			var kept Stored
-			if p.host.Storage != nil {
-				kept = p.host.Storage()
-			}
-			if kept.Site == "" {
-				list.Append(ui.Div(ui.Class("dt-none"), ui.Text("This tab's page is of no site: it keeps nothing.")))
-				p.SetFoot("")
-				return
-			}
-			list.Append(ui.H4(ui.Text("Cookies")))
-			for _, c := range kept.Cookies {
-				row := p.keptPair("cookie", c.Name, c.Value)
-				row.Append(ui.Span(ui.Class("dt-about"), ui.Text(about(c))))
-				list.Append(row)
-			}
-			if len(kept.Cookies) == 0 {
-				list.Append(ui.Div(ui.Class("dt-none"), ui.Text("No cookie goes to this page.")))
-			}
-			list.Append(ui.H4(ui.Text("Local storage")))
-			for _, entry := range kept.Local {
-				list.Append(p.keptPair("local", entry[0], entry[1]))
-			}
-			if len(kept.Local) == 0 {
-				list.Append(ui.Div(ui.Class("dt-none"), ui.Text("The site stores nothing.")))
-			}
-			list.Append(ui.H4(ui.Text("IndexedDB")))
-			for _, db := range kept.Databases {
-				list.Append(pair(cut(db.Name), "version "+strconv.FormatUint(db.Version, 10)))
-				for _, st := range db.Stores {
-					list.Append(stored(st))
-				}
-			}
-			if len(kept.Databases) == 0 {
-				list.Append(ui.Div(ui.Class("dt-none"), ui.Text("The site has no database.")))
-			}
-			p.SetFoot(fmt.Sprintf("%s keeps %d cookies for this page and %d keys", kept.Site, len(kept.Cookies),
-				len(kept.Local)))
-		}}
-}
+	s := &storage{p: p, tables: map[string]*Table{}}
+	s.tables[cookiesKind] = p.Table("storage-cookies", cookieColumns)
+	s.tables[localKind] = p.Table("storage-local", keyColumns)
+	s.tables[localKind].SortBy(2, true)
+	s.tables[sessionKind] = p.Table("storage-session", keyColumns)
 
-// stored is an object store of a database: its name, how many records
-// it holds and its indexes.
-func stored(st idb.StoreInfo) *ui.Node {
-	held := strconv.Itoa(st.Count) + " records"
-	if st.Count == 1 {
-		held = "1 record"
-	}
-	row := pair(cut(st.Name), held)
-	names := make([]string, len(st.Indexes))
-	for i, x := range st.Indexes {
-		names[i] = x.Name
-	}
-	if len(names) > 0 {
-		row.Append(ui.Span(ui.Class("dt-about"), ui.Text("indexes "+strings.Join(names, ", "))))
-	}
-	return row
-}
+	s.sideList = ui.Div(ui.Class("dt-storage-list"))
+	side := ui.Div(ui.ID("dt-storage-side"), s.sideList)
+	side.Append(p.edgeGrip("dt-grip-storage-side", "storage.side", side, edge{own: 220, least: 120, most: 360}))
 
-// keptPair is a name and the value kept under it, of kind (cookie,
-// local). A value longer than shownRunes shows its start and its size,
-// with a button that copies it whole.
-func (p *Panel) keptPair(kind, name, value string) *ui.Node {
-	row := pair(cut(name), cut(value))
-	size := utf8.RuneCountInString(value)
-	if size <= shownRunes {
-		return row
-	}
-	length := ui.Span(ui.Class("dt-about"), ui.Text(grouped(size)+" characters"))
-	copied := ui.Button(
-		ui.ID("dt-copy-"+kind+"-"+name),
-		ui.Class("dt-copy"),
-		ui.Text("Copy"),
-		ui.OnClick(func() { p.copy(value) }),
+	s.filter = ui.Input(
+		ui.ID("dt-storage-filter"),
+		ui.Placeholder("Filter keys and values"),
+		ui.Attr("aria-label", "Filter keys and values"),
 	)
-	row.Append(length, copied)
-	return row
+	ui.On(s.filter, ui.EventInput, func() {
+		s.state().Filter = p.doc.Value(s.filter)
+		s.list()
+	})
+	s.summary = ui.Span(ui.ID("dt-storage-summary"))
+	refresh := ui.Button(
+		ui.ID("dt-storage-refresh"),
+		ui.Text("Refresh"),
+		ui.OnClick(s.show),
+	)
+	bar := ui.Div(
+		ui.Class("dt-bar"),
+		ui.Label(ui.Class("dt-field"), p.Icon("filter"), s.filter),
+		s.summary,
+		ui.Div(ui.Class("dt-space")),
+		refresh,
+	)
+
+	s.table = ui.Div(ui.ID("dt-storage-table"))
+	s.detail = ui.Div(ui.Class("dt-storage-detail-body"))
+	detail := ui.Div(ui.ID("dt-storage-detail"), s.detail)
+	detail.Append(p.edgeGrip("dt-grip-storage-detail", "storage.detail", detail,
+		edge{own: 400, least: 240, most: 640, left: true}))
+
+	split := ui.Div(ui.ID("dt-storage-split"), s.table, detail)
+	main := ui.Div(ui.ID("dt-storage-main"), bar, split)
+	body := ui.Div(ui.ID("dt-storage"), ui.Class("dt-body"), side, main)
+	return Tool{Body: body, Show: s.show}
+}
+
+// state is what the tab keeps for the tab shown.
+func (s *storage) state() *storageState {
+	state := s.p.State()
+	if state.Tool == nil {
+		state.Tool = map[string]any{}
+	}
+	kept, _ := state.Tool[storageTab].(*storageState)
+	if kept == nil {
+		kept = &storageState{Section: localKind, Selected: map[string]string{}}
+		state.Tool[storageTab] = kept
+	}
+	return kept
+}
+
+// show reads what the site keeps again and lists it.
+func (s *storage) show() {
+	s.kept = Stored{}
+	if s.p.host.Storage != nil {
+		s.kept = s.p.host.Storage()
+	}
+	if s.p.doc.Value(s.filter) != s.state().Filter {
+		s.p.doc.SetValue(s.filter, s.state().Filter)
+	}
+	s.list()
+}
+
+// list fills the sidebar, the table of the kind chosen and the detail.
+func (s *storage) list() {
+	if s.kept.Site == "" {
+		fill(s.sideList)
+		fill(s.table, none("This tab's page is of no site: it keeps nothing."))
+		fill(s.detail)
+		s.summary.SetText("")
+		s.p.SetFoot("")
+		return
+	}
+	state := s.state()
+	s.sidebar(state.Section)
+	shown := kindOf(state.Section)
+	all := s.entries(shown.id)
+	kept := filtered(all, state.Filter)
+	s.summary.SetText(storedSummary(shown.id, kept, len(all)))
+
+	table := s.tables[shown.id]
+	rows := make([]Row, len(kept))
+	for i, e := range kept {
+		rows[i] = s.row(shown, e)
+	}
+	table.Fill(rows)
+	fill(s.table, table.Node())
+	if len(all) == 0 {
+		s.table.Append(none(shown.empty))
+	}
+
+	selected := s.selected(shown, kept, table)
+	s.showDetail(shown, selected)
+	s.p.SetFoot(fmt.Sprintf("%s keeps %d cookies for this page, %d keys, %d session keys and %d databases",
+		s.kept.Site, len(s.kept.Cookies), len(s.kept.Local), len(s.kept.Session), len(s.kept.Databases)))
+}
+
+// selected is the entry selected in the kind shown: the one clicked
+// last while the filter keeps it, else the table's first; its row is
+// marked.
+func (s *storage) selected(shown kind, kept []entry, table *Table) *entry {
+	key, chosen := s.state().Selected[shown.id]
+	rows := table.Node().Children()[1:]
+	if !chosen && len(rows) > 0 {
+		key = strings.TrimPrefix(rows[0].ID(), "dt-storage-"+shown.row+"-")
+	}
+	for _, row := range rows {
+		toggle(row, "selected", row.ID() == "dt-storage-"+shown.row+"-"+key)
+	}
+	for i := range kept {
+		if kept[i].key == key {
+			return &kept[i]
+		}
+	}
+	return nil
+}
+
+// sidebar lists the kinds with their counts, then the site's databases
+// and their stores.
+func (s *storage) sidebar(chosen string) {
+	counts := map[string]int{
+		cookiesKind: len(s.kept.Cookies),
+		localKind:   len(s.kept.Local),
+		sessionKind: len(s.kept.Session),
+	}
+	site := ui.Div(ui.Class("dt-storage-site"), ui.Text(s.kept.Site))
+	fill(s.sideList, site)
+	for _, k := range storedKinds {
+		item := ui.Div(
+			ui.ID("dt-storage-side-"+k.id),
+			ui.Class("dt-storage-item"),
+			ui.TabIndex(0),
+			ui.Span(ui.Text(k.name)),
+			ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(counts[k.id]))),
+			ui.OnClick(func() {
+				s.state().Section = k.id
+				s.list()
+			}),
+		)
+		toggle(item, "chosen", k.id == chosen)
+		s.sideList.Append(item)
+	}
+	databases := ui.Div(
+		ui.ID("dt-storage-side-idb"),
+		ui.Class("dt-storage-label"),
+		ui.Span(ui.Text("IndexedDB")),
+		ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(len(s.kept.Databases)))),
+	)
+	s.sideList.Append(databases)
+	for _, db := range s.kept.Databases {
+		name := cut(db.Name) + " · v" + strconv.FormatUint(db.Version, 10)
+		s.sideList.Append(ui.Div(ui.Class("dt-storage-label", "dt-storage-db"), ui.Span(ui.Text(name))))
+		for _, st := range db.Stores {
+			s.sideList.Append(ui.Div(
+				ui.Class("dt-storage-label", "dt-storage-store"),
+				ui.Span(ui.Text(cut(st.Name))),
+				ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(st.Count))),
+			))
+		}
+	}
+}
+
+// entries are what the site keeps of kind id.
+func (s *storage) entries(id string) []entry {
+	var pairs [][2]string
+	switch id {
+	case cookiesKind:
+		out := make([]entry, len(s.kept.Cookies))
+		for i := range s.kept.Cookies {
+			c := &s.kept.Cookies[i]
+			out[i] = entry{key: c.Name, value: c.Value, cookie: c}
+		}
+		return out
+	case localKind:
+		pairs = s.kept.Local
+	case sessionKind:
+		pairs = s.kept.Session
+	}
+	out := make([]entry, len(pairs))
+	for i, pair := range pairs {
+		out[i] = entry{key: pair[0], value: pair[1]}
+	}
+	return out
+}
+
+// filtered are the entries whose key or value holds filter, whatever
+// its case.
+func filtered(all []entry, filter string) []entry {
+	filter = strings.ToLower(strings.TrimSpace(filter))
+	if filter == "" {
+		return all
+	}
+	var kept []entry
+	for _, e := range all {
+		if strings.Contains(strings.ToLower(e.key), filter) || strings.Contains(strings.ToLower(e.value), filter) {
+			kept = append(kept, e)
+		}
+	}
+	return kept
+}
+
+// storedSummary counts the entries listed, of all, and their size.
+func storedSummary(id string, kept []entry, all int) string {
+	noun := "keys"
+	if id == cookiesKind {
+		noun = cookiesKind
+	}
+	count := strconv.Itoa(len(kept))
+	if len(kept) != all {
+		count += " of " + strconv.Itoa(all)
+	}
+	if id == cookiesKind {
+		return count + " " + noun
+	}
+	total := 0
+	for _, e := range kept {
+		total += len(e.value)
+	}
+	return count + " " + noun + " · " + sizeOf(total)
+}
+
+// row is an entry's row in the table of kind k.
+func (s *storage) row(k kind, e entry) Row {
+	args := []ui.Arg{
+		ui.ID("dt-storage-" + k.row + "-" + e.key),
+		ui.TabIndex(0),
+		ui.OnClick(func() {
+			s.state().Selected[k.id] = e.key
+			s.list()
+		}),
+	}
+	if e.cookie != nil {
+		return Row{Args: args, Cells: cookieCells(*e.cookie), Keys: cookieKeys(*e.cookie)}
+	}
+	cells := []*ui.Node{
+		ui.Span(ui.Text(cut(e.key))),
+		ui.Span(ui.Class("dt-quiet"), ui.Text(cut(e.value))),
+		sizeCell(len(e.value)),
+	}
+	keys := []Key{
+		Text(e.key),
+		Text(cut(e.value)),
+		Number(float64(len(e.value))),
+	}
+	return Row{Args: args, Cells: cells, Keys: keys}
+}
+
+// sizeCell is a size, marked large past largeValue.
+func sizeCell(size int) *ui.Node {
+	cell := ui.Span(ui.Text(sizeOf(size)))
+	if size > largeValue {
+		cell.Append(ui.Span(ui.Class("dt-large"), ui.Text("large")))
+	}
+	return cell
+}
+
+// sizeOf is a size in bytes as the tab says it: 919 kB, 1.0 MB.
+func sizeOf(n int) string {
+	switch {
+	case n < 1000:
+		return strconv.Itoa(n) + " B"
+	case n < 1_000_000:
+		return rounded(float64(n)/1000) + " kB"
+	}
+	return rounded(float64(n)/1_000_000) + " MB"
+}
+
+// rounded is x to a tenth below 10, to a unit above.
+func rounded(x float64) string {
+	if x < 10 {
+		return strconv.FormatFloat(x, 'f', 1, 64)
+	}
+	return strconv.FormatFloat(x, 'f', 0, 64)
+}
+
+// kindOf is the kind of id, local storage for one not known.
+func kindOf(id string) kind {
+	for _, k := range storedKinds {
+		if k.id == id {
+			return k
+		}
+	}
+	return storedKinds[1]
+}
+
+func none(text string) *ui.Node {
+	return ui.Div(ui.Class("dt-none"), ui.Text(text))
 }
 
 // copy puts text on the clipboard, when the host has one.
@@ -130,7 +431,7 @@ func (p *Panel) copy(text string) {
 	}
 }
 
-// cut is text as the tab shows it: whole when short, else its first
+// cut is text as a row shows it: whole when short, else its first
 // shownRunes runes and an ellipsis.
 func cut(text string) string {
 	if utf8.RuneCountInString(text) <= shownRunes {
@@ -151,26 +452,4 @@ func grouped(n int) string {
 		b.WriteRune(digit)
 	}
 	return b.String()
-}
-
-// about is a cookie's attributes in a line.
-func about(c cookies.Cookie) string {
-	parts := []string{c.Domain}
-	if !c.HostOnly {
-		parts[0] = "." + c.Domain
-	}
-	parts = append(parts, c.Path)
-	if c.Secure {
-		parts = append(parts, "Secure")
-	}
-	if c.HTTPOnly {
-		parts = append(parts, "HttpOnly")
-	}
-	parts = append(parts, "SameSite="+string(c.SameSite))
-	if c.Persistent() {
-		parts = append(parts, "until "+c.Expires.Local().Format(time.DateTime))
-	} else {
-		parts = append(parts, "until the run ends")
-	}
-	return strings.Join(parts, " · ")
 }

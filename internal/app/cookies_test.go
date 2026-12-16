@@ -312,14 +312,20 @@ func TestTheStorageTabListsWhatThePagesSiteKeeps(t *testing.T) {
 	s.pictured(n)
 	s.visit("http://site.test/next")
 	text := s.node("dt-storage").Text()
-	for _, want := range []string{"Cookies", "kept", "site.test", "HttpOnly", "SameSite=lax", "run", "until the run ends",
-		"Local storage", "theme", "dusk"} {
+	for _, want := range []string{"site.test", "Cookies", "Local storage", "theme", "dusk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the tab lacks %q", want)
 		}
 	}
 	if strings.Contains(text, "elsewhere") {
 		t.Error("the tab lists what another site keeps")
+	}
+	s.click("dt-storage-side-cookies")
+	text = s.node("dt-storage").Text()
+	for _, want := range []string{"kept", "site.test", "HttpOnly", "Lax", "run", "Session", "Path"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the cookies lack %q in %q", want, text)
+		}
 	}
 	s.clean()
 }

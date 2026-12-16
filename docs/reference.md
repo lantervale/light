@@ -407,11 +407,24 @@ keys to itself), completion, and values you can unfold.
 
 #### Storage
 
-The Storage tab lists what the site of the tab's page keeps, as it stood when the tab was shown: the cookies a
-request of the page to itself carries, its `localStorage`, and its IndexedDB databases with their stores. A name or a
-value longer than 200 characters shows its start; a cookie's or a key's value that long also says its size in
-characters and has a Copy button that puts it whole on the clipboard (Wikipedia keeps its modules under one key, close
-to a million characters).
+The Storage tab shows what the site of the tab's page keeps, as it stood when the tab was shown or Refresh was
+clicked.
+
+- **The sidebar** names the site, then Cookies (those a request of the page to itself carries), Local storage and
+  Session storage (this tab's) with their counts, then IndexedDB: each database with its version, each object store
+  under it with its record count.
+- **The table** of the kind chosen has a row a key, each value on one line cut with an ellipsis, and a value past
+  100 kB marked large. Local and session storage: Key, Value, Size. Cookies: Name, Value, Domain, Expires (Session
+  for one that ends with it), Flags (Secure, HttpOnly and SameSite as badges), Size. Local storage opens sorted by
+  size, the largest first; its headers sort and size as every table's do. A kind with nothing says so.
+- **The detail** of the row selected shows its whole key, its size in characters and bytes, Copy value and Copy as
+  JSON (a key and its value, or a cookie with its attributes), a cookie's domain, path, expiry and flags, and its
+  value, indented when it is JSON. A long value shows its first 4 kB and says how many characters Copy value takes
+  (Wikipedia keeps its modules under one key, close to a million characters). The preview wraps a run with no space
+  every 64 characters at a zero-width space: text selected and copied from it holds none of them.
+- **The tool bar** filters the keys and values, whatever their case, counts the keys listed and their size, and has
+  Refresh.
+- The sidebar's and the detail's edges are dividers like a column's (`storage.side`, `storage.detail`).
 
 #### Performance
 
