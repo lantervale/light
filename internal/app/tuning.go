@@ -37,6 +37,19 @@ func tunables() []tunable {
 		low:   config.MinSheetCache,
 		high:  config.MaxSheetCache,
 		of:    func(c *config.Config) *int { return &c.SheetCache },
+	}, {
+		id:    "tune-measured-text",
+		label: "Measured text",
+		unit:  "MB",
+		does: "The text each page keeps measured in its fonts, so a word seen before is not shaped again when the " +
+			"page lays out again. It applies to the pages loaded from now on.",
+		higher: "Higher: a long article's every word stays measured across its layouts (16 MB holds the longest " +
+			"pages whole), for more memory a page.",
+		lower: "Lower: less memory a page; the oldest half leaves sooner and is shaped again at the next layout. " +
+			"0 keeps none, and every word is shaped at every layout.",
+		low:  config.MinMeasuredText,
+		high: config.MaxMeasuredText,
+		of:   func(c *config.Config) *int { return &c.MeasuredText },
 	}}
 }
 

@@ -502,6 +502,7 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 ### What light tells a site
 

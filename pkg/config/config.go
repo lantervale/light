@@ -43,6 +43,9 @@ const (
 	// Megabytes of stylesheet text kept parsed; none at 0.
 	MinSheetCache = 0
 	MaxSheetCache = 256
+	// Megabytes of text kept measured by each page; none at 0.
+	MinMeasuredText = 0
+	MaxMeasuredText = 256
 )
 
 // The appearances light's own pages are drawn in.
@@ -122,6 +125,11 @@ type Config struct {
 	// kept parsed for every page may hold (ui.KeepParsedSheets), 0 for
 	// none: memory against parsing a sheet seen before again.
 	SheetCache int `json:"sheet_cache_mb"`
+	// MeasuredText is how many megabytes of text, measured in its fonts,
+	// each page loaded from now on keeps across its layouts
+	// (ui.KeepMeasuredText), 0 for none: memory a page against shaping
+	// a word seen before again.
+	MeasuredText int `json:"measured_text_mb"`
 	// Model is whether the language model that runs on this device is
 	// on: nothing of it is downloaded or started until it is. ModelID is
 	// the one chosen among those light knows (model.Known), "" for the
@@ -173,6 +181,7 @@ func Default() Config {
 		StartPage: tabs.Home, SearchEngine: search.Default, KeepHistory: true, HistoryLimit: 2000, Zoom: 100,
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
+		MeasuredText: 16,
 	}
 }
 
@@ -199,6 +208,7 @@ func (c Config) Valid() Config {
 	c.Requests = within(c.Requests, MinRequests, MaxRequests, d.Requests)
 	c.ToolsHeight = within(c.ToolsHeight, MinToolsHeight, MaxToolsHeight, d.ToolsHeight)
 	c.SheetCache = within(c.SheetCache, MinSheetCache, MaxSheetCache, d.SheetCache)
+	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validModel().validRecall().validTranslate()
 }

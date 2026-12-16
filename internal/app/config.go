@@ -104,6 +104,7 @@ func (s *Screen) apply() {
 	})
 	s.browser.Start = c.StartPage
 	ui.KeepParsedSheets(c.SheetCache << 20)
+	ui.KeepMeasuredText(c.MeasuredText << 20)
 	if s.doc != nil {
 		s.doc.SetWheelScroll(c.ScrollFactor())
 	}

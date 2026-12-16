@@ -57,3 +57,33 @@ func keys(pressed ...string) string {
 	}
 	return `{"actions":[{"type":"key","id":"k","actions":[` + strings.Join(steps, ",") + `]}]}`
 }
+
+func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+
+	row := d.text("/{s}/element/" + d.find("#tune-measured-text-row") + "/text")
+	for _, said := range []string{"Measured text", "from now on", "Higher:", "Lower:", "0 keeps none"} {
+		if !strings.Contains(row, said) {
+			t.Errorf("the row does not say %q: %q", said, row)
+		}
+	}
+
+	field := d.find("#tune-measured-text")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "\uE003", "4", "\uE007"))
+	if d.config.MeasuredText != 4 {
+		t.Fatalf("the setting is %d MB after 4 was typed", d.config.MeasuredText)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	if err != nil || kept.MeasuredText != 4 {
+		t.Fatalf("the file holds %d MB, %v", kept.MeasuredText, err)
+	}
+	ui.KeepMeasuredText(ui.DefaultKeptMeasuredText)
+}
