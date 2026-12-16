@@ -271,7 +271,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   host in one connection. Over HTTP/1.1 light opens six connections to a host at most and keeps them for the
   next requests, as browsers do. The sheets and scripts of a page are asked for together, 32 at once at most,
   as soon as the page is parsed; sheets apply and scripts run in the page's order whatever order they arrive
-  in. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
+  in, and each sheet is parsed as it arrives, on its own fetch, so building the page parses none. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
   connection (a third party still gets no cookie unless the settings allow it). light has no HTTP cache: every load asks
   for everything again.
 

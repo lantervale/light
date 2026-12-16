@@ -47,10 +47,12 @@ type sheet struct {
 	version int
 	// href is the address a link's sheet is asked or was read from,
 	// from where it came from after its redirects, and stop forgets a
-	// request on its way.
+	// request on its way; prepared is the sheet parsed as it arrived,
+	// for the Document to take without parsing.
 	href, from string
 	loaded     bool
 	stop       func()
+	prepared   *ui.PreparedSheet
 	// off is whether a script disabled it, adopted whether the page
 	// uses one a script made.
 	off, adopted bool
@@ -183,7 +185,8 @@ func (r *Runtime) relink(st *sheet, next *ui.Sheet) {
 		r.unlinking(st)
 		st.href, st.loaded = address, false
 		r.sheets.loading++
-		st.stop = r.request(Request{Method: methodGet, Address: address, Sheet: true}, func(answer Response) {
+		q := Request{Method: methodGet, Address: address, Sheet: true}
+		st.stop = r.requestSheet(q, media, func(answer Response, prepared *ui.PreparedSheet) {
 			if r.sheets.by[n] != st || st.href != address || st.stop == nil {
 				return
 			}
@@ -198,19 +201,31 @@ func (r *Runtime) relink(st *sheet, next *ui.Sheet) {
 				st.has.Remove()
 				st.has = nil
 			}
-			st.text, st.from, st.loaded = answer.Text, answer.Address, true
+			st.text, st.from, st.loaded, st.prepared = answer.Text, answer.Address, true, prepared
 			r.syncSheets()
 			r.fire(n, "load", nil)
 		})
 	}
 	if st.loaded && st.has == nil {
-		st.has = r.doc.InsertSheet(next, st.text, ui.From(st.from), ui.Media(media))
+		st.has = r.insertLinked(next, st, media)
 		st.has.SetDisabled(st.off)
 		st.version++
 	}
 	if st.has != nil {
 		st.has.SetMedia(media)
 	}
+}
+
+// insertLinked gives the Document a link's sheet before next: the one
+// parsed as it arrived, or its text read now when the link was taken
+// over from the page as loaded.
+func (r *Runtime) insertLinked(next *ui.Sheet, st *sheet, media string) *ui.Sheet {
+	if st.prepared != nil {
+		prepared := st.prepared
+		st.prepared = nil
+		return r.doc.InsertPrepared(next, prepared)
+	}
+	return r.doc.InsertSheet(next, st.text, ui.From(st.from), ui.Media(media))
 }
 
 // unlink leaves a link with no sheet, and nothing on its way.

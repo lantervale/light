@@ -19,14 +19,11 @@ type Styled struct {
 func (t *Tree) Sheets() map[*html.Node]Styled { return t.b.styled }
 
 // style gives doc the page's sheets one by one, in their order, so
-// each can be changed apart once scripts run.
+// each can be changed apart once scripts run; each was parsed where its
+// text arrived, so the Document parses nothing here.
 func (b *builder) style(doc *ui.Document) {
 	b.styled = make(map[*html.Node]Styled, len(b.sheets))
 	for _, sheet := range b.sheets {
-		opts := []ui.SheetOption{ui.From(sheet.from.String())}
-		if media := attr(sheet.node, "media"); media != "" {
-			opts = append(opts, ui.Media(media))
-		}
-		b.styled[sheet.node] = Styled{Sheet: doc.AddSheet(sheet.text, opts...), Text: sheet.text}
+		b.styled[sheet.node] = Styled{Sheet: doc.AddPrepared(sheet.prepared), Text: sheet.text}
 	}
 }
