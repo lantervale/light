@@ -7,8 +7,8 @@ not a browser to live in.
 
 ## What is new
 
-light v0.2.13 runs on the same [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4) and gives
-its developer tools a new Storage tab and tables you can sort and resize.
+light v0.2.13 runs on [ember v0.2.5](https://github.com/lantervale/ember/releases/tag/v0.2.5), gives its
+developer tools a new Storage tab and tables you can sort and resize, and fixes copy and paste on macOS.
 
 - **Storage:** a sidebar lists the page's cookies, local storage and session storage with their counts, and its
   IndexedDB databases as a tree of their stores. Each kind is a table, one line a row, with a large value marked.
@@ -19,6 +19,11 @@ its developer tools a new Storage tab and tables you can sort and resize.
 - **Sort and resize:** a click on a column header sorts by it, a second click reverses. A header's divider is
   dragged to resize its column, a double-click resets it. The Network tab's columns, the Storage tab's panes and
   the Inspector's panes resize the same way, and every width is kept with the settings.
+  Every column and pane boundary of the developer tools is a divider, in the Performance tab too, and a
+  table too wide for its pane scrolls sideways instead of hiding its last columns.
+- **Copy and paste on macOS:** Cmd+C, Cmd+X, Cmd+V, Cmd+Z and Cmd+Shift+Z work at the first press again, in the
+  address bar and in a page's fields. Since the native menu came, the Edit menu let go of the Command key the
+  hand still held, so a paste often took two presses and a copy could be lost.
 
 v0.2.12 fixed the Storage tab freezing light on a site that stores a large value; v0.2.11 brought frames on demand,
 a lighter style, custom elements and the Tuning page: their
