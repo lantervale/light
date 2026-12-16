@@ -1,4 +1,4 @@
-## light v0.2.10
+## light v0.2.11
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,21 +7,23 @@ not a browser to live in.
 
 ## What is new
 
-light now runs on [ember v0.2.3](https://github.com/lantervale/ember/releases/tag/v0.2.3).
+light now runs on [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4).
 
-- **Faster pages:** light asks for a page's stylesheets and scripts as its HTML comes in, and ember restyles far
-  less of a page when a script changes it. en.wikipedia.org draws in about 305 ms on a cold load.
-- **Less work at rest:** a frame where only an animated element moves replays the rest of the page instead of
-  painting it again.
-- **Ruby:** a page's `ruby` elements are laid out and drawn, each annotation over its base.
-- **Popovers and dialogs:** `showPopover()`, `hidePopover()` and `togglePopover()` follow HTML's algorithms; a
-  modal dialog and a popover are drawn in the top layer with their `::backdrop`, and a modal dialog taken from
-  the page leaves it.
-- **Fonts:** `serif`, `sans-serif` and `monospace` are drawn in the faces Chrome uses.
-- **Developer tools:** the Performance tab's frame view places JavaScript functions at the times V8 sampled
-  them, and V8 keeps its log of the code between sampled entries.
-- **Tools:** `tools/replay` records a page's answers with their timings and serves them again locally, so a load
-  can be measured without the network.
+- **Nothing to do, nothing drawn:** light draws a frame only when something asks for one: an event, an animation,
+  a timer coming due, an answer arriving. A page that does not move costs no CPU at rest (108 ms a second before);
+  a page that animates costs what it did.
+- **Lighter style:** ember computes a style for far less time and memory. On github.com, a pointer sweeping the
+  page costs 0.33 ms of style a frame instead of 20, and a style kept for an element about 745 bytes instead of
+  10.6 KB.
+- **Layout kept between frames:** pictures arriving in a long article cost about 2.6 ms of layout instead of 47,
+  and text measured once is not measured again.
+- **Custom elements:** a page's own elements are built by their classes, upgraded when their class is defined and
+  told what happens to them; github.com's README and file list now arrive.
+- **Stylesheets:** a page's sheets are parsed as they arrive, and a sheet read lately on any page is not parsed
+  again.
+- **Tuning:** `light://tuning` holds the values that trade memory for speed, each with what a higher and a lower
+  value mean: the memory kept for parsed stylesheets and for measured text (16 MB each by default).
+- **Fixes:** a slider or a text selection dragged follows the pointer at once.
 
 ## What to download
 
