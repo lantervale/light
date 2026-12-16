@@ -127,6 +127,9 @@ func (f *performance) costHead() *ui.Node {
 		}
 		cell := ui.Span(ui.ID("dt-perf-sort-"+strconv.Itoa(column)), ui.Class(class...), ui.Text(label),
 			ui.Attr("role", "button"), ui.TabIndex(0), ui.OnClick(func() {
+				if f.p.pressedGrip {
+					return
+				}
 				f.order = f.order.sortedBy(column)
 				f.p.Refresh()
 			}))

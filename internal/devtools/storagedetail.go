@@ -117,7 +117,7 @@ func (s *storage) showDetail(k kind, e *entry) {
 	)
 	fill(s.detail, head)
 	if e.cookie != nil {
-		s.detail.Append(attributes(*e.cookie))
+		s.detail.Append(s.sizeAttrs(attributes(*e.cookie)))
 	}
 	shown, whole := preview(e.value)
 	s.detail.Append(
@@ -128,6 +128,17 @@ func (s *storage) showDetail(k kind, e *entry) {
 		note := "Showing the first 4 kB. Copy value takes all " + characters + " characters."
 		s.detail.Append(ui.Div(ui.ID("dt-storage-cut"), ui.Text(note)))
 	}
+}
+
+// sizeAttrs gives the attributes' labels the width dragged, with the
+// divider that drags it.
+func (s *storage) sizeAttrs(grid *ui.Node) *ui.Node {
+	s.attrs.begin()
+	s.attrs.row(grid)
+	if cells := grid.Children(); len(cells) > 0 {
+		s.attrs.grip(cells[0], 0)
+	}
+	return grid
 }
 
 // attributes are a cookie's domain, path, expiry and flags.

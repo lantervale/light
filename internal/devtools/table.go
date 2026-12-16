@@ -14,6 +14,9 @@ import (
 const (
 	minColumn = 40
 	maxColumn = 2000
+	// fillLeast is the least the column that fills the rest keeps: the
+	// table scrolls sideways before its other columns leave its view.
+	fillLeast = 80
 )
 
 // Column is a column of a Table.
@@ -289,7 +292,7 @@ func (t *Table) template() string {
 		if !t.showing(i) {
 			continue
 		}
-		track := "minmax(0, 1fr)"
+		track := "minmax(" + strconv.Itoa(fillLeast) + "px, 1fr)"
 		if width := t.width(i); width > 0 {
 			track = strconv.Itoa(width) + "px"
 		}
