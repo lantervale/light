@@ -119,6 +119,8 @@ type storage struct {
 	p      *Panel
 	kept   Stored
 	tables map[string]*Table
+	// attrs sizes the labels of the detail's attributes.
+	attrs *gridSizer
 
 	sideList, filter, summary, store, table, more, detail *ui.Node
 }
@@ -134,6 +136,7 @@ func init() {
 // is shown and at a click on Refresh.
 func newStorage(p *Panel) Tool {
 	s := &storage{p: p, tables: map[string]*Table{}}
+	s.attrs = p.gridSizer("storage.attrs", gridColumn{labelsColumn, 70}, gridColumn{"values", 0})
 	s.tables[cookiesKind] = p.Table("storage-cookies", cookieColumns)
 	s.tables[localKind] = p.Table("storage-local", keyColumns)
 	s.tables[localKind].SortBy(2, true)

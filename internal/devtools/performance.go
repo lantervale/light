@@ -80,6 +80,7 @@ type performance struct {
 	// none; chart is the chart's box, hover and tip the band and the tip
 	// over the frame under the pointer, hovered that frame.
 	selected   int
+	sizes      perfSizes
 	chart      *ui.Node
 	hover, tip *ui.Node
 	hovered    int
@@ -113,6 +114,7 @@ func newPerformance(p *Panel) Tool {
 	p.host.Serve(hatchName, []byte(hatchSVG))
 	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{}, trackWidth: trackPoints,
 		unfolded: map[string]bool{}, order: defaultOrder, selected: overview}
+	f.sizes = newPerfSizes(p)
 	f.bar = ui.Div(ui.Class("dt-bar"))
 	f.body = ui.Div(ui.Class("dt-perf-view"))
 	body := ui.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
@@ -167,6 +169,7 @@ func (f *performance) show() {
 	default:
 		f.showOverview(r)
 	}
+	f.sizes.size(f.body)
 }
 
 // showRecording is the tab while it records: Stop, and how many frames

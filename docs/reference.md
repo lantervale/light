@@ -304,9 +304,18 @@ errors in red (a click shows them), Preserve log and the close button. The top e
 to size the panel, between 120 points and the window less 80; a double click on it gives the panel its own height
 back. The height is kept between runs (`tools_height` in `config.json`).
 
-A table's column with a width of its own has a divider on its header's right edge: drag it to size the column, from
-40 to 2,000 points; a double click gives the column its own width back. The column that fills the rest has none. The
-widths are kept between runs (`tools_widths` in `config.json`, as `network.domain=140`).
+Every boundary of the tools is a divider: drag it to size what it bounds, from 40 to 2,000 points; a double click
+gives it its own width back. A table's column with a width of its own has one on its header's right edge (the column
+that fills the rest has none, keeps at least 80 points, and the table scrolls sideways before its other columns leave
+its view); a pane beside another has one on its edge; a list of facts has one on its labels. The widths are kept
+between runs (`tools_widths` in `config.json`, as `network.domain=140`). The dividers:
+
+| Tab | Dividers |
+|-----|----------|
+| Network | each column but File; the details beside the table (`network.details`); the names of a request's headers (`network.names`) |
+| Inspector | HTML and Styles, Styles and Computed (`inspector.styles`, `inspector.side`) |
+| Storage | the sidebar, the detail; each column of cookies, local and session storage and a store but Value; the labels of the detail's attributes |
+| Performance | the overview's labels (`performance.tracks`); each column of the costs and of the Go call tree but What and Function; the lanes' names in a frame (`performance.lanes`); the pane beside them (`performance.pane`); the labels of its facts |
 
 #### Inspector
 

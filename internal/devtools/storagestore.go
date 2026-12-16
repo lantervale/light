@@ -316,7 +316,7 @@ func (s *storage) showRecord(st shownStore, r storedRecord) {
 			ui.Div(ui.Class("dt-storage-meta"), ui.Text(sizeOf(r.size)+" · "+place)),
 			ui.Div(ui.Class("dt-storage-buttons"), copyValue, copyJSON),
 		),
-		recordAttributes(st, r),
+		s.sizeAttrs(recordAttributes(st, r)),
 	)
 	shown, whole := preview(pretty)
 	s.detail.Append(

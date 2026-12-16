@@ -49,8 +49,11 @@ var kinds = []struct {
 // network is the Network tab: the tab's requests as its netlog.Log has
 // them, a row each, and the details of the selected one beside them.
 type network struct {
-	p                     *Panel
-	table                 *Table
+	p     *Panel
+	table *Table
+	// width sizes the details beside the table, names the column of
+	// their headers' names.
+	width, names          *sizer
 	filter, rows, details *ui.Node
 	chips                 map[netlog.Type]*ui.Node
 	// seen is the log's version as last listed.
@@ -70,6 +73,10 @@ func newNetwork(p *Panel) Tool {
 	rows.SetAttr("id", "dt-rows")
 	n := &network{p: p, table: table, chips: make(map[netlog.Type]*ui.Node), rows: rows,
 		details: ui.Div(ui.ID("dt-details"))}
+	n.width = p.paneSizer("network.details", edge{least: 240, most: 1600, left: true})
+	n.names = p.sizer("network.names", edge{own: 130, least: 60, most: 600}, func(width int) string {
+		return "width: " + strconv.Itoa(width) + "px"
+	})
 	n.filter = ui.Input(ui.ID("dt-filter"), ui.Placeholder("Filter URLs"), ui.Attr("aria-label", "Filter URLs"))
 	ui.On(n.filter, ui.EventInput, func() {
 		p.state.Filter = p.doc.Value(n.filter)
@@ -245,6 +252,27 @@ func (n *network) detail(all []netlog.Row) {
 					n.list()
 				}))),
 		shown)
+	n.width.begin()
+	n.width.size(n.details)
+	n.details.Append(n.width.grip("dt-grip-network-details"))
+	n.sizeNames(shown)
+}
+
+// sizeNames gives the names of the details' headers the width dragged,
+// each with its divider.
+func (n *network) sizeNames(shown *ui.Node) {
+	n.names.begin()
+	id := "dt-grip-network-names"
+	shown.Walk(func(node *ui.Node) bool {
+		if !node.HasClass("dt-name") {
+			return true
+		}
+		node.AddClass("dt-gripped")
+		n.names.size(node)
+		node.Append(n.names.grip(id))
+		id = ""
+		return false
+	})
 }
 
 // timing is when each step of the load of the tab's page ended, under
