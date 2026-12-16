@@ -154,7 +154,7 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 		} else {
 			loaded = loader.Load(ctx, address, links)
 		}
-		s.landed <- func() { s.land(tab, address, l, loaded) }
+		s.landing(func() { s.land(tab, address, l, loaded) })
 	}()
 }
 
@@ -202,6 +202,8 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 		waited.arrive()
 	}
 	page.Timing.Mark(web.Shown)
+	// The frame after this one marks the page drawn: it comes at once.
+	s.wake()
 	tab.Redirect(address, page.Address)
 	if page.Icon != nil {
 		s.pictures.Store(faviconOf(page.Address), page.Icon)

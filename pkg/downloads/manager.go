@@ -49,6 +49,8 @@ type Manager struct {
 	version uint64
 	closed  bool
 	running sync.WaitGroup
+	// notify is told of every change, from the goroutine that made it.
+	notify func()
 }
 
 // New is a manager saving into dir what it gets through client.
@@ -155,7 +157,9 @@ func (m *Manager) run(ctx context.Context, item *Item, work func(context.Context
 	item.Started, item.Ended, item.Path = time.Now(), time.Time{}, ""
 	m.cancels[item.ID] = cancel
 	m.version++
+	notify := m.notify
 	m.mu.Unlock()
+	told(notify)
 	m.running.Go(func() {
 		defer cancel()
 		err := work(ctx, item.ID)
@@ -406,9 +410,29 @@ func (m *Manager) find(id int) *Item {
 
 func (m *Manager) change(id int, apply func(*Item)) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if item := m.find(id); item != nil {
+	item := m.find(id)
+	if item != nil {
 		apply(item)
 		m.version++
+	}
+	notify := m.notify
+	m.mu.Unlock()
+
+	if item != nil {
+		told(notify)
+	}
+}
+
+// Notify has fn told of every change to the items, from the goroutine
+// that made it: a loop that sleeps between frames wakes for it.
+func (m *Manager) Notify(fn func()) {
+	m.mu.Lock()
+	m.notify = fn
+	m.mu.Unlock()
+}
+
+func told(notify func()) {
+	if notify != nil {
+		notify()
 	}
 }

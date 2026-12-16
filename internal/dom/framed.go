@@ -11,12 +11,16 @@ import (
 // window, which is the frame's thread's alone. The functions a call
 // returns are called there too.
 func (r *Runtime) framed(h Host) Host {
+	wake := h.Wake
 	fields := reflect.ValueOf(&h).Elem()
 	for i := range fields.NumField() {
 		if f := fields.Field(i); f.Kind() == reflect.Func && !f.IsNil() {
 			f.Set(r.framedFunc(reflect.ValueOf(f.Interface())))
 		}
 	}
+	// Wake is the one call made off the frame on purpose: it asks for
+	// the frame that runs what landed, from the goroutine it landed on.
+	h.Wake = wake
 	if h.Cookies != nil {
 		h.Cookies = framedCookies{r, h.Cookies}
 	}

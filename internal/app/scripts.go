@@ -136,6 +136,7 @@ func (s *Screen) runScripts() {
 			live.rt.Arrived(live.at)
 		}
 		live.rt.Frame()
+		s.askFor(live.rt)
 		if page.Timing != nil && page.Timing.At(web.Loaded).IsZero() && live.rt.Loaded() {
 			page.Timing.Mark(web.Loaded)
 			s.tellTiming(page)
@@ -310,6 +311,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Hold: &s.modalOf(tab).hold,
 		Slow: s.pageSlowed(tab, live), Patience: s.patience(),
 		Cleared: session.said.Clear,
+		Wake:    s.wake,
 		Navigate: func(address string, replace bool) {
 			by := live.by(s)
 			later(func() {

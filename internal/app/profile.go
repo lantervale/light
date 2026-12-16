@@ -39,6 +39,8 @@ const cascade = 28
 // windows' screens.
 type Profile struct {
 	opts Options
+	// waker is a window of the profile's that wakes the frame (wake).
+	waker atomic.Pointer[platform.Window]
 
 	// config is the settings, misread why their file could not be read,
 	// and settings their file.
@@ -178,6 +180,7 @@ func Window(from *platform.Window) *platform.Window {
 		platform.OwnTitleBar(),
 		platform.Background(color.Hex("#2a2530")),
 		platform.Closing(platform.CloseQuitsIfLast),
+		platform.FramesOnDemand(),
 	}
 	if from != nil {
 		size, at := from.Size(), from.CurrentPosition()
@@ -222,6 +225,7 @@ func (p *Profile) restore() {
 // run before.
 func (p *Profile) restoreDownloads() {
 	p.saves = downloads.New(p.downloadsDir(), opener(p.open))
+	p.saves.Notify(p.wake)
 	p.saved = &store{name: downloadsFile, write: func(path string) error {
 		return downloads.Save(path, p.saves.Items())
 	}}
@@ -324,9 +328,23 @@ func (p *Profile) letGo(win *platform.Window) {
 		if s.win == win {
 			s.shut()
 			p.screens = slices.Delete(p.screens, i, i+1)
+			p.followAnother(win)
 			return
 		}
 	}
+}
+
+// followAnother wakes the frame through another screen's window once
+// gone closed, none when it was the last.
+func (p *Profile) followAnother(gone *platform.Window) {
+	if p.waker.Load() != gone {
+		return
+	}
+	for _, s := range p.screens {
+		p.follow(s.win)
+		return
+	}
+	p.waker.Store(nil)
 }
 
 // Close ends the downloads in progress, whose files are removed, and

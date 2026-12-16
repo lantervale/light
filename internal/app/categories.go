@@ -413,6 +413,7 @@ func (s *Screen) judge(page *web.Page) {
 		answer, reason, err := asking.ask(ctx, m)
 		select {
 		case s.landed <- func() { s.judgedAs(page, j, answer, reason, err) }:
+			s.wake()
 		case <-ctx.Done():
 		}
 	}()
