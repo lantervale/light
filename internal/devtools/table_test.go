@@ -161,10 +161,15 @@ func TestAColumnsDividerIsDraggedKeptAndResetByADoubleClick(t *testing.T) {
 	if _, kept := s.widths["tabled.name"]; kept || s.order() != "lantern anvil rope" {
 		t.Fatalf("after the reset the screen keeps %v, the rows read %q", s.widths, s.order())
 	}
-	if _, shown := s.doc.BoxOf(s.node("dt-column-tabled-about")); !shown || s.doc.ByID("dt-grip-tabled-about") != nil {
-		t.Error("the column that fills the rest has a divider")
-	}
 	s.clean()
+
+	grip, _ = s.doc.BoxOf(s.node("dt-grip-tabled-about"))
+	weight := s.width("dt-column-tabled-weight")
+	s.dragFrom(grip.Center(), -30)
+	if got := s.width("dt-column-tabled-weight"); got != weight+30 || s.widths["tabled.weight"] != int(got) {
+		t.Fatalf("the divider right of the column that fills the rest, dragged 30 to the left, leaves the next "+
+			"column %v wide, was %v; the screen keeps %v", got, weight, s.widths)
+	}
 }
 
 func TestAColumnIsKeptWithinItsBoundsWhenDragged(t *testing.T) {

@@ -188,7 +188,7 @@ func TestAColumnsNameSortsTheRows(t *testing.T) {
 	if got, want := files(), host+",gone.css,map.png,old,site.css"; got != want || s.state.Sort != 4 {
 		t.Fatalf("by their file the rows are %s, want %s", got, want)
 	}
-	if len(s.node("dt-column-network-file").Children()) != 2 {
+	if len(s.node("dt-column-network-file").Children()) != 3 {
 		t.Error("the column sorted by shows no arrow")
 	}
 	s.clean()

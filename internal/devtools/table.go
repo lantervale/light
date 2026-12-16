@@ -89,8 +89,6 @@ type Table struct {
 	// widths are the widths dragged since the table was made, by column.
 	widths map[int]int
 	grips  []*ui.Node
-	// shown is how many columns show, from the first; 0 for all.
-	shown int
 	// Sorted is told the column and the way the rows were sorted by a
 	// click, -1 for the order given; it may be nil.
 	Sorted func(column int, descending bool)
@@ -129,19 +127,6 @@ func (t *Table) SortBy(column int, descending bool) {
 	t.descending = descending
 }
 
-// Narrow shows the first n columns only, 0 all of them, as when details
-// show beside the table.
-func (t *Table) Narrow(n int) {
-	if n >= len(t.columns) {
-		n = 0
-	}
-	if n == t.shown {
-		return
-	}
-	t.shown = n
-	t.draw()
-}
-
 // Fill shows rows, in the order the table is sorted by.
 func (t *Table) Fill(rows []Row) {
 	t.rows = rows
@@ -163,7 +148,6 @@ func (t *Table) draw() {
 		for i, cell := range r.Cells {
 			cell.AddClass("dt-cell")
 			toggle(cell, "dt-number", t.columns[i].Number)
-			toggle(cell, "dt-off", !t.showing(i))
 			row.Append(cell)
 		}
 		row.SetStyle(template)
@@ -203,7 +187,6 @@ func (t *Table) head() *ui.Node {
 			ui.OnClick(func() { t.clicked(i) }),
 		)
 		toggle(cell, "dt-number", column.Number)
-		toggle(cell, "dt-off", !t.showing(i))
 		if i == t.sorted {
 			cell.AddClass("sorted")
 			toggle(cell, "descending", t.descending)
@@ -213,7 +196,7 @@ func (t *Table) head() *ui.Node {
 			}
 			cell.Append(t.p.Icon(arrow))
 		}
-		if column.Width > 0 {
+		if hasBoundary(t, i) {
 			cell.Append(t.grip(i))
 		}
 		head.Append(cell)
@@ -241,28 +224,35 @@ func (t *Table) clicked(column int) {
 	}
 }
 
-// grip is the divider on the right of column, which the panel follows
-// the pointer on (Panel.followGrip).
+// grip is the divider on the right edge of column, which the panel
+// follows the pointer on (Panel.followGrip, boundaryGrip).
 func (t *Table) grip(column int) *ui.Node {
 	node := ui.Span(
 		ui.ID("dt-grip-"+t.id+"-"+t.columns[column].ID),
 		ui.Class("dt-grip"),
 	)
 	t.grips = append(t.grips, node)
-	t.p.grips[node] = &grip{
-		width: func() int { return t.width(column) },
-		set: func(width int) {
-			t.widths[column] = min(max(width, minColumn), maxColumn)
-			t.restyle()
-		},
-		keep: func() { t.p.keepWidth(t.key(column), t.widths[column]) },
-		reset: func() {
-			delete(t.widths, column)
-			t.p.keepWidth(t.key(column), 0)
-			t.restyle()
-		},
-	}
+	t.p.grips[node] = boundaryGrip(t, column)
 	return node
+}
+
+func (t *Table) count() int { return len(t.columns) }
+
+func (t *Table) fills(column int) bool { return t.columns[column].Width == 0 }
+
+func (t *Table) resize(column, width int) {
+	t.widths[column] = min(max(width, minColumn), maxColumn)
+	t.restyle()
+}
+
+func (t *Table) keepColumn(column int) {
+	t.p.keepWidth(t.key(column), t.widths[column])
+}
+
+func (t *Table) resetColumn(column int) {
+	delete(t.widths, column)
+	t.p.keepWidth(t.key(column), 0)
+	t.restyle()
 }
 
 // key is what the screen keeps column's width by.
@@ -289,9 +279,6 @@ func (t *Table) width(column int) int {
 func (t *Table) template() string {
 	var tracks []string
 	for i := range t.columns {
-		if !t.showing(i) {
-			continue
-		}
 		track := "minmax(" + strconv.Itoa(fillLeast) + "px, 1fr)"
 		if width := t.width(i); width > 0 {
 			track = strconv.Itoa(width) + "px"
@@ -299,11 +286,6 @@ func (t *Table) template() string {
 		tracks = append(tracks, track)
 	}
 	return "grid-template-columns: " + strings.Join(tracks, " ")
-}
-
-// showing reports whether column shows (Narrow).
-func (t *Table) showing(column int) bool {
-	return t.shown == 0 || column < t.shown
 }
 
 // restyle gives every row the columns' widths again.

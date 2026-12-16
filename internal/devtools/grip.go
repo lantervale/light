@@ -295,9 +295,10 @@ func (g *gridSizer) row(n *ui.Node) {
 	n.SetStyle(g.template())
 }
 
-// grip appends to cell, the head of column, its divider.
+// grip appends to cell, the head of column, the divider on its right
+// edge.
 func (g *gridSizer) grip(cell *ui.Node, column int) {
-	if g.own[column] == 0 {
+	if !hasBoundary(g, column) {
 		return
 	}
 	node := ui.Span(
@@ -307,20 +308,26 @@ func (g *gridSizer) grip(cell *ui.Node, column int) {
 	cell.AddClass("dt-gripped")
 	cell.Append(node)
 	g.grips = append(g.grips, node)
-	key := g.key + "." + g.ids[column]
-	g.p.grips[node] = &grip{
-		width: func() int { return g.width(column) },
-		set: func(dragged int) {
-			g.widths[column] = min(max(dragged, minColumn), maxColumn)
-			g.restyle()
-		},
-		keep: func() { g.p.keepWidth(key, g.widths[column]) },
-		reset: func() {
-			g.widths[column] = 0
-			g.restyle()
-			g.p.keepWidth(key, 0)
-		},
-	}
+	g.p.grips[node] = boundaryGrip(g, column)
+}
+
+func (g *gridSizer) count() int { return len(g.ids) }
+
+func (g *gridSizer) fills(column int) bool { return g.own[column] == 0 }
+
+func (g *gridSizer) resize(column, width int) {
+	g.widths[column] = min(max(width, minColumn), maxColumn)
+	g.restyle()
+}
+
+func (g *gridSizer) keepColumn(column int) {
+	g.p.keepWidth(g.key+"."+g.ids[column], g.widths[column])
+}
+
+func (g *gridSizer) resetColumn(column int) {
+	g.widths[column] = 0
+	g.p.keepWidth(g.key+"."+g.ids[column], 0)
+	g.restyle()
 }
 
 func (g *gridSizer) width(column int) int {
@@ -346,4 +353,77 @@ func (g *gridSizer) restyle() {
 	for _, n := range g.rows {
 		n.SetStyle(template)
 	}
+}
+
+// columnSet is what a divider between two columns asks of their grid.
+type columnSet interface {
+	// count is how many columns show; fills whether one fills the rest;
+	// width its width shown, 0 for the one that fills.
+	count() int
+	fills(column int) bool
+	width(column int) int
+	// resize gives a column a width, within its bounds, and shows it;
+	// keepColumn has the screen keep it, resetColumn gives its own back.
+	resize(column, width int)
+	keepColumn(column int)
+	resetColumn(column int)
+}
+
+// boundaryGrip is the divider on the right edge of column k: dragged,
+// it moves the boundary between k and the column after it, the two
+// taking and giving what it moved, or the one that fills the rest
+// taking it alone; on the last column it sizes that column.
+func boundaryGrip(c columnSet, k int) *grip {
+	var from, next int
+	last := func() bool { return k+1 >= c.count() }
+	return &grip{
+		width: func() int {
+			from = c.width(k)
+			if !last() {
+				next = c.width(k + 1)
+			}
+			return 0
+		},
+		set: func(moved int) {
+			switch {
+			case last():
+				c.resize(k, from+moved)
+			case c.fills(k):
+				c.resize(k+1, next-moved)
+			case c.fills(k + 1):
+				c.resize(k, from+moved)
+			default:
+				moved = min(max(moved, minColumn-from), next-minColumn)
+				c.resize(k, from+moved)
+				c.resize(k+1, next-moved)
+			}
+		},
+		keep: func() {
+			for _, column := range pairOf(c, k) {
+				c.keepColumn(column)
+			}
+		},
+		reset: func() {
+			for _, column := range pairOf(c, k) {
+				c.resetColumn(column)
+			}
+		},
+	}
+}
+
+// pairOf are the columns a divider on the right edge of k sizes.
+func pairOf(c columnSet, k int) []int {
+	var sized []int
+	for _, column := range []int{k, k + 1} {
+		if column < c.count() && !c.fills(column) {
+			sized = append(sized, column)
+		}
+	}
+	return sized
+}
+
+// hasBoundary reports whether column k has a divider on its right
+// edge: every column but the last that fills the rest.
+func hasBoundary(c columnSet, k int) bool {
+	return k+1 < c.count() || !c.fills(k)
 }
