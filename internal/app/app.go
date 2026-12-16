@@ -333,6 +333,11 @@ func (s *Screen) build() {
 			s.config.ToolsHeight = height
 			s.settings.touch()
 		},
+		Width: func(key string) int { return s.config.Width(key) },
+		SetWidth: func(key string, width int) {
+			s.config = s.config.WithWidth(key, width)
+			s.settings.touch()
+		},
 		Source:      func(address string, _ int) { s.openBehind(tabs.SourceOf(address)) },
 		Open:        s.openBehind,
 		Storage:     s.storedBy,

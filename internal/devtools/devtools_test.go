@@ -70,6 +70,10 @@ type shown struct {
 	// what it was asked to show.
 	resized         []int
 	sources, opened []string
+	// widths are the widths of columns and panes the screen keeps, by
+	// their key, and widened those it was told, in turn.
+	widths  map[string]int
+	widened []string
 }
 
 func site(t *testing.T) *httptest.Server {
@@ -127,7 +131,8 @@ func (p *pictures) get(name string) ([]byte, bool) {
 func show(t *testing.T) *shown {
 	t.Helper()
 	s := &shown{t: t, state: &devtools.State{Open: true}, log: netlog.New(100), srv: site(t),
-		served: &pictures{byName: map[string][]byte{}}, said: console.New(100), recorder: &profiler.Recorder{}}
+		served: &pictures{byName: map[string][]byte{}}, said: console.New(100), recorder: &profiler.Recorder{},
+		widths: map[string]int{}}
 	s.doc = ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
 		"column; }"+
 		" main { flex: 1; min-height: 0; }"), ui.CSS(devtools.Sheet),
@@ -162,6 +167,15 @@ func show(t *testing.T) *shown {
 			return time.Duration(float64(s.world.Time().RealElapsed) * float64(time.Second))
 		},
 		Resized: func(height int) { s.resized = append(s.resized, height) },
+		Width:   func(key string) int { return s.widths[key] },
+		SetWidth: func(key string, width int) {
+			s.widened = append(s.widened, key+"="+strconv.Itoa(width))
+			if width == 0 {
+				delete(s.widths, key)
+				return
+			}
+			s.widths[key] = width
+		},
 		Source: func(address string, line int) {
 			s.sources = append(s.sources, address+"#"+strconv.Itoa(line))
 		},

@@ -167,6 +167,11 @@ type Host struct {
 	// counts a double click by; nil reads the wall clock, as a run
 	// slowed down then parts the two clicks of a double click.
 	Clock func() time.Duration
+	// Width is the width the player gave a column or a pane, by its key
+	// (<table>.<column>, <tab>.<pane>), 0 for its own; SetWidth keeps
+	// one, 0 forgetting it. Both may be nil.
+	Width    func(key string) int
+	SetWidth func(key string, width int)
 	// Resized is told the height the player gave the panel, 0 for the
 	// one it has by itself.
 	Resized func(height int)
@@ -248,12 +253,26 @@ type Panel struct {
 	tapped            bool
 	tappedAt          time.Duration
 	grabbed, grabbedH float32
+
+	// grips are the dividers shown, sizing the one the pointer drags,
+	// from sizingFrom when it was sizingWidth wide, sizingMoved whether
+	// it moved since; gripTapped is the one pressed and let go where it
+	// was, at gripTappedAt, and pressedGrip whether the last press was
+	// on one, which no header's click sorts for.
+	grips        map[*ui.Node]*grip
+	sizing       *grip
+	sizingFrom   float32
+	sizingWidth  int
+	sizingMoved  bool
+	gripTapped   *grip
+	gripTappedAt time.Duration
+	pressedGrip  bool
 }
 
 // New is a panel for doc, shown once Node is among its elements.
 func New(doc *ui.Document, host Host) *Panel {
 	p := &Panel{doc: doc, host: host, state: &State{}, log: netlog.New(0), console: console.New(0),
-		warnings: func() []error { return nil }}
+		warnings: func() []error { return nil }, grips: map[*ui.Node]*grip{}}
 	for name, paths := range pictures {
 		host.Serve(pictureName(name), picture(paths, pictureInk[name]))
 	}
@@ -393,6 +412,10 @@ func (p *Panel) follow() {
 		return
 	}
 	at, down := p.host.Pointer()
+	if !p.dragging && p.followGrip(at, down) {
+		p.held = down
+		return
+	}
 	switch {
 	case !down && p.dragging:
 		p.dragging = false
