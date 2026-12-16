@@ -1,6 +1,8 @@
 package devtools
 
 import (
+	"math"
+	"strconv"
 	"sync"
 
 	"github.com/lantervale/ember/ui"
@@ -44,6 +46,7 @@ func newInspector(p *Panel) Tool {
 	if in == nil {
 		in = inspector.New(p.Doc(), inspector.Host{})
 	}
+	newPanes(p, in.Body())
 	return Tool{
 		Body: in.Body(),
 		Show: func() {
@@ -60,5 +63,102 @@ func newInspector(p *Panel) Tool {
 			p.SetFoot("")
 		},
 		Update: in.Update,
+	}
+}
+
+// panes are the Inspector's Styles and Computed panes, which the
+// dividers on their left edges size, the HTML pane taking what they
+// leave. A drag moves one boundary: the panes on either side of it
+// change, the third does not. Both widths are kept together
+// (inspector.styles, inspector.side), 0 each for its own.
+type panes struct {
+	p      *Panel
+	nodes  [2]*ui.Node
+	widths [2]int
+}
+
+const (
+	stylesPane = iota
+	sidePane
+)
+
+func newPanes(p *Panel, body *ui.Node) {
+	children := body.Children()
+	ps := &panes{
+		p:     p,
+		nodes: [2]*ui.Node{children[1], children[2]},
+		widths: [2]int{
+			p.keptWidth("inspector.styles"),
+			p.keptWidth("inspector.side"),
+		},
+	}
+	ps.apply()
+	styles := ui.Span(
+		ui.ID("dt-grip-inspector-styles"),
+		ui.Class("dt-grip", "dt-grip-left"),
+	)
+	side := ui.Span(
+		ui.ID("dt-grip-inspector-side"),
+		ui.Class("dt-grip", "dt-grip-left"),
+	)
+	ps.nodes[stylesPane].Append(styles)
+	ps.nodes[sidePane].Append(side)
+	p.grips[styles] = &grip{
+		left:  true,
+		width: func() int { return ps.held(stylesPane) },
+		set:   func(width int) { ps.move(stylesPane, width) },
+		keep:  ps.keep,
+		reset: ps.reset,
+	}
+	p.grips[side] = &grip{
+		left:  true,
+		width: func() int { return ps.held(sidePane) },
+		set:   func(width int) { ps.move(sidePane, width) },
+		keep:  ps.keep,
+		reset: ps.reset,
+	}
+}
+
+// held is pane's width as a drag starts: both panes take the widths
+// they show, so that the drag moves one boundary only.
+func (ps *panes) held(pane int) int {
+	for i, node := range ps.nodes {
+		boxes, _ := ps.p.doc.BoxesOf(node)
+		ps.widths[i] = int(math.Round(float64(boxes.Border.W)))
+	}
+	return ps.widths[pane]
+}
+
+// move gives pane width: Styles takes it from the HTML pane, Computed
+// from Styles.
+func (ps *panes) move(pane, width int) {
+	width = min(max(width, minColumn), maxColumn)
+	if pane == sidePane {
+		gained := width - ps.widths[sidePane]
+		ps.widths[stylesPane] = min(max(ps.widths[stylesPane]-gained, minColumn), maxColumn)
+	}
+	ps.widths[pane] = width
+	ps.apply()
+}
+
+func (ps *panes) keep() {
+	ps.p.keepWidth("inspector.styles", ps.widths[stylesPane])
+	ps.p.keepWidth("inspector.side", ps.widths[sidePane])
+}
+
+// reset gives both panes their own widths back.
+func (ps *panes) reset() {
+	ps.widths = [2]int{}
+	ps.apply()
+	ps.keep()
+}
+
+func (ps *panes) apply() {
+	for i, node := range ps.nodes {
+		if ps.widths[i] == 0 {
+			node.SetStyle("")
+			continue
+		}
+		node.SetStyle("flex: none; width: " + strconv.Itoa(ps.widths[i]) + "px")
 	}
 }

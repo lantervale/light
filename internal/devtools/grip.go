@@ -16,6 +16,9 @@ type grip struct {
 	set   func(width int)
 	keep  func()
 	reset func()
+	// left is whether it is on the left edge of what it sizes, which a
+	// drag to the left widens.
+	left bool
 }
 
 // followGrip has a divider follow the pointer from a press on it to the
@@ -32,7 +35,7 @@ func (p *Panel) followGrip(at geom.Vec2, down bool) bool {
 		case p.sizingMoved:
 			p.gripTapped = nil
 			sized.keep()
-		case p.gripTapped == sized && p.now()-p.gripTappedAt < twice:
+		case p.sizingTwice:
 			p.gripTapped = nil
 			sized.reset()
 		default:
@@ -43,6 +46,9 @@ func (p *Panel) followGrip(at geom.Vec2, down bool) bool {
 		if at.X != p.sizingFrom || p.sizingMoved {
 			p.sizingMoved = true
 			moved := int(math.Round(float64(at.X - p.sizingFrom)))
+			if p.sizing.left {
+				moved = -moved
+			}
 			p.sizing.set(p.sizingWidth + moved)
 		}
 		return true
@@ -52,6 +58,7 @@ func (p *Panel) followGrip(at geom.Vec2, down bool) bool {
 		if pressed == nil {
 			return false
 		}
+		p.sizingTwice = p.gripTapped == pressed && p.now()-p.gripTappedAt < twice
 		p.sizing = pressed
 		p.sizingFrom = at.X
 		p.sizingWidth = pressed.width()

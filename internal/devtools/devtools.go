@@ -256,14 +256,16 @@ type Panel struct {
 
 	// grips are the dividers shown, sizing the one the pointer drags,
 	// from sizingFrom when it was sizingWidth wide, sizingMoved whether
-	// it moved since; gripTapped is the one pressed and let go where it
-	// was, at gripTappedAt, and pressedGrip whether the last press was
-	// on one, which no header's click sorts for.
+	// it moved since, sizingTwice whether its press came soon after it
+	// was tapped, a double click; gripTapped is the one pressed and let
+	// go where it was, at gripTappedAt, and pressedGrip whether the last
+	// press was on one, which no header's click sorts for.
 	grips        map[*ui.Node]*grip
 	sizing       *grip
 	sizingFrom   float32
 	sizingWidth  int
 	sizingMoved  bool
+	sizingTwice  bool
 	gripTapped   *grip
 	gripTappedAt time.Duration
 	pressedGrip  bool
