@@ -336,6 +336,7 @@ func (s *Screen) build() {
 		Source:      func(address string, _ int) { s.openBehind(tabs.SourceOf(address)) },
 		Open:        s.openBehind,
 		Storage:     s.storedBy,
+		Copy:        func(text string) { s.win.SetClipboard(text) },
 		Export:      func() { s.saveHAR(0, false) },
 		Title:       s.titled,
 		Version:     s.opts.Version,

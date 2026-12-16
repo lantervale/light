@@ -174,8 +174,10 @@ type Host struct {
 	Source func(address string, line int)
 	// Open shows address in a tab of its own.
 	Open func(address string)
-	// Storage is what the site of the tab's page keeps (storage.go).
+	// Storage is what the site of the tab's page keeps (storage.go), and
+	// Copy puts a value it holds on the clipboard; Copy may be nil.
 	Storage func() Stored
+	Copy    func(text string)
 	// Export saves the requests the Network tab lists as a HAR file
 	// (har.go), Title is the title of the page at address, "" when it
 	// has none, and Version light's, for the file to say.

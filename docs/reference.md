@@ -397,6 +397,14 @@ unless you scrolled up:
 Not there: the arrows alone for the history and Shift+Enter for a line of several (ember's text field keeps its
 keys to itself), completion, and values you can unfold.
 
+#### Storage
+
+The Storage tab lists what the site of the tab's page keeps, as it stood when the tab was shown: the cookies a
+request of the page to itself carries, its `localStorage`, and its IndexedDB databases with their stores. A name or a
+value longer than 200 characters shows its start; a cookie's or a key's value that long also says its size in
+characters and has a Copy button that puts it whole on the clipboard (Wikipedia keeps its modules under one key, close
+to a million characters).
+
 #### Performance
 
 The Performance tab records what each frame of the shown tab's page costs, and why.

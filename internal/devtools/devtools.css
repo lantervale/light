@@ -133,6 +133,15 @@
 #dt-storage h4 { margin: 8px 0 4px; color: var(--dt-strong); font-size: 12px; }
 .dt-pair .dt-about { flex: none; color: var(--dt-faint); }
 
+#devtools .dt-pair .dt-copy {
+  flex: none;
+  height: 16px;
+  padding: 0 4px;
+  font: inherit;
+  line-height: 16px;
+  color: var(--dt-accent);
+}
+
 .dt-perf,
 .dt-perf-view {
 	display: flex;
