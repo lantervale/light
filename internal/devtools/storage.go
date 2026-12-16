@@ -26,6 +26,8 @@ const (
 	domainColumn = "Domain"
 	sizeColumn   = "Size"
 	sizeID       = "size"
+	valueColumn  = "Value"
+	valueID      = "value"
 )
 
 const (
@@ -76,7 +78,7 @@ var storedKinds = []kind{
 //nolint:gochecknoglobals // a table
 var keyColumns = []Column{
 	{ID: "key", Name: "Key", Width: 300},
-	{ID: "value", Name: "Value"},
+	{ID: valueID, Name: valueColumn},
 	{ID: sizeID, Name: sizeColumn, Width: 110, Number: true},
 }
 
@@ -85,7 +87,7 @@ var keyColumns = []Column{
 //nolint:gochecknoglobals // a table
 var cookieColumns = []Column{
 	{ID: "name", Name: "Name", Width: 210},
-	{ID: "value", Name: "Value"},
+	{ID: valueID, Name: valueColumn},
 	{ID: "domain", Name: domainColumn, Width: 140},
 	{ID: "expires", Name: "Expires", Width: 130},
 	{ID: "flags", Name: "Flags", Width: 170},
@@ -98,6 +100,10 @@ type storageState struct {
 	Section  string
 	Selected map[string]string
 	Filter   string
+	// Index is the index each store is browsed by, "" for its keys, and
+	// Loaded how many of its records are listed, by its section.
+	Index  map[string]string
+	Loaded map[string]int
 }
 
 // entry is one thing a site keeps: a key and its value, and the cookie
@@ -114,7 +120,7 @@ type storage struct {
 	kept   Stored
 	tables map[string]*Table
 
-	sideList, filter, summary, table, detail *ui.Node
+	sideList, filter, summary, store, table, more, detail *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Storage tab
@@ -160,14 +166,17 @@ func newStorage(p *Panel) Tool {
 		refresh,
 	)
 
+	s.store = ui.Div(ui.ID("dt-storage-store"))
 	s.table = ui.Div(ui.ID("dt-storage-table"))
+	s.more = ui.Div(ui.ID("dt-storage-foot"))
 	s.detail = ui.Div(ui.Class("dt-storage-detail-body"))
 	detail := ui.Div(ui.ID("dt-storage-detail"), s.detail)
 	detail.Append(p.edgeGrip("dt-grip-storage-detail", "storage.detail", detail,
 		edge{own: 400, least: 240, most: 640, left: true}))
 
-	split := ui.Div(ui.ID("dt-storage-split"), s.table, detail)
-	main := ui.Div(ui.ID("dt-storage-main"), bar, split)
+	listed := ui.Div(ui.ID("dt-storage-listed"), s.table, s.more)
+	split := ui.Div(ui.ID("dt-storage-split"), listed, detail)
+	main := ui.Div(ui.ID("dt-storage-main"), bar, s.store, split)
 	body := ui.Div(ui.ID("dt-storage"), ui.Class("dt-body"), side, main)
 	return Tool{Body: body, Show: s.show}
 }
@@ -180,7 +189,8 @@ func (s *storage) state() *storageState {
 	}
 	kept, _ := state.Tool[storageTab].(*storageState)
 	if kept == nil {
-		kept = &storageState{Section: localKind, Selected: map[string]string{}}
+		kept = &storageState{Section: localKind, Selected: map[string]string{}, Index: map[string]string{},
+			Loaded: map[string]int{}}
 		state.Tool[storageTab] = kept
 	}
 	return kept
@@ -210,6 +220,15 @@ func (s *storage) list() {
 	}
 	state := s.state()
 	s.sidebar(state.Section)
+	s.store.RemoveClass("shown")
+	fill(s.more)
+	if st, ok := s.storeOf(state.Section); ok {
+		s.filter.SetAttr("placeholder", "Filter by key range")
+		s.listStore(st)
+		s.footer()
+		return
+	}
+	s.filter.SetAttr("placeholder", "Filter keys and values")
 	shown := kindOf(state.Section)
 	all := s.entries(shown.id)
 	kept := filtered(all, state.Filter)
@@ -228,6 +247,10 @@ func (s *storage) list() {
 
 	selected := s.selected(shown, kept, table)
 	s.showDetail(shown, selected)
+	s.footer()
+}
+
+func (s *storage) footer() {
 	s.p.SetFoot(fmt.Sprintf("%s keeps %d cookies for this page, %d keys, %d session keys and %d databases",
 		s.kept.Site, len(s.kept.Cookies), len(s.kept.Local), len(s.kept.Session), len(s.kept.Databases)))
 }
@@ -288,11 +311,7 @@ func (s *storage) sidebar(chosen string) {
 		name := cut(db.Name) + " · v" + strconv.FormatUint(db.Version, 10)
 		s.sideList.Append(ui.Div(ui.Class("dt-storage-label", "dt-storage-db"), ui.Span(ui.Text(name))))
 		for _, st := range db.Stores {
-			s.sideList.Append(ui.Div(
-				ui.Class("dt-storage-label", "dt-storage-store"),
-				ui.Span(ui.Text(cut(st.Name))),
-				ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(st.Count))),
-			))
+			s.sideList.Append(s.storeItem(db, st, chosen))
 		}
 	}
 }

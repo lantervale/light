@@ -422,8 +422,14 @@ clicked.
   value, indented when it is JSON. A long value shows its first 4 kB and says how many characters Copy value takes
   (Wikipedia keeps its modules under one key, close to a million characters). The preview wraps a run with no space
   every 64 characters at a zero-width space: text selected and copied from it holds none of them.
-- **The tool bar** filters the keys and values, whatever their case, counts the keys listed and their size, and has
-  Refresh.
+- **A database's store** opens from the sidebar: a bar names it, its key path and its record count, and browses it by
+  its primary key or by one of its indexes. Its table has the key, named by the key path, the record on one line, a
+  column for each indexed field, and the size. It lists 50 records at a time ("Showing 50 of 124 records", Load 50
+  more), never all of a big store, the latest first when an index holds a date (a `Date`, or a text that begins as
+  one), else in the order of the keys. The detail shows the record as JSON, its key path, the store's indexes and its
+  indexed fields; Copy value takes the JSON, Copy as JSON the key and the record.
+- **The tool bar** filters the keys and values, whatever their case, or, in a store, the records whose key begins
+  with what it holds (a key range); it counts what it lists and has Refresh.
 - The sidebar's and the detail's edges are dividers like a column's (`storage.side`, `storage.detail`).
 
 #### Performance
