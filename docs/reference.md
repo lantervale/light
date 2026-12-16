@@ -310,7 +310,10 @@ widths are kept between runs (`tools_widths` in `config.json`, as `network.domai
 
 #### Inspector
 
-The Inspector tab shows the page as its markup, in three panes, read-only:
+The Inspector tab shows the page as its markup, in three panes, read-only. The dividers on the left edges of the
+Styles and Computed panes are dragged: one drag moves one boundary, the panes on either side of it change and the
+third does not; a double click gives both their own widths back. The widths are kept with the others
+(`inspector.styles`, `inspector.side`).
 
 - **The tree**: elements with their attributes, text cut short, the doctype of a page of the web. The first two levels
   are open, the rest opens at a click on its triangle, and an element of more than 200 children lists them 200 at a

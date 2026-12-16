@@ -7,8 +7,8 @@
 	--dt-insp-ink: #38383d; --dt-insp-dim: #737373; --dt-insp-accent: #0074e8; --dt-insp-select: #0074e8;
 	--dt-insp-hover: #f0f0f4; --dt-insp-tag: #0074e8; --dt-insp-an: #dd00a9; --dt-insp-av: #003eaa;
 	--dt-insp-field: #ffffff; }
-.dt-insp-pane { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0;
-	border-left: 1px solid var(--dt-insp-line); }
+.dt-insp-pane { position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0;
+	min-height: 0; border-left: 1px solid var(--dt-insp-line); }
 #dt-insp-markup { flex: 5; border-left: 0; }
 #dt-insp-styles { flex: 3; }
 #dt-insp-side { flex: 3; }

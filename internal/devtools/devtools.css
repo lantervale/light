@@ -856,3 +856,9 @@
 .dt-trow > .dt-off {
 	display: none;
 }
+
+.dt-grip.dt-grip-left {
+	right: auto;
+	left: 0;
+	z-index: 2;
+}
