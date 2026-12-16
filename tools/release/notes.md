@@ -1,4 +1,4 @@
-## light v0.2.12
+## light v0.2.13
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,14 +7,21 @@ not a browser to live in.
 
 ## What is new
 
-light v0.2.12 fixes v0.2.11, on the same [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4).
+light v0.2.13 runs on the same [ember v0.2.4](https://github.com/lantervale/ember/releases/tag/v0.2.4) and gives
+its developer tools a new Storage tab and tables you can sort and resize.
 
-- **Developer tools:** the Storage tab no longer freezes light, then closes it, on a site that stores a large
-  value (en.wikipedia.org keeps about 900,000 characters). A value past 200 characters is shown cut, with its
-  size, and Copy puts the whole value on the clipboard.
+- **Storage:** a sidebar lists the page's cookies, local storage and session storage with their counts, and its
+  IndexedDB databases as a tree of their stores. Each kind is a table, one line a row, with a large value marked.
+  The selected row shows whole in a side pane: its key, its size, its attributes, a preview (pretty-printed when
+  it is JSON, the first 4 kB of a large value), Copy value and Copy as JSON. A filter narrows the rows.
+- **IndexedDB:** a store opens with its key path and record count, browsed by its key or one of its indexes, 50
+  records at a time, the latest first when an index holds a date; a key range narrows it.
+- **Sort and resize:** a click on a column header sorts by it, a second click reverses. A header's divider is
+  dragged to resize its column, a double-click resets it. The Network tab's columns, the Storage tab's panes and
+  the Inspector's panes resize the same way, and every width is kept with the settings.
 
-light v0.2.11 brought frames on demand (a page that does not move costs no CPU at rest), a lighter style, layout
-kept between frames, custom elements and the Tuning page: its
+v0.2.12 fixed the Storage tab freezing light on a site that stores a large value; v0.2.11 brought frames on demand,
+a lighter style, custom elements and the Tuning page: their
 [notes](https://github.com/lantervale/light/releases/tag/v0.2.11) say more.
 
 ## What to download
