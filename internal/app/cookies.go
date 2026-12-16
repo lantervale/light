@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/url"
+	"slices"
 
 	"github.com/lantervale/ember/ui"
 
@@ -103,6 +104,12 @@ func (s *Screen) storedBy() devtools.Stored {
 	for _, key := range area.Keys() {
 		value, _ := area.Get(key)
 		kept.Local = append(kept.Local, [2]string{key, value})
+	}
+	if session := s.session().kept[origin]; session != nil {
+		for _, key := range slices.Sorted(slices.Values(session.Keys())) {
+			value, _ := session.Get(key)
+			kept.Session = append(kept.Session, [2]string{key, value})
+		}
 	}
 	kept.Databases = s.databasesIn("", origin).Databases()
 	return kept

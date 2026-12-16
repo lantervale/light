@@ -132,15 +132,6 @@
 #dt-storage h4 { margin: 8px 0 4px; color: var(--dt-strong); font-size: 12px; }
 .dt-pair .dt-about { flex: none; color: var(--dt-faint); }
 
-#devtools .dt-pair .dt-copy {
-  flex: none;
-  height: 16px;
-  padding: 0 4px;
-  font: inherit;
-  line-height: 16px;
-  color: var(--dt-accent);
-}
-
 .dt-perf,
 .dt-perf-view {
 	display: flex;
@@ -861,4 +852,206 @@
 	right: auto;
 	left: 0;
 	z-index: 2;
+}
+
+#dt-storage {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+#dt-storage-side {
+	position: relative;
+	flex: none;
+	box-sizing: border-box;
+	padding: 8px 6px;
+	border-right: 1px solid var(--dt-rule);
+	overflow-y: auto;
+}
+
+.dt-storage-site {
+	padding: 2px 8px 8px;
+	color: var(--dt-strong);
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dt-storage-item,
+.dt-storage-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 3px 8px;
+	border-radius: 4px;
+	white-space: nowrap;
+}
+
+.dt-storage-item {
+	cursor: pointer;
+}
+
+.dt-storage-item:hover {
+	background: var(--dt-hover);
+}
+
+.dt-storage-item.chosen {
+	background: var(--dt-selected);
+	color: var(--dt-selected-ink);
+}
+
+.dt-storage-label {
+	color: var(--dt-faint);
+}
+
+.dt-storage-db {
+	padding-left: 20px;
+}
+
+.dt-storage-store {
+	padding-left: 34px;
+}
+
+.dt-storage-count {
+	color: var(--dt-faint);
+}
+
+#dt-storage-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+#dt-storage-summary {
+	color: var(--dt-faint);
+}
+
+#dt-storage-split {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+#dt-storage-table {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	overflow-y: auto;
+}
+
+#dt-storage-table > .dt-table {
+	flex: none;
+	overflow: visible;
+}
+
+.dt-trow .dt-quiet {
+	color: var(--dt-faint);
+}
+
+.dt-large,
+.dt-badge {
+	margin-left: 6px;
+	padding: 0 4px;
+	border-radius: 3px;
+	font-family: sans-serif;
+	font-size: 10px;
+}
+
+.dt-large {
+	background: var(--dt-warn);
+	color: var(--dt-warn-ink);
+}
+
+.dt-badge {
+	margin-left: 0;
+	margin-right: 4px;
+	background: var(--dt-moved);
+}
+
+#dt-storage-detail {
+	position: relative;
+	flex: none;
+	box-sizing: border-box;
+	min-height: 0;
+	border-left: 1px solid var(--dt-rule);
+	overflow-y: auto;
+}
+
+.dt-storage-head {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 10px 12px;
+}
+
+.dt-storage-kind {
+	color: var(--dt-faint);
+	font-size: 10px;
+}
+
+.dt-storage-label-value {
+	padding: 8px 12px 4px;
+}
+
+.dt-storage-key {
+	color: var(--dt-strong);
+	font-family: monospace;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.dt-storage-meta {
+	color: var(--dt-faint);
+}
+
+.dt-storage-buttons {
+	display: flex;
+	gap: 6px;
+	padding-top: 4px;
+}
+
+#devtools .dt-storage-buttons button {
+	border: 1px solid var(--dt-rule);
+}
+
+.dt-storage-attrs {
+	display: grid;
+	grid-template-columns: 70px minmax(0, 1fr);
+	gap: 2px 8px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--dt-hair);
+	font-family: monospace;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.dt-storage-attr {
+	color: var(--dt-faint);
+	font-family: sans-serif;
+}
+
+#dt-storage-preview {
+	margin: 0 12px 8px;
+	padding: 6px 8px;
+	border-radius: 4px;
+	background: var(--dt-odd);
+	font-family: monospace;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+#dt-storage-cut {
+	margin: 0 12px 10px;
+	color: var(--dt-warn-ink);
+}
+
+#devtools #dt-storage-refresh {
+	height: 24px;
 }

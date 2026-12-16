@@ -21,12 +21,12 @@ import (
 var columns = []Column{
 	{ID: "status", Name: "Status", Width: 58},
 	{ID: "method", Name: "Method", Width: 58},
-	{ID: "domain", Name: "Domain", Width: 160},
+	{ID: "domain", Name: domainColumn, Width: 160},
 	{ID: "file", Name: "File"},
 	{ID: "initiator", Name: "Initiator", Width: 160},
 	{ID: "type", Name: "Type", Width: 62},
 	{ID: "transferred", Name: "Transferred", Width: 86, Number: true},
-	{ID: "size", Name: "Size", Width: 78, Number: true},
+	{ID: sizeID, Name: sizeColumn, Width: 78, Number: true},
 	{ID: "duration", Name: "Duration", Width: 70, Number: true},
 }
 
