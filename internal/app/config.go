@@ -29,6 +29,13 @@ const (
 	zoomStep = 10
 )
 
+// keepMeasuredText hands ember how much text each page loaded from now
+// on keeps measured; a test sees what light hands it, as ember says
+// nothing of it back.
+//
+//nolint:gochecknoglobals // the seam between light's setting and ember's
+var keepMeasuredText = ui.KeepMeasuredText
+
 // current is the loader of the settings as they stand; a load keeps the
 // one it began with.
 func (s *Screen) current() *web.Loader { return s.loader.Load() }
@@ -104,7 +111,7 @@ func (s *Screen) apply() {
 	})
 	s.browser.Start = c.StartPage
 	ui.KeepParsedSheets(c.SheetCache << 20)
-	ui.KeepMeasuredText(c.MeasuredText << 20)
+	keepMeasuredText(c.MeasuredText << 20)
 	if s.doc != nil {
 		s.doc.SetWheelScroll(c.ScrollFactor())
 	}

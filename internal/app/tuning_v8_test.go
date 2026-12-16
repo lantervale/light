@@ -59,11 +59,17 @@ func keys(pressed ...string) string {
 }
 
 func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
+	var handed []int
+	keepMeasuredText = func(limit int) { handed = append(handed, limit) }
+	t.Cleanup(func() { keepMeasuredText = ui.KeepMeasuredText })
 	dir := t.TempDir()
 	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
 	d.begin("{}")
 	d.open("light://tuning")
 	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	if len(handed) == 0 || handed[len(handed)-1] != 16<<20 {
+		t.Fatalf("ember is handed %v bytes of measured text at first, not 16 MB", handed)
+	}
 
 	row := d.text("/{s}/element/" + d.find("#tune-measured-text-row") + "/text")
 	for _, said := range []string{"Measured text", "from now on", "Higher:", "Lower:", "0 keeps none"} {
@@ -78,6 +84,17 @@ func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
 	if d.config.MeasuredText != 4 {
 		t.Fatalf("the setting is %d MB after 4 was typed", d.config.MeasuredText)
 	}
+	if handed[len(handed)-1] != 4<<20 {
+		t.Fatalf("ember is handed %v bytes of measured text after 4 MB was typed", handed)
+	}
+
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "0", "\uE007"))
+	if d.config.MeasuredText != 0 || handed[len(handed)-1] != 0 {
+		t.Fatalf("0 typed keeps %d MB and hands ember %v bytes", d.config.MeasuredText, handed)
+	}
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "4", "\uE007"))
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -85,5 +102,4 @@ func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
 	if err != nil || kept.MeasuredText != 4 {
 		t.Fatalf("the file holds %d MB, %v", kept.MeasuredText, err)
 	}
-	ui.KeepMeasuredText(ui.DefaultKeptMeasuredText)
 }
