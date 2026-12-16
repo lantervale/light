@@ -305,10 +305,12 @@ to size the panel, between 120 points and the window less 80; a double click on 
 back. The height is kept between runs (`tools_height` in `config.json`).
 
 Every boundary of the tools is a divider: drag it to size what it bounds, from 40 to 2,000 points; a double click
-gives it its own width back. A table's column with a width of its own has one on its header's right edge (the column
-that fills the rest has none, keeps at least 80 points, and the table scrolls sideways before its other columns leave
-its view); a pane beside another has one on its edge; a list of facts has one on its labels. The widths are kept
-between runs (`tools_widths` in `config.json`, as `network.domain=140`). The dividers:
+gives it its own width back. Between two columns of a table, the divider moves that boundary alone: the two columns
+take and give what it moved, or the column that fills the rest takes it (that column keeps at least 80 points, and
+the table scrolls sideways before its other columns leave its view). A pane beside another has one on its edge; a list
+of facts has one on its labels. The widths are kept between runs (`tools_widths` in `config.json`, as
+`network.domain=140`). Every area that holds more than it shows scrolls, both ways, its scrollbars showing while it
+does. A selected row is light blue, its text as dark as the others'. The dividers:
 
 | Tab | Dividers |
 |-----|----------|
@@ -358,7 +360,7 @@ and declarations ember's ui refused (those are in Warnings). A page of light's o
   filters by address.
 - A click on a column's name sorts by it, a second the other way, a third no more; sizes and durations sort as
   numbers. File fills what the other columns leave.
-- A click on a row shows its headers and its response beside the table, the `Cookie` header it was sent with and
+- A click on a row shows its headers and its response beside the table, which keeps its columns and scrolls sideways, the `Cookie` header it was sent with and
   the `Set-Cookie` headers it was answered among them; the pointer over a row names its address
   in the status bubble. The bin empties the list; a new page does too, unless Preserve log is checked.
 - The arrow beside the bin saves the requests as a HAR 1.2 file, the one Chrome's and Firefox's Network panels

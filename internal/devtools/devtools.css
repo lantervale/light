@@ -1,13 +1,13 @@
 #devtools { --dt-bg: #1c1b22; --dt-bar: #2b2a33; --dt-ink: #cfcfd8; --dt-strong: #fbfbfe; --dt-faint: #8f8f9d;
 	--dt-rule: #3f3e4a; --dt-hair: rgba(255, 255, 255, 0.07); --dt-accent: #75bfff; --dt-field: #1c1b22;
-	--dt-odd: rgba(255, 255, 255, 0.03); --dt-hover: rgba(255, 255, 255, 0.08); --dt-selected: #204e8a;
+	--dt-odd: rgba(255, 255, 255, 0.03); --dt-hover: rgba(255, 255, 255, 0.08); --dt-selected: #24456e;
 	--dt-selected-ink: #ffffff; --dt-error: #4b2f36; --dt-error-ink: #ffb3d2; --dt-warn: #42381f;
 	--dt-warn-ink: #fce2a1; --dt-ok: #1d4a2e; --dt-ok-ink: #86e3a6; --dt-moved: #3a3a45; --dt-result: #9ecbff;
 	display: none; position: relative; flex: none; flex-direction: column; box-sizing: border-box; height: 280px;
 	border-top: 1px solid var(--dt-rule); background: var(--dt-bg); color: var(--dt-ink); font-size: 12px; }
 #devtools.light { --dt-bg: #ffffff; --dt-bar: #f0f0f4; --dt-ink: #38383d; --dt-strong: #15141a; --dt-faint: #6f6f7b;
 	--dt-rule: #d7d7db; --dt-hair: rgba(0, 0, 0, 0.08); --dt-accent: #0060df; --dt-field: #ffffff;
-	--dt-odd: rgba(0, 0, 0, 0.025); --dt-hover: rgba(0, 0, 0, 0.06); --dt-selected: #0060df;
+	--dt-odd: rgba(0, 0, 0, 0.025); --dt-hover: rgba(0, 0, 0, 0.06); --dt-selected: #dfe9fd;
 	--dt-error: #fdf2f5; --dt-error-ink: #a4000f; --dt-warn: #fffbd6; --dt-warn-ink: #715100; --dt-ok: #d9f2e0;
 	--dt-ok-ink: #0b6b2e; --dt-moved: #e4e4ea; --dt-result: #0a56b8; }
 #devtools.shown { display: flex; }
@@ -52,7 +52,7 @@
 	border-bottom: 2px solid transparent; border-radius: 0; }
 #devtools .dt-chip.chosen { border-bottom-color: var(--dt-accent); color: var(--dt-accent); }
 .dt-body { display: flex; flex: 1; min-height: 0; }
-#dt-rows, #dt-warnings { flex: 1; min-width: 0; overflow-y: auto; }
+#dt-rows, #dt-warnings { flex: 1; min-width: 0; overflow: auto; }
 .dt-row > .dt-cell {
 	display: flex;
 	align-items: center;
@@ -75,14 +75,13 @@
 .dt-row .dt-code.dt-bad { background: var(--dt-error); color: var(--dt-error-ink); }
 .dt-row.redirect { color: var(--dt-faint); }
 .dt-row.failed { background: var(--dt-error); color: var(--dt-error-ink); }
-.dt-row.selected { background: var(--dt-selected); color: var(--dt-selected-ink); }
 .dt-warning { display: flex; align-items: flex-start; gap: 6px; padding: 3px 8px;
 	border-bottom: 1px solid var(--dt-hair); background: var(--dt-warn); color: var(--dt-warn-ink);
 	font-family: monospace; line-height: 16px; }
 .dt-warning span { min-width: 0; overflow-wrap: anywhere; }
 #devtools .away, #dt-keys { display: none; }
 #dt-said { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-#dt-console { flex: 1; min-height: 0; overflow-y: auto; user-select: text; }
+#dt-console { flex: 1; min-height: 0; overflow: auto; user-select: text; }
 .dt-line { display: flex; align-items: flex-start; gap: 6px; padding: 2px 8px;
 	border-bottom: 1px solid var(--dt-hair); font-family: monospace; line-height: 16px; }
 .dt-line .dt-mark { flex: none; width: 16px; height: 16px; }
@@ -333,13 +332,13 @@
 .dt-perf-cost.dt-chosen,
 .dt-perf-lane.dt-chosen {
 	background: var(--dt-selected);
-	color: var(--dt-selected-ink);
+	color: var(--dt-ink);
 }
 
 .dt-perf-cost.dt-chosen .dt-perf-where,
 .dt-perf-cost.dt-chosen .dt-perf-faint,
 .dt-perf-lane.dt-chosen .dt-perf-arrow {
-	color: var(--dt-selected-ink);
+	color: var(--dt-ink);
 }
 
 .dt-perf-where,
@@ -504,7 +503,7 @@
 
 .dt-perf-lane-name {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	gap: 4px;
 	padding-right: 6px;
 	overflow: hidden;
@@ -778,7 +777,7 @@
 
 .dt-trow.selected {
 	background: var(--dt-selected);
-	color: var(--dt-selected-ink);
+	color: var(--dt-ink);
 }
 
 .dt-trow > .dt-cell {
@@ -852,10 +851,6 @@
 	cursor: col-resize;
 }
 
-.dt-trow > .dt-off {
-	display: none;
-}
-
 .dt-grip.dt-grip-left {
 	right: auto;
 	left: 0;
@@ -874,7 +869,7 @@
 	box-sizing: border-box;
 	padding: 8px 6px;
 	border-right: 1px solid var(--dt-rule);
-	overflow-y: auto;
+	overflow: auto;
 }
 
 .dt-storage-site {
@@ -907,7 +902,11 @@
 
 .dt-storage-item.chosen {
 	background: var(--dt-selected);
-	color: var(--dt-selected-ink);
+	color: var(--dt-ink);
+}
+
+.dt-storage-item.chosen .dt-storage-count {
+	color: var(--dt-ink);
 }
 
 .dt-storage-label {
@@ -1032,7 +1031,7 @@
 	box-sizing: border-box;
 	min-height: 0;
 	border-left: 1px solid var(--dt-rule);
-	overflow-y: auto;
+	overflow: auto;
 }
 
 .dt-storage-head {
@@ -1115,4 +1114,32 @@
 
 #dt-details {
 	position: relative;
+}
+
+#devtools {
+	scrollbar-color: #6b6b78 transparent;
+}
+
+#devtools.light {
+	scrollbar-color: #a4a4ae transparent;
+}
+
+#devtools .dt-trow.selected,
+#devtools .dt-trow.selected .dt-quiet,
+#devtools .dt-row.redirect.selected {
+	background: var(--dt-selected);
+	color: var(--dt-ink);
+}
+
+#devtools .dt-trow:focus-visible {
+	outline: 1px solid var(--dt-accent);
+	outline-offset: -1px;
+}
+
+/* A table is a stacking context of its own: its sticky header and its
+   positioned cells are painted inside it, under its scrollbars. */
+.dt-table,
+#dt-storage-table {
+	position: relative;
+	z-index: 0;
 }

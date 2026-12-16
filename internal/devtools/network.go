@@ -30,9 +30,6 @@ var columns = []Column{
 	{ID: "duration", Name: "Duration", Width: 70, Number: true},
 }
 
-// besideDetails is how many columns show while the details do.
-const besideDetails = 4
-
 // kinds are the chips that choose the requests listed by what they are.
 // There is none for WebSockets: light opens none.
 //
@@ -219,11 +216,7 @@ func (n *network) detail(all []netlog.Row) {
 	p := n.p
 	at := slices.IndexFunc(all, func(r netlog.Row) bool { return r.ID == p.state.Selected })
 	toggle(n.details, "shown", at >= 0)
-	if at >= 0 {
-		n.table.Narrow(besideDetails)
-	} else {
-		n.table.Narrow(0)
-	}
+
 	if at < 0 {
 		p.state.Selected = 0
 		fill(n.details)

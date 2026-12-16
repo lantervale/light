@@ -376,9 +376,10 @@ func TestASelectedRowShowsItsHeadersAndItsResponse(t *testing.T) {
 	if !s.node("dt-row-2").HasClass("selected") || s.state.Selected != 2 {
 		t.Error("the row is not marked selected")
 	}
-	file, _ := s.doc.BoxOf(s.node("dt-row-2").Children()[3])
-	if _, shown := s.doc.BoxOf(s.node("dt-row-2").Children()[7]); shown || file.W < 150 {
-		t.Errorf("beside the details the table keeps its last columns, or its file column is %v wide", file.W)
+	rows, _ := s.doc.BoxesOf(s.node("dt-rows"))
+	if _, shown := s.doc.BoxOf(s.node("dt-row-2").Children()[8]); !shown || rows.Scrollable.X <= rows.Padding.W {
+		t.Errorf("beside the details the table drops its last columns, or does not scroll sideways: %v in %v",
+			rows.Scrollable, rows.Padding)
 	}
 	s.click("dt-response")
 	if body := s.node("dt-preview").Text(); body != "<p>\n        hello</p>" {

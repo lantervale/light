@@ -54,7 +54,7 @@
 	border: 1px solid var(--dt-insp-line); border-radius: 3px; color: var(--dt-insp-dim);
 	font-family: sans-serif; font-size: 9px; line-height: 11px; text-indent: 0; }
 .dt-insp-none { padding: 10px; color: var(--dt-insp-dim); font-family: sans-serif; }
-#dt-insp-rules { flex: 1; min-height: 0; overflow-y: auto; font-family: monospace; font-size: 11px;
+#dt-insp-rules { flex: 1; min-height: 0; overflow: auto; font-family: monospace; font-size: 11px;
 	line-height: 15px; }
 .dt-insp-rule { padding: 3px 6px 3px 8px; border-bottom: 1px solid var(--dt-insp-line); }
 .dt-insp-rule.dt-insp-agent { opacity: 0.75; }
@@ -70,7 +70,7 @@
 .dt-insp-decl.overridden span { color: var(--dt-insp-dim); text-decoration: line-through; }
 .dt-insp-swatch { display: inline-block; box-sizing: border-box; width: 9px; height: 9px; margin-right: 4px;
 	border: 1px solid var(--dt-insp-dim); border-radius: 5px; }
-#dt-insp-layout { flex: 1; min-height: 0; overflow-y: auto; }
+#dt-insp-layout { flex: 1; min-height: 0; overflow: auto; }
 #dt-insp-box { padding: 8px; border-bottom: 1px solid var(--dt-insp-line); font-family: monospace; font-size: 10px;
 	line-height: 14px; }
 .dt-insp-edges { position: relative; box-sizing: border-box; padding: 15px 22px;
