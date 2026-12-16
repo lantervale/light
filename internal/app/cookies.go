@@ -10,6 +10,7 @@ import (
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
+	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/identity"
 	"github.com/lantervale/light/pkg/localnet"
 )
@@ -92,6 +93,16 @@ func (s *Screen) clearCookiesSetting() *ui.Node {
 
 // storedBy is what the site of the shown tab's page keeps, for the
 // developer tools: its cookies and its localStorage.
+// browseStored reads a page of a store of the shown page's site, for
+// the Storage tab.
+func (s *Screen) browseStored(b idb.Browsing) idb.Page {
+	site := s.databasesIn("", originOf(shownBy(s.browser.Tab().Current())))
+	if site == nil {
+		return idb.Page{}
+	}
+	return site.Browse(b)
+}
+
 func (s *Screen) storedBy() devtools.Stored {
 	address := shownBy(s.browser.Tab().Current())
 	at, err := url.Parse(address)

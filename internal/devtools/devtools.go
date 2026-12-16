@@ -20,6 +20,7 @@ import (
 
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/console"
+	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/netlog"
 )
 
@@ -179,6 +180,9 @@ type Host struct {
 	Source func(address string, line int)
 	// Open shows address in a tab of its own.
 	Open func(address string)
+	// Browse reads a page of a store of the site's databases, for the
+	// Storage tab; it may be nil.
+	Browse func(b idb.Browsing) idb.Page
 	// Storage is what the site of the tab's page keeps (storage.go), and
 	// Copy puts a value it holds on the clipboard; Copy may be nil.
 	Storage func() Stored
