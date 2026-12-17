@@ -120,6 +120,7 @@ func serveTLS(t *testing.T, title string, sent ...*signed) string {
 // itself, each served on this machine; the transport trusts the root.
 type secureSites struct {
 	transport           http.RoundTripper
+	caFile              string
 	root, middle, leaf  *signed
 	self                *signed
 	trusted, selfSigned string
@@ -150,7 +151,7 @@ func secureWeb(t *testing.T) *secureSites {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.transport = transport
+	s.transport, s.caFile = transport, caFile
 	s.trusted, s.selfSigned = "https://site.test/", "https://self.test/"
 	return s
 }
@@ -230,7 +231,11 @@ func (d *driven) openOver(address string) {
 
 func TestTheShieldOpensTheConnectionOfASecurePageAndItsCertificate(t *testing.T) {
 	web := secureWeb(t)
-	d := driveWith(t, Options{Downloads: t.TempDir(), Transport: web.transport})
+	runRoots, err := testnet.Authorities(web.caFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := driveWith(t, Options{Downloads: t.TempDir(), Transport: web.transport, RunRoots: runRoots})
 	d.begin("{}")
 	d.openOver(web.trusted)
 
@@ -264,7 +269,7 @@ func TestTheShieldOpensTheConnectionOfASecurePageAndItsCertificate(t *testing.T)
 	names := d.chromeTexts("#security-chain .name")
 	roles := d.chromeTexts("#security-chain .role")
 	wantNames := []string{"Lantervale Test Root", "Lantervale Test CA 1", "site.test"}
-	wantRoles := []string{trustedBy(), "Intermediate", "This site"}
+	wantRoles := []string{"Trusted for this run (--trust-ca)", "Intermediate", "This site"}
 	if !slices.Equal(names, wantNames) || !slices.Equal(roles, wantRoles) {
 		t.Errorf("the chain is %q as %q, want %q as %q", names, roles, wantNames, wantRoles)
 	}
@@ -289,7 +294,7 @@ func TestTheShieldOpensTheConnectionOfASecurePageAndItsCertificate(t *testing.T)
 
 	d.clickOn("#security-chain .link")
 	root := d.fields()
-	if !slices.Contains(root, "Trust: In the system’s trust store; not sent by the site") ||
+	if !slices.Contains(root, "Trust: Added for this run by --trust-ca; not sent by the site") ||
 		!slices.Contains(root, "SHA-256: "+sha256Of(web.root.cert)) {
 		t.Errorf("the root's fields are %q", root)
 	}
@@ -301,6 +306,22 @@ func TestTheShieldOpensTheConnectionOfASecurePageAndItsCertificate(t *testing.T)
 	d.clickOn("#security-back")
 	if got := d.shownText("#security-title"); got != "Connection is secure" {
 		t.Errorf("back shows %q", got)
+	}
+	d.clean()
+}
+
+func TestARootTheSystemTrustsIsNamedForTheSystem(t *testing.T) {
+	web := secureWeb(t)
+	d := driveWith(t, Options{Downloads: t.TempDir(), Transport: web.transport})
+	d.begin("{}")
+	d.openOver(web.trusted)
+	d.clickOn("#shield")
+	d.clickOn("#security-certificate")
+
+	roles := d.chromeTexts("#security-chain .role")
+
+	if len(roles) == 0 || roles[0] != trustedBy() {
+		t.Errorf("the chain's roles are %q, want the root %q", roles, trustedBy())
 	}
 	d.clean()
 }

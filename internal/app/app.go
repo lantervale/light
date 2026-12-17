@@ -6,6 +6,7 @@
 package app
 
 import (
+	"crypto/x509"
 	_ "embed"
 	"fmt"
 	"math/rand/v2"
@@ -45,6 +46,10 @@ const (
 type Options struct {
 	// Transport makes the requests, http.DefaultTransport when nil.
 	Transport http.RoundTripper
+	// RunRoots are the authorities Transport trusts for this run alone,
+	// beside the system's (light drive --trust-ca): the shield's panel
+	// names them so.
+	RunRoots []*x509.Certificate
 	// Space is the space of an address, for tests whose servers are all
 	// of this machine; nil for each address's own (localnet.Of).
 	Space func(netip.AddrPort) localnet.Space

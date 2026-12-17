@@ -49,6 +49,10 @@ func (d *Drive) Options(build *globals.Build, profile *globals.Profile) (app.Opt
 	}
 	var err error
 	opts.Transport, err = d.transport()
+	if err != nil || d.TrustCA == "" {
+		return opts, err
+	}
+	opts.RunRoots, err = testnet.Authorities(d.TrustCA)
 	return opts, err
 }
 

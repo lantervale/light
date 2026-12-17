@@ -134,7 +134,8 @@ func roles(chain []connection.Link) []string {
 func TestASecureConnectionIsToldFromItsVerifiedChainRootFirst(t *testing.T) {
 	root, intermediate, leaf := chain(t, "site.test", "www.site.test", "cdn.site.test")
 
-	r := connection.Of("https://site.test/wiki/Canada", secure(root, intermediate, leaf), nil, "darwin")
+	mac := connection.Trust{System: "darwin"}
+	r := connection.Of("https://site.test/wiki/Canada", secure(root, intermediate, leaf), nil, mac)
 
 	for _, c := range []struct{ what, got, want string }{
 		{"host", r.Host, "site.test"},
@@ -161,7 +162,7 @@ func TestASecureConnectionIsToldFromItsVerifiedChainRootFirst(t *testing.T) {
 
 func TestTheSitesCertificateShowsEachOfItsFields(t *testing.T) {
 	root, intermediate, leaf := chain(t, "site.test", "www.site.test", "cdn.site.test")
-	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, connection.Trust{System: "darwin"})
 
 	got := shown(r.Fields(len(r.Chain)-1, now, false))
 
@@ -180,9 +181,24 @@ func TestTheSitesCertificateShowsEachOfItsFields(t *testing.T) {
 	}
 }
 
+func TestARootTrustedForTheRunAloneSaysSoAndNotTheSystem(t *testing.T) {
+	root, intermediate, leaf := chain(t, "site.test")
+	trust := connection.Trust{System: "darwin", Run: []*x509.Certificate{root.cert}}
+	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, trust)
+
+	got := shown(r.Fields(0, now, false))
+
+	if r.Chain[0].Role != "Trusted for this run (--trust-ca)" {
+		t.Errorf("the root's role is %q", r.Chain[0].Role)
+	}
+	if !slices.Contains(got, "Trust: Added for this run by --trust-ca; not sent by the site") {
+		t.Errorf("the root's fields are %q", got)
+	}
+}
+
 func TestTheRootSaysTheSystemTrustsItAndTheSiteDidNotSendIt(t *testing.T) {
 	root, intermediate, leaf := chain(t, "site.test")
-	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, "windows")
+	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, connection.Trust{System: "windows"})
 
 	got := shown(r.Fields(0, now, false))
 
@@ -203,7 +219,7 @@ func TestTheRootSaysTheSystemTrustsItAndTheSiteDidNotSendIt(t *testing.T) {
 func TestManyOtherNamesAreCutUntilAllAreAskedFor(t *testing.T) {
 	names := []string{"site.test", "a.test", "b.test", "c.test", "d.test", "e.test", "f.test", "g.test"}
 	root, intermediate, leaf := chain(t, names...)
-	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, connection.Trust{System: "darwin"})
 
 	cut := r.Fields(2, now, false)[1]
 	whole := r.Fields(2, now, true)[1]
@@ -223,7 +239,7 @@ func TestASelfSignedCertificateIsRefusedAndSaysWhy(t *testing.T) {
 		Err:                    x509.UnknownAuthorityError{Cert: self.cert},
 	}
 
-	r := connection.Of("https://self.test/", nil, fmt.Errorf("get: %w", refused), "darwin")
+	r := connection.Of("https://self.test/", nil, fmt.Errorf("get: %w", refused), connection.Trust{System: "darwin"})
 
 	for _, c := range []struct{ what, got, want string }{
 		{"title", r.Title(), "Connection is not secure"},
@@ -271,7 +287,7 @@ func TestAnExpiredOrMisnamedCertificateSaysSo(t *testing.T) {
 		},
 	} {
 		refused := &tls.CertificateVerificationError{UnverifiedCertificates: sent, Err: c.err}
-		r := connection.Of("https://other.test/", nil, refused, "darwin")
+		r := connection.Of("https://other.test/", nil, refused, connection.Trust{System: "darwin"})
 
 		if got := r.Issued(); got != c.line {
 			t.Errorf("%v: the certificate line is %q, want %q", c.err, got, c.line)
@@ -287,7 +303,8 @@ func TestAnExpiredOrMisnamedCertificateSaysSo(t *testing.T) {
 
 func TestAnExpiredCertificateCountsTheDaysSince(t *testing.T) {
 	_, intermediate, leaf := chain(t, "site.test")
-	r := connection.Of("https://site.test/", secure(intermediate, intermediate, leaf), nil, "darwin")
+	mac := connection.Trust{System: "darwin"}
+	r := connection.Of("https://site.test/", secure(intermediate, intermediate, leaf), nil, mac)
 
 	valid := r.Fields(2, time.Date(2027, time.March, 8, 0, 0, 0, 0, time.UTC), false)[2]
 
@@ -303,7 +320,7 @@ func TestAPlainOwnOrUnreachedPageHasNoCertificate(t *testing.T) {
 		{"light://settings", "A page of light’s", "It is made by light itself and comes from no network."},
 		{"https://far.test/", "Not connected", "Nothing has come from far.test yet."},
 	} {
-		r := connection.Of(c.address, nil, nil, "darwin")
+		r := connection.Of(c.address, nil, nil, connection.Trust{System: "darwin"})
 
 		if r.Title() != c.title || r.Says() != c.says || len(r.Chain) != 0 {
 			t.Errorf("%s says %q, %q, with %d certificates", c.address, r.Title(), r.Says(), len(r.Chain))
@@ -313,7 +330,7 @@ func TestAPlainOwnOrUnreachedPageHasNoCertificate(t *testing.T) {
 
 func TestACertificateIsSavedAsPEMUnderItsName(t *testing.T) {
 	_, _, leaf := chain(t, "*.site.test", "site.test")
-	r := connection.Of("https://site.test/", secure(leaf, leaf, leaf), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(leaf, leaf, leaf), nil, connection.Trust{System: "darwin"})
 	link := r.Chain[len(r.Chain)-1]
 
 	block, _ := pem.Decode(link.PEM())
@@ -336,7 +353,7 @@ func TestAnAuthorityWhoseNameLacksItsOrganisationIsNamedWithIt(t *testing.T) {
 	root := issue(t, authority(1, "Lantervale Test Root"), nil)
 	intermediate := issue(t, short, root)
 	leaf := issue(t, site("site.test"), intermediate)
-	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, intermediate, leaf), nil, connection.Trust{System: "darwin"})
 
 	issuedBy := r.Fields(2, now, false)[1]
 
@@ -355,7 +372,7 @@ func TestAnAuthorityNamedByItsOrganisationsInitialsKeepsItsName(t *testing.T) {
 	x2 := authority(1, "ISRG Root X2")
 	x2.Subject.Organization = []string{"Internet Security Research Group"}
 	root := issue(t, x2, nil)
-	r := connection.Of("https://site.test/", secure(root, root, root), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, root, root), nil, connection.Trust{System: "darwin"})
 
 	if got := r.Chain[0].Name(); got != "ISRG Root X2" {
 		t.Errorf("the root is named %q", got)
@@ -366,7 +383,7 @@ func TestAnAuthorityNamedByItsOrganisationsFirstWordKeepsItsName(t *testing.T) {
 	g2 := authority(1, "DigiCert Global Root G2")
 	g2.Subject.Organization = []string{"DigiCert Inc"}
 	root := issue(t, g2, nil)
-	r := connection.Of("https://site.test/", secure(root, root, root), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, root, root), nil, connection.Trust{System: "darwin"})
 
 	if got := r.Chain[0].Name(); got != "DigiCert Global Root G2" {
 		t.Errorf("the root is named %q", got)
@@ -377,7 +394,7 @@ func TestTheInitialOfAOneWordOrganisationNamesNothing(t *testing.T) {
 	ye := authority(1, "Intermediate YE")
 	ye.Subject.Organization = []string{"ISRG"}
 	root := issue(t, ye, nil)
-	r := connection.Of("https://site.test/", secure(root, root, root), nil, "darwin")
+	r := connection.Of("https://site.test/", secure(root, root, root), nil, connection.Trust{System: "darwin"})
 
 	if got := r.Chain[0].Name(); got != "ISRG Intermediate YE" {
 		t.Errorf("the authority is named %q", got)

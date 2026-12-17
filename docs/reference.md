@@ -227,8 +227,8 @@ by. Nothing is fetched again to fill it.
   Its chain is what the site sent.
 - **A page over `http`** says its connection is not encrypted, and **a page of light's** that it comes from light
   itself. Neither has a certificate to show.
-- A root that `light drive --trust-ca` adds for a test run is trusted beside the system's, and shows as the
-  system's.
+- A root that `light drive --trust-ca` adds for a test run is trusted beside the system's, and the panel names
+  it "Trusted for this run (--trust-ca)", never the system's.
 
 ### Loading a page
 

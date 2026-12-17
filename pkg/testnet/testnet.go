@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net"
@@ -102,6 +103,31 @@ func (h Hosts) lookup(name string) (netip.AddrPort, bool) {
 		name = above
 	}
 	return netip.AddrPort{}, false
+}
+
+// Authorities are the certificates of caFile, a PEM file: the
+// authorities a run trusts beside the system's, which light names as
+// the run's alone.
+func Authorities(caFile string) ([]*x509.Certificate, error) {
+	data, err := os.ReadFile(caFile)
+	if err != nil {
+		return nil, err
+	}
+	var authorities []*x509.Certificate
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, unread := x509.ParseCertificate(block.Bytes)
+		if unread != nil {
+			return nil, fmt.Errorf("%s: %w", caFile, unread)
+		}
+		authorities = append(authorities, cert)
+	}
+	if len(authorities) == 0 {
+		return nil, fmt.Errorf("%s holds no certificate (PEM)", caFile)
+	}
+	return authorities, nil
 }
 
 // Transport is http.DefaultTransport's settings with the names of hosts

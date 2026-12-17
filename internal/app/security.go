@@ -160,7 +160,8 @@ func (s *Screen) connection() connection.Report {
 	if page := s.session().pages[address]; page != nil {
 		state, err = page.TLS, page.Err
 	}
-	return connection.Of(address, state, err, s.system)
+	trust := connection.Trust{System: s.system, Run: s.opts.RunRoots}
+	return connection.Of(address, state, err, trust)
 }
 
 // refused reports whether the shown page's certificate was refused.

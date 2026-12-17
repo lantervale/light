@@ -71,9 +71,20 @@ type Field struct {
 	Mono, Cut   bool
 }
 
+// Trust is who vouches for the roots a chain ends in: the system light
+// runs on (runtime.GOOS), and Run, the authorities a test run trusts
+// beside the system's (light drive --trust-ca).
+type Trust struct {
+	System string
+	Run    []*x509.Certificate
+}
+
+// runRole is the role of a root trusted for a test run alone.
+const runRole = "Trusted for this run (--trust-ca)"
+
 // Of reads the connection of a page at address that came over state,
-// or failed to load with err, on system (runtime.GOOS).
-func Of(address string, state *tls.ConnectionState, err error, system string) Report {
+// or failed to load with err, under trust.
+func Of(address string, state *tls.ConnectionState, err error, trust Trust) Report {
 	r := Report{Host: "light", Kind: Own}
 	at, parsed := url.Parse(address)
 	if parsed != nil {
@@ -96,13 +107,13 @@ func Of(address string, state *tls.ConnectionState, err error, system string) Re
 	case state != nil && len(state.VerifiedChains) > 0:
 		r.Kind = Secure
 		r.state = state
-		r.Chain = verifiedChain(state, system)
+		r.Chain = verifiedChain(state, trust)
 	}
 	return r
 }
 
 // verifiedChain is the first chain state was verified by, root first.
-func verifiedChain(state *tls.ConnectionState, system string) []Link {
+func verifiedChain(state *tls.ConnectionState, trust Trust) []Link {
 	verified := state.VerifiedChains[0]
 	chain := make([]Link, len(verified))
 	for i, c := range verified {
@@ -111,7 +122,7 @@ func verifiedChain(state *tls.ConnectionState, system string) []Link {
 		case 0:
 			role = ThisSite
 		case len(verified) - 1:
-			role = "Trusted by " + systemName(system)
+			role = rootRole(c, trust)
 		}
 		sent := slices.ContainsFunc(state.PeerCertificates, c.Equal)
 		chain[len(verified)-1-i] = Link{Certificate: c, Role: role, Sent: sent}
@@ -135,6 +146,15 @@ func sentChain(sent []*x509.Certificate) []Link {
 		chain[len(sent)-1-i] = Link{Certificate: c, Role: role, Sent: true}
 	}
 	return chain
+}
+
+// rootRole names who trusts root: the run, when it is one of its
+// authorities, else the system.
+func rootRole(root *x509.Certificate, trust Trust) string {
+	if slices.ContainsFunc(trust.Run, root.Equal) {
+		return runRole
+	}
+	return "Trusted by " + systemName(trust.System)
 }
 
 func systemName(system string) string {
@@ -261,7 +281,10 @@ func (r Report) Fields(index int, now time.Time, all bool) []Field {
 	if r.Kind == Refused && index == len(r.Chain)-1 {
 		fields = append(fields, Field{Name: "Why refused", Value: r.reason.why})
 	}
-	if link.Role != Intermediate && link.Role != ThisSite && !link.Sent {
+	switch {
+	case link.Role == runRole && !link.Sent:
+		fields = append(fields, Field{Name: "Trust", Value: "Added for this run by --trust-ca; not sent by the site"})
+	case link.Role != Intermediate && link.Role != ThisSite && !link.Sent:
 		fields = append(fields, Field{Name: "Trust", Value: "In the system’s trust store; not sent by the site"})
 	}
 	return append(fields,

@@ -199,6 +199,25 @@ func TestTheAuthorityGivenIsTrustedAndTheOthersStillChecked(t *testing.T) {
 	}
 }
 
+func TestTheAuthoritiesOfAFileAreReadForThoseWhoNameThem(t *testing.T) {
+	file, _ := authority(t, "web-platform.test")
+
+	authorities, err := testnet.Authorities(file)
+
+	if err != nil || len(authorities) != 1 || authorities[0].Subject.CommonName != "a test's authority" {
+		t.Errorf("the file's authorities are %v, %v", authorities, err)
+	}
+	empty := filepath.Join(t.TempDir(), "empty.pem")
+	if err = os.WriteFile(empty, []byte("no certificate"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, refused := range []string{empty, filepath.Join(t.TempDir(), "missing.pem")} {
+		if _, err = testnet.Authorities(refused); err == nil || !strings.Contains(err.Error(), refused) {
+			t.Errorf("%s: %v", refused, err)
+		}
+	}
+}
+
 func TestAFileThatHoldsNoCertificateIsRefused(t *testing.T) {
 	empty := filepath.Join(t.TempDir(), "empty.pem")
 	if err := os.WriteFile(empty, []byte("no certificate"), 0o600); err != nil {
