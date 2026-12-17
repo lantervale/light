@@ -17,8 +17,8 @@ Type in the address field, or in the field of the start page:
 Around the page: tabs in the title bar (macOS), several windows, back, forward, reload and stop, bookmarks in
 folders (the star of the address field), a history by day, downloads, a menu (new tab, new window, bookmarks,
 history, downloads, zoom, full screen, find in page, save page as, developer tools, settings), a menu of the
-right click, zoom from 80 % to 200 %, text you can select and copy, and developer tools (Inspector, Network with
-HAR export, Console, Warnings, Storage). light's own pages are light or dark as the system is, and change with it;
+right click, zoom from 80 % to 200 %, text you can select and copy, developer tools (Inspector, Console, Network
+with HAR export, Performance, Warnings, Storage with IndexedDB) and a page of values to tune (`light://tuning`). light's own pages are light or dark as the system is, and change with it;
 a click on the logo of the start page sets the other one than shown, whatever the system's, and the settings
 bring the system's back. Pages of the web stay as their sites made them.
 
@@ -42,6 +42,7 @@ Cmd is Command on macOS and Control elsewhere.
 | Cmd+Shift+J on macOS, Ctrl+J elsewhere | The downloads |
 | Cmd+, | The settings |
 | Cmd++, Cmd+-, Cmd+0 | Zoom in, zoom out, the actual size |
+| Cmd+Z, Cmd+Shift+Z, Cmd+X, Cmd+C, Cmd+V, Cmd+A | Undo, redo, cut, copy, paste and select all in the focused field; Cmd+C copies the text selected in a page too |
 | Cmd+Alt+U on macOS, Ctrl+U elsewhere | The page's source, in a new tab |
 | F12, or Cmd+Alt+I on macOS, Ctrl+Shift+I elsewhere | The developer tools |
 | Alt+Up and Alt+Down (Ctrl+P and Ctrl+N too, on macOS), in the console's line | What was typed before, and after |
@@ -53,7 +54,7 @@ Cmd is Command on macOS and Control elsewhere.
 
 On macOS the menu bar at the top of the screen holds light's menus:
 - **File**: a new tab or window, open a file, the address, save the page as, close the tab, the settings.
-- **Edit**: undo, cut, copy, paste and select all in the focused field, then find in page, next and previous.
+- **Edit**: undo, redo, cut, copy, paste and select all in the focused field, then find in page, next and previous.
 - **View**: reload, the zoom, the page's source and the developer tools.
 - **History**: back, forward, the history, the downloads and the bookmarks.
 
@@ -126,7 +127,7 @@ keeps its files in, `--downloads` (or `LIGHT_DOWNLOADS`) the folder files are sa
 What works, in short: pages over `http` and `https` with their stylesheets, pictures (PNG, JPEG, GIF, WebP, SVG)
 and web fonts (TrueType, OpenType, WOFF, WOFF2); forms sent by GET and POST; cookies by the rules of RFC 6265bis;
 frames, another site's included, each origin in its own V8 isolate; classic scripts and modules with import
-maps; `fetch` and `XMLHttpRequest` under the CORS and mixed content rules; `localStorage`, `sessionStorage` and
+maps; custom elements; `fetch` and `XMLHttpRequest` under the CORS and mixed content rules; `localStorage`, `sessionStorage` and
 IndexedDB; `postMessage`, `MessageChannel` and `BroadcastChannel`; XPath 1.0; XHTML; `alert`, `confirm` and
 `prompt`; a prompt for a script that runs too long; downloads; view source.
 
@@ -964,7 +965,8 @@ origin), `indexeddb/` (the IndexedDB databases, one file a site, see [What it do
 and `cookies.json` (the cookies that outlive a run, readable by you alone: they are what signs you in) are
 in light's folder of your config folder
 (`~/Library/Application Support/light` on macOS). `--dir` or `LIGHT_DIR` names another folder. A hidden run (`EMBER_HIDDEN`)
-not given one keeps them in memory.
+not given one keeps them in memory. `crash.log`, what ember wrote when light last stopped on an error, to send with a
+report, is in that folder of your config folder whatever `--dir` says.
 
 ### What it does not do
 
@@ -1470,6 +1472,9 @@ developer tools, as Firefox's chrome context does:
 - Scripts do not run there (`unsupported operation`), nor do typing into an element, clearing one, its
   properties or whether it is selected: the window's keys (Perform Actions) still reach it, F12 among them,
   which opens and closes the developer tools.
+- Perform Actions' pointer moves are in the window's points there, or from the middle of one of light's elements
+  given as their origin, so a test drags what light's window holds: a divider of the developer tools, a scrollbar.
+  A point out of the window is `move target out of bounds`.
 
 ```python
 call("POST", s + "/light/context", {"context": "chrome"})
@@ -1500,10 +1505,12 @@ their own runner (`wpt run`) driving light over WebDriver. The subset (`tools/wp
 `dom/`, `domxpath/`, `url/`, `domparsing/`, `IndexedDB/`, `cors/`, `console/`, `hr-time/`, `ai/translator/` and
 `ai/language_detection/`, most of `encoding/`
 and `html/syntax/`, parts of `html/semantics/`, `css/` and `fetch/api/`, and a few tests of `html/dom/` and
-`css/CSS2/`. Within those, a test is left out only when it needs what light does not have (workers, shadow trees,
-custom elements, `window.open`, audio and video, WebSockets, `document.write`, frames of `blob:` addresses,
+`css/CSS2/`. Within those, a test is left out only when it needs what light does not have (workers, drawn shadow
+trees, `window.open`, audio and video, WebSockets, `document.write`, frames of `blob:` addresses,
 `Observable`, `OpaqueRange`, scrolling by script, touch and wheel input over WebDriver) or stops light: the file
-names each one under its reason, and what each directory takes and leaves out.
+names each one under its reason, and what each directory takes and leaves out. The tests that need custom elements are
+still left out there, under the reason that light had none: it builds them since v0.2.11, and `custom-elements/` is
+fetched (`tools/wpt/sparse.txt`) for runs of that area alone.
 
 ```sh
 task wpt                                          # the tests of tools/wpt/subset.txt
@@ -1670,8 +1677,15 @@ A page goes through four steps:
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
 3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
-   classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile.
-4. **Style and draw**: the sheets go to ember as they are. ember parses the CSS, lays the page out and draws it.
+   classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
+   by ember on that fetch as it arrives (`ui.PrepareSheet`), a `<style>` element's at once.
+4. **Style and draw**: ember takes the sheets parsed, lays the page out and draws it.
+
+A window draws only when something asks for a frame (ember's frames on demand): the pointer or a key, a page that
+changed, an animation or a transition running, a page's script with work left or a timer due (asking for its frame at
+the timer's time), and what ends off the frame, a page or a sheet loaded, a request answered, a download's progress,
+the model's answer, a WebDriver command. A window at rest draws no frame.
+`EMBER_TRACE_WAKES=1` prints what asked for each frame.
 
 What light changes in a page before showing it is one short table in `internal/web/adaptations.go`. light shows it
 at `light://about`.

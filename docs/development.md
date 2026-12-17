@@ -141,8 +141,10 @@ task wpt:table        # the README's table: light's latest dated result and whol
 task wpt:test         # the tests of the Python scripts of tools/wpt
 ```
 
-`.github/workflows/windows.yml` builds light with the `v8` tag on Windows and runs every test there, those of
-`pkg/script` and `internal/dom` first, on every pull request to `main`. Windows' clock moves every 15.6 ms: what light
+`.github/workflows/lint.yml` lints every pull request to `main`, and `.github/workflows/windows.yml` builds light with
+the `v8` tag on Windows and runs every test there, those of `pkg/script` and `internal/dom` first, on every pull
+request to `main`. `.github/workflows/pages.yml` publishes `site/`, the project's page, when it changes and after a
+release. Windows' clock moves every 15.6 ms: what light
 records is timed by `pkg/instant`, whose instants come in the order things happened, and a test that measures a
 step holds it longer than a tick. A path in a test is built from `t.TempDir()` with `filepath`, never written out.
 
@@ -152,6 +154,12 @@ step holds it longer than a tick. A path in a test is built from `t.TempDir()` w
   screenshots; it needs ember's WebGPU library.
 - A screenshot without opening a window:
   `EMBER_HIDDEN=1 EMBER_CAPTURE=shot.png EMBER_CAPTURE_FRAME=30 go run ./cmd/light`.
+- ember's switches that help with light (its `platform/desktop` lists them all): `EMBER_HIDDEN_FPS=120` paces a
+  hidden run's frames, which otherwise never wait; `EMBER_TRACE_WAKES=1` prints what asked for each frame of a
+  window, light's own wakes among them, since a window draws only when asked
+  ([Under the hood](reference.md#under-the-hood)); `EMBER_CPUPROFILE=f` writes a CPU profile of the run, while the
+  Performance tab records its frames without one. `LIGHT_MODEL_VERBOSE=1` lets llama.cpp write its own log from
+  `light-model`.
 - The packages and how a page goes through them are in [Under the hood](reference.md#under-the-hood). Dependencies go one
   way: `cmd` → `internal` → `pkg`.
 
