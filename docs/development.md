@@ -157,9 +157,9 @@ step holds it longer than a tick. A path in a test is built from `t.TempDir()` w
 - ember's switches that help with light (its `platform/desktop` lists them all): `EMBER_HIDDEN_FPS=120` paces a
   hidden run's frames, which otherwise never wait; `EMBER_TRACE_WAKES=1` prints what asked for each frame of a
   window, light's own wakes among them, since a window draws only when asked
-  ([Under the hood](reference.md#under-the-hood)); `EMBER_CPUPROFILE=f` writes a CPU profile of the run, while the
-  Performance tab records its frames without one. `LIGHT_MODEL_VERBOSE=1` lets llama.cpp write its own log from
-  `light-model`.
+  ([Under the hood](reference.md#under-the-hood)); `EMBER_CPUPROFILE=f` writes a CPU profile of the frames after
+  the 60th, which ember leaves out as its warm-up, while the Performance tab records its frames without one.
+  `LIGHT_MODEL_VERBOSE=1` lets llama.cpp write its own log from `light-model`.
 - The packages and how a page goes through them are in [Under the hood](reference.md#under-the-hood). Dependencies go one
   way: `cmd` → `internal` → `pkg`.
 
