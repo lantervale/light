@@ -255,7 +255,7 @@ func saved(stream *fetch.Stream) *Page {
 
 // read makes the page of an answer, by its status, then by its kind.
 func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links) *Page {
-	page := &Page{Address: answer.Address, Status: answer.Status, Space: answer.Space}
+	page := &Page{Address: answer.Address, Status: answer.Status, Space: answer.Space, TLS: answer.TLS}
 	status := fmt.Sprintf("%d %s", answer.Status, http.StatusText(answer.Status))
 	switch {
 	case answer.Status == http.StatusUnauthorized || answer.Status == http.StatusProxyAuthRequired:

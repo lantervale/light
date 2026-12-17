@@ -4,6 +4,7 @@
 package web
 
 import (
+	"crypto/tls"
 	"html"
 	"image"
 	"net/http"
@@ -27,7 +28,11 @@ type Page struct {
 	// what the page's own requests may reach. A page of light's is of
 	// this machine.
 	Space localnet.Space
-	Kind  content.Kind
+	// TLS is the connection a page over https came over, with the chains
+	// its certificate was verified by; nil over http, and for a page
+	// that could not be loaded, whose Err says why.
+	TLS  *tls.ConnectionState
+	Kind content.Kind
 	// Media is the media type the answer is taken for.
 	Media string
 	// Encoding is the name of the encoding an HTML page came in, as the

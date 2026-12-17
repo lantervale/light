@@ -16,11 +16,10 @@ func (s *Screen) navigation() *ui.Node {
 	s.back = s.button("back", backName, "back", func() { s.move((*tabs.Tab).Back) })
 	s.forward = s.button("forward", forwardName, "forward", func() { s.move((*tabs.Tab).Forward) })
 	s.reload = s.button("reload", "Reload", "reload", s.reloadOrStop)
-	s.lock = ui.Img(ui.ID("lock"), ui.Attr("alt", ""))
 	s.address = ui.Input(ui.ID("address"), ui.Attr("aria-label", "Address"),
 		ui.OnInput(s.retyped), ui.OnSubmit(s.decided))
 	s.sought = ui.Img(ui.ID("sought"), ui.Attr("alt", ""))
-	s.field = ui.Div(ui.ID("field"), s.lock, s.sought, s.address, s.starButton())
+	s.field = ui.Div(ui.ID("field"), s.shieldButton(), s.sought, s.address, s.starButton())
 	return ui.Header(ui.ID("bar"), s.back, s.forward, s.reload,
 		s.button("home", "Home", "home", func() { s.Open(s.config.StartPage) }), s.field, s.downloadsButton(),
 		s.modelMark(), s.menuButton())
@@ -105,14 +104,20 @@ func (s *Screen) showNavigation() {
 }
 
 // locate fills the address field: the whole address while it is edited,
-// else as shown, with a lock beside one fetched over https. A move the
-// tab waits for that its user asked for is named there at once, marked
-// as waited for and without the lock: the page shown is not its page.
-// One a page asked for is named when its page shows.
+// else as shown, with a shield beside one fetched over https, red for
+// one whose certificate was refused. A move the tab waits for that its
+// user asked for is named there at once, marked as waited for and
+// without the shield: the page shown is not its page. One a page asked
+// for is named when its page shows. The shield's label is the verdict
+// of the panel it opens.
 func (s *Screen) locate() {
 	address := s.browser.Tab().Current()
 	icon := "open.svg"
-	if strings.HasPrefix(address, "https://") {
+	refused := s.refused()
+	switch {
+	case refused:
+		icon = "shield-bad.svg"
+	case strings.HasPrefix(address, "https://"):
 		icon = "lock.svg"
 	}
 	p := s.session().pending
@@ -120,10 +125,12 @@ func (s *Screen) locate() {
 		p = nil
 	}
 	if p != nil {
-		address, icon = p.address, "open.svg"
+		address, icon, refused = p.address, "open.svg", false
 	}
 	toggle(s.field, "pending", p != nil)
+	toggle(s.field, "unsafe", refused)
 	s.lock.SetAttr("src", icon)
+	s.shield.SetAttr("aria-label", s.connection().Title())
 	toggle(s.field, "editing", s.editing)
 	if !s.editing {
 		address = shownAs(address)

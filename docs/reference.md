@@ -203,6 +203,33 @@ light's own pages (`light://search?q=…`, which stays an address whatever the e
   their own.
 - A word alone is a search, so a host of your network without a dot wants its scheme: `http://nas/`.
 
+### The connection and its certificate
+
+The shield at the start of the address field tells what the shown page came over, and a click on it opens a panel
+under it; a click on the shield again, Escape or a click anywhere else closes it. What the panel says is read from
+the page's own load (`pkg/connection`): the connection it came over and the chains its certificate was verified
+by. Nothing is fetched again to fill it.
+
+- **A page over `https`.** The shield is white with a tick. The panel names the host, says "Connection is secure",
+  and has three rows: the certificate (to whom and by whom it was issued, until when), the connection (its version
+  of TLS, its cipher and the key of the site's certificate), and the cookies and local storage keys the site keeps,
+  which open the developer tools' Storage tab.
+- **The certificate.** Its row opens the chain from the root the system trusts to the site's certificate, each a
+  step further in and named for what it is: "Trusted by macOS" (or Windows), "Intermediate", "This site". A click
+  on one shows what it says: to whom it is issued, its organisation, the other names it is valid for (the first
+  five, all on request), its issuer, its dates and the days left, its key, its signature, its serial and its SHA-256
+  fingerprint; a root the site did not send says it comes from the system's trust store. Copy SHA-256 fingerprint
+  puts that fingerprint in the clipboard; Save as .pem saves the certificate where the Save dialog says (to the
+  downloads off macOS).
+- **A certificate refused.** The shield is red, and so is the address. The page that says why the load failed
+  takes the tab, as for any load that fails; the panel says "Connection is not secure" and why the certificate was
+  refused: self-signed, from an authority the system does not trust, expired, not yet valid, or for another name.
+  Its chain is what the site sent.
+- **A page over `http`** says its connection is not encrypted, and **a page of light's** that it comes from light
+  itself. Neither has a certificate to show.
+- A root that `light drive --trust-ca` adds for a test run is trusted beside the system's, and shows as the
+  system's.
+
 ### Loading a page
 
 A tab that shows a page keeps showing it while the next one loads: no empty page comes between the two.
@@ -225,9 +252,9 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   where it is.
 - **The address field while a page is waited for.** A move *you* asked for (the address field, a page of
   light's, Back, Forward, Reload) is named there at once, in italics, with the neutral mark in place of the
-  lock: the address is where the tab is going, and the page under it is not that address's page. A move *the
+  shield: the address is where the tab is going, and the page under it is not that address's page. A move *the
   page* asked for (a link, a form, a script) is not named until its page shows: a page cannot have its own
-  content read under an address it sent the tab to. Once a page shows, the address and the lock are its own,
+  content read under an address it sent the tab to. Once a page shows, the address and the shield are its own,
   always.
 - **A place in the page.** An address that differs from the shown page's only by what follows its `#` (a link
   to `#notes`, the address typed, `location.hash`) is not fetched: the tab takes a step of its history, the

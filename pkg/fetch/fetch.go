@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -55,6 +56,9 @@ type Answer struct {
 	// Space is how far from the Internet the address that answered is:
 	// what a page made of the answer may reach (localnet).
 	Space localnet.Space
+	// TLS is the connection an answer over https came over, with the
+	// chains its certificate was verified by; nil over http.
+	TLS *tls.ConnectionState
 }
 
 // OK reports whether the status is a success.
@@ -217,6 +221,9 @@ type Stream struct {
 	Hops int
 	// Space is the space of the address that answered.
 	Space localnet.Space
+	// TLS is the connection an answer over https came over; nil over
+	// http.
+	TLS *tls.ConnectionState
 
 	body  io.Closer
 	read  *bufio.Reader
@@ -258,7 +265,7 @@ func (s *Stream) Answer() (*Answer, error) {
 		return nil, &TooBigError{s.limit}
 	}
 	return &Answer{Address: s.Address, URL: s.URL, Status: s.Status, Header: s.Header, Body: body, Hops: s.Hops,
-		Space: s.Space}, nil
+		Space: s.Space, TLS: s.TLS}, nil
 }
 
 // peeked is how much of a stream Peek can show.
@@ -322,7 +329,7 @@ func (c *Client) send(ctx context.Context, method, address, accept string, form 
 	}
 	return &Stream{
 		Address: resp.Request.URL.String(), URL: resp.Request.URL, Status: resp.StatusCode, Header: resp.Header,
-		Length: resp.ContentLength, Hops: count.followed, Space: served.Space(),
+		Length: resp.ContentLength, Hops: count.followed, Space: served.Space(), TLS: resp.TLS,
 		body: resp.Body, read: bufio.NewReaderSize(resp.Body, peeked), limit: c.limit,
 	}, nil
 }
