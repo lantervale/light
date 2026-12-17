@@ -34,11 +34,19 @@ type target struct {
 	node *ui.Node
 }
 
-// contextMenu opens the menu of what a right click is on, at the pointer.
+// contextMenu opens the menu of what a right click is on, at the
+// pointer: the system's own where it has one (macOS, Windows), whose
+// choice ember runs once the menu closes, else light's.
 func (s *Screen) contextMenu(e ui.Event) {
-	size := s.win.Size()
-	s.menu.Open(s.win.Input().Mouse(), geom.Rect{W: size.X, H: size.Y}, s.entries(s.targetOf(e.Node)))
 	e.StopPropagation()
+	entries := s.entries(s.targetOf(e.Node))
+	at := s.win.Input().Mouse()
+	s.menu.Close()
+	if s.win.PopUpMenu(menu.Items(entries), at) {
+		return
+	}
+	size := s.win.Size()
+	s.menu.Open(at, geom.Rect{W: size.X, H: size.Y}, entries)
 }
 
 // closeMenuWhenMoved closes the menu when what it was opened over moves

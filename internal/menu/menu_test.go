@@ -166,3 +166,21 @@ func TestAPressElsewhereClosesTheMenu(t *testing.T) {
 		t.Fatal("Close leaves it open")
 	}
 }
+
+func TestEntriesAreTheSystemsMenuItemsTheirChoiceDoingWhatTheyDo(t *testing.T) {
+	var did []string
+	entries := []menu.Entry{
+		{Label: "Open", Do: func() { did = append(did, "open") }},
+		menu.Separator(),
+		{Label: "Save", Do: func() { did = append(did, "save") }, Disabled: true},
+	}
+	items := menu.Items(entries)
+	if len(items) != 3 || items[0].Title() != "Open" || !items[1].Separator() || items[2].Title() != "Save" ||
+		!items[2].Disabled() || items[0].Disabled() {
+		t.Fatalf("the items do not match the entries: %v", items)
+	}
+	items[0].Activate()
+	if len(did) != 1 || did[0] != "open" {
+		t.Fatalf("Open chosen did %v", did)
+	}
+}
