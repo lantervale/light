@@ -11,9 +11,9 @@ light v0.2.14 runs on [ember v0.2.7](https://github.com/lantervale/ember/release
 
 - **Connection and certificate:** a click on the shield in the address field opens a panel: whether the connection
   is secure, the certificate (valid or not, issued to and by whom, until when), the TLS version and cipher, and the
-  site's cookies and storage, which open in the developer tools. "Show certificate" lists the chain from the trusted
-  root to the site; each certificate shows its names, issuer, validity with the days left, key, signature, serial
-  and SHA-256 fingerprint, with Copy fingerprint and Save as .pem. A certificate light refused says why. Every
+  site's cookies and storage, which open in the developer tools. A click on the Certificate row lists the chain from
+  the trusted root to the site; each certificate shows its names, issuer, validity with the days left, key, signature, serial
+  and SHA-256 fingerprint, with Copy SHA-256 fingerprint and Save as .pem. A certificate light refused says why. Every
   value is the page's own connection's: nothing is fetched again.
 - **The system's right-click menu:** on macOS and Windows, a right click on a link, a picture, selected text, a
   tab, the address field or a request of the developer tools opens the system's own menu, with the same items as
