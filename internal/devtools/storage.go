@@ -12,7 +12,8 @@ import (
 	"github.com/lantervale/light/pkg/idb"
 )
 
-const storageTab = "storage"
+// StorageTab is the ID of the tab that lists what the site keeps.
+const StorageTab = "storage"
 
 // The kinds of what a site keeps, by their IDs.
 const (
@@ -127,7 +128,7 @@ type storage struct {
 
 //nolint:gochecknoinits // the registration of the Storage tab
 func init() {
-	Register(Tab{ID: storageTab, Label: "Storage", Order: 400, Build: newStorage,
+	Register(Tab{ID: StorageTab, Label: "Storage", Order: 400, Build: newStorage,
 		Icon: `<path d="M3 4.5v7c0 1 2.2 1.8 5 1.8s5-.8 5-1.8v-7M3 4.5c0 1 2.2 1.8 5 1.8s5-.8 5-1.8-2.2-1.8-5-1.8-5 ` +
 			`.8-5 1.8M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/>`})
 }
@@ -190,11 +191,11 @@ func (s *storage) state() *storageState {
 	if state.Tool == nil {
 		state.Tool = map[string]any{}
 	}
-	kept, _ := state.Tool[storageTab].(*storageState)
+	kept, _ := state.Tool[StorageTab].(*storageState)
 	if kept == nil {
 		kept = &storageState{Section: localKind, Selected: map[string]string{}, Index: map[string]string{},
 			Loaded: map[string]int{}}
-		state.Tool[storageTab] = kept
+		state.Tool[StorageTab] = kept
 	}
 	return kept
 }

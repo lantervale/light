@@ -29,11 +29,11 @@ button img, .tab img, #lock { display: block; }
 #bar button:hover { background: rgba(255, 255, 255, 0.12); }
 #bar button:disabled { background: transparent; cursor: default; }
 #bar button:disabled img { opacity: 0.35; }
-#field { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 32px; margin: 0 4px 0 10px;
-	padding: 0 14px; border-radius: 16px; background: #1f1c2a; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
+#field { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 32px; margin: 0 4px 0 10px;
+	padding: 0 14px 0 4px; border-radius: 16px; background: #1f1c2a; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 #field.editing { box-shadow: 0 0 0 1px #b3a1f4; }
 #lock, #sought { flex: none; width: 18px; height: 18px; }
-#sought, #field.searching #lock { display: none; }
+#sought { display: none; }
 #field.searching #sought { display: block; }
 #address { flex: 1; min-width: 0; height: 32px; padding: 0; border: none; outline: none; background: transparent;
 	color: #f4f1f8; font-size: 14px; }

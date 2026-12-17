@@ -56,6 +56,11 @@ func icons() fstest.MapFS {
 			`height="16" viewBox="0 0 16 16" fill="none" stroke="#efecf4" stroke-width="1.3" ` +
 			`stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`)}
 	}
+	for name, drawn := range securityGlyphs() {
+		files[name+".svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" ` +
+			`height="16" viewBox="0 0 16 16" fill="none" stroke="` + drawn.stroke + `" stroke-width="1.5" ` +
+			`stroke-linecap="round" stroke-linejoin="round">` + drawn.path + `</svg>`)}
+	}
 	files[searchMark] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" ` +
 		`height="16" viewBox="0 0 16 16" fill="none" stroke="#8f8a9c" stroke-width="1.5" ` +
 		`stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/></svg>`)}
@@ -146,3 +151,33 @@ func drawings() map[string]drawing {
 }
 
 func glyph(name string) *ui.Node { return ui.Img(ui.Attr("src", name+".svg"), ui.Attr("alt", "")) }
+
+// The shield, the certificate and the rows of the panel of a page's
+// connection (security.go), drawn on a grid of 16: green for what is
+// trusted, red for what was refused, the panel's grey for the rest.
+const (
+	shieldPath      = `<path d="M8 1.8l5 2v4c0 3.2-2.2 5.3-5 6.4-2.8-1.1-5-3.2-5-6.4v-4z"/>`
+	certificatePath = `<rect x="2" y="3" width="12" height="9" rx="1.5"/><path d="M5 6.5h6M5 9h3.5"/>`
+	trusted         = "#4ade80"
+	refusedRed      = "#ff7b72"
+	panelGrey       = "#a59fb8"
+)
+
+func securityGlyphs() map[string]drawing {
+	return map[string]drawing{
+		"shield-good":      {path: shieldPath + `<path d="M5.6 8.1l1.7 1.7 3.2-3.3"/>`, stroke: trusted},
+		"shield-bad":       {path: shieldPath + `<path d="M8 5v3.6M8 10.6v.4"/>`, stroke: refusedRed},
+		"unencrypted":      {path: `<circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3.5M8 5v.2"/>`, stroke: panelGrey},
+		"certificate":      {path: certificatePath, stroke: panelGrey},
+		"certificate-good": {path: certificatePath, stroke: trusted},
+		"certificate-bad":  {path: certificatePath, stroke: refusedRed},
+		"connection": {
+			path:   `<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>`,
+			stroke: panelGrey,
+		},
+		"stored": {
+			path:   `<ellipse cx="8" cy="3.5" rx="5.5" ry="2"/><path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9"/>`,
+			stroke: panelGrey,
+		},
+	}
+}

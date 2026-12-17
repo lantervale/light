@@ -6,6 +6,7 @@
 package app
 
 import (
+	"crypto/x509"
 	_ "embed"
 	"fmt"
 	"math/rand/v2"
@@ -45,6 +46,10 @@ const (
 type Options struct {
 	// Transport makes the requests, http.DefaultTransport when nil.
 	Transport http.RoundTripper
+	// RunRoots are the authorities Transport trusts for this run alone,
+	// beside the system's (light drive --trust-ca): the shield's panel
+	// names them so.
+	RunRoots []*x509.Certificate
 	// Space is the space of an address, for tests whose servers are all
 	// of this machine; nil for each address's own (localnet.Of).
 	Space func(netip.AddrPort) localnet.Space
@@ -134,6 +139,10 @@ type Screen struct {
 	// keeps. again is the entry the menu opens on again once chosen.
 	star, more, choices, zoomed, keeps, again *ui.Node
 	panel                                     bookmarkPanel
+	// shield opens security, the panel of the shown page's connection
+	// (security.go).
+	shield   *ui.Node
+	security securityPanel
 	// hint is what the model suggests for the panel's bookmark, and read
 	// the page of the web the shown tab showed at the last frame, which
 	// is summed up once it is left.
@@ -358,7 +367,8 @@ func (s *Screen) build() {
 		s.tabs,
 		s.navigation(),
 		ui.Div(ui.ID("split"), ui.Div(ui.ID("stage"), s.view, s.loadline(), s.inspect.Overlay(), s.status, s.list,
-			s.recent, s.buildPanel(), s.choices, s.card.root, s.buildAnswer(), s.buildPicked(), s.buildFind()),
+			s.recent, s.buildPanel(), s.buildSecurity(), s.choices, s.card.root, s.buildAnswer(), s.buildPicked(),
+			s.buildFind()),
 			s.tools.Node()),
 		s.shortcuts(),
 		s.menu.Node())
@@ -433,6 +443,7 @@ func (s *Screen) tick() {
 	s.drew()
 	s.stopByKey()
 	s.followPanel()
+	s.followSecurity()
 	s.followCard()
 	s.followSorting()
 	s.followNotifyAsk()
@@ -469,7 +480,8 @@ func (s *Screen) tick() {
 func (s *Screen) overlaid() bool {
 	return s.sortingOpen() || s.covered() || s.translationOpen() ||
 		s.menu.IsOpen() || s.list.HasClass("shown") || s.recent.HasClass("shown") || s.inspect.Picking() ||
-		s.panelOpen() || s.choosing() || s.cardOpen() || s.answerOpen() || s.pickedOpen() || s.completeOpen()
+		s.panelOpen() || s.securityOpen() || s.choosing() || s.cardOpen() || s.answerOpen() || s.pickedOpen() ||
+		s.completeOpen()
 }
 
 // show redraws the screen from the browser: the tabs, the shown tab's
@@ -479,6 +491,7 @@ func (s *Screen) show() {
 	s.menu.Close()
 	s.recent.RemoveClass("shown")
 	s.closePanel(false)
+	s.closeSecurity(false)
 	s.closeChoices()
 	s.closeCard(false)
 	s.closeSorting(false)

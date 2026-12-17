@@ -2,6 +2,13 @@ package commands_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -100,5 +107,52 @@ func TestDriveListensOnThisMachineOnly(t *testing.T) {
 		if err == nil {
 			t.Fatalf("light drive --address %s runs", address)
 		}
+	}
+}
+
+// authorityFile is a file holding one certificate authority, made for
+// the test, and the authority.
+func authorityFile(t *testing.T) (string, *x509.Certificate) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "a run's authority"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "ca.pem")
+	if err = os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return file, cert
+}
+
+func TestARunGivenAnAuthorityTellsLightItIsTheRunsAlone(t *testing.T) {
+	shown(t)
+	file, authority := authorityFile(t)
+	drive := &commands.Drive{Address: "127.0.0.1:4444", TrustCA: file}
+
+	opts, err := drive.Options(&globals.Build{}, &globals.Profile{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(opts.RunRoots) != 1 || !opts.RunRoots[0].Equal(authority) {
+		t.Errorf("the run's own roots are %v", opts.RunRoots)
 	}
 }
