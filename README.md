@@ -43,7 +43,7 @@ Everything borrowed is listed in the [reference](docs/reference.md#under-the-hoo
 
 | | |
 |---|---|
-| <img src=".github/readme/home.png" width="400" alt="light's start page: its logo, a search field and the pages to continue"> | <img src=".github/readme/developer-tools.png" width="400" alt="The developer tools under CSS Zen Garden: the tabs of each tool and the requests of the page, a column each"> |
+| <img src=".github/readme/home.png" width="400" alt="light's start page: its logo, a search field and the pages to continue"> | <img src=".github/readme/developer-tools.png" width="400" alt="The developer tools under CSS Zen Garden: the requests of the tab and the details of one"> |
 | <img src=".github/readme/zen-garden.png" width="400" alt="light showing CSS Zen Garden: tabs in the title bar, a navigation row, the page below"> | <img src=".github/readme/context-menu.png" width="400" alt="The menu of a right click on a link"> |
 
 ## What you get
