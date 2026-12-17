@@ -43,13 +43,16 @@ Everything borrowed is listed in the [reference](docs/reference.md#under-the-hoo
 
 | | |
 |---|---|
-| <img src=".github/readme/home.png" width="400" alt="light's start page: its logo, a search field and tiles"> | <img src=".github/readme/developer-tools.png" width="400" alt="The developer tools under CSS Zen Garden: the requests of the tab and the details of one"> |
+| <img src=".github/readme/home.png" width="400" alt="light's start page: its logo, a search field and the pages to continue"> | <img src=".github/readme/developer-tools.png" width="400" alt="The developer tools under CSS Zen Garden: the tabs of each tool and the requests of the page, a column each"> |
 | <img src=".github/readme/zen-garden.png" width="400" alt="light showing CSS Zen Garden: tabs in the title bar, a navigation row, the page below"> | <img src=".github/readme/context-menu.png" width="400" alt="The menu of a right click on a link"> |
 
 ## What you get
 
 - **A browser around the page**: tabs, windows, bookmarks, history, downloads, find in page, zoom, view source.
-- **Developer tools**: Inspector, Network with HAR export, Console, Warnings, Storage.
+- **Developer tools**: Inspector, Console, Network with HAR export, Performance, Warnings, and Storage with
+  IndexedDB; every table sorts by its headers, and every column and pane is sized by dragging its edge.
+- **It rests**: a window draws only when something changed, so a still page draws no frame and takes next to no
+  CPU, and `light://tuning` trades memory for speed where you choose.
 - **Privacy by default**: nothing is sent while you type, no telemetry, no update check, third-party cookies
   blocked, an honest User-Agent, and a page of the Internet cannot reach your local network.
 - **It follows your system**: dark mode and languages, each of which the settings override.
@@ -83,7 +86,8 @@ Checksums are signed with cosign and each archive has its SBOM. From source: [Bu
 Plenty. Many pages show well, many do not.
 
 - No canvas, audio or video; no workers, WebSockets or service workers.
-- No shadow DOM or custom elements; CSS is a [subset](https://github.com/lantervale/ember/blob/main/docs/05-ui/10-missing.md).
+- Shadow trees are kept for a page's scripts but not drawn; custom elements are built, but neither
+  `attachInternals` nor customized built-ins; CSS is a [subset](https://github.com/lantervale/ember/blob/main/docs/05-ui/10-missing.md).
 - No HTTP cache, no file upload, no HTTP sign-in, no Content Security Policy.
 - No extensions, sync, private window, password manager or printing.
 - One process: V8 isolates are the only wall between sites.
