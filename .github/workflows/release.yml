@@ -169,3 +169,22 @@ jobs:
           case "$TAG" in *-*) pre=--prerelease ;; esac
           gh release create "$TAG" dist/* --verify-tag --title "$TAG" $pre \
             --notes-file tools/release/notes.md --generate-notes
+
+  # The tap's own hourly check runs when GitHub gets to it; this starts it as soon as the release is out. Starting a
+  # workflow in another repository takes a token of its own, TAP_DISPATCH_TOKEN: without it the release stands and
+  # the tap waits for its hourly check.
+  homebrew:
+    name: Homebrew tap
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the tap's update
+        env:
+          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::TAP_DISPATCH_TOKEN is not set: the tap updates at its next hourly check"
+            exit 0
+          fi
+
+          gh workflow run update-light.yml --repo lantervale/homebrew-tap
