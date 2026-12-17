@@ -1,4 +1,4 @@
-## light v0.2.13
+## light v0.2.14
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,32 +7,21 @@ not a browser to live in.
 
 ## What is new
 
-light v0.2.13 runs on [ember v0.2.6](https://github.com/lantervale/ember/releases/tag/v0.2.6), gives its
-developer tools a new Storage tab and tables you can sort and resize, and fixes copy and paste on macOS.
+light v0.2.14 runs on [ember v0.2.7](https://github.com/lantervale/ember/releases/tag/v0.2.7).
 
-- **Storage:** a sidebar lists the page's cookies, local storage and session storage with their counts, and its
-  IndexedDB databases as a tree of their stores. Each kind is a table, one line a row, with a large value marked.
-  The selected row shows whole in a side pane: its key, its size, its attributes, a preview (pretty-printed when
-  it is JSON, the first 4 kB of a large value), Copy value and Copy as JSON. A filter narrows the rows.
-- **IndexedDB:** a store opens with its key path and record count, browsed by its key or one of its indexes, 50
-  records at a time, the latest first when an index holds a date; a key range narrows it.
-- **Sort and resize:** a click on a column header sorts by it, a second click reverses. A header's divider is
-  dragged to resize its column, a double-click resets it. The Network tab's columns, the Storage tab's panes and
-  the Inspector's panes resize the same way, and every width is kept with the settings.
-  Every boundary between two columns or two panes of the developer tools is a divider, in the Performance
-  tab too. Every area scrolls both ways and shows its scrollbars; a table too wide for its pane, Network's with
-  a request open included, scrolls sideways instead of hiding its last columns. A selected row is light blue
-  with its text in its usual colour.
-- **Copy and paste on macOS:** Cmd+A, Cmd+C, Cmd+X, Cmd+V, Cmd+Z and Cmd+Shift+Z work at the first press
-  again, in the address bar and in a page's fields. Since the native menu came, an Edit item pressed by its
-  shortcut reached a focused field without its Command key, so it needed a second press; the menu, the Dock,
-  dialogs and notifications also wake light at once.
-- **Scrollbars:** a page's scrolling boxes show their scrollbars, drawn as Chrome draws them, light or dark;
-  they were laid out but painted in no visible colour.
+- **Connection and certificate:** a click on the shield in the address field opens a panel: whether the connection
+  is secure, the certificate (valid or not, issued to and by whom, until when), the TLS version and cipher, and the
+  site's cookies and storage, which open in the developer tools. "Show certificate" lists the chain from the trusted
+  root to the site; each certificate shows its names, issuer, validity with the days left, key, signature, serial
+  and SHA-256 fingerprint, with Copy fingerprint and Save as .pem. A certificate light refused says why. Every
+  value is the page's own connection's: nothing is fetched again.
+- **The system's right-click menu:** on macOS and Windows, a right click on a link, a picture, selected text, a
+  tab, the address field or a request of the developer tools opens the system's own menu, with the same items as
+  before. Linux keeps light's drawn menu.
+- **Documentation:** the README and docs say what light does today, with new pictures.
 
-v0.2.12 fixed the Storage tab freezing light on a site that stores a large value; v0.2.11 brought frames on demand,
-a lighter style, custom elements and the Tuning page: their
-[notes](https://github.com/lantervale/light/releases/tag/v0.2.11) say more.
+v0.2.13 brought the developer tools' Storage tab, sorting and resizing, and copy and paste at the first press:
+its [notes](https://github.com/lantervale/light/releases/tag/v0.2.13) say more.
 
 ## What to download
 
