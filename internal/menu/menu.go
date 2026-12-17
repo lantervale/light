@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/lantervale/ember/geom"
+	sysmenu "github.com/lantervale/ember/platform/menu"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -45,6 +46,25 @@ type Entry struct {
 func Separator() Entry { return Entry{} }
 
 func (e Entry) separates() bool { return e.Label == "" }
+
+// Items are entries as the system's own menu takes them
+// (platform.Window.PopUpMenu): an item each, a separator each, those that
+// cannot be chosen disabled, and choosing one does what its entry does.
+func Items(entries []Entry) []*sysmenu.Item {
+	items := make([]*sysmenu.Item, len(entries))
+	for i, e := range entries {
+		if e.separates() {
+			items[i] = sysmenu.Separator()
+			continue
+		}
+		options := []sysmenu.Option{sysmenu.Action(e.Do)}
+		if e.Disabled {
+			options = append(options, sysmenu.Disabled())
+		}
+		items[i] = sysmenu.NewItem(e.Label, options...)
+	}
+	return items
+}
 
 // Menu is the one menu of a Document, closed until Open.
 type Menu struct {

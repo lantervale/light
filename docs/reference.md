@@ -46,7 +46,7 @@ Cmd is Command on macOS and Control elsewhere.
 | Cmd+Alt+U on macOS, Ctrl+U elsewhere | The page's source, in a new tab |
 | F12, or Cmd+Alt+I on macOS, Ctrl+Shift+I elsewhere | The developer tools |
 | Alt+Up and Alt+Down (Ctrl+P and Ctrl+N too, on macOS), in the console's line | What was typed before, and after |
-| Right click | The menu of what is under the pointer; arrows, Enter and Escape work in it |
+| Right click | The menu of what is under the pointer: the system's own on macOS and Windows, light's own on Linux, where arrows, Enter and Escape work in it |
 | Cmd+click or a middle click on a link | The link in a new tab, behind the shown one |
 | Cmd+Shift+click or Shift with a middle click on a link | The link in a new tab, shown |
 | Shift+click on a link | The link in a new window |
