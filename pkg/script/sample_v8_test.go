@@ -152,7 +152,10 @@ func at(s script.Sampled) []time.Duration {
 func TestAFunctionHotBeforeTheSamplingIsStillTold(t *testing.T) {
 	ctx := open(t, script.Options{})
 	calls := function(t, ctx, `(spin) => { spin(); }`, "calls.js")
-	spin := function(t, ctx, `(function spin() { const until = Date.now() + 8; while (Date.now() < until) {} })`, "spin.js")
+	spin := function(t, ctx, `(function spin() {
+		const until = Date.now() + 8;
+		while (Date.now() < until) {}
+	})`, "spin.js")
 	call := func() {
 		if _, err := calls.Call(spin); err != nil {
 			t.Error(err)
@@ -162,10 +165,14 @@ func TestAFunctionHotBeforeTheSamplingIsStillTold(t *testing.T) {
 		call()
 	}
 
+	sampler, can := ctx.(script.Sampler)
+	if !can {
+		t.Fatal("a V8 context samples nothing")
+	}
 	const sampled = 20
 	told := 0
 	for range sampled {
-		tree := ctx.(script.Sampler).Sample(call)
+		tree := sampler.Sample(call)
 		if _, found := named(tree, "spin"); found {
 			told++
 		}
