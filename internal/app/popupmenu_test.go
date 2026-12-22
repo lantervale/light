@@ -154,3 +154,37 @@ func TestAnItemChosenInTheSystemsMenuActsOnceAndADismissedMenuNothing(t *testing
 		t.Fatalf("a dismissed menu leaves %d tabs, light's own menu open %v", len(s.browser.Tabs), s.menu.IsOpen())
 	}
 }
+
+func TestTheSystemsMenuHasTheTextSelectedInThePageAlone(t *testing.T) {
+	srv, _ := crypt(t)
+	s := show(t)
+	doc := s.visit(srv.URL + "/")
+	backend := &popper{}
+	s.win.Attach(backend)
+	defer s.win.Attach(nil)
+	over := func(target, want string, click func()) {
+		t.Helper()
+		menu := s.popsUp(backend, click)
+		if got := menu.SelectedText(); got != want {
+			t.Errorf("the menu of %s has the text %q, want %q", target, got, want)
+		}
+		menu.Close(nil)
+		s.frame()
+	}
+	page := func() { s.rightClickAt(s.inPage("words")) }
+	over("a page with nothing selected", "", page)
+
+	words := doc.ByID("words").Children()[0]
+	doc.Select(ui.Position{Node: words, Offset: 4}, ui.Position{Node: words, Offset: 16})
+	selected := doc.Selection().Text
+	if selected == "" {
+		t.Fatal("nothing is selected")
+	}
+	over("selected text", selected, page)
+	over("a tab", "", func() { s.rightClick("tab-0") })
+	over("a field", "", func() {
+		s.click("address")
+		s.doc.SetSelectionRange(s.address, 0, 4)
+		s.rightClick("address")
+	})
+}
