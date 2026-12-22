@@ -64,6 +64,10 @@ func TestTheDevtoolsDragRunsOnTheDevtoolsPageAndTypingWhereAFieldIs(t *testing.T
 		scenarioFits(ScenarioDevtools, measured(home)[0], true) {
 		t.Error("the split drag runs on the devtools page alone")
 	}
+	if !scenarioFits(ScenarioInspector, measured(devtools)[0], false) ||
+		scenarioFits(ScenarioInspector, measured(home)[0], true) {
+		t.Error("the scroll under the Inspector runs on the devtools page alone")
+	}
 	if !scenarioFits(ScenarioTyping, measured(home)[0], true) || scenarioFits(ScenarioTyping, measured(home)[0], false) {
 		t.Error("typing runs where the page has a field")
 	}

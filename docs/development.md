@@ -95,8 +95,8 @@ the machine whose numbers the budgets are, so a run says when it measures anothe
 second, its load, its tail (from the load complete until thirty frames restyle nothing and end no request, fifteen
 seconds at most: the scripts and sheets still landing), its reload (the page loaded a second time in the same light,
 what the light kept of the first showing in its time to shown), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
-resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, the tools
-open throughout. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
+resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, then the
+scroll again with an element selected in the Inspector. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
 measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
 percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
 frame, the elements restyled, how often the window was drawn again and for which of ember's reasons (`repaint.live`,

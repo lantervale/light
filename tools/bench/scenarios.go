@@ -20,13 +20,16 @@ const (
 	ScenarioResize   = "resize"
 	ScenarioDevtools = "devtools"
 	ScenarioTyping   = "typing"
+	// ScenarioInspector scrolls the page with an element selected in the
+	// Inspector.
+	ScenarioInspector = "inspector"
 )
 
 // scenarioNames are the scenarios in the order they run.
 func scenarioNames() []string {
 	return []string{
 		ScenarioLoad, ScenarioTail, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover,
-		ScenarioResize, ScenarioDevtools, ScenarioTyping,
+		ScenarioResize, ScenarioDevtools, ScenarioTyping, ScenarioInspector,
 	}
 }
 
@@ -53,16 +56,28 @@ const (
 )
 
 // scenarioFits reports whether a scenario runs on a target: the devtools
-// drag on the devtools page alone, typing where the page has a field.
+// drag and the Inspector on the devtools page alone, typing where the page
+// has a field.
 func scenarioFits(name string, tg target, hasField bool) bool {
 	switch name {
-	case ScenarioDevtools:
+	case ScenarioDevtools, ScenarioInspector:
 		return tg.Page.Kind == KindDevtools
 	case ScenarioTyping:
 		return hasField
 	}
 
 	return true
+}
+
+// readyScenario readies s for the scenario called name, before its
+// recording: the Inspector is opened on an element. The others start from
+// the page as it is.
+func readyScenario(ctx context.Context, s *session, name string) error {
+	if name != ScenarioInspector {
+		return nil
+	}
+
+	return openInspector(ctx, s)
 }
 
 // runScenario runs the scenario called name on s, the page loaded, with
@@ -72,7 +87,7 @@ func runScenario(ctx context.Context, s *session, name string) error {
 	switch name {
 	case ScenarioRest:
 		return pause(ctx, restFor)
-	case ScenarioScroll:
+	case ScenarioScroll, ScenarioInspector:
 		return scroll(ctx, s)
 	case ScenarioPointer:
 		return sweep(ctx, s)
@@ -260,6 +275,7 @@ const (
 	keyType     = "type"
 	keyActions  = "actions"
 	keyDuration = "duration"
+	keyValue    = "value"
 )
 
 // wheelActions turn the wheel down notch pixels, ticks times.
@@ -304,8 +320,8 @@ func typingActions(text string, between time.Duration) []map[string]any {
 	var actions []map[string]any
 	for _, r := range text {
 		key := string(r)
-		actions = append(actions, map[string]any{keyType: "keyDown", "value": key},
-			map[string]any{keyType: "keyUp", "value": key}, pauseAction(between))
+		actions = append(actions, map[string]any{keyType: "keyDown", keyValue: key},
+			map[string]any{keyType: "keyUp", keyValue: key}, pauseAction(between))
 	}
 
 	return []map[string]any{{keyType: "key", "id": "keys", keyActions: actions}}
