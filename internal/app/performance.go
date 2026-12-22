@@ -340,15 +340,21 @@ func bucketMiddle(low, high float64) float64 {
 	return (low + high) / 2
 }
 
-// gpuTime is what the GPU spent on the last frame of w it timed, none
-// when it times none.
-func gpuTime(w *world.World) time.Duration {
-	for _, c := range w.Stats().Recorded() {
-		if c.Name == "gpu frame" {
-			return c.Spent
-		}
+// gpuTime is what the GPU spent on a frame of those passes: from the
+// beginning of the first to the end of the last, as they overlap. ember
+// gives a frame's whole only when it has several passes.
+func gpuTime(passes []world.GPUSpan) time.Duration {
+	if len(passes) == 0 {
+		return 0
 	}
-	return 0
+
+	begin, end := passes[0].Begin, passes[0].End
+	for _, pass := range passes[1:] {
+		begin = min(begin, pass.Begin)
+		end = max(end, pass.End)
+	}
+
+	return end - begin
 }
 
 // saveProfile saves the Performance tab's recording, its CPU profile with
