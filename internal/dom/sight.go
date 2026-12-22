@@ -2,7 +2,7 @@ package dom
 
 import (
 	"math"
-	"strings"
+	"time"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -19,6 +19,12 @@ const noEffect = "none"
 
 // inlined is the display of what is laid out in lines.
 const inlined = "inline"
+
+// The values of overflow that make no scroll container.
+const (
+	overflowing = "visible"
+	clipped     = "clip"
+)
 
 // edgesOf is a box of a Document zoomed by zoom.
 func edgesOf(box geom.Rect, zoom float32) edges {
@@ -77,13 +83,25 @@ type margins [4]margin
 
 func (e edges) grown(by margins) edges {
 	width, height := e.width(), e.height()
+	left, right := met(e.left-by[3].px(width), e.right+by[1].px(width))
+	top, bottom := met(e.top-by[0].px(height), e.bottom+by[2].px(height))
 
 	return edges{
-		left:   e.left - by[3].px(width),
-		top:    e.top - by[0].px(height),
-		right:  e.right + by[1].px(width),
-		bottom: e.bottom + by[2].px(height),
+		left:   left,
+		top:    top,
+		right:  right,
+		bottom: bottom,
 	}
+}
+
+// met is two sides that margins bring together, which rounding alone
+// may have crossed.
+func met(from, to float64) (float64, float64) {
+	if from > to && from-to < 1.0/layoutUnit {
+		return to, to
+	}
+
+	return from, to
 }
 
 // Holder is where a frame's document is shown: the iframe of the
@@ -99,45 +117,143 @@ type Holder struct {
 }
 
 // eye looks for what shows of an element: through what clips it, up to
-// a root. It keeps what it asked of the elements above, which targets
-// share, for as long as nothing moves.
+// a root. A style costs the cascade of its element, so the eye keeps
+// what it read of one from a look to the next, until something of its
+// document is restyled.
 type eye struct {
-	clips  map[*ui.Node]clipping
+	read   map[*ui.Document]*readStyles
 	stands map[*Runtime]standing
 }
 
-// clipping is how an element holds those under it: whether it clips
-// them, scrolls them, and is what an absolute or a fixed one is placed
-// by, and how it is placed itself.
-type clipping struct {
-	clips, scrolls, places, traps bool
-	position                      string
+// readStyles are what an eye read of the elements of a document, drawn
+// being when that one was last drawn.
+type readStyles struct {
+	of    map[*ui.Node]*held
+	drawn time.Time
 }
 
-func (l *eye) clipping(doc *ui.Document, n *ui.Node) clipping {
-	if known, asked := l.clips[n]; asked {
+// opens begins a look. follows is whether one draw at most came since
+// the last one: what a document restyled in it is then told by its
+// costs, where those of the draws before are lost.
+func (l *eye) opens(follows bool) {
+	clear(l.stands)
+	for doc, read := range l.read {
+		drawn := lastDrawn(doc)
+		if drawn.Equal(read.drawn) {
+			continue
+		}
+		read.drawn = drawn
+		if !follows || doc.Costs().Restyled > 0 {
+			clear(read.of)
+		}
+	}
+}
+
+// lastDrawn is when a document was last drawn: zero before its first
+// time.
+func lastDrawn(doc *ui.Document) time.Time {
+	runs := doc.Costs().Runs
+	if len(runs) == 0 {
+		return time.Time{}
+	}
+
+	return runs[0].Began
+}
+
+// forgets drops the styles read, a script having changed the page.
+func (l *eye) forgets() { l.read = nil }
+
+// held is how an element is styled, for what is under it: its display,
+// its position and its overflow, each read once it is asked for.
+type held struct {
+	doc  *ui.Document
+	node *ui.Node
+
+	display, position, across, down string
+}
+
+func (l *eye) held(doc *ui.Document, n *ui.Node) *held {
+	read := l.read[doc]
+	if read == nil {
+		read = &readStyles{of: map[*ui.Node]*held{}, drawn: lastDrawn(doc)}
+		if l.read == nil {
+			l.read = map[*ui.Document]*readStyles{}
+		}
+		l.read[doc] = read
+	}
+	if known, asked := read.of[n]; asked {
 		return known
 	}
-	value := func(name string) string {
-		v, _ := doc.ComputedValue(n, name)
-		return v
-	}
-	position, overflow := value("position"), value("overflow-x")+" "+value("overflow-y")
-	inline := value("display") == inlined
-	transformed := value("transform") != noEffect || value("filter") != noEffect
-	found := clipping{
-		clips:    overflow != "visible visible" && !inline,
-		scrolls:  overflow != "visible visible" && !strings.Contains(overflow, "clip") && !inline,
-		places:   position != "static" || transformed,
-		traps:    transformed,
-		position: position,
-	}
-	if l.clips == nil {
-		l.clips = map[*ui.Node]clipping{}
-	}
-	l.clips[n] = found
+	found := &held{doc: doc, node: n}
+	read.of[n] = found
 
 	return found
+}
+
+// read is the value of a property, asked for once: into is where it is
+// kept.
+func (h *held) read(name string, into *string) string {
+	if *into == "" {
+		*into, _ = h.doc.ComputedValue(h.node, name)
+	}
+
+	return *into
+}
+
+func (h *held) inline() bool      { return h.read("display", &h.display) == inlined }
+func (h *held) placedBy() string  { return h.read("position", &h.position) }
+func (h *held) overflowX() string { return h.read("overflow-x", &h.across) }
+func (h *held) overflowY() string { return h.read("overflow-y", &h.down) }
+func (h *held) clipsAcross() bool { return h.overflowX() != overflowing && !h.inline() }
+func (h *held) clipsDown() bool   { return h.overflowY() != overflowing && !h.inline() }
+func (h *held) clips() bool       { return h.clipsAcross() || h.clipsDown() }
+
+// scrolls reports whether it is a scroll container, which clips both
+// ways: overflow: clip is none.
+func (h *held) scrolls() bool {
+	return h.clips() && h.overflowX() != clipped && h.overflowY() != clipped
+}
+
+// traps reports whether it is what a fixed element under it is placed
+// by. An animation changes that and restyles nothing, so it is read each
+// time.
+func (h *held) traps() bool {
+	for _, name := range []string{"transform", "filter"} {
+		if value, _ := h.doc.ComputedValue(h.node, name); value != noEffect {
+			return true
+		}
+	}
+
+	return false
+}
+
+// skips reports whether an element under it, of that position, is placed
+// by something further up.
+func (h *held) skips(position string) bool {
+	switch position {
+	case "fixed":
+		return !h.traps()
+	case "absolute":
+		return h.placedBy() == "static" && !h.traps()
+	default:
+		return false
+	}
+}
+
+// clip is what it shows of what is under it: its padding box, grown by
+// scrolled when it scrolls, without end the way it does not clip.
+func (h *held) clip(padding edges, scrolled margins) edges {
+	if h.scrolls() {
+		padding = padding.grown(scrolled)
+	}
+	if !h.clipsAcross() {
+		padding.left, padding.right = math.Inf(-1), math.Inf(1)
+	}
+	if !h.clipsDown() {
+		padding.top, padding.bottom = math.Inf(-1), math.Inf(1)
+	}
+
+	return padding
 }
 
 // through is what shows of a rectangle of n in doc, once the elements
@@ -147,29 +263,22 @@ func (l *eye) through(doc *ui.Document, n, root *ui.Node, rect edges, scrolled m
 	if root == nil && !l.clipped(doc, n, rect) {
 		return rect, true
 	}
-	position := l.clipping(doc, n).position
+	position := l.held(doc, n).placedBy()
 	for above := n.Parent(); above != nil; above = above.Parent() {
-		holds := l.clipping(doc, above)
-		skipped := position == "fixed" && !holds.traps || position == "absolute" && !holds.places
+		holds := l.held(doc, above)
+		skipped := holds.skips(position)
 		if above == root {
 			return rect, !skipped
 		}
 		if skipped {
 			continue
 		}
-		position = holds.position
-		if !holds.clips || l.ofTheView(doc, above) {
+		position = holds.placedBy()
+		padding, past := goesPast(doc, above, rect)
+		if !past || !holds.clips() || l.ofTheView(doc, above) {
 			continue
 		}
-		boxes, laid := doc.BoxesOf(above)
-		if !laid {
-			continue
-		}
-		clip := edgesOf(boxes.Padding, doc.Zoom())
-		if holds.scrolls {
-			clip = clip.grown(scrolled)
-		}
-		shared, meet := rect.with(clip)
+		shared, meet := rect.with(holds.clip(padding, scrolled))
 		if !meet {
 			return edges{}, false
 		}
@@ -179,13 +288,25 @@ func (l *eye) through(doc *ui.Document, n, root *ui.Node, rect edges, scrolled m
 	return rect, root == nil
 }
 
+// goesPast is the padding box of n, and whether a rectangle goes past
+// it.
+func goesPast(doc *ui.Document, n *ui.Node, rect edges) (edges, bool) {
+	boxes, laid := doc.BoxesOf(n)
+	if !laid {
+		return edges{}, false
+	}
+	padding := edgesOf(boxes.Padding, doc.Zoom())
+
+	return padding, !padding.holds(rect)
+}
+
 // clipped reports whether something above n may clip a rectangle of it:
 // it goes past its padding box. Only then is their style asked, which
 // costs more.
 func (l *eye) clipped(doc *ui.Document, n *ui.Node, rect edges) bool {
 	for above := n.Parent(); above != nil; above = above.Parent() {
-		boxes, laid := doc.BoxesOf(above)
-		if laid && !edgesOf(boxes.Padding, doc.Zoom()).holds(rect) && l.clipping(doc, above).clips {
+		_, past := goesPast(doc, above, rect)
+		if past && !l.ofTheView(doc, above) && l.held(doc, above).clips() {
 			return true
 		}
 	}
@@ -196,7 +317,7 @@ func (l *eye) clipped(doc *ui.Document, n *ui.Node, rect edges) bool {
 // ofTheView reports whether what n clips is the page's view: the root
 // element's, and the body's when the root element clips nothing.
 func (l *eye) ofTheView(doc *ui.Document, n *ui.Node) bool {
-	return n == doc.HTML() || n == doc.Body() && !l.clipping(doc, doc.HTML()).clips
+	return n == doc.HTML() || n == doc.Body() && !l.held(doc, doc.HTML()).clips()
 }
 
 // sight is how much of a target shows: its rectangle, what shows of it
@@ -272,12 +393,12 @@ func (l *eye) inRoot(doc *ui.Document, n, root *ui.Node, size geom.Vec2, rooted,
 	}
 	found.target = edgesOf(box.Border, doc.Zoom())
 	found.root, found.rooted = edgesOf(around.Border, doc.Zoom()), true
-	if holds := l.clipping(doc, root); holds.clips {
+	if holds := l.held(doc, root); holds.clips() {
 		inner := around.Padding
 		inner.W -= around.Scrollbar.X
 		inner.H -= around.Scrollbar.Y
 		found.root = edgesOf(inner, doc.Zoom())
-		if holds.scrolls {
+		if holds.scrolls() {
 			found.root = found.root.grown(scrolled)
 		}
 	}

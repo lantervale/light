@@ -17,6 +17,9 @@ type watch struct {
 	node *html.Node
 	// told is whether the observer was told of it, once at least.
 	told bool
+	// hosts are the elements whose shadow trees it is in, from the inside
+	// out: light keeps those trees apart from the page's.
+	hosts []*html.Node
 
 	// root is the element it is seen in, nil for the view, rooted and
 	// scrolled its margins, and reached how many of its thresholds what
@@ -56,6 +59,10 @@ type watches struct {
 	// of what scripts changed (sheets) when they were last looked at.
 	fresh   bool
 	changes int
+	// look is what looks at them, and told whether the page's scripts
+	// were told of them this frame, the page being drawn since or not.
+	look eye
+	told bool
 }
 
 // Watched is how many elements the page's observers watch.
@@ -109,7 +116,11 @@ func (r *Runtime) watchSize(a arguments) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.watch(&watch{id: int(a.number(1)), node: node, sizes: &sizes{box: a.text(2)}}) //nolint:mnd // as above
+	w := &watch{id: int(a.number(1)), node: node, sizes: &sizes{box: a.text(2)}} //nolint:mnd // as above
+	for _, host := range numbersFrom(a, 3) {                                     //nolint:mnd // as above
+		w.hosts = append(w.hosts, r.nodes[int(host)])
+	}
+	r.watch(w)
 
 	return nothing()
 }
@@ -133,7 +144,12 @@ func (r *Runtime) unwatch(a arguments) (any, error) {
 // watchMoved reports whether an observer is to be told of an element at
 // the page's next frame.
 func (r *Runtime) watchMoved() bool {
-	look := &eye{}
+	if len(r.watches.all) == 0 {
+		return false
+	}
+	look := &r.watches.look
+	look.opens(r.watches.told)
+	r.watches.told = false
 
 	return slices.ContainsFunc(r.watches.all, func(w *watch) bool {
 		if w.sizes != nil {
@@ -152,9 +168,11 @@ func (r *Runtime) watchMoved() bool {
 // anyway; else it is read as it was last drawn.
 func (r *Runtime) tellWatches(changed bool) {
 	if len(r.watches.all) == 0 {
+		r.watches.look.forgets()
 		return
 	}
-	defer func() { r.watches.changes = r.sheets.changes }()
+	defer func() { r.watches.changes, r.watches.told = r.sheets.changes, true }()
+	r.watches.look.opens(false)
 	if r.watches.fresh || changed {
 		r.watches.fresh = false
 		r.layWatched()
@@ -167,6 +185,7 @@ func (r *Runtime) tellWatches(changed bool) {
 // layWatched lays out the page, and those of its kin with an element it
 // watches.
 func (r *Runtime) layWatched() {
+	r.watches.look.forgets()
 	laid := map[*Runtime]bool{}
 	for _, w := range r.watches.all {
 		kept := r.keeper(w.node)
@@ -210,7 +229,7 @@ func (r *Runtime) tellSizes() {
 			if !moved {
 				continue
 			}
-			depth := depthOf(w.node)
+			depth := w.depth()
 			if depth <= above {
 				left = true
 				continue
@@ -232,6 +251,16 @@ func (r *Runtime) tellSizes() {
 		}
 		r.layWatched()
 	}
+}
+
+// depth is how deep w's element is, under the hosts of its shadow trees.
+func (w *watch) depth() int {
+	depth := depthOf(w.node)
+	for _, host := range w.hosts {
+		depth += depthOf(host) + 1
+	}
+
+	return depth
 }
 
 func depthOf(n *html.Node) int {
@@ -271,23 +300,25 @@ func (r *Runtime) sizeOf(w *watch) (extent, bool) {
 	if w.told && now.watched() == w.sizes.watched() {
 		return now, false
 	}
-	if laid && kept.hasNoSize(w.node, n) {
+	if laid && r.hasNoSize(kept.doc, w.node, n) {
 		now = extent{sizes: sizes{box: w.sizes.box}}
+	}
+	if w.told && now.watched() == w.sizes.watched() {
+		return now, false
 	}
 	mode, _ := kept.doc.ComputedValue(n, "writing-mode")
 	now.vertical = laid && mode != "horizontal-tb" && mode != ""
 
-	return now, !w.told || now.watched() != w.sizes.watched()
+	return now, true
 }
 
 // hasNoSize reports whether an element is inline and not replaced.
-func (r *Runtime) hasNoSize(element *html.Node, n *ui.Node) bool {
+func (r *Runtime) hasNoSize(doc *ui.Document, element *html.Node, n *ui.Node) bool {
 	if element.Namespace != "" || replaced[element.DataAtom] {
 		return false
 	}
-	display, _ := r.doc.ComputedValue(n, "display")
 
-	return display == inlined
+	return r.watches.look.held(doc, n).inline()
 }
 
 // pixelRatio is how many pixels a px of the page is drawn with.
@@ -327,7 +358,7 @@ func (s extent) entry(r *Runtime, w *watch) []any {
 // tellSights tells of what came in view, or left it, by a threshold of
 // its observer.
 func (r *Runtime) tellSights() {
-	told, look := []any{}, &eye{}
+	told, look := []any{}, &r.watches.look
 	for _, w := range r.watches.all {
 		if w.sizes != nil {
 			continue

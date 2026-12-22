@@ -227,6 +227,19 @@ class ResizeObserverEntry {
   get devicePixelContentBoxSize() { return resizes.get(this).devicePixelContentBoxSize; }
 }
 
+// hostsOf are the elements whose shadow trees element is in, from the
+// inside out.
+const hostsOf = (element) => {
+  const hosts = [];
+  let root = element.getRootNode();
+  while (root instanceof ShadowRoot) {
+    hosts.push(root.host[REF]);
+    root = root.host.getRootNode();
+  }
+
+  return hosts;
+};
+
 const resizeBoxes = new Set(["content-box", "border-box", "device-pixel-content-box"]);
 class ResizeObserver {
   #watcher;
@@ -243,7 +256,7 @@ class ResizeObserver {
       this.#watcher.remove(target);
     }
     this.#boxes.set(target, String(box));
-    host("watchSize", target[REF], this.#watcher.add(target, this), String(box));
+    host("watchSize", target[REF], this.#watcher.add(target, this), String(box), ...hostsOf(target));
   }
   unobserve(target) {
     elementGiven(target, "ResizeObserver");

@@ -77,14 +77,15 @@ func (r *Runtime) viewMoved() (bool, bool) {
 	return resized && r.heeds(resizing), scrolled && r.heeds(scrolling)
 }
 
-// ViewMoved reports whether the page's view moved since the last frame,
-// drawn or scrolled at another size or place, or an element its
-// observers watch did, or a media query changed its answer, and its
-// scripts are to hear of it at the next: a host whose frames come on demand asks for
-// that frame once the page is drawn, which is when its view moves. A
-// page that waits for an answer is to hear nothing before it.
+// ViewMoved reports whether the page's scripts are to hear at the next
+// frame of what moved since the last one: its view, drawn or scrolled at
+// another size or place, an element its observers watch, or the answer
+// of a media query. A host whose frames come on demand asks for that
+// frame once the page is drawn, which is when its view moves. A page
+// that waits for an answer is to hear nothing before it.
 func (r *Runtime) ViewMoved() bool {
 	if r.closed || r.withheld() {
+		r.watches.told = false
 		return false
 	}
 	resized, scrolled := r.viewMoved()

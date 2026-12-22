@@ -1367,7 +1367,8 @@ What does not:
 - **Scrolling told**: an element that scrolls fires no `scroll`, and nothing fires `scrollend`.
   `behavior: "smooth"` scrolls at once: only the page's own `scroll-behavior` glides. The observers of performance
   are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
-  `isVisible` always false) nor what a `clip-path` cuts of it.
+  `isVisible` always false) nor what a `clip-path` cuts of it. What an SVG's `foreignObject` holds has no box, so it
+  is never in view.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea
