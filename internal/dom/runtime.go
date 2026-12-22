@@ -18,10 +18,12 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/idb"
+	"github.com/lantervale/light/pkg/instant"
 	"github.com/lantervale/light/pkg/script"
 )
 
@@ -344,7 +346,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, errors.New("the page was not loaded for scripts to run")
 	}
 	r := &Runtime{
-		page: page, doc: page.Tree.Document(), tree: page.Tree, began: time.Now(),
+		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
 		ran: map[*html.Node]bool{}, requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
 		scripts: scriptsOf{forced: map[*html.Node]bool{}},
@@ -572,7 +574,7 @@ func (r *Runtime) fault(text, source string, line int, stack string) {
 // tell tells the console of a line, said now.
 func (r *Runtime) tell(m Message) {
 	if r.host.Console != nil {
-		m.At = time.Now()
+		m.At = instant.Now()
 		r.host.Console(m)
 	}
 }
@@ -635,7 +637,8 @@ func (r *Runtime) frame() bool {
 // budget or waiting on the frame (a frame callback, a timer due, a
 // callback, a font); else at the next timer's time, zero for none. A
 // request or a sheet under way asks nothing: its answer wakes the host
-// as it lands (Host.Wake).
+// as it lands (Host.Wake). The time is one of time.Now, which the host
+// waits by, not of the page's own clock.
 func (r *Runtime) Next() (bool, time.Time) {
 	if r.closed {
 		return false, time.Time{}
@@ -650,9 +653,10 @@ func (r *Runtime) Next() (bool, time.Time) {
 	if r.nextTimer <= r.now() {
 		return true, time.Time{}
 	}
-	after := time.Duration(r.nextTimer * float64(time.Millisecond))
+	due := time.Duration(r.nextTimer * float64(time.Millisecond))
+	left := due - clock.Since(r.began)
 
-	return false, r.began.Add(after)
+	return false, time.Now().Add(left)
 }
 
 // take is what landed since the last frame.
@@ -752,7 +756,7 @@ func (r *Runtime) Closed() bool { return r.closed || r.leaving }
 // now is the time since the page began in milliseconds, as fine as
 // scripts are told it.
 func (r *Runtime) now() float64 {
-	return math.Floor(float64(time.Since(r.began).Microseconds())/1000/timeStep) * timeStep
+	return math.Floor(float64(clock.Since(r.began).Microseconds())/1000/timeStep) * timeStep
 }
 
 // where reads the first place of a stack that is not light's own: its
