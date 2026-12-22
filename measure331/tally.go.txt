@@ -1,0 +1,89 @@
+// Package tally counts what a measuring build does. Never committed.
+package tally
+
+import (
+	"fmt"
+	"os"
+	"os/signal"
+	"sort"
+	"sync"
+	"syscall"
+	"time"
+)
+
+type sum struct {
+	n    int
+	self time.Duration
+}
+
+var (
+	mu    sync.Mutex
+	sums  = map[string]*sum{}
+	stack []time.Duration
+)
+
+func init() {
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, syscall.SIGUSR1)
+	go func() {
+		for range c {
+			dump()
+		}
+	}()
+}
+
+// Begin opens a span of kind, and gives what closes it: its own time,
+// the spans within left out.
+func Begin(kind string) func() {
+	mu.Lock()
+	stack = append(stack, 0)
+	mu.Unlock()
+	began := time.Now()
+	return func() {
+		took := time.Since(began)
+		mu.Lock()
+		defer mu.Unlock()
+		last := len(stack) - 1
+		inner := stack[last]
+		stack = stack[:last]
+		if last > 0 {
+			stack[last-1] += took
+		}
+		s := sums[kind]
+		if s == nil {
+			s = &sum{}
+			sums[kind] = s
+		}
+		s.n++
+		s.self += took - inner
+	}
+}
+
+func dump() {
+	mu.Lock()
+	defer mu.Unlock()
+	kinds := make([]string, 0, len(sums))
+	for k := range sums {
+		kinds = append(kinds, k)
+	}
+	sort.Slice(kinds, func(i, j int) bool { return sums[kinds[i]].self > sums[kinds[j]].self })
+	f, _ := os.Create(os.Getenv("LIGHT_TALLY"))
+	for _, k := range kinds {
+		fmt.Fprintf(f, "%s\t%d\t%.3f\n", k, sums[k].n, float64(sums[k].self.Microseconds())/1000)
+	}
+	f.Close()
+	sums = map[string]*sum{}
+}
+
+// Add adds took to kind.
+func Add(kind string, took time.Duration) {
+	mu.Lock()
+	defer mu.Unlock()
+	s := sums[kind]
+	if s == nil {
+		s = &sum{}
+		sums[kind] = s
+	}
+	s.n++
+	s.self += took
+}
