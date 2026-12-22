@@ -648,17 +648,7 @@ func (r *Runtime) closest(n *html.Node, a arguments) (any, error) {
 }
 
 func (r *Runtime) byID(a arguments) (any, error) {
-	id := a.text(0)
-	var found *html.Node
-	if id != "" {
-		walk(r.tree.Root(), func(n *html.Node) bool {
-			if n.Type == html.ElementNode && idOf(n) == id {
-				found = n
-			}
-			return found == nil
-		})
-	}
-	return r.ref(found), nil
+	return r.ref(r.tree.ByID(a.text(0))), nil
 }
 
 // global is what a script's bare name is, in one call: the frame of the

@@ -159,7 +159,7 @@ func (r *Runtime) answers(what string, n *html.Node, a arguments) (any, error) {
 		top := element(n, 0)
 		return []int{r.ref(firstElement(n)), r.ref(element(top, atom.Head)), r.ref(element(top, atom.Body))}, nil
 	case "byId":
-		return r.ref(identified(n, a.text(2))), nil
+		return r.ref(r.identified(n, a.text(2))), nil
 	case "tagged":
 		return r.refs(r.tagged(n, a)), nil
 	case "adopt":
@@ -199,17 +199,23 @@ func firstElement(n *html.Node) *html.Node {
 	return nil
 }
 
-// identified is the first element under root of that id, nil for none.
-func identified(root *html.Node, id string) *html.Node {
-	var found *html.Node
-	if id != "" {
-		walk(root, func(n *html.Node) bool {
-			if n.Type == html.ElementNode && idOf(n) == id {
-				found = n
-			}
-			return found == nil
-		})
+// identified is the first element under root of that id, nil for none:
+// the page's own document knows its ids, one a script made is walked.
+func (r *Runtime) identified(root *html.Node, id string) *html.Node {
+	if root == r.tree.Root() {
+		return r.tree.ByID(id)
 	}
+	if id == "" {
+		return nil
+	}
+
+	var found *html.Node
+	walk(root, func(n *html.Node) bool {
+		if n.Type == html.ElementNode && web.IDOf(n) == id {
+			found = n
+		}
+		return found == nil
+	})
 	return found
 }
 

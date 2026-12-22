@@ -446,13 +446,13 @@ func (r *Runtime) targeted(n *html.Node) bool {
 	if !found || fragment == "" {
 		return false
 	}
-	id := idOf(n)
+	id := web.IDOf(n)
 	if id == "" || id != fragment && id != unescaped(fragment) {
 		return false
 	}
 	var first *html.Node
 	walk(r.tree.Root(), func(c *html.Node) bool {
-		if c.Type == html.ElementNode && idOf(c) == id {
+		if c.Type == html.ElementNode && web.IDOf(c) == id {
 			first = c
 		}
 		return first == nil
