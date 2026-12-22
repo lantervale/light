@@ -2,11 +2,84 @@ package web
 
 import "golang.org/x/net/html"
 
-// holders are the elements of the page of one id: how many, and the
-// first in the tree, nil when it is to be found again.
+// holders are the elements of the page that answer to one name: how
+// many, and the first in the tree, nil when it is to be found again.
 type holders struct {
 	count int
 	first *html.Node
+}
+
+// index is the elements of the page by a name they answer to.
+type index map[string]holders
+
+// hold counts n among the elements of that name: the first of them when
+// it is alone.
+func (x index) hold(n *html.Node, name string) {
+	if name == "" {
+		return
+	}
+	held := x[name]
+	held.count++
+	held.first = nil
+	if held.count == 1 {
+		held.first = n
+	}
+	x[name] = held
+}
+
+// release takes one element off those of that name.
+func (x index) release(name string) {
+	if name == "" {
+		return
+	}
+	held := x[name]
+	held.count--
+	held.first = nil
+	if held.count <= 0 {
+		delete(x, name)
+		return
+	}
+	x[name] = held
+}
+
+// first is the first element of the page of that name, nil for none:
+// the first under root that answers to it, looked for when it is not
+// known.
+func (x index) first(root *html.Node, name string, answers func(*html.Node) bool) *html.Node {
+	held, is := x[name]
+	if !is {
+		return nil
+	}
+	if held.first == nil {
+		held.first = firstUnder(root, answers)
+		x[name] = held
+	}
+	return held.first
+}
+
+// firstUnder is n or the first element under it that answers, nil for
+// none.
+func firstUnder(n *html.Node, answers func(*html.Node) bool) *html.Node {
+	if n.Type == html.ElementNode && answers(n) {
+		return n
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if found := firstUnder(c, answers); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// eachElement calls each with n, when it is an element, and with those
+// under it, in the order of the tree.
+func eachElement(n *html.Node, each func(*html.Node)) {
+	if n.Type == html.ElementNode {
+		each(n)
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		eachElement(c, each)
+	}
 }
 
 // IDOf is n's id, "" for none.
@@ -27,100 +100,8 @@ func (t *Tree) ByID(id string) *html.Node {
 		return nil
 	}
 	if t.ids == nil {
-		t.ids = map[string]holders{}
-		t.identify(t.root)
+		t.ids = index{}
+		eachElement(t.root, func(n *html.Node) { t.ids.hold(n, IDOf(n)) })
 	}
-
-	held, is := t.ids[id]
-	if !is {
-		return nil
-	}
-	if held.first == nil {
-		held.first = firstWithID(t.root, id)
-		t.ids[id] = held
-	}
-	return held.first
-}
-
-// firstWithID is n or the first element under it of that id, nil for
-// none.
-func firstWithID(n *html.Node, id string) *html.Node {
-	if n.Type == html.ElementNode && IDOf(n) == id {
-		return n
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if found := firstWithID(c, id); found != nil {
-			return found
-		}
-	}
-	return nil
-}
-
-// identify adds the ids of n and of what is under it, which entered the
-// page.
-func (t *Tree) identify(n *html.Node) {
-	if t.ids == nil {
-		return
-	}
-	if n.Type == html.ElementNode {
-		t.hold(n, IDOf(n))
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		t.identify(c)
-	}
-}
-
-// unidentify takes away the ids of n and of what is under it, which
-// leave the page.
-func (t *Tree) unidentify(n *html.Node) {
-	if t.ids == nil {
-		return
-	}
-	if n.Type == html.ElementNode {
-		t.release(IDOf(n))
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		t.unidentify(c)
-	}
-}
-
-// reidentified follows the id of n, which was before, once its
-// attributes have changed.
-func (t *Tree) reidentified(n *html.Node, before string) {
-	after := IDOf(n)
-	if t.ids == nil || after == before || !t.Connected(n) {
-		return
-	}
-	t.release(before)
-	t.hold(n, after)
-}
-
-// hold counts n among the elements of that id: the first of them when it
-// is alone.
-func (t *Tree) hold(n *html.Node, id string) {
-	if id == "" {
-		return
-	}
-	held := t.ids[id]
-	held.count++
-	held.first = nil
-	if held.count == 1 {
-		held.first = n
-	}
-	t.ids[id] = held
-}
-
-// release takes one element off those of that id.
-func (t *Tree) release(id string) {
-	if id == "" {
-		return
-	}
-	held := t.ids[id]
-	held.count--
-	held.first = nil
-	if held.count <= 0 {
-		delete(t.ids, id)
-		return
-	}
-	t.ids[id] = held
+	return t.ids.first(t.root, id, func(n *html.Node) bool { return IDOf(n) == id })
 }

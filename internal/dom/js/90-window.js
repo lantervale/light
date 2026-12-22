@@ -1,8 +1,14 @@
 // ---- the window: what scripts find as globals
 
+// A document names its forms, pictures and frames by their name, and an
+// object, or a picture that has a name, by its id as well.
 byName(Document.prototype, (page, name) => {
-  const as = `[name="${CSS.escape(name)}"]`;
-  return page.querySelector(["form", "img", "embed", "object", "iframe"].map((tag) => tag + as).join());
+  if (page[PAGE]) return wrap(host("byName", name));
+  if (name === "") return null;
+  const value = `="${CSS.escape(name)}"]`;
+  const named = ["form", "img", "embed", "object", "iframe"].map((tag) => `${tag}[name${value}`);
+  const identified = [`object[id${value}`, `img[name]:not([name=""])[id${value}`];
+  return page.querySelector([...named, ...identified].join());
 });
 // A page of XML that is no page of XHTML is an XMLDocument, as the
 // one createDocument makes.

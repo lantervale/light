@@ -556,8 +556,8 @@ class Document extends Node {
     const at = window.location.href;
     const known = basesKnown.get(this);
     if (known && known.version === bag.version && known.at === at) return known.href;
-    const base = host("query", this[REF], "base[href]", false);
-    const href = base ? host("url", host("attribute", base, "own", "", "href"), at) : null;
+    const written = host("base");
+    const href = written === null ? null : host("url", written, at);
     const read = { version: bag.version, at, href: href ? href.href : at };
     basesKnown.set(this, read);
     treeRead();
