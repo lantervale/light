@@ -1163,7 +1163,7 @@ What does not:
   line are off by that statement's length. No CSS module, no
   `integrity`, no `referrerpolicy` (a module says the page as its referrer), no import map with a `src`, and an
   import map counts whenever it comes, the first to name a specifier kept. A `modulepreload` fetches its module,
-  not what it imports. The page's address, not its `<base>`, is what an inline module's specifiers are read from.
+  not what it imports.
 - An `iframe`'s document of another origin runs its scripts in another engine, so the page reaches its window
   and never its document: `contentDocument` is `null` there, and is the frame's document for a frame of the
   page's own origin (see [Scripts in frames](#scripts-in-frames)). Its `src`,

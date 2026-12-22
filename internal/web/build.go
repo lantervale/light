@@ -36,7 +36,7 @@ const pictureTimeout = 15 * time.Second
 // the page links to (rel icon), then /favicon.ico. They are read from
 // the tree before anything else has it: the icon is fetched while the
 // document is built, which takes the tree apart.
-func (b *builder) icons(root *html.Node) []string {
+func (b *builder) icons(root *html.Node, from *url.URL) []string {
 	var refs []string
 	var walk func(n *html.Node)
 	walk = func(n *html.Node) {
@@ -50,11 +50,15 @@ func (b *builder) icons(root *html.Node) []string {
 	}
 	walk(root)
 	var at []string
-	for _, ref := range append(refs, "/favicon.ico")[:min(len(refs)+1, maxIcons)] {
-		if address := b.resolve(ref); address != "" {
+	add := func(address string) {
+		if address != "" && len(at) < maxIcons {
 			at = append(at, address)
 		}
 	}
+	for _, ref := range refs {
+		add(b.resolveFrom(from, ref))
+	}
+	add(b.resolveFrom(b.base, "/favicon.ico"))
 	return at
 }
 
@@ -145,8 +149,11 @@ func (s *stylesheet) prepare() {
 // HTML tree as ui elements.
 type builder struct {
 	loader *Loader
-	base   *url.URL
-	links  Links
+	// base is the address the page is at, and references where what it
+	// links to is read from.
+	base       *url.URL
+	references *references
+	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
 	preloads *preloads
@@ -173,7 +180,14 @@ type builder struct {
 }
 
 func newBuilder(l *Loader, base *url.URL, links Links) *builder {
-	b := &builder{loader: l, base: base, links: links, frames: &Frames{}, watch: &pictureWatch{}}
+	b := &builder{
+		loader:     l,
+		base:       base,
+		references: &references{},
+		links:      links,
+		frames:     &Frames{},
+		watch:      &pictureWatch{},
+	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
 			contents: map[*html.Node]*html.Node{}, head: ui.Div()}
@@ -193,8 +207,19 @@ func (b *builder) destination(href string) string {
 
 // resolve is ref as an address of the page's, "" for one light fetches
 // none at: an address of the web, and a file's for a page that is a file.
-func (b *builder) resolve(ref string) string {
-	u, err := b.base.Parse(strings.TrimSpace(ref))
+func (b *builder) resolve(ref string) string { return b.resolveFrom(b.reads(), ref) }
+
+// reads is the address the page's references are read from.
+func (b *builder) reads() *url.URL {
+	if at := b.references.address(); at != nil {
+		return at
+	}
+	return b.base
+}
+
+// resolveFrom is resolve for a reference read from from.
+func (b *builder) resolveFrom(from *url.URL, ref string) string {
+	u, err := from.Parse(strings.TrimSpace(ref))
 	if err != nil {
 		return ""
 	}
@@ -206,8 +231,10 @@ func (b *builder) resolve(ref string) string {
 	return u.String()
 }
 
-// load fetches the stylesheets root links to, a few at a time.
-func (b *builder) load(ctx context.Context, root *html.Node) {
+// load fetches the stylesheets root links to, a few at a time. What is
+// before base, the page's base element or nil, is read from the page's
+// own address, as in a browser that asks for it as the page comes.
+func (b *builder) load(ctx context.Context, root, base *html.Node) {
 	var wg sync.WaitGroup
 	limit := make(chan struct{}, fetchers)
 	links := 0
@@ -215,8 +242,10 @@ func (b *builder) load(ctx context.Context, root *html.Node) {
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			switch {
+			case n == base:
+				b.references.follow(base, b.base)
 			case n.DataAtom == atom.Style && n.FirstChild != nil:
-				b.sheets = append(b.sheets, stylesheet{text: n.FirstChild.Data, from: b.base, node: n})
+				b.sheets = append(b.sheets, stylesheet{text: n.FirstChild.Data, from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
 			case n.DataAtom == atom.Script && b.tree != nil:
 				b.script(ctx, n, &wg, limit)

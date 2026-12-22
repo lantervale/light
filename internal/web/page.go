@@ -54,7 +54,8 @@ type Page struct {
 	// loaded for scripts to run.
 	Scripts []Script
 	Tree    *Tree
-	// Base is the address what the page links to is read from.
+	// Base is the address the page is at, and is of the site of: that of
+	// its holder for a srcdoc. What it links to is read from References.
 	Base *url.URL
 	// Frames are the iframes the page's Document was built with, and
 	// those its scripts make later: nil for a page that is no Document.
@@ -71,6 +72,8 @@ type Page struct {
 	Err error
 	// pictures is what became of those ui asked for.
 	pictures *pictureWatch
+	// references is where the page's references are read from.
+	references *references
 }
 
 // PicturesLoading reports whether a picture the page's Document asked

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"io"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -89,6 +90,13 @@ type scanner struct {
 	scripts  int
 	pipe     *io.PipeWriter
 	finished chan struct{}
+	// from is where the references met are read from, and based whether
+	// the page's base element was met.
+	from  *url.URL
+	based bool
+	// templates is how many templates the scan is in: a base element in
+	// one is not of the page.
+	templates int
 }
 
 // scan asks for what the HTML written to the scanner links to, until it
@@ -98,7 +106,7 @@ type scanner struct {
 func (l *Loader) scan(ctx context.Context, b *builder) *scanner {
 	read, write := io.Pipe()
 	s := &scanner{l: l, b: b, ctx: ctx, p: &preloads{sheets: map[string]*preload{}, scripts: map[string]*preload{}},
-		pipe: write, finished: make(chan struct{})}
+		pipe: write, finished: make(chan struct{}), from: b.base}
 	go func() {
 		defer close(s.finished)
 		defer read.Close()
@@ -108,8 +116,14 @@ func (l *Loader) scan(ctx context.Context, b *builder) *scanner {
 			if kind == html.ErrorToken {
 				return
 			}
-			if kind == html.StartTagToken || kind == html.SelfClosingTagToken {
+			switch kind {
+			case html.StartTagToken, html.SelfClosingTagToken:
 				s.token(z.Token())
+			case html.EndTagToken:
+				if z.Token().DataAtom == atom.Template {
+					s.templates = max(s.templates-1, 0)
+				}
+			case html.ErrorToken, html.TextToken, html.CommentToken, html.DoctypeToken:
 			}
 		}
 	}()
@@ -128,8 +142,15 @@ func (s *scanner) close() {
 func (s *scanner) token(t html.Token) {
 	n := &html.Node{Type: html.ElementNode, DataAtom: t.DataAtom, Data: t.Data, Attr: t.Attr}
 	switch {
+	case t.DataAtom == atom.Template:
+		s.templates++
+	case isBaseWithHref(n) && !s.based && s.templates == 0:
+		s.based = true
+		if base := baseOf(n, s.from); base != nil {
+			s.from = base
+		}
 	case linked(n) && s.sheets < maxSheets:
-		if address := s.b.resolve(attr(n, "href")); address != "" {
+		if address := s.b.resolveFrom(s.from, attr(n, "href")); address != "" {
 			s.sheets++
 			s.ask(s.p.sheets, address, func(got *preload) {
 				ctx := netlog.As(s.ctx, s.l.by(), netlog.Stylesheet)
@@ -137,7 +158,7 @@ func (s *scanner) token(t html.Token) {
 			})
 		}
 	case t.DataAtom == atom.Script && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
-		if address := s.b.resolve(attr(n, "src")); address != "" {
+		if address := s.b.resolveFrom(s.from, attr(n, "src")); address != "" {
 			s.scripts++
 			s.ask(s.p.scripts, address, func(got *preload) {
 				ctx := netlog.As(s.ctx, s.l.by(), netlog.Script)

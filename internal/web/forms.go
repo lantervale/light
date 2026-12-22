@@ -265,7 +265,11 @@ func (b *builder) submission(form, submitter *ui.Node) (Submission, error) {
 			action = own
 		}
 	}
-	to, err := url.Parse(b.resolve(action))
+	from := b.reads()
+	if strings.TrimSpace(action) == "" {
+		from = b.base
+	}
+	to, err := url.Parse(b.resolveFrom(from, action))
 	if err != nil || to.Host == "" {
 		return Submission{}, ErrNoAddress
 	}

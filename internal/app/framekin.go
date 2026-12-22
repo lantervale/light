@@ -66,7 +66,7 @@ func (s *Screen) initial(f *frame, kin *dom.Kin) bool {
 	if key, has := frames.Kin(f.set.top.Base, chain, f.set.originIn(f.parent), f.sandbox); !has || key != kin.Key() {
 		return false
 	}
-	page := s.frameLoader(f).Inline(context.Background(), f.in.Base, f.in.Space, "", s.frameLinks(f))
+	page := s.frameLoader(f).Inline(context.Background(), f.in, "", s.frameLinks(f))
 	if page.Err != nil || page.Doc == nil || page.Tree == nil {
 		return false
 	}

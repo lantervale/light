@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -68,12 +69,14 @@ type Loader struct {
 }
 
 // Inline is the document of a frame's srcdoc, built as a page of the
-// web is: what it links to is read from base, the address of the
-// document that holds the frame, whose space it shares.
-func (l *Loader) Inline(ctx context.Context, base *url.URL, space localnet.Space, source string, links Links) *Page {
+// web is: it is at the address of holder, the document that holds the
+// frame, whose space it shares, and what it links to is read from where
+// that of holder is.
+func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links Links) *Page {
+	space := holder.Space
 	page := &Page{Address: "about:srcdoc", Status: http.StatusOK, Kind: content.Page, Media: "text/html",
-		Space: space}
-	l.build(ctx, page, &fetch.Answer{Address: page.Address, URL: base, Body: []byte(source), Space: space}, links)
+		Space: space, references: &references{holder: holder.Rebased()}}
+	l.build(ctx, page, &fetch.Answer{Address: page.Address, URL: holder.Base, Body: []byte(source), Space: space}, links)
 	return page
 }
 
@@ -305,6 +308,7 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 	b.tree.xml, b.tree.prefixes, b.tree.unshown = true, prefixes, true
 	b.tree.root, b.tree.doc = root, b.doc
 	page.Tree, page.Frames, page.Base = b.tree, b.frames, answer.URL
+	page.references = b.references
 }
 
 // build reads an HTML answer and builds its Document, its sheets and its
@@ -319,6 +323,9 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Parsed)
 	b := newBuilder(l, answer.URL, links)
 	b.preloads = preloadsOf(ctx)
+	if page.references != nil {
+		b.references = page.references
+	}
 	if b.tree != nil {
 		b.tree.xml, b.tree.prefixes = IsXML(page.Media), prefixes
 	}
@@ -328,14 +335,19 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	}
 	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), answer.URL), answer.URL)
 	ctx = localnet.From(ctx, answer.Space)
+	base := firstBase(root)
 	icon := make(chan []byte, 1)
 	if l.Frame != nil {
 		icon <- nil
 	} else {
-		at := b.icons(root)
+		from := cmp.Or(baseOf(base, b.base), b.base)
+		at := b.icons(root, from)
 		go func() { icon <- b.icon(ctx, at) }()
 	}
-	b.load(ctx, root)
+	b.load(ctx, root, base)
+	if b.tree != nil {
+		b.tree.base = based{known: true, element: base}
+	}
 	// What the builder did not take, as a link a noscript holds, is let go
 	// with its answer: the page keeps its builder.
 	b.preloads = nil
@@ -347,7 +359,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures = b.watch
+	page.pictures, page.references = b.watch, b.references
 	if err = ctx.Err(); err != nil {
 		page.Err = err
 	}
