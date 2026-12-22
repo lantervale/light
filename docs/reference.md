@@ -612,7 +612,8 @@ window (`EMBER_HIDDEN`) or WebDriver (`light drive`).
 light is not told its monitor's size, so `screen.width`, `height`, `availWidth` and `availHeight` are the window's,
 as `outerWidth` and `outerHeight`; `screenX` and `screenY` are where the window is, `innerWidth` and `innerHeight`
 the page's view, and `devicePixelRatio` the pixels a pixel of the page is drawn with (the display's scale times the
-zoom). `Date` and `Intl` use the system's time zone.
+zoom). `visualViewport` is that view too, at a `scale` of 1, as light does not pinch a page; it takes listeners but
+fires no event yet. `Date` and `Intl` use the system's time zone.
 
 ### Frames
 
