@@ -7,6 +7,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/light/internal/web"
 )
 
 // family is a small tree: ids name its elements.
@@ -39,8 +41,8 @@ func each(root *html.Node, visit func(*html.Node)) {
 func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 	root := family(t)
 	view := matcher{
-		checked: func(n *html.Node) bool { return idOf(n) == "field" },
-		focused: func(n *html.Node) bool { return idOf(n) == "link" },
+		checked: func(n *html.Node) bool { return web.IDOf(n) == "field" },
+		focused: func(n *html.Node) bool { return web.IDOf(n) == "link" },
 		scope:   root,
 	}
 	for selector, want := range map[string]string{
@@ -110,7 +112,7 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 		var got []string
 		each(root, func(n *html.Node) {
 			if parsed.matches(n, view) {
-				got = append(got, idOf(n))
+				got = append(got, web.IDOf(n))
 			}
 		})
 		if strings.Join(got, " ") != want {
@@ -143,7 +145,7 @@ func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
 		var got []string
 		each(root, func(n *html.Node) {
 			if parsed.matches(n, view) {
-				got = append(got, idOf(n))
+				got = append(got, web.IDOf(n))
 			}
 		})
 		if strings.Join(got, " ") != want {
@@ -167,7 +169,7 @@ func TestClosestIsTheNearestAncestorMatching(t *testing.T) {
 	view := matcher{scope: root}
 	var link *html.Node
 	each(root, func(n *html.Node) {
-		if idOf(n) == "link" {
+		if web.IDOf(n) == "link" {
 			link = n
 		}
 	})
@@ -175,7 +177,7 @@ func TestClosestIsTheNearestAncestorMatching(t *testing.T) {
 	var chain []string
 	for n := link; n != nil; n = n.Parent {
 		if parsed.matches(n, view) {
-			chain = append(chain, idOf(n))
+			chain = append(chain, web.IDOf(n))
 		}
 	}
 	if !slices.Equal(chain, []string{"list", "root"}) {
@@ -212,7 +214,7 @@ func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
 		var got []string
 		each(root, func(n *html.Node) {
 			if parsed.matches(n, matcher{scope: root}) {
-				got = append(got, idOf(n))
+				got = append(got, web.IDOf(n))
 			}
 		})
 		if strings.Join(got, " ") != want {
@@ -267,7 +269,7 @@ func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing
 		}
 		each(root, func(n *html.Node) {
 			if parsed.matches(n, matcher{scope: root}) && selector != ":not(:host)" {
-				t.Errorf("%s matches #%s", selector, idOf(n))
+				t.Errorf("%s matches #%s", selector, web.IDOf(n))
 			}
 		})
 	}
