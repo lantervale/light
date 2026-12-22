@@ -368,8 +368,8 @@ third does not; a double click gives both their own widths back. The widths are 
   console, `$0` is the selected element.
 - **Rules and computed**: the rules that match the selected element, the strongest first, the style attribute among
   them, each with its sheet and line (a click opens the source), its `@media` and `@layer`, what another declaration
-  overrides struck through. Beside them its box, margin to content, and its computed style: what was declared or
-  inherited, or every property with Browser styles ticked.
+  overrides struck through. Beside them its box, margin to content, with its place in the page however it is
+  scrolled, and its computed style: what was declared or inherited, or every property with Browser styles ticked.
 
 What it does not show: comments and the page's own doctype, which the Document does not keep, pseudo-element rules,
 and declarations ember's ui refused (those are in Warnings). A page of light's own is inspected too.

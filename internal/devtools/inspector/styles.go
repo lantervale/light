@@ -24,26 +24,52 @@ func (in *Inspector) element() *ui.Node {
 	return n
 }
 
-// restyle fills the rules and the computed pane again when what they
-// are made from changed: the element selected, its attributes and those
-// of what stands over it, and its box.
+// restyle fills the rules, the box and the computed pane again when what
+// they show changed: the element selected, its attributes and those of
+// what stands over it, and the sizes of its box. Where the box is moves
+// with every scroll, and is one line of its own.
 func (in *Inspector) restyle() {
-	var b strings.Builder
-	if n := in.element(); n != nil {
-		fmt.Fprintf(&b, "%p", n)
-		for at := n; at != nil; at = at.Parent() {
-			b.WriteString(" #" + at.ID() + " ." + strings.Join(at.Classes(), " ") + " ;" + at.Style())
-			for _, a := range at.Attrs() {
-				b.WriteString(" " + a.Name + "=" + a.Value)
-			}
-		}
-		boxes, _ := in.docOf(n).BoxesOf(n)
-		fmt.Fprint(&b, boxes)
-	}
-	if styled := b.String(); styled != in.styled || styled == "" {
+	n := in.element()
+	if styled := in.shownOf(n); styled != in.styled {
 		in.styled = styled
 		in.style()
 	}
+	if n != nil {
+		in.placeBox(n)
+	}
+}
+
+// shownOf is what the panes show n by, never empty: another one means
+// they are to be filled again.
+func (in *Inspector) shownOf(n *ui.Node) string {
+	if n == nil {
+		return in.unstyledFor()
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "%p", n)
+	for at := n; at != nil; at = at.Parent() {
+		b.WriteString(" #" + at.ID() + " ." + strings.Join(at.Classes(), " ") + " ;" + at.Style())
+		for _, a := range at.Attrs() {
+			b.WriteString(" " + a.Name + "=" + a.Value)
+		}
+	}
+
+	boxes, laid := in.docOf(n).BoxesOf(n)
+	fmt.Fprint(&b, " ", laid, sized(boxes.Content))
+	for _, level := range levelsOf(boxes) {
+		fmt.Fprint(&b, " ", level.edges())
+	}
+
+	return b.String()
+}
+
+// unstyledFor says why the panes have no styles to show.
+func (in *Inspector) unstyledFor() string {
+	if in.state.selected != nil {
+		return "A text has no style of its own."
+	}
+	return "Select an element to see its styles."
 }
 
 // style fills the rules, the box and the computed pane for the element
@@ -51,11 +77,7 @@ func (in *Inspector) restyle() {
 func (in *Inspector) style() {
 	n := in.element()
 	if n == nil {
-		why := "Select an element to see its styles."
-		if in.state.selected != nil {
-			why = "A text has no style of its own."
-		}
-		fill(in.rules, ui.Div(ui.Class("dt-insp-none"), ui.Text(why)))
+		fill(in.rules, ui.Div(ui.Class("dt-insp-none"), ui.Text(in.unstyledFor())))
 		fill(in.box)
 		fill(in.computed)
 		return
@@ -268,35 +290,103 @@ func number(v float32) string {
 	return strconv.FormatFloat(float64(v), 'f', 1, 32)
 }
 
+// sized is the size of a box as the pane shows it.
+func sized(box geom.Rect) string { return number(box.W) + " × " + number(box.H) }
+
+// level is one of the edges round an element's content, between the box
+// it ends at and the one it holds.
+type level struct {
+	name          string
+	outer, within geom.Rect
+}
+
+// levelsOf are the edges of an element, from its content out.
+func levelsOf(boxes ui.Boxes) []level {
+	return []level{
+		{"padding", boxes.Padding, boxes.Content},
+		{"border", boxes.Border, boxes.Padding},
+		{"margin", boxes.Margin, boxes.Border},
+	}
+}
+
+// edges are the widths of the level as the pane shows them: top, left,
+// right and bottom.
+func (l level) edges() [4]string {
+	return [4]string{
+		number(l.within.Y - l.outer.Y),
+		number(l.within.X - l.outer.X),
+		number(l.outer.X + l.outer.W - l.within.X - l.within.W),
+		number(l.outer.Y + l.outer.H - l.within.Y - l.within.H),
+	}
+}
+
 // showBox draws the box of n: its margin, border and padding round its
 // content's size, then where its border box is and how it is
 // positioned.
 func (in *Inspector) showBox(n *ui.Node) {
-	doc := in.docOf(n)
-	boxes, ok := doc.BoxesOf(n)
+	boxes, ok := in.docOf(n).BoxesOf(n)
 	if !ok {
 		fill(in.box, ui.Div(ui.Class("dt-insp-none"), ui.Text("This element has no box: it is not shown.")))
 		return
 	}
-	inner := ui.Div(ui.ID("dt-insp-box-content"),
-		ui.Text(number(boxes.Content.W)+" × "+number(boxes.Content.H)))
-	for _, level := range []struct {
-		name          string
-		outer, within geom.Rect
-	}{{"padding", boxes.Padding, boxes.Content}, {"border", boxes.Border, boxes.Padding},
-		{"margin", boxes.Margin, boxes.Border}} {
-		side := func(class string, v float32) *ui.Node { return span(class, number(v)) }
-		inner = ui.Div(ui.ID("dt-insp-box-"+level.name), ui.Class("dt-insp-edges"),
+
+	inner := ui.Div(ui.ID("dt-insp-box-content"), ui.Text(sized(boxes.Content)))
+	for _, level := range levelsOf(boxes) {
+		edges := level.edges()
+		inner = ui.Div(
+			ui.ID("dt-insp-box-"+level.name),
+			ui.Class("dt-insp-edges"),
 			span("dt-insp-edge-name", level.name),
-			side("dt-insp-top", level.within.Y-level.outer.Y),
-			side("dt-insp-left", level.within.X-level.outer.X),
+			span("dt-insp-top", edges[0]),
+			span("dt-insp-left", edges[1]),
 			inner,
-			side("dt-insp-right", level.outer.X+level.outer.W-level.within.X-level.within.W),
-			side("dt-insp-bottom", level.outer.Y+level.outer.H-level.within.Y-level.within.H))
+			span("dt-insp-right", edges[2]),
+			span("dt-insp-bottom", edges[3]),
+		)
+	}
+
+	in.placed = ""
+	in.boxAt = ui.Div(ui.ID("dt-insp-box-at"))
+	fill(in.box, inner, in.boxAt)
+	in.placeBox(n)
+}
+
+// placeBox says where the border box of n is in its page, and how it is
+// positioned.
+func (in *Inspector) placeBox(n *ui.Node) {
+	doc := in.docOf(n)
+	boxes, ok := doc.BoxesOf(n)
+	if !ok {
+		return
+	}
+
+	at := geom.V2(boxes.Border.X, boxes.Border.Y)
+	if in.scrollsAway(n) {
+		scrolled := doc.Scroll(in.pageOf(n).Root)
+		at = at.Add(scrolled.Scale(doc.Zoom()))
 	}
 	position, _ := doc.ComputedValue(n, "position")
 	sizing, _ := doc.ComputedValue(n, "box-sizing")
-	fill(in.box, inner, ui.Div(ui.ID("dt-insp-box-at"),
-		ui.Text(fmt.Sprintf("%s × %s at %s, %s · %s · %s", number(boxes.Border.W), number(boxes.Border.H),
-			number(boxes.Border.X), number(boxes.Border.Y), position, sizing))))
+
+	placed := fmt.Sprintf("%s at %s, %s · %s · %s", sized(boxes.Border), number(at.X), number(at.Y), position, sizing)
+	if placed != in.placed {
+		in.placed = placed
+		in.boxAt.SetText(placed)
+	}
+}
+
+// scrollsAway reports whether n moves as its page scrolls: all of it
+// does but what is fixed in the view, and a root that scrolls what it
+// holds.
+func (in *Inspector) scrollsAway(n *ui.Node) bool {
+	page := in.pageOf(n)
+	if n == page.Root {
+		return page.Doc.ScrollingViewport()
+	}
+	for at := n; at != nil && at != page.Root; at = at.Parent() {
+		if position, _ := page.Doc.ComputedValue(at, "position"); position == "fixed" {
+			return false
+		}
+	}
+	return true
 }
