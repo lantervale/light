@@ -303,8 +303,8 @@ func (p *Profile) Update(f world.Frame) {
 	}
 	p.clock = f.Time.RealElapsed
 	p.stats = f.World.Stats()
-	p.gpu = gpuTime(f.World)
 	p.gpuPasses = p.stats.GPUSpans()
+	p.gpu = gpuTime(p.gpuPasses)
 	p.followSystem()
 	p.warn()
 	for _, s := range slices.Clone(p.screens) {
