@@ -265,6 +265,8 @@ type Runtime struct {
 	moves viewMoves
 	// watches are what the page's observers watch (watches.go).
 	watches watches
+	// listed are the media queries the page listens to (media.go).
+	listed mediaWatches
 
 	handles
 	// selectors are the selectors read so far.
@@ -625,6 +627,7 @@ func (r *Runtime) frame() bool {
 		r.proceed()
 	}
 	r.tellView()
+	r.tellMedia()
 	next, ticked := r.enter("tick", r.now(), float64(frameBudget.Milliseconds())).(float64)
 	if !ticked {
 		next = -1

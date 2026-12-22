@@ -617,6 +617,9 @@ system's time zone.
 A page hears `resize` at its window and its `visualViewport`, and `scroll` at its document, then its window: once a
 frame at most, before that frame's timers and callbacks. A page, or a frame, that listens to neither is told nothing.
 
+`matchMedia` answers as the page's sheets do, and its lists hear `change`, after `resize`, when the view or what the
+user prefers changes their answer.
+
 An `IntersectionObserver` tells when an element comes in view or leaves it: in the tab's view, through every frame
 around its document, or in its `root`, with its margins and thresholds. A `ResizeObserver` tells each size of a
 box. light looks at what they watch once a page is drawn, and once more when a script changed it, so a page is told

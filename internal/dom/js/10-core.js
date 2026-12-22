@@ -11,7 +11,7 @@ const window = globalThis;
 const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
-  "watchSight", "watchSize", "unwatch", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
+  "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
 // windowReads are the questions about windows that change nothing.
 const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
@@ -349,6 +349,18 @@ class ProgressEvent extends Event {
     this.total = init.total || 0;
   }
 }
+class MediaQueryListEvent extends Event {
+  #media;
+  #matches;
+
+  constructor(type, init) {
+    super(type, init = dictionary(init));
+    this.#media = init.media === undefined ? "" : String(init.media);
+    this.#matches = Boolean(init.matches);
+  }
+  get media() { return this.#media; }
+  get matches() { return this.#matches; }
+}
 class StorageEvent extends Event {}
 class MessageEvent extends Event {
   constructor(type, init) {
@@ -488,6 +500,7 @@ const windowHandled = new Set(["blur", "error", "focus", "load", "resize", "scro
 // listener that can hear them: a page with none is told nothing.
 const viewEvents = new Set(["resize", "scroll"]);
 const heedView = (target, type) => {
+  if (type === "change" && target instanceof MediaQueryList) heedMedia(target);
   if (!viewEvents.has(type)) return;
   if (target !== window && target !== document && target !== visualViewport) return;
   viewEvents.delete(type);

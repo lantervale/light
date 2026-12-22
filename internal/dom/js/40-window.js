@@ -422,48 +422,75 @@ const CSS = {
   supports() { return false; },
 };
 
-// mediaQuery answers the widths, heights and orientation of a media
-// query for the page's view; the rest is false.
-const mediaQuery = (query) => {
-  const [width, height] = host("viewport");
-  const length = (text) => parseFloat(text) * (/em$/.test(text) ? 16 : 1);
-  const one = (part) => {
-    part = part.trim().toLowerCase();
-    if (part === "" || part === "all" || part === "screen") return true;
-    if (part === "print") return false;
-    const feature = /^\(\s*([a-z-]+)\s*(?::\s*([^)]+))?\)$/.exec(part);
-    if (!feature) return false;
-    const [, name, value] = feature;
-    // A feature named alone asks whether the view has it at all.
-    if (value === undefined) return /^(width|height|orientation|prefers-color-scheme|hover|pointer|color)$/.test(name);
-    switch (name) {
-      case "min-width": return width >= length(value);
-      case "max-width": return width <= length(value);
-      case "min-height": return height >= length(value);
-      case "max-height": return height <= length(value);
-      case "orientation": return value.trim() === (width >= height ? "landscape" : "portrait");
-      case "prefers-color-scheme": return value.trim() === "light";
-      case "prefers-reduced-motion": return value.trim() === "no-preference";
-      case "hover": return value.trim() === "hover";
-      case "pointer": return value.trim() === "fine";
-      default: return false;
+// mediaText is a media query list as CSSOM writes it: each query in
+// lower case, a space after its colons, without an "all" that adds
+// nothing, and "not all" for one that is none.
+const mediaText = (text) => {
+  const queries = [];
+  let depth = 0, query = "";
+  for (const char of text) {
+    if (char === "," && depth === 0) {
+      queries.push(query);
+      query = "";
+      continue;
     }
-  };
-  return String(query).split(",").some((alternative) => alternative.split(/\band\b/).every((part) => {
-    part = part.trim();
-    return part.startsWith("not ") ? !one(part.slice(4)) : one(part.replace(/^only\s+/, ""));
-  }));
-};
-class MediaQueryList extends EventTarget {
-  constructor(query) {
-    super();
-    this.media = String(query);
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    query += char;
   }
-  get matches() { return mediaQuery(this.media); }
+  queries.push(query);
+  if (queries.length === 1 && !query.trim()) return "";
+
+  return queries.map((each) => {
+    const written = each.trim().toLowerCase().replace(/\s+/g, " ").replace(/ ?: ?/g, ": ").replace(/^all and (?=\()/, "");
+    const opened = written.split("(").length, closed = written.split(")").length;
+    return /^[a-z(-]/.test(written) && opened === closed ? written : "not all";
+  }).join(", ");
+};
+
+// mediaLists are the lists something listens to, by their numbers, which
+// follow the order they were made in: they hear of a change in it.
+const mediaLists = new Map();
+let mediaCount = 0;
+let heedMedia;
+
+class MediaQueryList extends EventTarget {
+  #media;
+  #number = ++mediaCount;
+
+  constructor(key, query) {
+    if (key !== token) illegal();
+    super();
+    this.#media = mediaText(String(query));
+  }
+
+  static {
+    heedMedia = (list) => {
+      if (mediaLists.has(list.#number)) return;
+      mediaLists.set(list.#number, list);
+      host("watchMedia", list.#number, list.#media);
+    };
+  }
+
+  get media() { return this.#media; }
+  get matches() { return host("media", this.#media); }
   addListener(fn) { this.addEventListener("change", fn); }
   removeListener(fn) { this.removeEventListener("change", fn); }
+  removeEventListener(type, callback, options) {
+    super.removeEventListener(type, callback, options);
+    if (String(type) !== "change" || this.onchange || listenersOf(this)?.get("change")?.length) return;
+    if (mediaLists.delete(this.#number)) host("unwatchMedia", this.#number);
+  }
 }
 withHandlers(MediaQueryList.prototype, ["change"]);
+
+// mediaChanged tells the lists that hold no more, or hold now.
+const mediaChanged = (...told) => {
+  for (let i = 0; i < told.length; i += 2) {
+    const list = mediaLists.get(told[i]);
+    if (list) dispatch(list, trusted(new MediaQueryListEvent("change", { media: list.media, matches: told[i + 1] })));
+  }
+};
 
 // VisualViewport is the part of the page's view that shows: all of it,
 // as light does not pinch a page.
