@@ -58,6 +58,8 @@ func (r *Runtime) treeOps() map[string]op {
 		"matches":       r.of(r.matches),
 		"closest":       r.of(r.closest),
 		"byId":          r.byID,
+		"byName":        r.byName,
+		"base":          r.base,
 		"global":        r.global,
 		"handles":       r.held,
 		"keeper":        r.keptBy,

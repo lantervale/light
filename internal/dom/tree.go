@@ -651,6 +651,21 @@ func (r *Runtime) byID(a arguments) (any, error) {
 	return r.ref(r.tree.ByID(a.text(0))), nil
 }
 
+func (r *Runtime) byName(a arguments) (any, error) {
+	return r.ref(r.tree.ByName(a.text(0))), nil
+}
+
+// base is the address the page's base element is written with, nil for
+// a page that has none.
+func (r *Runtime) base(arguments) (any, error) {
+	element := r.tree.Base()
+	if element == nil {
+		return nothing()
+	}
+	href, _ := r.tree.Attr(element, "href")
+	return href, nil
+}
+
 // global is what a script's bare name is, in one call: the frame of the
 // page of that name, as -1 - its window, else the element of that id,
 // 0 for none.
