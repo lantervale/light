@@ -3,7 +3,8 @@ package app
 import (
 	"context"
 	"fmt"
-	"time"
+
+	"github.com/lantervale/ember/clock"
 
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/webdriver"
@@ -42,7 +43,7 @@ func (d *Driver) StartRecording(ctx context.Context, level string) error {
 		if d.recording() != nil {
 			return webdriver.Errorf(webdriver.UnsupportedOperation, "a recording is under way already: stop it first")
 		}
-		s.profiler.Start(recorded, shownBy(s.browser.Tab().Current()), time.Now())
+		s.profiler.Start(recorded, shownBy(s.browser.Tab().Current()), clock.Now())
 		s.tools.Refresh()
 		return nil
 	})

@@ -227,3 +227,58 @@ func TestAnObserverLetsGoOfWhatNothingHolds(t *testing.T) {
 		t.Errorf("the one of the page is told %q", got)
 	}
 }
+
+//nolint:lll // a script is one line of its table
+func TestWhatClipsOneWayLeavesTheOther(t *testing.T) {
+	run(t, watching).walks([]step{
+		{"beside what clips down", `box.style.cssText = "position: relative; overflow: visible clip"; document.getElementById("in").style.cssText = "position: absolute; margin: 0; left: 100%; top: 0"; var one = watch(document.getElementById("in"))`, "in in 1"},
+		{"under it", `document.getElementById("in").style.top = "75px"`, ""},
+		{"told of its half", `one.disconnect(); one = watch(document.getElementById("in"))`, "in in 0.5"},
+		{"beside what clips across", `one.disconnect(); box.style.overflow = "clip visible"; document.getElementById("in").style.left = "150%"; one = watch(document.getElementById("in"))`, "in out 0"},
+	})
+}
+
+func TestMarginsThatMeetLeaveALine(t *testing.T) {
+	s := run(t, watching)
+	got := s.tells(`for (let i = 0; i < 100; i++) {
+		const rootMargin = -100 * (1 - i / 100) + "% 0px " + -100 * (i / 100) + "%";
+		const seen = ([e]) => { if (!e.isIntersecting) told.push(rootMargin) };
+		new IntersectionObserver(seen, { rootMargin }).observe(document.documentElement);
+	}`)
+	if got != "" {
+		t.Errorf("the page is out of a root of no height at %s", got)
+	}
+	if got = s.tells(`watch(far, { rootMargin: "-60% 0px" })`); got != "far out 0" {
+		t.Errorf("a root turned inside out tells %q", got)
+	}
+}
+
+func TestAResizeObserverSeesAShadowTreeUnderItsHost(t *testing.T) {
+	s := run(t, watching+`<script>
+		var errors = [];
+		addEventListener("error", (e) => errors.push(e.message));
+	</script>`)
+	got := s.tells(`new ResizeObserver(() => {
+		const child = box.attachShadow({ mode: "open" }).appendChild(document.createElement("div"));
+		child.id = "child";
+		size(child);
+	}).observe(box)`)
+	if got != "child 0 0 0 0" {
+		t.Errorf("what a callback puts in its target's shadow tree is told %q", got)
+	}
+	if said := s.eval(`errors.join()`); said != "" {
+		t.Errorf("the page hears %q", said)
+	}
+}
+
+// TestAStillPageIsLookedAtForNothing counts what a look allocates: the
+// style of what clips a target costs its whole cascade, so it is asked
+// once, until something is restyled.
+func TestAStillPageIsLookedAtForNothing(t *testing.T) {
+	s := run(t, watching+`<span id="word">inline</span>`)
+	s.tells(`watch(document.getElementById("in")); size(box); size(word)`)
+	const looks, most = 20, 10
+	if made := testing.AllocsPerRun(looks, func() { s.rt.ViewMoved() }); made > most {
+		t.Errorf("a look at a still page allocates %.0f times, want %d at most", made, most)
+	}
+}

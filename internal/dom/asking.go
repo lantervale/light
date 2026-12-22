@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"runtime/debug"
 	"time"
+
+	"github.com/lantervale/ember/clock"
 )
 
 // The kinds of Question.
@@ -150,7 +152,7 @@ func (r *Runtime) through(touch func()) bool {
 	if p.running == nil && !p.parked {
 		p.running = r
 		defer r.left()
-		defer r.scriptedSince(time.Now())
+		defer r.scriptedSince(clock.Now())
 	}
 	switch {
 	case p.script:

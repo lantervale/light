@@ -154,6 +154,7 @@ func (r *Runtime) scrollHeard() bool {
 // is to hear nothing before it.
 func (r *Runtime) ViewMoved() bool {
 	if r.closed || r.withheld() {
+		r.watches.told = false
 		return false
 	}
 

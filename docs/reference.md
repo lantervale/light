@@ -200,7 +200,8 @@ light's own pages (`light://search?q=…`, which stays an address whatever the e
   choice in the settings: the icon of the engine's site, kept from a page of it shown in this run, and a magnifier
   until then. Nothing is fetched for it, and light ships no logo of DuckDuckGo's. light's own pages show light's.
 - With text selected, the right click's menu has "Search DuckDuckGo for “…”", which opens the results in a tab of
-  their own.
+  their own. On macOS that menu has the system's items too: Look Up and Translate before light's, Share and
+  Services after.
 - A word alone is a search, so a host of your network without a dot wants its scheme: `http://nas/`.
 
 ### The connection and its certificate
@@ -1369,7 +1370,8 @@ What does not:
     172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
 - **Scrolling asked**: `behavior: "smooth"` scrolls at once: only the page's own `scroll-behavior` glides. The observers of performance
   are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
-  `isVisible` always false) nor what a `clip-path` cuts of it.
+  `isVisible` always false) nor what a `clip-path` cuts of it. What an SVG's `foreignObject` holds has no box, so it
+  is never in view.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea

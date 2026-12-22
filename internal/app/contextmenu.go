@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools"
@@ -36,17 +37,28 @@ type target struct {
 
 // contextMenu opens the menu of what a right click is on, at the
 // pointer: the system's own where it has one (macOS, Windows), whose
-// choice ember runs once the menu closes, else light's.
+// choice ember runs once the menu closes, else light's. macOS adds its
+// own items for the text selected: Look Up, Translate, Share, Services.
 func (s *Screen) contextMenu(e ui.Event) {
 	e.StopPropagation()
-	entries := s.entries(s.targetOf(e.Node))
+	under := s.targetOf(e.Node)
+	entries := s.entries(under)
 	at := s.win.Input().Mouse()
 	s.menu.Close()
-	if s.win.PopUpMenu(menu.Items(entries), at) {
+	if s.win.PopUpMenu(menu.Items(entries), at, platform.SelectedText(under.selected())) {
 		return
 	}
 	size := s.win.Size()
 	s.menu.Open(at, geom.Rect{W: size.X, H: size.Y}, entries)
+}
+
+// selected is the selected text the menu of t acts on: none for a tab, a
+// request or a field, whose menu is not the selection's.
+func (t target) selected() string {
+	if t.tab >= 0 || t.request != nil || t.archive || t.field != nil {
+		return ""
+	}
+	return t.selection
 }
 
 // closeMenuWhenMoved closes the menu when what it was opened over moves

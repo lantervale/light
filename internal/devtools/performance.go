@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -226,7 +227,7 @@ func (f *performance) start() {
 	if f.p.host.Address != nil {
 		address = f.p.host.Address()
 	}
-	f.recorder().Start(f.level, address, time.Now())
+	f.recorder().Start(f.level, address, clock.Now())
 	f.opened, f.cost, f.wait, f.overWin, f.selected = overview, "", 0, window{}, overview
 }
 
