@@ -14,9 +14,9 @@ import (
 	"github.com/lantervale/light/pkg/tabs"
 )
 
-// clock tells a time an hour later each time it is asked, from the
+// hourly tells a time an hour later each time it is asked, from the
 // evening of a day, so some visits fall on the next.
-func clock() func() time.Time {
+func hourly() func() time.Time {
 	at := time.Date(2026, time.November, 16, 21, 30, 0, 0, time.UTC)
 	return func() time.Time {
 		at = at.Add(time.Hour)
@@ -47,7 +47,7 @@ func (s *shown) visits() []string {
 
 func TestTheHistoryListsEveryPageVisitedNewestFirstByDay(t *testing.T) {
 	srv, _ := crypt(t)
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	s.Open("light://guide")
 	s.visit(srv.URL + "/")
 	s.visit(srv.URL + "/old")
@@ -95,7 +95,7 @@ func TestAVisitToASiteWithNoIconKeepsItsTitleInLineWithTheOthers(t *testing.T) {
 }
 
 func TestAVisitOpensAndIsRemovedAndTheHistoryIsFilteredAndCleared(t *testing.T) {
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	for _, page := range []string{"guide", "examples", "about"} {
 		s.Open("light://" + page)
 	}
@@ -167,7 +167,7 @@ func TestTheHistoryIsReachedByTheMenuAndItsKeys(t *testing.T) {
 
 func TestTheHistoryIsKeptBetweenRunsInTheFolderGiven(t *testing.T) {
 	dir := t.TempDir()
-	s := showWith(t, Options{Dir: dir, Now: clock()})
+	s := showWith(t, Options{Dir: dir, Now: hourly()})
 	s.Open("light://guide")
 	s.frame()
 	file := filepath.Join(dir, "history.json")
@@ -182,7 +182,7 @@ func TestTheHistoryIsKeptBetweenRunsInTheFolderGiven(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	again := showWith(t, Options{Dir: dir, Now: clock()})
+	again := showWith(t, Options{Dir: dir, Now: hourly()})
 	again.Open(historyPage)
 	again.frame()
 	if got := again.visits(); len(got) != 2 || !strings.Contains(got[0], "About") {

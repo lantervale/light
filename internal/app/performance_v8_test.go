@@ -66,3 +66,32 @@ func TestARecordingOfEverythingTellsThePagesFunctionsUnderItsEntries(t *testing.
 		t.Fatalf("the recording keeps level %d", got)
 	}
 }
+
+func TestAScriptsEntriesLieInTheirFrame(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{
+		"/": typed("text/html", `<title>Brief</title><p>brief</p><script>setInterval(() => {}, 0)</script>`),
+	})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.toggleTools()
+	s.frame()
+	s.click("dt-tab-performance")
+	s.click(devtools.RecordID)
+	entries := 0
+	s.until("entries are recorded", func() bool {
+		entries = 0
+		for _, f := range s.profiler.Frames() {
+			entries += len(f.Entries)
+		}
+		return entries >= 20
+	})
+	s.click(devtools.RecordID)
+
+	for i, f := range s.profiler.Frames() {
+		for _, e := range f.Entries {
+			if e.Took <= 0 || e.Begin < 0 || e.Begin+e.Took > f.Took {
+				t.Errorf("frame %d of %v has an entry (%s) of %v at %v", i, f.Took, e.Kind, e.Took, e.Begin)
+			}
+		}
+	}
+}

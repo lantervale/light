@@ -58,7 +58,7 @@ func (s *shown) bookmarks() string {
 
 func TestTheStarBookmarksThePageAtOnceAndOpensThePanel(t *testing.T) {
 	srv, _ := crypt(t)
-	s := showWith(t, Options{Downloads: t.TempDir(), Now: clock()})
+	s := showWith(t, Options{Downloads: t.TempDir(), Now: hourly()})
 	s.visit(srv.URL + "/")
 	if _, hidden := s.star.Attr("hidden"); hidden || s.starred() || src(s.star.Children()[0]) != "star.svg" {
 		t.Fatalf("on a page of the web the star is hidden %v, its picture %q", hidden, src(s.star.Children()[0]))
@@ -259,7 +259,7 @@ func TestTheBookmarksPageListsThemByFolderAndOpensAndRemovesOne(t *testing.T) {
 func TestTheBookmarksAreKeptBetweenRunsInTheFolderGiven(t *testing.T) {
 	srv, _ := crypt(t)
 	dir := t.TempDir()
-	s := showWith(t, Options{Dir: dir, Downloads: t.TempDir(), Now: clock()})
+	s := showWith(t, Options{Dir: dir, Downloads: t.TempDir(), Now: hourly()})
 	s.visit(srv.URL + "/")
 	s.click("star")
 	s.click("bookmark-new")

@@ -125,7 +125,7 @@ func TestTheKeysHeldAtAClickSayWhereALinkOpens(t *testing.T) {
 
 func TestACommandClickOpensALinkInATabBehindTheShownOne(t *testing.T) {
 	srv, seen := crypt(t)
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	s.system = "darwin"
 	s.visit(srv.URL + "/")
 	s.clickHolding(s.inPage("vault"), input.KeyLeftSuper)
@@ -254,7 +254,7 @@ func TestALinkThatGoesNowhereOpensNoTab(t *testing.T) {
 }
 
 func TestLinksOfLightsOwnPagesOpenInTabsToo(t *testing.T) {
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	s.system = "darwin"
 	s.Open(tabs.Page(aboutName))
 	s.frame()
