@@ -194,7 +194,7 @@ func (f *frame) frameAllows(feature string) bool {
 		}
 		src := self
 		if ref, given := at.node.Attr("src"); given {
-			if to, err := at.in.Base.Parse(strings.TrimSpace(ref)); err == nil {
+			if to, err := at.in.References().Parse(strings.TrimSpace(ref)); err == nil {
 				src = frames.Origin(to)
 			}
 		}

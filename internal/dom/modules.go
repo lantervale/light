@@ -152,7 +152,7 @@ func (r *Runtime) load(element *html.Node, source, address string, external bool
 	e := &moduleElement{element: element, external: external}
 	if !external {
 		r.loaded.inline++
-		e.root = &moduleScript{key: moduleKey{address: "inline:" + strconv.Itoa(r.loaded.inline)}, address: r.page.Address,
+		e.root = &moduleScript{key: moduleKey{address: "inline:" + strconv.Itoa(r.loaded.inline)}, address: r.references(),
 			fetched: true}
 		r.compile(e.root, source)
 		r.graph(e.root, credentials, func() { then(e) })
@@ -287,7 +287,7 @@ func (r *Runtime) specified(from, specifier string) (string, error) {
 
 // mapImports reads an import map of the page.
 func (r *Runtime) mapImports(text string) {
-	base, err := url.Parse(r.page.Address)
+	base, err := url.Parse(r.references())
 	if err != nil {
 		return
 	}
