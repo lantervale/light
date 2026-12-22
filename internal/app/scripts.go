@@ -370,12 +370,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			}
 		},
 		Viewport: func() (float32, float32) {
-			if s.host == nil {
-				return 0, 0
-			}
-			box, _ := s.doc.BoxOf(s.host)
-			zoom := live.page.Doc.Zoom()
-			return box.W / zoom, box.H / zoom
+			return s.pageSize(live.page)
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Titled:    func(string) { later(s.showTabs) },

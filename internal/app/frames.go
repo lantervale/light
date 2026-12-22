@@ -529,6 +529,39 @@ func (s *Screen) frameSize(f *frame) (float32, float32) {
 	return box.W / zoom, box.H / zoom
 }
 
+// pageSize is the size of the view of the tab's page, in its px.
+func (s *Screen) pageSize(page *web.Page) (float32, float32) {
+	if s.host == nil {
+		return 0, 0
+	}
+	box, _ := s.doc.BoxOf(s.host)
+	zoom := page.Doc.Zoom()
+
+	return box.W / zoom, box.H / zoom
+}
+
+// holder is where the document of f is shown, for its scripts to tell
+// what comes in view, through every document around it.
+func (s *Screen) holder(f *frame) *dom.Holder {
+	if f == nil {
+		return nil
+	}
+	width, height := s.pageSize(f.in)
+	origin := frames.Origin(f.set.top.Base)
+	if f.parent != nil {
+		width, height = s.frameSize(f.parent)
+		origin = f.parent.origin
+	}
+
+	return &dom.Holder{
+		Doc:   f.in.Doc,
+		Frame: f.node,
+		Size:  geom.V2(width, height),
+		Kin:   f.origin == origin && origin != opaqueOrigin,
+		Outer: s.holder(f.parent),
+	}
+}
+
 // leftEmpty empties f and says why in the tab's console.
 func (s *Screen) leftEmpty(f *frame, why error) {
 	f.blank()
