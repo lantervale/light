@@ -96,8 +96,8 @@ func TestEachTargetsMenuIsTheSystemsOwnWhereTheSystemHasOne(t *testing.T) {
 	doc := s.visit(srv.URL + "/")
 	s.sameMenuBothWays("the page", func() { s.rightClickAt(s.inPage("space")) })
 	s.sameMenuBothWays("a link", func() { s.rightClickAt(s.inPage("vault")) })
-	s.sameMenuBothWays("a picture", func() { s.rightClickAt(s.inPage("map")) })
-	s.sameMenuBothWays("a picture in a link", func() { s.rightClickAt(s.inPage("door")) })
+	s.sameMenuBothWays("a picture", func() { s.rightClickAt(s.inPicture("map")) })
+	s.sameMenuBothWays("a picture in a link", func() { s.rightClickAt(s.inPicture("door")) })
 	words := doc.ByID("words").Children()[0]
 	doc.Select(ui.Position{Node: words, Offset: 4}, ui.Position{Node: words, Offset: 16})
 	s.sameMenuBothWays("selected text", func() { s.rightClickAt(s.inPage("words")) })

@@ -186,6 +186,19 @@ func (s *shown) inPage(id string) geom.Vec2 {
 	return box(s.t, page.Doc, id).Center().Add(geom.V2(host.X, host.Y))
 }
 
+// inPicture is the middle of the picture id of crypt's page, once both of
+// its pictures have landed: they have no size before, so one that lands
+// between a press and its release moves what is pressed.
+func (s *shown) inPicture(id string) geom.Vec2 {
+	s.t.Helper()
+	page := s.shownPage().Doc
+	s.until("the page's pictures landed", func() bool {
+		return box(s.t, page, "map").H == 20 && box(s.t, page, "door").W == 30
+	})
+
+	return s.inPage(id)
+}
+
 func (s *shown) node(id string) *ui.Node {
 	s.t.Helper()
 	n := s.doc.ByID(id)

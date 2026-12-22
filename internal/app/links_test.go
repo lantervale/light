@@ -199,7 +199,7 @@ func TestAMiddleClickOpensALinkInATabBehind(t *testing.T) {
 	s := show(t)
 	s.visit(srv.URL + "/")
 	s.middleClickAt(s.inPage("vault"))
-	s.middleClickAt(s.inPage("door"))
+	s.middleClickAt(s.inPicture("door"))
 	s.middleClickAt(s.inPage("words"))
 	if got, want := s.opened(), "["+srv.URL+"/] "+srv.URL+"/vaults "+srv.URL+"/vaults"; got != want {
 		t.Fatalf("the tabs are %s, want %s", got, want)
