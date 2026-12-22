@@ -158,7 +158,7 @@ func (r *Runtime) restyle(st *sheet, next *ui.Sheet) {
 	media, _ := attribute(st.owner, "media")
 	switch {
 	case st.has == nil:
-		st.has = r.doc.InsertSheet(next, text, ui.From(r.page.Address), ui.Media(media))
+		st.has = r.doc.InsertSheet(next, text, ui.From(r.references()), ui.Media(media))
 		st.has.SetDisabled(st.off)
 		st.text = text
 		st.version++
@@ -489,7 +489,7 @@ func (r *Runtime) setSheetMedia(st *sheet, a arguments) (any, error) {
 // newSheet is a sheet a script made: the page uses it once adopted.
 func (r *Runtime) newSheet(a arguments) (any, error) {
 	st := r.sheets.add(nil)
-	st.has = r.doc.AddSheet("", ui.From(r.page.Address), ui.Media(a.text(0)))
+	st.has = r.doc.AddSheet("", ui.From(r.references()), ui.Media(a.text(0)))
 	st.off = a.flag(1)
 	st.has.SetDisabled(true)
 	r.sheets.made = append(r.sheets.made, st)

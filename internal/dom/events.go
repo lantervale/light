@@ -318,7 +318,7 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 
 // resolve is a reference of the page as an address, "" for none.
 func (r *Runtime) resolve(reference string) string {
-	base, err := url.Parse(r.page.Address)
+	base, err := url.Parse(r.references())
 	if err != nil {
 		return ""
 	}

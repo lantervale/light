@@ -112,6 +112,10 @@ type Inspector struct {
 	hovered *ui.Node
 	frames  int
 	styled  string
+	// boxAt is the line that says where the selected element's box is,
+	// and placed what it reads.
+	boxAt   *ui.Node
+	placed  string
 	matches []*ui.Node
 	matched string
 	// failed is what went wrong in the Inspector, empty while nothing

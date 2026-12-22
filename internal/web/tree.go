@@ -505,6 +505,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 		return nil
 	}
 	t.entered(child)
+	t.settleBase()
 	return t.enter(child, nil)
 }
 
@@ -546,6 +547,7 @@ func (t *Tree) Remove(child *html.Node) {
 		t.left(child)
 	}
 	parent.RemoveChild(child)
+	t.settleBase()
 	t.redraw(parent)
 	t.retext(parent)
 }

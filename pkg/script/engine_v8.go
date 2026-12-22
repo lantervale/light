@@ -672,6 +672,10 @@ func (c *context) Sample(do func()) Sampled {
 		// entry to the next, where lazily it would log all of it again
 		// at each.
 		c.profiler = v8.NewCPUProfilerWithOptions(c.iso, v8.CPUProfilerOptions{EagerLogging: true, RecordSamples: true})
+		// Code made for a loop while it ran is missing from that log, and
+		// its time goes to what called it. A full collection drops it, as
+		// V8 holds it weakly, and the code made next is logged.
+		c.iso.LowMemoryNotification()
 	}
 	c.sampling = true
 	c.profiler.StartProfiling(sampleTitle)

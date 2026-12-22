@@ -655,15 +655,22 @@ func (r *Runtime) byName(a arguments) (any, error) {
 	return r.ref(r.tree.ByName(a.text(0))), nil
 }
 
-// base is the address the page's base element is written with, nil for
-// a page that has none.
+// base is the address the page's references are read from, nil when it
+// is the page's own.
 func (r *Runtime) base(arguments) (any, error) {
-	element := r.tree.Base()
-	if element == nil {
+	at := r.page.Rebased()
+	if at == nil {
 		return nothing()
 	}
-	href, _ := r.tree.Attr(element, "href")
-	return href, nil
+	return at.String(), nil
+}
+
+// references is the address the page's references are read from.
+func (r *Runtime) references() string {
+	if at := r.page.Rebased(); at != nil {
+		return at.String()
+	}
+	return r.page.Address
 }
 
 // global is what a script's bare name is, in one call: the frame of the

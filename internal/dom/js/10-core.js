@@ -225,6 +225,18 @@ const modifiers = (event, init) => {
   for (const key of ["ctrlKey", "shiftKey", "altKey", "metaKey"]) event[key] = Boolean(init[key]);
   event.getModifierState = (key) => Boolean(event[modifierOf[key]]);
 };
+// scrolledAt is how far the page was scrolled when a mouse event was
+// sent, or is, for one that never was.
+const scrolledAt = (event) => eventState(event).scrolled || host("viewAt");
+// paddingEdge is where the padding box of an event's target begins in the
+// page, which is where the page does for a target that is no element.
+const paddingEdge = (target) => {
+  if (!(target instanceof Element)) return [0, 0];
+  const [x, y] = host("box", target[REF]);
+  const [left, top] = host("clientBox", target[REF]);
+  const [scrollX, scrollY] = host("viewAt");
+  return [x + left + scrollX, y + top + scrollY];
+};
 class MouseEvent extends UIEvent {
   constructor(type, init) {
     super(type, init = dictionary(init));
@@ -232,13 +244,14 @@ class MouseEvent extends UIEvent {
     for (const key of ["clientX", "clientY", "screenX", "screenY", "button", "buttons", "movementX", "movementY"]) {
       this[key] = Number(init[key]) || 0;
     }
-    const [left, top] = host("viewKept");
-    this.pageX = this.clientX + left;
-    this.pageY = this.clientY + top;
-    this.x = this.offsetX = this.clientX;
-    this.y = this.offsetY = this.clientY;
     this.relatedTarget = init.relatedTarget || null;
   }
+  get x() { return this.clientX; }
+  get y() { return this.clientY; }
+  get pageX() { return this.clientX + scrolledAt(this)[0]; }
+  get pageY() { return this.clientY + scrolledAt(this)[1]; }
+  get offsetX() { return this.pageX - paddingEdge(this.target)[0]; }
+  get offsetY() { return this.pageY - paddingEdge(this.target)[1]; }
   initMouseEvent(type, bubbles, cancelable, view, detail, screenX = 0, screenY = 0, clientX = 0, clientY = 0,
     ctrlKey = false, altKey = false, shiftKey = false, metaKey = false, button = 0, relatedTarget = null) {
     if (!arguments.length) throw new TypeError("An event is set up with its type.");
@@ -641,6 +654,7 @@ const dispatch = (target, event) => {
   const state = eventStates.get(event);
   state.target = target;
   state.sent = true;
+  if (event instanceof MouseEvent) state.scrolled = host("viewKept");
   const path = state.path = pathOf(target, event);
   const acts = activation(event, path);
   for (let i = path.length - 1; i > 0 && !state.stopped; i--) invoke(path[i], event, CAPTURING);

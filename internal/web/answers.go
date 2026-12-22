@@ -37,13 +37,18 @@ func (t *Tree) ByName(name string) *html.Node {
 // changed.
 func (t *Tree) Base() *html.Node {
 	if !t.base.known {
-		element := firstUnder(t.root, func(n *html.Node) bool {
-			_, has := plainAttr(n, "href")
-			return isBase(n) && has
-		})
+		element := firstUnder(t.root, isBaseWithHref)
 		t.base = based{known: true, element: element}
 	}
 	return t.base.element
+}
+
+// settleBase has the page's references read from its base element once
+// a change of the page is done.
+func (t *Tree) settleBase() {
+	if !t.base.known {
+		t.b.references.follow(t.Base(), t.b.base)
+	}
 }
 
 func isBase(n *html.Node) bool { return n.DataAtom == atom.Base && n.Namespace == "" }
@@ -130,6 +135,7 @@ func (t *Tree) renamed(n *html.Node, before keys) {
 	if isBase(n) {
 		t.base = based{}
 	}
+	defer t.settleBase()
 	after := t.keysOf(n)
 	if after == before || !t.Connected(n) {
 		return

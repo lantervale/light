@@ -407,6 +407,10 @@ func (r *runner) runOne(ctx context.Context, s *session, name string) (measures,
 	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
 	defer cancel()
 
+	if err := readyScenario(ctx, s, name); err != nil {
+		return nil, err
+	}
+
 	return recorded(ctx, s, func() (measures, error) {
 		return nil, runScenario(ctx, s, name)
 	})

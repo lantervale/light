@@ -433,7 +433,7 @@ func (s *Screen) navigate(f *frame, q wanted) {
 	}
 	address := ""
 	if kind == frames.Remote && q.form == nil {
-		to, err := frames.Resolve(q.from.Base, q.ref)
+		to, err := frames.Resolve(q.from.References(), q.ref)
 		if err == nil && frames.Recursive(to, f.documents()) {
 			err = frames.ErrRecursive
 		}
@@ -456,7 +456,7 @@ func (s *Screen) navigate(f *frame, q wanted) {
 		case q.form != nil:
 			page = loader.Post(ctx, *q.form, links)
 		case kind == frames.Inline:
-			page = loader.Inline(ctx, q.from.Base, q.from.Space, q.inline, links)
+			page = loader.Inline(ctx, q.from, q.inline, links)
 		default:
 			page = loader.Load(ctx, address, links)
 		}
@@ -783,6 +783,9 @@ func (s *Screen) aimedFromTop(tab *tabs.Tab, address, target string, form *web.S
 // in, nil for an element of the page.
 func (s *Screen) innermost(top *web.Page, at geom.Vec2) (*ui.Node, *ui.Document, string, *ui.Node) {
 	doc, base := top.Doc, top.Address
+	if from := top.Rebased(); from != nil {
+		base = from.String()
+	}
 	n := doc.ElementAt(at)
 	var outer *ui.Node
 	set := s.session().frames[top]
@@ -795,7 +798,7 @@ func (s *Screen) innermost(top *web.Page, at geom.Vec2) (*ui.Node, *ui.Document,
 			outer = n
 		}
 		if f := set.frameOf(n); f != nil && f.page != nil && f.page.Base != nil {
-			base = f.page.Base.String()
+			base = f.page.References().String()
 		}
 		doc, at = doc.Frame(n), inner
 		n = doc.ElementAt(at)

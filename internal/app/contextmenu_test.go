@@ -85,7 +85,7 @@ func TestARightClickOnAPictureOpensCopiesOrSavesIt(t *testing.T) {
 	s := show(t)
 	doc := s.visit(srv.URL + "/")
 	s.until("the map is drawn", func() bool { return box(t, doc, "map").W == 30 })
-	s.rightClickAt(s.inPage("map"))
+	s.rightClickAt(s.inPicture("map"))
 	if got, want := labels(s.entries()),
 		"[Open image in new tab Save image as… Copy image address - Inspect element]"; got != want {
 		t.Fatalf("a picture's menu is %s, want %s", got, want)
@@ -94,13 +94,13 @@ func TestARightClickOnAPictureOpensCopiesOrSavesIt(t *testing.T) {
 	if got := s.win.Clipboard(); got != srv.URL+"/map.png" {
 		t.Fatalf("copied %q", got)
 	}
-	s.rightClickAt(s.inPage("map"))
+	s.rightClickAt(s.inPicture("map"))
 	s.choose("Save image as…")
 	s.until("the picture is saved", func() bool { return s.downloaded("map.png") != "" })
 	s.until("the bubble says so", func() bool { return s.status.Text() == "Downloaded map.png" })
 
 	s.until("the door is drawn", func() bool { return box(t, doc, "door").W == 30 })
-	s.rightClickAt(s.inPage("door"))
+	s.rightClickAt(s.inPicture("door"))
 	if got, want := labels(s.entries()),
 		"[Open link in new tab Open link in new window Save link as… Copy link address - Open image in new tab "+
 			"Save image as… Copy image address - Inspect element]"; got != want {

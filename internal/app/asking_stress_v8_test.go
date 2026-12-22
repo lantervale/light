@@ -380,14 +380,16 @@ func TestAFrameThatAsksWhileItsKinAreUnderWayGoesOnOrEndsWhole(t *testing.T) {
 }
 
 // slowBusyPage is busyPage with a script that runs long in place of its
-// question: for ever, for a while, or until it asks, as its address
-// says.
+// question: for ever, until the test lets it go, or until it asks, as
+// its address says.
 func slowBusyPage() string {
 	return strings.Replace(busyPage, `document.getElementById("out").textContent = "asking";
 		document.getElementById("out").textContent = "answered " + confirm("busy?");`,
 		`const out = document.getElementById("out"), how = location.search.slice(1).split("-")[0];
-		const end = Date.now() + (how === "ends" ? 250 : how === "asks" ? 120 : 1e9);
-		for (let n = 0; Date.now() < end; n++) out.textContent = "spinning " + n + " of " + innerWidth;
+		const until = document.body.appendChild(document.createElement("input"));
+		until.id = "until";
+		const end = Date.now() + (how === "asks" ? 120 : 1e9);
+		for (let n = 0; Date.now() < end && !until.value; n++) out.textContent = "spinning " + n + " of " + innerWidth;
 		if (how === "asks") out.textContent = "answered " + confirm("busy?");
 		else out.textContent = "ended";`, 1)
 }
@@ -452,6 +454,7 @@ func TestAPageThatIsSlowWhileAllOfItIsUnderWayGoesOnOrEndsWhole(t *testing.T) {
 			s.visit(at("ends"))
 			slow(s, what)
 			s.click("slow-wait")
+			letsGo(s.shownPage().Doc)
 			s.until(what+": the script ended", func() bool { return s.pageText("out") == "ended" })
 			wentOn(what)
 		case 1:

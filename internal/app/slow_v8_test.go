@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/input"
+	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/pkg/config"
@@ -21,14 +22,14 @@ import (
 // them to, touching the page all the while.
 const spinsPage = `<title>Spins</title><body style="margin:0"><button id="more" style="display:block;height:24px">More
 	</button><p id="out">none</p><input id="field" style="display:block"><textarea id="area"></textarea>
-	<input id="tick" type="checkbox" style="display:block">
+	<input id="tick" type="checkbox" style="display:block"><input id="until" hidden>
 	<script>
 	const out = document.getElementById("out");
 	window.clicks = 0;
 	document.getElementById("more").addEventListener("click", () => window.clicks++);
-	window.spin = (ms) => {
-		const end = Date.now() + ms;
-		for (let n = 0; Date.now() < end; n++) out.textContent = "spinning " + n;
+	window.held = () => {
+		const until = document.getElementById("until");
+		for (let n = 0; !until.value; n++) out.textContent = "spinning " + n;
 		out.textContent = "ended";
 	};
 	window.forever = () => { for (;;) out.textContent = "forever"; };
@@ -56,20 +57,34 @@ func spinningPage(t *testing.T) (*shown, string) {
 func (s *shown) spins(statements string) {
 	s.t.Helper()
 	s.until("the page runs its scripts", func() bool { return s.session().scripts != nil })
-	s.until("the page takes a script", func() bool {
-		_, err := s.session().scripts.rt.Evaluate(`setTimeout(() => { ` + statements + ` }, 0), 0`)
-		if err != nil && !errors.Is(err, dom.ErrBusy) {
-			s.t.Fatal(err)
-		}
-		return err == nil
-	})
+	s.hands(s.session().scripts.rt, statements)
 	s.until("told the page is slow", func() bool { return s.doc.ByID("slow") != nil })
 }
+
+// hands has the scripts of rt run statements at their next frame. They
+// are given once, to scripts that are free: on a loaded machine that is
+// late too, which they answer as busy and run all the same.
+func (s *shown) hands(rt *dom.Runtime, statements string) {
+	s.t.Helper()
+	s.until("the scripts are free", func() bool {
+		_, err := rt.Evaluate("1")
+		return err == nil
+	})
+	_, err := rt.Evaluate(`setTimeout(() => { ` + statements + ` }, 0), 0`)
+	if err != nil && !errors.Is(err, dom.ErrBusy) {
+		s.t.Fatal(err)
+	}
+}
+
+// letsGo ends the script of a page of spinsPage that runs until it is
+// told to: how long it has to be slow depends on the machine.
+func letsGo(page *ui.Document) { page.SetValue(page.ByID("until"), "now") }
 
 func (s *shown) marked(i int) bool { return s.doc.ByID(tabID(i)).HasClass("asking") }
 
 func TestAPageThatIsSlowIsWaitedForOrStopped(t *testing.T) {
 	s, _ := spinningPage(t)
+	began := time.Now()
 	s.spins(`setTimeout(after, 0); forever()`)
 	got := s.doc.ByID("slow-says").Text()
 	if !strings.HasPrefix(got, "127.0.0.1:") || !strings.Contains(got, " is slow") ||
@@ -85,10 +100,9 @@ func TestAPageThatIsSlowIsWaitedForOrStopped(t *testing.T) {
 	if s.doc.ByID("slow") != nil || !s.marked(0) {
 		t.Fatalf("after Wait the bar stays (%v) or the tab is unmarked", s.doc.ByID("slow") != nil)
 	}
-	began := time.Now()
 	s.until("told again", func() bool { return s.doc.ByID("slow") != nil })
-	if waited := time.Since(began); waited < hasty().Again/2 {
-		t.Fatalf("the user is asked again after %s", waited)
+	if ran, least := time.Since(began), hasty().Notice+hasty().Again; ran < least {
+		t.Fatalf("the user is asked again of a script that ran for %s, before %s", ran, least)
 	}
 	s.click("slow-stop")
 	s.until("on to the next task", func() bool { return s.pageText("out") == "the next task ran" })
@@ -104,7 +118,7 @@ func TestAPageThatIsSlowIsWaitedForOrStopped(t *testing.T) {
 
 func TestTheBarOfASlowPageIsReachedByTheKeys(t *testing.T) {
 	s, _ := spinningPage(t)
-	s.spins(`spin(500)`)
+	s.spins(`held()`)
 	s.frame()
 	if !s.doc.Focused(s.doc.ByID("slow-wait")) {
 		t.Fatal("the bar's Wait does not hold the focus")
@@ -113,6 +127,7 @@ func TestTheBarOfASlowPageIsReachedByTheKeys(t *testing.T) {
 	if s.doc.ByID("slow") != nil {
 		t.Fatal("Enter on Wait leaves the bar")
 	}
+	letsGo(s.shownPage().Doc)
 	s.until("the script ended", func() bool { return s.pageText("out") == "ended" })
 
 	s.spins(`setTimeout(after, 0); forever()`)
@@ -174,7 +189,7 @@ func TestTheBarOfASlowPageTakesNoFocusFromATextBeingTyped(t *testing.T) {
 	}
 
 	s.clickAt(s.inPage("tick"))
-	s.spins(`spin(300)`)
+	s.spins(`held()`)
 	s.frame()
 	if !s.doc.Focused(s.doc.ByID("slow-wait")) {
 		t.Fatal("the bar leaves the focus to a checkbox of the page, where nothing is typed")
@@ -246,11 +261,12 @@ func TestTheBarOfASlowPageIsItsTabsAndItsWindows(t *testing.T) {
 func TestTheBarOfASlowPageFollowsTheDarkMode(t *testing.T) {
 	s, _ := spinningPage(t)
 	s.configure(func(c *config.Config) { c.Appearance = config.AppearanceDark })
-	s.spins(`spin(300)`)
+	s.spins(`held()`)
 	if !s.doc.ByID("slow").HasClass("dark") {
 		t.Fatal("in dark mode the bar is light")
 	}
 	s.clean()
+	letsGo(s.shownPage().Doc)
 	s.until("the script ended", func() bool { return s.pageText("out") == "ended" })
 	s.until("the bar goes with its script", func() bool { return s.doc.ByID("slow") == nil && !s.marked(0) })
 }
@@ -266,18 +282,13 @@ func TestAFramesSlowScriptIsNamedAsItsOwn(t *testing.T) {
 	s.visit("https://site.test/")
 	s.running("same", "other")
 	for id, who := range map[string]string{"same": "site.test", "other": "other.test"} {
-		s.until("the frame takes a script", func() bool {
-			_, err := s.frameNamed(id).run.rt.Evaluate(`setTimeout(() => spin(300), 0), 0`)
-			if err != nil && !errors.Is(err, dom.ErrBusy) {
-				t.Fatal(err)
-			}
-			return err == nil
-		})
+		s.hands(s.frameNamed(id).run.rt, `held()`)
 		s.until("told the frame is slow", func() bool { return s.doc.ByID("slow") != nil })
 		if label, _ := s.doc.ByID("slow").Attr("aria-label"); label != "An embedded page at "+who+" is slow" {
 			t.Fatalf("the slow script of the frame %s is named %q", id, label)
 		}
 		s.clean()
+		letsGo(s.frameNamed(id).page.Doc)
 		s.until("the frame's script ended", func() bool { return s.framedText(id) != "" && s.doc.ByID("slow") == nil })
 	}
 }
@@ -286,6 +297,7 @@ func TestALightWithNobodyToAskStopsASlowScriptAtItsBudget(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{"/": typed("text/html", spinsPage)})
 	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: 400 * time.Millisecond, Patience: hasty()})
 	s.visit(srv.URL + "/")
+	s.until("the page runs its scripts", func() bool { return s.session().scripts != nil })
 	if _, err := s.session().scripts.rt.Evaluate(`setTimeout(forever, 0), setTimeout(after, 0), 0`); err != nil {
 		t.Fatal(err)
 	}

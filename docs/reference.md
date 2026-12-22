@@ -368,8 +368,8 @@ third does not; a double click gives both their own widths back. The widths are 
   console, `$0` is the selected element.
 - **Rules and computed**: the rules that match the selected element, the strongest first, the style attribute among
   them, each with its sheet and line (a click opens the source), its `@media` and `@layer`, what another declaration
-  overrides struck through. Beside them its box, margin to content, and its computed style: what was declared or
-  inherited, or every property with Browser styles ticked.
+  overrides struck through. Beside them its box, margin to content, with its place in the page however it is
+  scrolled, and its computed style: what was declared or inherited, or every property with Browser styles ticked.
 
 What it does not show: comments and the page's own doctype, which the Document does not keep, pseudo-element rules,
 and declarations ember's ui refused (those are in Warnings). A page of light's own is inspected too.
@@ -1178,7 +1178,7 @@ What does not:
   line are off by that statement's length. No CSS module, no
   `integrity`, no `referrerpolicy` (a module says the page as its referrer), no import map with a `src`, and an
   import map counts whenever it comes, the first to name a specifier kept. A `modulepreload` fetches its module,
-  not what it imports. The page's address, not its `<base>`, is what an inline module's specifiers are read from.
+  not what it imports.
 - An `iframe`'s document of another origin runs its scripts in another engine, so the page reaches its window
   and never its document: `contentDocument` is `null` there, and is the frame's document for a frame of the
   page's own origin (see [Scripts in frames](#scripts-in-frames)). Its `src`,
@@ -1376,6 +1376,8 @@ What does not:
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea
   submits its form, as ember's field does, unless a script prevents its keydown.
+- **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
+  read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame; what is left waits for the next. A page holds 500,000 nodes at most.

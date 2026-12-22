@@ -113,7 +113,8 @@ func TestASrcdocIsBuiltFromItsHoldersAddress(t *testing.T) {
 	}
 	var opened []string
 	loader := &Loader{Client: fetch.New(nil), Frame: &Frame{Top: base}}
-	page := loader.Inline(t.Context(), base, 0, `<link rel="stylesheet" href="look.css"><a id="a" href="next">n</a>`,
+	holder := &Page{Base: base}
+	page := loader.Inline(t.Context(), holder, `<link rel="stylesheet" href="look.css"><a id="a" href="next">n</a>`,
 		Links{Open: func(address string) { opened = append(opened, address) }, Over: func(string) {}})
 	if page.Err != nil || page.Address != "about:srcdoc" || page.Base != base {
 		t.Fatalf("the srcdoc's page is %+v", page)

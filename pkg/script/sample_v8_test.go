@@ -144,3 +144,55 @@ func at(s script.Sampled) []time.Duration {
 	}
 	return times
 }
+
+// TestAFunctionHotBeforeTheSamplingIsStillTold runs a loop long enough
+// for V8 to replace its code as it runs, before anything is sampled: V8
+// tells its profiler nothing of such code, whose time then went to the
+// function that called it.
+func TestAFunctionHotBeforeTheSamplingIsStillTold(t *testing.T) {
+	ctx := open(t, script.Options{})
+	calls := function(t, ctx, `(spin) => { spin(); }`, "calls.js")
+	spin := function(t, ctx, `(function spin() {
+		const until = Date.now() + 8;
+		while (Date.now() < until) {}
+	})`, "spin.js")
+	call := func() {
+		if _, err := calls.Call(spin); err != nil {
+			t.Error(err)
+		}
+	}
+	for range 150 {
+		call()
+	}
+
+	sampler, can := ctx.(script.Sampler)
+	if !can {
+		t.Fatal("a V8 context samples nothing")
+	}
+	const sampled = 20
+	told := 0
+	for range sampled {
+		tree := sampler.Sample(call)
+		if _, found := named(tree, "spin"); found {
+			told++
+		}
+	}
+	if told < sampled*3/4 {
+		t.Errorf("%d of %d calls tell of the function they ran", told, sampled)
+	}
+}
+
+// function is the function source gives.
+func function(t *testing.T, ctx script.Context, source, origin string) script.Function {
+	t.Helper()
+	value, err := ctx.Run(source, origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, is := value.(script.Function)
+	if !is {
+		t.Fatalf("%s is no function", origin)
+	}
+
+	return fn
+}
