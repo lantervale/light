@@ -617,6 +617,10 @@ system's time zone.
 A page hears `resize` at its window and its `visualViewport`, and `scroll` at its document, then its window: once a
 frame at most, before that frame's timers and callbacks. A page, or a frame, that listens to neither is told nothing.
 
+An element that scrolls hears `scroll` too, whatever scrolled it: the wheel, a key, its scrollbar, a script, or its
+content made shorter. It does not bubble: another element hears it by capturing it. `scrollend` follows, at the element
+or the document, once the scroll is over: a glide has ended, a trackpad's gesture has settled, or the scrollbar is let go.
+
 `matchMedia` answers as the page's sheets do, and its lists hear `change`, after `resize`, when the view or what the
 user prefers changes their answer.
 
@@ -1363,8 +1367,7 @@ What does not:
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
     `getAll()` (later drafts), `storage.getDirectory()`. Of the `IndexedDB/` directory of the web platform tests,
     172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
-- **Scrolling told**: an element that scrolls fires no `scroll`, and nothing fires `scrollend`.
-  `behavior: "smooth"` scrolls at once: only the page's own `scroll-behavior` glides. The observers of performance
+- **Scrolling asked**: `behavior: "smooth"` scrolls at once: only the page's own `scroll-behavior` glides. The observers of performance
   are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
   `isVisible` always false) nor what a `clip-path` cuts of it.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
