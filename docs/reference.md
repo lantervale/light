@@ -617,6 +617,11 @@ system's time zone.
 A page hears `resize` at its window and its `visualViewport`, and `scroll` at its document, then its window: once a
 frame at most, before that frame's timers and callbacks. A page, or a frame, that listens to neither is told nothing.
 
+An `IntersectionObserver` tells when an element comes in view or leaves it: in the tab's view, through every frame
+around its document, or in its `root`, with its margins and thresholds. A `ResizeObserver` tells each size of a
+box. light looks at what they watch once a page is drawn, and once more when a script changed it, so a page is told
+at the frame that follows a scroll; a page that watches nothing pays nothing.
+
 ### Frames
 
 A page's `iframe` shows a document of its own, in ember's `iframe` element: light gives each one its own Document,
@@ -1355,9 +1360,10 @@ What does not:
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
     `getAll()` (later drafts), `storage.getDirectory()`. Of the `IndexedDB/` directory of the web platform tests,
     172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
-- **What moves in view**: `IntersectionObserver` and `ResizeObserver` tell once each, as if everything were in
-  view; an element that scrolls fires no `scroll`, and nothing fires `scrollend`. `behavior: "smooth"` scrolls at
-  once: only the page's own `scroll-behavior` glides. The observers of performance are missing too.
+- **Scrolling told**: an element that scrolls fires no `scroll`, and nothing fires `scrollend`.
+  `behavior: "smooth"` scrolls at once: only the page's own `scroll-behavior` glides. The observers of performance
+  are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
+  `isVisible` always false) nor what a `clip-path` cuts of it.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea

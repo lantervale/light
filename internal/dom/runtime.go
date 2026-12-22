@@ -177,6 +177,9 @@ type Host struct {
 	// Unseen, when set, reports whether the page's view is not laid out,
 	// a hidden frame's: Viewport is then no size it was given.
 	Unseen func() bool
+	// Held is where a frame's document is shown, for what comes in view
+	// of it; without it the page is its tab's.
+	Held func() *Holder
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
@@ -260,6 +263,8 @@ type Runtime struct {
 
 	// moves is what the page hears of its view (viewmoves.go).
 	moves viewMoves
+	// watches are what the page's observers watch (watches.go).
+	watches watches
 
 	handles
 	// selectors are the selectors read so far.
@@ -597,7 +602,9 @@ func (r *Runtime) frame() bool {
 		return false
 	}
 	r.activation = activation{}
+	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
+	began := r.sheets.changes
 	waiting := r.waiting
 	r.waiting = nil
 	if field := r.breaking; field != nil {
@@ -623,6 +630,7 @@ func (r *Runtime) frame() bool {
 		next = -1
 	}
 	r.nextTimer = next
+	r.tellWatches(changed || r.sheets.changes != began)
 	if time.Since(r.swept) > sweepEvery {
 		r.swept = time.Now()
 		r.enter("sweep")

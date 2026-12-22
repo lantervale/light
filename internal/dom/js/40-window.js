@@ -623,28 +623,6 @@ const crypto = {
   subtle: undefined,
 };
 
-// Observers of what light does not watch see every element once, as
-// shown and at its size, then nothing more.
-const once = (entry) => class {
-  constructor(callback) { this._callback = callback; }
-  observe(target) {
-    setTimeout(() => {
-      if (this._callback) guarded(this._callback, this, [[entry(target)], this]);
-    }, 0);
-  }
-  unobserve() {}
-  disconnect() { this._callback = null; }
-  takeRecords() { return []; }
-};
-const IntersectionObserver = once((target) => {
-  const rect = target.getBoundingClientRect();
-  return { target, isIntersecting: true, intersectionRatio: 1, boundingClientRect: rect, intersectionRect: rect, rootBounds: null, time: now() };
-});
-const ResizeObserver = once((target) => {
-  const rect = target.getBoundingClientRect();
-  const size = [{ inlineSize: rect.width, blockSize: rect.height }];
-  return { target, contentRect: rect, borderBoxSize: size, contentBoxSize: size };
-});
 // light measures nothing for a PerformanceObserver to be told.
 class PerformanceObserver {
   observe() {}

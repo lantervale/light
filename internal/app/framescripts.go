@@ -627,6 +627,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			_, laid := f.in.Doc.BoxOf(f.node)
 			return !laid
 		},
+		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Navigator: s.navigator(),
 		Window:    func() dom.Window { return s.around(1) },

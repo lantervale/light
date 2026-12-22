@@ -1,6 +1,6 @@
 // ---- what the standards' Web IDL says of light's interfaces
 //
-// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om, css-properties-values-api, filter-effects, cssom, cssom-view. Of each interface: the
+// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om, css-properties-values-api, filter-effects, cssom, cssom-view, intersection-observer, resize-observer. Of each interface: the
 // interface it inherits (parent), the
 // arguments each operation needs (ops), its attributes (attrs),
 // the kind of SVG animated value of those that are one (animated),
@@ -142,4 +142,9 @@ const IDL = {
   MouseEvent: {"attrs":{"pageX":0,"pageY":0,"x":0,"y":0,"offsetX":0,"offsetY":0}},
   Screen: {"attrs":{"availWidth":0,"availHeight":0,"width":0,"height":0,"colorDepth":0,"pixelDepth":0}},
   VisualViewport: {"attrs":{"offsetLeft":0,"offsetTop":0,"pageLeft":0,"pageTop":0,"width":0,"height":0,"scale":0,"onresize":0,"onscroll":0,"onscrollend":0},"parent":"EventTarget"},
+  IntersectionObserver: {"ops":{"observe":1,"unobserve":1,"disconnect":0,"takeRecords":0},"attrs":{"root":0,"rootMargin":0,"scrollMargin":0,"thresholds":0,"delay":0,"trackVisibility":0},"length":1},
+  IntersectionObserverEntry: {"attrs":{"time":0,"rootBounds":0,"boundingClientRect":0,"intersectionRect":0,"isIntersecting":0,"isVisible":0,"intersectionRatio":0,"target":0},"length":1},
+  ResizeObserver: {"ops":{"observe":1,"unobserve":1,"disconnect":0},"length":1},
+  ResizeObserverEntry: {"attrs":{"target":0,"contentRect":0,"borderBoxSize":0,"contentBoxSize":0,"devicePixelContentBoxSize":0}},
+  ResizeObserverSize: {"attrs":{"inlineSize":0,"blockSize":0}},
 };

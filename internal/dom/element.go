@@ -221,7 +221,7 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 		return none, nil
 	}
 	display, _ := r.doc.ComputedValue(n, "display")
-	if display == "inline" && !replaced[element.DataAtom] {
+	if display == inlined && !replaced[element.DataAtom] {
 		return none, nil
 	}
 

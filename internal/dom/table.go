@@ -108,6 +108,9 @@ func (r *Runtime) windowOps() map[string]op {
 	return map[string]op{
 		"viewport":   r.viewport,
 		"heed":       r.heed,
+		"watchSight": r.watchSight,
+		"watchSize":  r.watchSize,
+		"unwatch":    r.unwatch,
 		"viewAt":     r.viewAt,
 		"viewKept":   r.viewKept,
 		"viewExtent": r.viewExtent,
