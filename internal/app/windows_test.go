@@ -222,7 +222,7 @@ func TestTheSettingsAreTheSameInEveryWindow(t *testing.T) {
 
 func TestTheHistoryAndTheDownloadsAreTheSameInEveryWindow(t *testing.T) {
 	srv, _ := crypt(t)
-	s := showWith(t, Options{Now: clock(), Downloads: t.TempDir()})
+	s := showWith(t, Options{Now: hourly(), Downloads: t.TempDir()})
 	s.newWindow(historyPage)
 	s.frame()
 	second := s.window(1)

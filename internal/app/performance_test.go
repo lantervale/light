@@ -22,12 +22,12 @@ func TestThePerformanceTabRecordsTheFramesAndSavesThemInTheProfile(t *testing.T)
 
 	frames := s.profiler.Frames()
 	// Each frame runs from the one before it, so the frames follow on one
-	// another. A frame can read 0: Go's clock on Windows only moves with
-	// the system's timer tick, half a millisecond or more, and the test's
-	// frames come faster than that; the recording as a whole takes time.
+	// another, and each takes time, however short: the test's come faster
+	// than Windows' timer tick.
 	for i, f := range frames {
-		if f.Took < 0 || (i > 0 && f.At != frames[i-1].At+f.Took) {
-			t.Fatalf("frame %d of %d took %v at %v, after a frame at %v", i, len(frames), f.Took, f.At, frames[max(i-1, 0)].At)
+		if f.Took <= 0 || (i > 0 && f.At != frames[i-1].At+f.Took) {
+			t.Fatalf("frame %d of %d took %v at %v, after a frame at %v",
+				i, len(frames), f.Took, f.At, frames[max(i-1, 0)].At)
 		}
 	}
 	if last := frames[len(frames)-1]; last.At <= frames[0].At {

@@ -87,9 +87,9 @@ func (s *shown) tooltip(id string) string {
 
 func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T) {
 	srv := quay(t)
-	plain := showWith(t, athome(Options{Downloads: t.TempDir(), Now: clock()}))
-	off, _ := modelled(t, athome(Options{Now: clock()}))
-	on, _ := modelled(t, athome(Options{Now: clock()}))
+	plain := showWith(t, athome(Options{Downloads: t.TempDir(), Now: hourly()}))
+	off, _ := modelled(t, athome(Options{Now: hourly()}))
+	on, _ := modelled(t, athome(Options{Now: hourly()}))
 	on.configure(func(c *config.Config) { c.Model = true })
 	var want []string
 	for name, s := range map[string]*shown{"no model": plain, "the model off": off, "the feature off": on} {

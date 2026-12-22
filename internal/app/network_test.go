@@ -46,7 +46,7 @@ func (s *shown) toolsShown() bool {
 
 func TestARedirectedPageIsAtTheAddressThatAnswered(t *testing.T) {
 	srv, _ := crypt(t)
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	s.visit(srv.URL + "/")
 	s.visit(srv.URL + "/old")
 	s.at(srv.URL + "/vaults")
@@ -211,7 +211,7 @@ func TestTheRequestsOfAPageGoAtTheNextUnlessPreserved(t *testing.T) {
 }
 
 func TestF12OpensAndClosesTheDeveloperToolsOnEverySystem(t *testing.T) {
-	s := showWith(t, Options{Now: clock()})
+	s := showWith(t, Options{Now: hourly()})
 	s.press(input.KeyF12)
 	s.frame()
 	if !s.toolsShown() {

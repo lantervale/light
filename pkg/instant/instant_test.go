@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/clock"
+
 	"github.com/lantervale/light/pkg/instant"
 )
 
@@ -17,7 +19,7 @@ func TestEachInstantIsAfterTheOnesBefore(t *testing.T) {
 		}
 		last = now
 	}
-	if gap := time.Since(last); gap < -time.Millisecond || gap > time.Second {
+	if gap := clock.Since(last); gap < -time.Millisecond || gap > time.Second {
 		t.Fatalf("the instants are %v from the clock", gap)
 	}
 	if instant.Since(last) <= 0 {
