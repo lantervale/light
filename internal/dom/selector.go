@@ -133,16 +133,6 @@ func previous(n *html.Node) *html.Node {
 	return nil
 }
 
-// idOf is n's id, "" for none.
-func idOf(n *html.Node) string {
-	for _, a := range n.Attr {
-		if a.Key == "id" && !web.Namespaced(a) {
-			return a.Val
-		}
-	}
-	return ""
-}
-
 // attribute is n's attribute name, and whether it has one.
 func attribute(n *html.Node, name string) (string, bool) {
 	for _, a := range n.Attr {
@@ -351,7 +341,7 @@ func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
 		if id == "" {
 			return nil, errSelector
 		}
-		return func(n *html.Node, _ matcher) bool { return idOf(n) == id }, nil
+		return func(n *html.Node, _ matcher) bool { return web.IDOf(n) == id }, nil
 	case '.':
 		r.at++
 		class := r.ident()

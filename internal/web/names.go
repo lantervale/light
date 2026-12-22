@@ -93,11 +93,13 @@ func attrAt(n *html.Node, space, local string) int {
 // which keeps the prefix it had, and what ui has of one that has no
 // namespace.
 func (t *Tree) SetAttrNS(n *html.Node, space, prefix, local, value string) {
+	id := IDOf(n)
 	if at := attrAt(n, space, local); at < 0 {
 		n.Attr = append(n.Attr, NamedAttr(space, prefix, local, value))
 	} else {
 		n.Attr[at].Val = value
 	}
+	t.reidentified(n, id)
 	t.redraw(n)
 	if u := t.shown[n]; u != nil && space == "" {
 		t.b.attribute(n, u, local, value)
@@ -107,9 +109,11 @@ func (t *Tree) SetAttrNS(n *html.Node, space, prefix, local, value string) {
 // ReplaceAttrNS puts an attribute in the place of the one n has of its
 // local name in its namespace, under the prefix given.
 func (t *Tree) ReplaceAttrNS(n *html.Node, space, prefix, local, value string) {
+	id := IDOf(n)
 	if at := attrAt(n, space, local); at >= 0 {
 		n.Attr[at] = NamedAttr(space, prefix, local, value)
 	}
+	t.reidentified(n, id)
 	t.SetAttrNS(n, space, prefix, local, value)
 }
 
@@ -120,7 +124,9 @@ func (t *Tree) RemoveAttrNS(n *html.Node, space, local string) {
 	if at < 0 {
 		return
 	}
+	id := IDOf(n)
 	n.Attr = slices.Delete(n.Attr, at, at+1)
+	t.reidentified(n, id)
 	t.redraw(n)
 	if space == "" {
 		t.unset(n, local)

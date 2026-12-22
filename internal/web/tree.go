@@ -60,6 +60,9 @@ type Tree struct {
 	head *ui.Node
 	// contents is what each template holds.
 	contents map[*html.Node]*html.Node
+	// ids are the page's elements by id, nil until one is asked for
+	// (ByID).
+	ids map[string]holders
 	// Activate, when set, is asked to follow a link in place of the
 	// link itself: follow opens or saves what it names.
 	Activate func(a *ui.Node, follow func())
@@ -496,6 +499,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 	if !t.Connected(parent) {
 		return nil
 	}
+	t.identify(child)
 	return t.enter(child, nil)
 }
 
@@ -534,6 +538,7 @@ func (t *Tree) Remove(child *html.Node) {
 	}
 	if t.Connected(parent) {
 		t.leave(child)
+		t.unidentify(child)
 	}
 	parent.RemoveChild(child)
 	t.redraw(parent)
@@ -574,12 +579,14 @@ func (t *Tree) Attr(n *html.Node, name string) (string, bool) {
 
 // SetAttr sets an attribute of n, and of what ui has of it.
 func (t *Tree) SetAttr(n *html.Node, name, value string) {
+	id := IDOf(n)
 	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
 	if at < 0 {
 		n.Attr = append(n.Attr, html.Attribute{Key: name, Val: value})
 	} else {
 		n.Attr[at].Val = value
 	}
+	t.reidentified(n, id)
 	t.redraw(n)
 	if u := t.shown[n]; u != nil {
 		t.b.attribute(n, u, name, value)
@@ -588,7 +595,9 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 
 // RemoveAttr takes an attribute off n, and off what ui has of it.
 func (t *Tree) RemoveAttr(n *html.Node, name string) {
+	id := IDOf(n)
 	n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
+	t.reidentified(n, id)
 	t.redraw(n)
 	t.unset(n, name)
 }

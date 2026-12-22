@@ -6,6 +6,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/light/internal/web"
 )
 
 // :dir() matches by HTML's directionality: a dir attribute's, one of
@@ -37,7 +39,7 @@ func TestDirMatchesHTMLsDirectionality(t *testing.T) {
 		var got []string
 		each(root, func(n *html.Node) {
 			if parsed.matches(n, view) {
-				got = append(got, idOf(n))
+				got = append(got, web.IDOf(n))
 			}
 		})
 		if strings.Join(got, " ") != want {
