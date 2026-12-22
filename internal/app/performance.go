@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
@@ -40,7 +41,7 @@ type frameMark struct {
 // begins, so a part comes a frame after the time around it; the GPU's,
 // as it times passes, a few frames after.
 func (s *Screen) recordFrame() {
-	now := time.Now()
+	now := clock.Now()
 	recording := s.profiler.Recording()
 	s.measureRecording(recording)
 	before := s.lastFrame

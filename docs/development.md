@@ -144,9 +144,10 @@ task wpt:test         # the tests of the Python scripts of tools/wpt
 `.github/workflows/lint.yml` lints every pull request to `main`, and `.github/workflows/windows.yml` builds light with
 the `v8` tag on Windows and runs every test there, those of `pkg/script` and `internal/dom` first, on every pull
 request to `main`. `.github/workflows/pages.yml` publishes `site/`, the project's page, when it changes and after a
-release. Windows' clock moves every 15.6 ms: what light
-records is timed by `pkg/instant`, whose instants come in the order things happened, and a test that measures a
-step holds it longer than a tick. A path in a test is built from `t.TempDir()` with `filepath`, never written out.
+release. Go's own clock moves on Windows with the system's timer tick, 15.6 ms at most: a frame of a recording and its
+parts are timed by ember's `clock`, what light records in order by `pkg/instant`, built on it, and a test that measures
+a step with `time.Now` holds it longer than a tick. A path in a test is built from `t.TempDir()` with `filepath`, never
+written out.
 
 - With the `v8` tag, every `go` command needs `CGO_CXXFLAGS=-nostdinc++`; the Taskfile sets it. By hand:
   `CGO_CXXFLAGS=-nostdinc++ go test -tags v8 ./...`.
