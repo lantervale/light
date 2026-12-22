@@ -65,6 +65,12 @@ func run(t *testing.T, markup string) *scripted {
 
 func (s *scripted) start(markup string, host dom.Host) {
 	s.t.Helper()
+	s.startIn(markup, host, func() (float32, float32) { return 800, 600 })
+}
+
+// startIn starts the page in a view of that size.
+func (s *scripted) startIn(markup string, host dom.Host, view func() (float32, float32)) {
+	s.t.Helper()
 	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
 	open := func(to string) { s.opened = append(s.opened, to) }
 	post := func(by string) func(web.Submission) {
@@ -89,7 +95,7 @@ func (s *scripted) start(markup string, host dom.Host) {
 	}
 	host.Post = post("script ")
 	host.Moved = func(how, to string) { s.went = append(s.went, how+" "+to) }
-	host.Viewport = func() (float32, float32) { return 800, 600 }
+	host.Viewport = view
 	if host.Fetch == nil {
 		host.Fetch = s.fetch
 	}

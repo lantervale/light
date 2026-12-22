@@ -20,15 +20,10 @@ import (
 // scrolled, which light does not tell scripts.
 func (r *Runtime) viewport(arguments) (any, error) {
 	if r.host.Viewport == nil {
-		return []float32{0, 0, 0, 0}, nil
+		return []float32{0, 0}, nil
 	}
 	width, height := r.host.Viewport()
-	return []float32{width, height, 0, 0}, nil
-}
-
-// scroll is asked to scroll the page's view, which scripts cannot.
-func (r *Runtime) scroll(arguments) (any, error) {
-	return nothing()
+	return []float32{width, height}, nil
 }
 
 // titleElement is the page's title element, nil for none.

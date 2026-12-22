@@ -10,7 +10,7 @@ const window = globalThis;
 // (15-collections.js).
 const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "global", "attr", "attrs", "value", "selected", "selectedText",
-  "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
+  "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "viewAt", "viewKept", "viewExtent", "heed", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
 // windowReads are the questions about windows that change nothing.
 const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
@@ -231,8 +231,9 @@ class MouseEvent extends UIEvent {
     for (const key of ["clientX", "clientY", "screenX", "screenY", "button", "buttons", "movementX", "movementY"]) {
       this[key] = Number(init[key]) || 0;
     }
-    this.pageX = this.clientX + window.scrollX;
-    this.pageY = this.clientY + window.scrollY;
+    const [left, top] = host("viewKept");
+    this.pageX = this.clientX + left;
+    this.pageY = this.clientY + top;
     this.x = this.offsetX = this.clientX;
     this.y = this.offsetY = this.clientY;
     this.relatedTarget = init.relatedTarget || null;
@@ -482,6 +483,15 @@ const handlers = bag.handlers;
 const windowHandled = new Set(["blur", "error", "focus", "load", "resize", "scroll", "afterprint", "beforeprint",
   "beforeunload", "hashchange", "languagechange", "message", "messageerror", "offline", "online", "pagehide",
   "pageshow", "popstate", "rejectionhandled", "storage", "unhandledrejection", "unload"]);
+// heedView has light tell the page of its view's moves from the first
+// listener that can hear them: a page with none is told nothing.
+const viewEvents = new Set(["resize", "scroll"]);
+const heedView = (target, type) => {
+  if (!viewEvents.has(type)) return;
+  if (target !== window && target !== document && target !== visualViewport) return;
+  viewEvents.delete(type);
+  host("heed", type);
+};
 const handsToWindow = (target, type) => windowHandled.has(type) && target instanceof HTMLElement &&
   (target[TAG] === "body" || target[TAG] === "frameset");
 const compiledHandler = (code) => {
@@ -508,6 +518,7 @@ const handlerOf = (target, type) => {
 };
 const setHandler = (target, type, fn) => {
   if (handsToWindow(target, type)) target = window;
+  heedView(target, type);
   let set = handlers.get(target);
   if (!set) {
     set = {};
@@ -567,6 +578,7 @@ class EventTarget {
     type = String(type);
     const list = lists.get(type) || [];
     if (list.some((l) => l.callback === callback && l.capture === capture)) return;
+    heedView(target, type);
     const listener = { callback, capture, once, passive };
     lists.set(type, list.concat(listener));
     if (signal) onAbort(signal, () => target.removeEventListener(type, callback, capture));

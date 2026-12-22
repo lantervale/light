@@ -294,6 +294,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.visit(address)
 	s.show()
 	s.showProgress(p.saves.Items())
+	win.Add(s.watchView())
 	p.screens = append(p.screens, s)
 	return s
 }

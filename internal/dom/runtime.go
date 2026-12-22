@@ -253,6 +253,9 @@ type Runtime struct {
 	// animations are those scripts run (animations.go).
 	animations animations
 
+	// moves is what the page hears of its view (viewmoves.go).
+	moves viewMoves
+
 	handles
 	// selectors are the selectors read so far.
 	selectors map[string]selectors
@@ -609,6 +612,7 @@ func (r *Runtime) frame() bool {
 	if r.state == interactive {
 		r.proceed()
 	}
+	r.tellView()
 	next, ticked := r.enter("tick", r.now(), float64(frameBudget.Milliseconds())).(float64)
 	if !ticked {
 		next = -1

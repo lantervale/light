@@ -105,7 +105,12 @@ func (r *Runtime) elementOps() map[string]op {
 func (r *Runtime) windowOps() map[string]op {
 	return map[string]op{
 		"viewport":   r.viewport,
-		"scroll":     r.scroll,
+		"heed":       r.heed,
+		"viewAt":     r.viewAt,
+		"viewKept":   r.viewKept,
+		"viewExtent": r.viewExtent,
+		"viewTo":     r.viewTo,
+		"viewBy":     r.viewBy,
 		"title":      r.title,
 		"setTitle":   r.setTitle,
 		"cookie":     r.cookie,
