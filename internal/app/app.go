@@ -201,7 +201,10 @@ type Screen struct {
 	// and from the page a navigation is being opened by, "" for the
 	// player's own.
 	later []func()
-	from  string
+	// framedScripts are those of the documents given a frame at this
+	// tick (giveFrame).
+	framedScripts []*dom.Runtime
+	from          string
 	// unasked is whether that navigation is a script's doing, not an
 	// act of the player's.
 	unasked bool

@@ -518,8 +518,7 @@ func (s *Screen) runFrames(set *framed) {
 			s.startFrame(f)
 		}
 		if f.run != nil {
-			f.run.rt.Frame()
-			s.askFor(f.run.rt)
+			s.giveFrame(f.run.rt)
 		}
 		if f.loads && (f.run == nil || f.run.rt.Closed() || f.run.rt.Loaded()) {
 			f.loads = false
@@ -620,6 +619,13 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 				return 0, 0
 			}
 			return s.frameSize(f)
+		},
+		Unseen: func() bool {
+			if f.gone || f.in.Doc == nil {
+				return true
+			}
+			_, laid := f.in.Doc.BoxOf(f.node)
+			return !laid
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Navigator: s.navigator(),

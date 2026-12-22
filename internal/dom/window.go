@@ -16,8 +16,7 @@ import (
 	"github.com/lantervale/light/pkg/cookies"
 )
 
-// viewport is the page's view: its width and height, and how far it is
-// scrolled, which light does not tell scripts.
+// viewport is the size of the page's view: its width and height.
 func (r *Runtime) viewport(arguments) (any, error) {
 	if r.host.Viewport == nil {
 		return []float32{0, 0}, nil

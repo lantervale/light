@@ -174,6 +174,9 @@ type Host struct {
 	Cookies Cookies
 	// Viewport is the size of the page's view.
 	Viewport func() (width, height float32)
+	// Unseen, when set, reports whether the page's view is not laid out,
+	// a hidden frame's: Viewport is then no size it was given.
+	Unseen func() bool
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool

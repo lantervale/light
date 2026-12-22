@@ -1,6 +1,12 @@
 package app
 
-import "github.com/lantervale/ember/twod"
+import (
+	"slices"
+
+	"github.com/lantervale/ember/twod"
+
+	"github.com/lantervale/light/internal/dom"
+)
 
 // viewWatch asks for the frame a page hears of its view's moves in. ui
 // lays the page out and scrolls it as it draws, after the frame's scripts
@@ -30,26 +36,10 @@ func (w *viewWatch) Draw(c *twod.Canvas) {
 	}
 }
 
-// viewMoved reports whether a page shown, or a frame of it, is to hear
-// that its view moved.
+// viewMoved reports whether a document whose scripts were given this
+// frame is to hear at the next that its view moved. One given none, as
+// while a question is on the screen, would hear nothing at the next
+// either: asking for it would ask for every frame.
 func (s *Screen) viewMoved() bool {
-	page := s.shownPage()
-	if page == nil {
-		return false
-	}
-	session := s.session()
-	if live := session.scripts; live != nil && live.page == page && live.rt.ViewMoved() {
-		return true
-	}
-	set := session.frames[page]
-	if set == nil {
-		return false
-	}
-	for _, f := range set.all {
-		if f.run != nil && !f.gone && f.run.rt.ViewMoved() {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(s.framedScripts, (*dom.Runtime).ViewMoved)
 }

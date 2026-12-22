@@ -46,6 +46,15 @@ func (r *Runtime) heeds(event string) bool {
 	return written
 }
 
+// viewLaid is the size the page's view is laid out at, in px, 0 while it
+// is not.
+func (r *Runtime) viewLaid() geom.Vec2 {
+	if r.host.Unseen != nil && r.host.Unseen() {
+		return geom.Vec2{}
+	}
+	return r.viewSize()
+}
+
 // viewSize is the size of the page's view, in px.
 func (r *Runtime) viewSize() geom.Vec2 {
 	if r.host.Viewport == nil {
@@ -57,10 +66,10 @@ func (r *Runtime) viewSize() geom.Vec2 {
 }
 
 // viewMoved reports whether the page is to hear that its view was
-// resized, then whether that it was scrolled. A view that is not laid out has no
-// size: neither losing it nor its first one is a resize.
+// resized, then whether that it was scrolled. A view that is not laid
+// out has no size: neither losing it nor its first one is a resize.
 func (r *Runtime) viewMoved() (bool, bool) {
-	was, size := r.moves, r.viewSize()
+	was, size := r.moves, r.viewLaid()
 	none := geom.Vec2{}
 	resized := was.size != none && size != none && size != was.size
 	scrolled := r.doc.Scroll(r.doc.HTML()) != was.scroll
@@ -71,9 +80,10 @@ func (r *Runtime) viewMoved() (bool, bool) {
 // ViewMoved reports whether the page's view moved since the last frame,
 // drawn or scrolled at another size or place, and its scripts are to
 // hear of it at the next: a host whose frames come on demand asks for
-// that frame once the page is drawn, which is when its view moves.
+// that frame once the page is drawn, which is when its view moves. A
+// page that waits for an answer is to hear nothing before it.
 func (r *Runtime) ViewMoved() bool {
-	if r.closed {
+	if r.closed || r.withheld() {
 		return false
 	}
 	resized, scrolled := r.viewMoved()
@@ -85,7 +95,7 @@ func (r *Runtime) ViewMoved() bool {
 // frame: once for each event, whatever moved in between.
 func (r *Runtime) tellView() {
 	resized, scrolled := r.viewMoved()
-	if size := r.viewSize(); size != (geom.Vec2{}) {
+	if size := r.viewLaid(); size != (geom.Vec2{}) {
 		r.moves.size = size
 	}
 	r.moves.scroll = r.doc.Scroll(r.doc.HTML())
