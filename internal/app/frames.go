@@ -522,7 +522,7 @@ func (s *Screen) frameAsks(ctx context.Context, f *frame, q wanted, as *web.Fram
 // out in, an iframe's own before it has one.
 func (s *Screen) frameSize(f *frame) (float32, float32) {
 	box, laid := f.in.Doc.BoxOf(f.node)
-	zoom := max(float32(s.zoomOf(f.set.session))/100, 0.01)
+	zoom := f.in.Doc.Zoom()
 	if !laid || box.W <= 0 || box.H <= 0 {
 		return 300, 150
 	}
