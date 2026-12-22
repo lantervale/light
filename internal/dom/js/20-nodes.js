@@ -1117,16 +1117,16 @@ class Element extends Node {
   get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
   get clientLeft() { return clientPart(this, 0); }
   get clientTop() { return clientPart(this, 1); }
-  get scrollWidth() { return this === document.documentElement ? host("viewport")[4] : clientPart(this, 4); }
-  get scrollHeight() { return this === document.documentElement ? host("viewport")[5] : clientPart(this, 5); }
-  get scrollTop() { return scrolls(this) ? window.scrollY : host("scrolled", this[REF])[1]; }
+  get scrollWidth() { return this === document.documentElement ? Math.round(host("viewExtent")[0]) : clientPart(this, 4); }
+  get scrollHeight() { return this === document.documentElement ? Math.round(host("viewExtent")[1]) : clientPart(this, 5); }
+  get scrollTop() { return this === document.documentElement ? window.scrollY : host("scrolled", this[REF])[1]; }
   set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
-  get scrollLeft() { return scrolls(this) ? window.scrollX : host("scrolled", this[REF])[0]; }
+  get scrollLeft() { return this === document.documentElement ? window.scrollX : host("scrolled", this[REF])[0]; }
   set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
   scrollTo(...args) {
-    if (scrolls(this)) {
+    if (this === document.documentElement) {
       window.scrollTo(...args);
       return;
     }
@@ -1135,7 +1135,7 @@ class Element extends Node {
   }
   scroll(...args) { this.scrollTo(...args); }
   scrollBy(...args) {
-    if (scrolls(this)) {
+    if (this === document.documentElement) {
       window.scrollBy(...args);
       return;
     }

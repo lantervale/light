@@ -128,15 +128,9 @@ define(window, {
   matchMedia: (query) => new MediaQueryList(query),
   getComputedStyle: (element, pseudo) => computedStyle(element, pseudo),
   getSelection: () => selection,
-  scrollTo(x, y) {
-    if (x && typeof x === "object") [x, y] = [x.left === undefined ? window.scrollX : x.left, x.top === undefined ? window.scrollY : x.top];
-    host("scroll", Number(x) || 0, Number(y) || 0);
-  },
+  scrollTo(...args) { host("viewTo", ...scrollOffset(args, window.scrollX, window.scrollY)); },
   scroll(...args) { window.scrollTo(...args); },
-  scrollBy(x, y) {
-    if (x && typeof x === "object") [x, y] = [x.left || 0, x.top || 0];
-    window.scrollTo(window.scrollX + (Number(x) || 0), window.scrollY + (Number(y) || 0));
-  },
+  scrollBy(...args) { host("viewBy", ...scrollOffset(args, 0, 0)); },
   atob(text) {
     const decoded = host("atob", String(text));
     if (decoded === null) throw new DOMException("The string to be decoded is not correctly encoded.", "InvalidCharacterError");
@@ -198,10 +192,10 @@ accessors(window, {
   outerWidth: { get() { return host("around")[0]; } },
   outerHeight: { get() { return host("around")[1]; } },
   devicePixelRatio: { get() { return host("around")[4]; } },
-  scrollX: { get() { return host("viewport")[2]; } },
-  scrollY: { get() { return host("viewport")[3]; } },
-  pageXOffset: { get() { return host("viewport")[2]; } },
-  pageYOffset: { get() { return host("viewport")[3]; } },
+  scrollX: { get() { return host("viewAt")[0]; } },
+  scrollY: { get() { return host("viewAt")[1]; } },
+  pageXOffset: { get() { return host("viewAt")[0]; } },
+  pageYOffset: { get() { return host("viewAt")[1]; } },
   screenX: { get() { return host("around")[2]; } }, screenY: { get() { return host("around")[3]; } },
   screenLeft: { get() { return host("around")[2]; } }, screenTop: { get() { return host("around")[3]; } },
 });
@@ -270,6 +264,15 @@ const calls = {
   event(ref, type, init) {
     const target = targetOf(ref);
     return target ? !dispatch(target, eventOf(type, init || {})) : false;
+  },
+  // viewMoved tells the page that its view was resized or that it was
+  // scrolled: the document hears a scroll, then the window.
+  viewMoved(resized, scrolled) {
+    if (resized) {
+      dispatch(window, trusted(new Event("resize")));
+      dispatch(visualViewport, trusted(new Event("resize")));
+    }
+    if (scrolled) dispatch(document, trusted(new Event("scroll", { bubbles: true })));
   },
   // message tells the window of what another posted it: what it wrote
   // down, read here, with the origin and the window light knows it by.

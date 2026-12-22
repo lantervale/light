@@ -114,6 +114,8 @@ func (s *Screen) end(session *session) {
 // until the console starts them. A tab that is not shown runs nothing.
 func (s *Screen) runScripts() {
 	defer s.settle()
+	clear(s.framedScripts)
+	s.framedScripts = s.framedScripts[:0]
 	if s.asked() {
 		return
 	}
@@ -135,8 +137,7 @@ func (s *Screen) runScripts() {
 			live.at = tab.Current()
 			live.rt.Arrived(live.at)
 		}
-		live.rt.Frame()
-		s.askFor(live.rt)
+		s.giveFrame(live.rt)
 		if page.Timing != nil && page.Timing.At(web.Loaded).IsZero() && live.rt.Loaded() {
 			page.Timing.Mark(web.Loaded)
 			s.tellTiming(page)
@@ -148,6 +149,14 @@ func (s *Screen) runScripts() {
 	}
 	s.click(page, set)
 	s.keys(set)
+}
+
+// giveFrame runs a frame of the scripts of a document, and asks for the
+// next one they need.
+func (s *Screen) giveFrame(rt *dom.Runtime) {
+	s.framedScripts = append(s.framedScripts, rt)
+	rt.Frame()
+	s.askFor(rt)
 }
 
 // settle does what scripts asked of the tab while they ran.

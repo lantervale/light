@@ -612,8 +612,11 @@ window (`EMBER_HIDDEN`) or WebDriver (`light drive`).
 light is not told its monitor's size, so `screen.width`, `height`, `availWidth` and `availHeight` are the window's,
 as `outerWidth` and `outerHeight`; `screenX` and `screenY` are where the window is, `innerWidth` and `innerHeight`
 the page's view, and `devicePixelRatio` the pixels a pixel of the page is drawn with (the display's scale times the
-zoom). `visualViewport` is that view too, at a `scale` of 1, as light does not pinch a page; it takes listeners but
-fires no event yet. `Date` and `Intl` use the system's time zone.
+zoom). `visualViewport` is that view too, at a `scale` of 1, as light does not pinch a page. `Date` and `Intl` use the
+system's time zone.
+
+A page hears `resize` at its window and its `visualViewport`, and `scroll` at its document, then its window: once a
+frame at most, before that frame's timers and callbacks. A page, or a frame, that listens to neither is told nothing.
 
 ### Frames
 
@@ -1353,8 +1356,9 @@ What does not:
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
     `getAll()` (later drafts), `storage.getDirectory()`. Of the `IndexedDB/` directory of the web platform tests,
     172 of the 229 tests in a window pass ([the result](#the-result-of-30-november-2026)).
-- **Scrolling** from a script (`scrollTo`, `scrollX`…), `IntersectionObserver` and `ResizeObserver`
-  (each tells once, as if everything were in view), and the observers of performance.
+- **What moves in view**: `IntersectionObserver` and `ResizeObserver` tell once each, as if everything were in
+  view; an element that scrolls fires no `scroll`, and nothing fires `scrollend`. `behavior: "smooth"` scrolls at
+  once: only the page's own `scroll-behavior` glides. The observers of performance are missing too.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea
