@@ -465,6 +465,24 @@ class MediaQueryList extends EventTarget {
 }
 withHandlers(MediaQueryList.prototype, ["change"]);
 
+// VisualViewport is the part of the page's view that shows: all of it,
+// as light does not pinch a page.
+class VisualViewport extends EventTarget {
+  constructor(key) {
+    if (key !== token) illegal();
+    super();
+  }
+  get offsetLeft() { return 0; }
+  get offsetTop() { return 0; }
+  get pageLeft() { return window.scrollX; }
+  get pageTop() { return window.scrollY; }
+  get width() { return window.innerWidth; }
+  get height() { return window.innerHeight; }
+  get scale() { return 1; }
+}
+withHandlers(VisualViewport.prototype, ["resize", "scroll", "scrollend"]);
+const visualViewport = new VisualViewport(token);
+
 // computedKnown is each element's computed values as read since the
 // tree last changed, and its version then: a script reading the same
 // properties again, as a positioning library walking the ancestors does

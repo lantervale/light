@@ -111,7 +111,7 @@ define(window, {
       angle: 0, addEventListener() {}, removeEventListener() {},
     },
   },
-  visualViewport: undefined, name: "", closed: false, opener: null,
+  name: "", closed: false, opener: null,
   isSecureContext: secureContext, origin: host("origin"), crossOriginIsolated: false, event: undefined, status: "",
   alert: asks("alert", () => undefined, undefined),
   confirm: asks("confirm", (ok) => ok, false),
@@ -145,6 +145,7 @@ define(window, {
   fetch, Headers, Request, Response, XMLHttpRequest, XMLHttpRequestUpload, XMLHttpRequestEventTarget, FormData, Blob,
   File, URL, URLSearchParams, TextEncoder, TextDecoder, AbortController, AbortSignal, DOMException, DOMParser,
   XMLSerializer, ShadowRoot, CustomElementRegistry, XPathEvaluator, MutationObserver, IntersectionObserver, ResizeObserver, PerformanceObserver, MediaQueryList,
+  VisualViewport,
   Window, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent, KeyboardEvent, InputEvent, FocusEvent,
   SubmitEvent, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
   MessageEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
@@ -171,7 +172,7 @@ define(window, {
   HTMLOptGroupElement, HTMLOutputElement, HTMLMenuElement, HTMLFontElement,
 });
 if (secureContext) define(window, { Translator, LanguageDetector, CreateMonitor });
-for (const name of ["setImmediate", "visualViewport", "event", "Audio"]) delete window[name];
+for (const name of ["setImmediate", "event", "Audio"]) delete window[name];
 Object.defineProperty(window, "event", {
   get() { return currentEvent; },
   set(value) { Object.defineProperty(window, "event", { value, writable: true, enumerable: true, configurable: true }); },
@@ -183,6 +184,7 @@ accessors(window, {
   parent: { get() { return windowOf(host("window", "parent", 0)); }, set(value) { define(window, { parent: value }); } },
   top: { get() { return windowOf(host("window", "top", 0)); } },
   frameElement: { get() { return kinFrame(); } },
+  visualViewport: { get() { return visualViewport; }, set(value) { define(window, { visualViewport: value }); } },
   length: { get() { return host("window", "length", 0); }, set(value) { define(window, { length: value }); } },
   localStorage: stored("local"), sessionStorage: stored("session"),
   innerWidth: { get() { return host("viewport")[0]; } },
