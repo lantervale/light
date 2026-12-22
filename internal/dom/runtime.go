@@ -602,6 +602,7 @@ func (r *Runtime) frame() bool {
 		return false
 	}
 	r.activation = activation{}
+	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
 	began := r.sheets.changes

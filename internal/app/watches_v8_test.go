@@ -142,3 +142,31 @@ func TestAPageThatWatchesLeavesItsWindowAtRest(t *testing.T) {
 		t.Errorf("a page that rests hears %s", got)
 	}
 }
+
+func TestWhatAHoverClipsLeavesTheView(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<!DOCTYPE html>
+		<style>html, body { margin: 0 } #box { width: 100px; height: 100px } #box:hover { overflow: hidden }
+		#in { position: relative; left: 200px; width: 50px; height: 50px }</style>
+		<div id="box"><div id="in"></div></div><script>
+		var heard = [];
+		new IntersectionObserver(([e]) => heard.push(e.isIntersecting ? "in" : "out")).observe(document.getElementById("in"));
+		</script>`)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.rests()
+	scripts := s.session().scripts.rt
+	if got := s.hears(scripts); got != `"in"` {
+		t.Fatalf("at first the page hears %s", got)
+	}
+
+	s.in.SetMouse(s.inPage("box"))
+	s.rests()
+	if got := s.hears(scripts); got != `"out"` {
+		t.Errorf("clipped by a hover it hears %s", got)
+	}
+	s.in.SetMouse(geom.V2(1, 1))
+	s.rests()
+	if got := s.hears(scripts); got != `"in"` {
+		t.Errorf("clipped no more it hears %s", got)
+	}
+}
