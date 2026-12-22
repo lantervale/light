@@ -200,7 +200,8 @@ light's own pages (`light://search?q=…`, which stays an address whatever the e
   choice in the settings: the icon of the engine's site, kept from a page of it shown in this run, and a magnifier
   until then. Nothing is fetched for it, and light ships no logo of DuckDuckGo's. light's own pages show light's.
 - With text selected, the right click's menu has "Search DuckDuckGo for “…”", which opens the results in a tab of
-  their own.
+  their own. On macOS that menu has the system's items too: Look Up and Translate before light's, Share and
+  Services after.
 - A word alone is a search, so a host of your network without a dot wants its scheme: `http://nas/`.
 
 ### The connection and its certificate

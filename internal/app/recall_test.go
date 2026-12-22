@@ -41,7 +41,7 @@ func quay(t *testing.T) *httptest.Server {
 func remembering(t *testing.T, opts Options) (*shown, *model.Fake) {
 	t.Helper()
 	if opts.Now == nil {
-		opts.Now = clock()
+		opts.Now = hourly()
 	}
 	s, fake := modelled(t, athome(opts))
 	s.configure(func(c *config.Config) { c.Model = true })
@@ -296,7 +296,7 @@ func TestWhatPagesSaidIsKeptInAFileForItsUserAlone(t *testing.T) {
 			t.Errorf("%s holds what a page said", other)
 		}
 	}
-	again, _ := modelled(t, athome(Options{Dir: dir, Now: clock()}))
+	again, _ := modelled(t, athome(Options{Dir: dir, Now: hourly()}))
 	if again.memory.pages.Len() != 2 || !again.remembers() {
 		t.Fatalf("the next run remembers %d pages, the feature on %v", again.memory.pages.Len(), again.remembers())
 	}

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/lantervale/ember/clock"
+
 	"github.com/lantervale/light/pkg/script"
 )
 
@@ -14,7 +16,7 @@ func (r *Runtime) ScriptTime() time.Duration { return r.scripted }
 
 // scriptedSince adds the time since began to ScriptTime.
 func (r *Runtime) scriptedSince(began time.Time) {
-	r.scripted += time.Since(began)
+	r.scripted += clock.Since(began)
 }
 
 // Entry is one call into a Runtime's engine from outside it, while it
@@ -76,14 +78,14 @@ func (r *Runtime) noted(kind string) func() {
 	if !n.on {
 		return unnoted
 	}
-	began := time.Now()
+	began := clock.Now()
 	n.depth++
 	return func() {
 		n.depth--
 		if n.depth != 0 {
 			return
 		}
-		entry := Entry{Kind: kind, Began: began, Took: time.Since(began), Functions: n.sample}
+		entry := Entry{Kind: kind, Began: began, Took: clock.Since(began), Functions: n.sample}
 		n.entries = append(n.entries, entry)
 		n.sample = script.Sampled{}
 	}
