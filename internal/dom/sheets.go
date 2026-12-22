@@ -621,13 +621,14 @@ func (r *Runtime) reflow(n *ui.Node) {
 	}
 }
 
-// layout has ui style and lay the page out in its viewport.
+// layout has ui style and lay the page out in its viewport, in the px
+// of the page as ui does before it draws: its zoom is in neither.
 func (r *Runtime) layout() {
 	var size geom.Vec2
 	if r.host.Viewport != nil {
 		size.X, size.Y = r.host.Viewport()
 	}
-	r.doc.Layout(size.Scale(r.doc.Zoom()))
+	r.doc.Layout(size)
 }
 
 // used is the width or the height of an element as it is laid out, in
