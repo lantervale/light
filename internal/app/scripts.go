@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,7 +148,7 @@ func (s *Screen) runScripts() {
 	if set != nil {
 		set.deliver()
 	}
-	s.click(page, set)
+	s.pointer(page, set)
 	s.keys(set)
 }
 
@@ -207,24 +208,39 @@ func (s *Screen) scripted(set *framed) []*running {
 	return all
 }
 
-// click tells the scripts of the left button going down and coming up
-// in their document, the page's or a frame's. The page is asked what is
-// under the pointer only then, and the document the button went down in
-// hears it come up wherever the pointer is, as a browser tells it.
-func (s *Screen) click(page *web.Page, set *framed) {
+// pointer tells the scripts of the pointer moving, once a frame, and of
+// the left button going down and coming up in their document, the
+// page's or a frame's. The page is asked what is under the pointer only
+// then, and for a move only when something listens to it. The document
+// the button went down in hears of the pointer wherever it is until the
+// button is up, as a browser tells it.
+func (s *Screen) pointer(page *web.Page, set *framed) {
 	in := s.win.Input()
+	by := in.Mouse().Sub(s.pointerWas)
+	s.pointerWas = in.Mouse()
+
+	moved := by != geom.Vec2{} && s.hearsMoves(set)
 	pressed, released := in.Pressed(input.MouseLeft), in.Released(input.MouseLeft)
-	if !pressed && !released {
+	if !moved && !pressed && !released {
 		return
 	}
 
 	over := s.pointed(page, set)
+	if moved {
+		s.moveIn(over, by, set)
+	}
 	if pressed {
 		s.pressIn(over, set)
 	}
 	if released {
 		s.releaseIn(over, set)
 	}
+}
+
+// hearsMoves reports whether any document of the shown page listens to
+// the pointer moving.
+func (s *Screen) hearsMoves(set *framed) bool {
+	return slices.ContainsFunc(s.scripted(set), func(live *running) bool { return live.rt.HearsMoves() })
 }
 
 // pointed is what of a page is under the pointer: the scripts of its
@@ -249,6 +265,34 @@ func (s *Screen) pointed(page *web.Page, set *framed) pointed {
 		return pointed{}
 	}
 	return pointed{live: live, target: target, at: at}
+}
+
+// moveIn tells the scripts the button is down in that the pointer moved,
+// those under it when it is up.
+func (s *Screen) moveIn(over pointed, by geom.Vec2, set *framed) {
+	live := over.live
+	for _, other := range s.scripted(set) {
+		if other.pressed {
+			live = other
+		}
+	}
+	if live == nil {
+		return
+	}
+
+	target, at := s.within(live, over)
+	moved := dom.Moved{At: pagePoint(live, at), By: pagePoint(live, by)}
+	live.rt.Move(target, moved, s.held())
+}
+
+// within is where the pointer is for the scripts it is pressed in: over
+// what element, nil outside their document, and at what place of their
+// view.
+func (s *Screen) within(live *running, over pointed) (*ui.Node, geom.Vec2) {
+	if over.live == live {
+		return over.target, over.at
+	}
+	return nil, s.win.Input().Mouse().Sub(live.corner)
 }
 
 // pressIn tells the scripts under the pointer of a press.
@@ -276,10 +320,7 @@ func (s *Screen) releaseIn(over pointed, set *framed) {
 		}
 		live.pressed = false
 
-		target, at := over.target, over.at
-		if over.live != live {
-			target, at = nil, s.win.Input().Mouse().Sub(live.corner)
-		}
+		target, at := s.within(live, over)
 		live.act(func() {
 			live.rt.Release(target, pagePoint(live, at), s.held())
 		})

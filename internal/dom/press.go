@@ -13,6 +13,10 @@ type press struct {
 	silenced bool
 }
 
+// heldPressure is the pressure of a pointer that measures none while its
+// button is down, as the standard has it.
+const heldPressure = 0.5
+
 // Press tells the page's scripts the pointer went down on n, at a place
 // of the page's view, with keys held: pointerdown, then mousedown.
 func (r *Runtime) Press(n *ui.Node, at Point, held Keys) {
@@ -22,7 +26,7 @@ func (r *Runtime) Press(n *ui.Node, at Point, held Keys) {
 func (r *Runtime) down(n *ui.Node, at Point, held Keys) {
 	pointer := pointerAt(at, held)
 	pointer["buttons"] = 1
-	pointer["pressure"] = 0.5
+	pointer["pressure"] = heldPressure
 	prevented := r.Fire(n, "pointerdown", pointer)
 	r.press = &press{on: n, silenced: prevented}
 	if prevented {
@@ -32,6 +36,73 @@ func (r *Runtime) down(n *ui.Node, at Point, held Keys) {
 	mouse := mouseAt(at, held)
 	mouse["buttons"] = 1
 	r.Fire(n, "mousedown", mouse)
+}
+
+// The events of the pointer moving.
+const (
+	pointerMove = "pointermove"
+	mouseMove   = "mousemove"
+)
+
+// Moved is a move of the pointer: the place of the page's view it came
+// to, and how far that is from where it was.
+type Moved struct{ At, By Point }
+
+// HearsMoves reports whether something in the page listens to the
+// pointer moving: until then, light need not say it does.
+func (r *Runtime) HearsMoves() bool {
+	return r.hearsMove(pointerMove) || r.hearsMove(mouseMove)
+}
+
+func (r *Runtime) hearsMove(event string) bool {
+	return r.moves.heeded[event] || r.tree.Handled(event)
+}
+
+// Move tells the page's scripts the pointer moved over n, nil for a
+// place outside the document it is pressed in: pointermove, then
+// mousemove.
+func (r *Runtime) Move(n *ui.Node, by Moved, held Keys) {
+	r.whenFree(func() { r.moved(n, by, held) })
+}
+
+func (r *Runtime) moved(n *ui.Node, by Moved, held Keys) {
+	target := r.orRoot(n)
+	down := r.press != nil
+
+	if r.hearsMove(pointerMove) {
+		pointer := movedBy(pointerAt(by.At, held), by, down)
+		pointer[button] = -1
+		if down {
+			pointer["pressure"] = heldPressure
+		}
+		r.Fire(target, pointerMove, pointer)
+	}
+
+	silenced := down && r.press.silenced
+	if r.hearsMove(mouseMove) && !silenced {
+		mouse := movedBy(mouseAt(by.At, held), by, down)
+		mouse["detail"] = 0
+		r.Fire(target, mouseMove, mouse)
+	}
+}
+
+// movedBy adds to what an event carries how far the pointer moved and
+// whether its button is down.
+func movedBy(event map[string]any, by Moved, down bool) map[string]any {
+	event["movementX"] = by.By.X
+	event["movementY"] = by.By.Y
+	if down {
+		event["buttons"] = 1
+	}
+	return event
+}
+
+// orRoot is n, the page's root element for a place outside the page.
+func (r *Runtime) orRoot(n *ui.Node) *ui.Node {
+	if n == nil {
+		return r.doc.HTML()
+	}
+	return n
 }
 
 // Release tells the page's scripts the pointer pressed in the page came
@@ -53,10 +124,7 @@ func (r *Runtime) up(n *ui.Node, at Point, held Keys) bool {
 	}
 	r.press = nil
 
-	target := n
-	if target == nil {
-		target = r.doc.HTML()
-	}
+	target := r.orRoot(n)
 	r.Fire(target, "pointerup", pointerAt(at, held))
 	if !ended.silenced {
 		r.Fire(target, "mouseup", mouseAt(at, held))

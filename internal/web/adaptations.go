@@ -275,7 +275,10 @@ func (b *builder) skips(n *html.Node, key string) bool {
 	case b.tree == nil:
 		return skipped(key)
 	case strings.HasPrefix(key, "on"):
-		b.tree.handlers = true
+		if b.tree.handlers == nil {
+			b.tree.handlers = map[string]bool{}
+		}
+		b.tree.handlers[key] = true
 		return false
 	case kept[n.DataAtom]:
 		return false

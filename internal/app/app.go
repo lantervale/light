@@ -264,6 +264,9 @@ type Screen struct {
 	// picked counts the times a page was asked what is under the pointer
 	// for its scripts, for tests.
 	picked int
+	// pointerWas is where the pointer was at the last frame that told a
+	// page's scripts of it.
+	pointerWas geom.Vec2
 }
 
 // New is the screen of win, on the start page, with a Profile of its
