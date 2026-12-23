@@ -54,7 +54,7 @@ type running struct {
 	pressed  bool
 	keyboard bool
 	// corner is where the page's view began in the window when the
-	// pointer went down in it.
+	// pointer was last over it.
 	corner geom.Vec2
 	// acting is whether the scripts are being told of a click of the
 	// player's: what they do meanwhile is the player's act.
@@ -227,6 +227,7 @@ func (s *Screen) pointer(page *web.Page, set *framed) {
 
 	over := s.pointed(page, set)
 	if moved {
+		s.hoverIn(over, set)
 		s.moveIn(over, by, set)
 	}
 	if pressed {
@@ -238,7 +239,7 @@ func (s *Screen) pointer(page *web.Page, set *framed) {
 }
 
 // hearsMoves reports whether any document of the shown page listens to
-// the pointer moving.
+// the pointer moving, or to what it comes over.
 func (s *Screen) hearsMoves(set *framed) bool {
 	return slices.ContainsFunc(s.scripted(set), func(live *running) bool { return live.rt.HearsMoves() })
 }
@@ -250,6 +251,11 @@ type pointed struct {
 	live   *running
 	target *ui.Node
 	at     geom.Vec2
+	// in is the frame whose document that is, nil for the page's, and
+	// hovered the element, that of a frame that shows no document
+	// included, which is no target.
+	in      *frame
+	hovered *ui.Node
 }
 
 func (s *Screen) pointed(page *web.Page, set *framed) pointed {
@@ -259,12 +265,44 @@ func (s *Screen) pointed(page *web.Page, set *framed) pointed {
 	}
 
 	s.picked++
-	target, within, at := s.under(page, at)
-	live := set.scriptsIn(s.session(), within)
-	if target == nil || live == nil || live.page.Doc.Frame(target) != nil {
-		return pointed{}
+	mouse := s.win.Input().Mouse()
+	if live := s.session().scripts; live != nil {
+		live.corner = mouse.Sub(at)
 	}
-	return pointed{live: live, target: target, at: at}
+	target, in, at := s.under(page, at)
+	live := set.scriptsIn(s.session(), in)
+	if live == nil {
+		return pointed{in: in}
+	}
+	live.corner = mouse.Sub(at)
+
+	hovered := target
+	if hovered == nil {
+		hovered = live.page.Doc.ElementAt(at)
+	}
+	return pointed{live: live, target: target, at: at, in: in, hovered: hovered}
+}
+
+// hoveredIn is the element of live's document the pointer is over, that
+// of the frame it is in when it is in one, nil for none.
+func (p pointed) hoveredIn(live *running) *ui.Node {
+	if p.live == live {
+		return p.hovered
+	}
+	for f := p.in; f != nil; f = f.parent {
+		if f.in == live.page {
+			return f.node
+		}
+	}
+	return nil
+}
+
+// hoverIn tells the scripts of every document what the pointer is over.
+func (s *Screen) hoverIn(over pointed, set *framed) {
+	at := s.win.Input().Mouse()
+	for _, live := range s.scripted(set) {
+		live.rt.Hover(over.hoveredIn(live), pagePoint(live, at.Sub(live.corner)), s.held())
+	}
 }
 
 // moveIn tells the scripts the button is down in that the pointer moved,
@@ -276,7 +314,7 @@ func (s *Screen) moveIn(over pointed, by geom.Vec2, set *framed) {
 			live = other
 		}
 	}
-	if live == nil {
+	if live == nil || !live.pressed && over.target == nil {
 		return
 	}
 
@@ -301,12 +339,11 @@ func (s *Screen) pressIn(over pointed, set *framed) {
 		other.pressed, other.keyboard = false, false
 	}
 	live := over.live
-	if live == nil {
+	if live == nil || over.target == nil {
 		return
 	}
 
 	live.pressed, live.keyboard = true, true
-	live.corner = s.win.Input().Mouse().Sub(over.at)
 	live.act(func() {
 		live.rt.Press(over.target, pagePoint(live, over.at), s.held())
 	})
