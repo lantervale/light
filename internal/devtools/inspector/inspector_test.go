@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember"
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
@@ -74,18 +75,18 @@ func (s *shown) content() []*ui.Node {
 func show(t *testing.T, own bool) *shown {
 	t.Helper()
 	s := &shown{t: t, open: true, state: &inspector.State{}}
-	s.doc = ui.NewDocument(ui.CSS(screenSheet), ui.CSS(inspector.Sheet))
+	s.doc = ui.NewDocument(css.CSS(screenSheet), css.CSS(inspector.Sheet))
 	stage := ui.Div(ui.ID("stage"))
 	area := func() (geom.Rect, bool) { return s.doc.BoxOf(stage) }
 	if own {
-		s.doc = ui.NewDocument(ui.CSS(screenSheet), ui.CSS(pageSheet), ui.CSS(inspector.Sheet))
+		s.doc = ui.NewDocument(css.CSS(screenSheet), css.CSS(pageSheet), css.CSS(inspector.Sheet))
 		root := ui.Article(ui.ID("own"))
 		root.Append(s.content()...)
 		stage.Append(root)
 		s.page = inspector.Page{Doc: s.doc, Root: root, Area: area}
 	} else {
 		page := ui.NewDocument(ui.BrowserSheets(), ui.ScrollingViewport(),
-			ui.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
+			css.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
 		page.Body().Append(s.content()...)
 		page.Body().AddClass("home")
 		head := ui.Div(ui.Div(ui.Attr("charset", "utf-8")))
@@ -536,7 +537,7 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 		t.Fatalf("the rules are %v", selectors)
 	}
 	s.in.Select(s.deep.Parent())
-	s.deep.Parent().SetStyle("color: purple; margin-top: 1px")
+	css.SetStyle(s.deep.Parent(), "color: purple; margin-top: 1px")
 	s.frames(40)
 	selectors = s.texts("dt-insp-rules", "dt-insp-selector")
 	same(t, selectors[:3], []string{"element {", ".card p {", "p {"})

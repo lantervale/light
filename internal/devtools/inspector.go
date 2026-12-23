@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
@@ -156,9 +157,9 @@ func (ps *panes) reset() {
 func (ps *panes) apply() {
 	for i, node := range ps.nodes {
 		if ps.widths[i] == 0 {
-			node.SetStyle("")
+			css.SetStyle(node, "")
 			continue
 		}
-		node.SetStyle("flex: none; width: " + strconv.Itoa(ps.widths[i]) + "px")
+		css.SetStyle(node, "flex: none; width: "+strconv.Itoa(ps.widths[i])+"px")
 	}
 }

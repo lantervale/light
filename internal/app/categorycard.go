@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/categories"
@@ -130,7 +131,7 @@ func (s *Screen) fillSorting() {
 			why = "The model on this device could not judge this page."
 		}
 		head := ui.Div(ui.Class("head"),
-			ui.Span(ui.Class("site", "big"), ui.Style("background: "+tile.Colour),
+			ui.Span(ui.Class("site", "big"), css.Style("background: "+tile.Colour),
 				ui.Svg(tag, ui.Attr("viewBox", "0 0 24 24"), ui.Attr("aria-hidden", "true"))),
 			ui.Div(ui.Class("named"), ui.Strong(ui.ID("category-title"), ui.Text("This page: "+title)),
 				ui.Span(ui.ID("category-site"), ui.Text(siteOf(j.address)))))

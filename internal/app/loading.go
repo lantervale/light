@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -209,14 +210,14 @@ func (s *Screen) progressing() {
 			s.line.AddClass("shown")
 			s.line.RemoveAttr("aria-hidden")
 		}
-		s.line.SetStyle(fmt.Sprintf("transform: scaleX(%.3f)", s.lineAt))
+		css.SetStyle(s.line, fmt.Sprintf("transform: scaleX(%.3f)", s.lineAt))
 		p := session.pending
 		toggle(s.view, "waiting", p != nil && time.Since(p.began) > s.dimAfter)
 	}
 	s.turn++
 	for i, other := range s.browser.Tabs {
 		if i < len(s.strip) && s.waited(other) != "" {
-			s.strip[i].icon.SetStyle(fmt.Sprintf("transform: rotate(%ddeg)", s.turn*12%360))
+			css.SetStyle(s.strip[i].icon, fmt.Sprintf("transform: rotate(%ddeg)", s.turn*12%360))
 		}
 	}
 }

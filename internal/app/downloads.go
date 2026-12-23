@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -111,7 +112,7 @@ func (s *Screen) showProgress(items []downloads.Item) {
 	if total > 0 {
 		part = float64(received) / float64(total)
 	}
-	s.progress.SetStyle(fmt.Sprintf("width: %g%%", 100*part))
+	css.SetStyle(s.progress, fmt.Sprintf("width: %g%%", 100*part))
 }
 
 // announce says in the status bubble that a download began, once its

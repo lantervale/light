@@ -131,7 +131,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "imported sheets",
-		what: "The sheets of the page's @import rules are fetched through light's loader (ui.FetchSheets), each " +
+		what: "The sheets of the page's @import rules are fetched through light's loader (css.FetchSheets), each " +
 			"asked by the sheet importing it, those served as text/css or as no type taken; the page shows " +
 			"without one until it lands.",
 	},

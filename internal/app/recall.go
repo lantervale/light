@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -126,7 +127,7 @@ func (p *Profile) recalled() {
 func (s *Screen) watchRecall() {
 	if !s.settled.styled {
 		s.settled.styled = true
-		s.doc.AddSheet(recallSheet)
+		css.AddSheet(s.doc, recallSheet)
 	}
 	s.matchRecall()
 	s.readSettled()

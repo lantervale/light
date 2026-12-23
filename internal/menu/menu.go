@@ -7,6 +7,7 @@ package menu
 import (
 	"fmt"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	sysmenu "github.com/lantervale/ember/platform/menu"
 	"github.com/lantervale/ember/ui"
@@ -111,7 +112,7 @@ func (m *Menu) Open(at geom.Vec2, within geom.Rect, entries []Entry) {
 	}
 	x := max(within.X, min(at.X, within.X+within.W-width))
 	y := max(within.Y, min(at.Y, within.Y+within.H-height))
-	m.root.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx", x, y))
+	css.SetStyle(m.root, fmt.Sprintf("left: %gpx; top: %gpx", x, y))
 	m.root.SetAttr("open", "")
 	if first != nil {
 		m.doc.Focus(first)

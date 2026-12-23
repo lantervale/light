@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
@@ -443,7 +444,7 @@ func (s *Screen) arrived(tab *tabs.Tab, strategy string) (bool, error) {
 	case !s.scripting() || !page.Scripted():
 		root := page.Doc.HTML()
 		_, laid := page.Doc.BoxOf(root)
-		display, _ := page.Doc.ComputedValue(root, "display")
+		display, _ := css.ComputedValue(page.Doc, root, "display")
 		hidden := display == "none"
 
 		return (laid || hidden) && !page.PicturesLoading(), nil

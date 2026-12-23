@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -110,7 +111,7 @@ func (p *Panel) edgeGrip(id, key string, pane *ui.Node, e edge) *ui.Node {
 		width = min(max(kept, e.least), e.most)
 	}
 	apply := func() {
-		pane.SetStyle("width: " + strconv.Itoa(width) + "px")
+		css.SetStyle(pane, "width: "+strconv.Itoa(width)+"px")
 	}
 	p.grips[node] = &grip{
 		left:  e.left,
@@ -180,14 +181,14 @@ func (z *sizer) size(n *ui.Node) {
 
 func (z *sizer) apply(n *ui.Node) {
 	if z.width == 0 && z.edge.own == 0 {
-		n.SetStyle("")
+		css.SetStyle(n, "")
 		return
 	}
 	width := z.width
 	if width == 0 {
 		width = z.edge.own
 	}
-	n.SetStyle(z.style(width))
+	css.SetStyle(n, z.style(width))
 }
 
 // grip is a divider of the width, on the right edge of what it sizes,
@@ -292,7 +293,7 @@ func (g *gridSizer) begin() {
 // row has n take the columns' widths, and keeps it among the rows.
 func (g *gridSizer) row(n *ui.Node) {
 	g.rows = append(g.rows, n)
-	n.SetStyle(g.template())
+	css.SetStyle(n, g.template())
 }
 
 // grip appends to cell, the head of column, the divider on its right
@@ -351,7 +352,7 @@ func (g *gridSizer) template() string {
 func (g *gridSizer) restyle() {
 	template := g.template()
 	for _, n := range g.rows {
-		n.SetStyle(template)
+		css.SetStyle(n, template)
 	}
 }
 

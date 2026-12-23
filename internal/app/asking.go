@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"net/url"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -201,7 +202,7 @@ func (s *Screen) ask(a *modal) {
 	q := a.open
 	if !s.modals.styled[s.doc] {
 		s.modals.styled[s.doc] = true
-		s.doc.AddSheet(askingSheet)
+		css.AddSheet(s.doc, askingSheet)
 	}
 	closed := ui.OnClose(func(e ui.Event) {
 		if q.node == nil || e.Node != q.node {

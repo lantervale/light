@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -152,7 +153,7 @@ func (in *Inspector) build(n *ui.Node, parent *item) *item {
 // make makes the elements of an item and fills its row.
 func (in *Inspector) make(it *item) {
 	it.row = ui.Div(ui.Class("dt-insp-row"),
-		ui.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"))
+		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"))
 	it.node = ui.Div(ui.Class("dt-insp-node"), it.row)
 	in.rows[it.row] = it
 	in.say(it)
@@ -265,7 +266,7 @@ func (in *Inspector) say(it *item) {
 		parts = append(parts, closing(name))
 	}
 	it.unstyled = false
-	if _, styled := in.docOf(n).ComputedValue(n, "display"); !styled && !in.isHead(n) {
+	if _, styled := css.ComputedValue(in.docOf(n), n, "display"); !styled && !in.isHead(n) {
 		it.unstyled = true
 	}
 	for _, badge := range in.badges(n) {
@@ -292,14 +293,14 @@ func (in *Inspector) badges(n *ui.Node) []string {
 	}
 	var out []string
 	doc := in.docOf(n)
-	switch display, _ := doc.ComputedValue(n, "display"); display {
+	switch display, _ := css.ComputedValue(doc, n, "display"); display {
 	case "flex", "inline-flex":
 		out = append(out, "flex")
 	case "grid", "inline-grid":
 		out = append(out, "grid")
 	}
 	for _, axis := range []string{"overflow-x", "overflow-y"} {
-		if v, _ := doc.ComputedValue(n, axis); v == "auto" || v == "scroll" {
+		if v, _ := css.ComputedValue(doc, n, axis); v == "auto" || v == "scroll" {
 			out = append(out, "scroll")
 			break
 		}
@@ -330,7 +331,7 @@ func (in *Inspector) open(it *item) {
 	it.open = true
 	it.under = ui.Div(ui.Class("dt-insp-kids"))
 	it.close = ui.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-close"),
-		ui.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"),
+		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"),
 		ui.Span(ui.Class("dt-insp-twist")), closing(in.tag(it.n)))
 	in.rows[it.close] = it
 	it.node.Append(it.under, it.close)
@@ -404,7 +405,7 @@ func (in *Inspector) list(it *item) {
 	}
 	rest := func(class string, count int) *ui.Node {
 		line := ui.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-rest"), ui.Class(class),
-			ui.Style("padding-left: "+strconv.Itoa(6+(it.depth+1)*indent+2*hang)+"px"),
+			css.Style("padding-left: "+strconv.Itoa(6+(it.depth+1)*indent+2*hang)+"px"),
 			ui.Text(fmt.Sprintf("… %d more nodes", count)))
 		in.rows[line] = it
 		return line

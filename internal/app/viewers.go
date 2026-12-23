@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -59,7 +60,7 @@ func (s *Screen) sizePicture() {
 	}
 	if size != s.alone.drawn {
 		s.alone.drawn = size
-		s.alone.img.SetStyle(fmt.Sprintf("width: %gpx; height: %gpx; max-width: none; max-height: none", size.X, size.Y))
+		css.SetStyle(s.alone.img, fmt.Sprintf("width: %gpx; height: %gpx; max-width: none; max-height: none", size.X, size.Y))
 	}
 }
 

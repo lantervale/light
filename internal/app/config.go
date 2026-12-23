@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -110,7 +111,7 @@ func (s *Screen) apply() {
 		Exact: s.opts.ExactText,
 	})
 	s.browser.Start = c.StartPage
-	ui.KeepParsedSheets(c.SheetCache << 20)
+	css.KeepParsedSheets(c.SheetCache << 20)
 	keepMeasuredText(c.MeasuredText << 20)
 	if s.doc != nil {
 		s.doc.SetWheelScroll(c.ScrollFactor())

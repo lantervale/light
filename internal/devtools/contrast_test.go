@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -74,7 +75,7 @@ func contrast(a, b rgba) float64 {
 func (s *shown) backgroundOf(n *ui.Node) rgba {
 	var layers []rgba
 	for at := n; at != nil; at = at.Parent() {
-		if value, ok := s.doc.ComputedValue(at, "background-color"); ok && value != "" {
+		if value, ok := css.ComputedValue(s.doc, at, "background-color"); ok && value != "" {
 			c := colourOf(s.t, value)
 			if c.a > 0 {
 				layers = append(layers, c)
@@ -108,7 +109,7 @@ func (s *shown) readable(theme, row string) {
 			return true
 		}
 		element := n.Parent()
-		value, _ := s.doc.ComputedValue(element, "color")
+		value, _ := css.ComputedValue(s.doc, element, "color")
 		ink := colourOf(s.t, value)
 		ground := s.backgroundOf(element)
 		if got := contrast(ink.over(ground), ground); got < 4.5 {

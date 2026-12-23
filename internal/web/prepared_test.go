@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/lantervale/ember/css"
 )
 
 func TestAPagesSheetsAreParsedWhereTheyArriveAndTakenInOrder(t *testing.T) {
@@ -33,16 +35,16 @@ func TestAPagesSheetsAreParsedWhereTheyArriveAndTakenInOrder(t *testing.T) {
 	sheets := page.Doc.StyleSheets()
 	var texts []string
 	for _, s := range sheets {
-		if strings.Contains(s.Text(), "#p") {
-			texts = append(texts, s.Text())
+		if strings.Contains(css.Text(s), "#p") {
+			texts = append(texts, css.Text(s))
 		}
 	}
 	want := []string{`#p { --inline: 1 }`, `#p { --from: "/a.css" }`, `#p { --from: "/b.css" }`}
 	if strings.Join(texts, "|") != strings.Join(want, "|") {
 		t.Errorf("the page's sheets are %q, want %q in the page's order", texts, want)
 	}
-	if sheets[len(sheets)-2].Media() != "screen" || sheets[len(sheets)-2].From() != srv.URL+"/a.css" {
-		t.Errorf("the linked sheet keeps its media %q and address %q", sheets[len(sheets)-2].Media(),
+	if css.MediaText(sheets[len(sheets)-2]) != "screen" || sheets[len(sheets)-2].From() != srv.URL+"/a.css" {
+		t.Errorf("the linked sheet keeps its media %q and address %q", css.MediaText(sheets[len(sheets)-2]),
 			sheets[len(sheets)-2].From())
 	}
 	if warns := page.Doc.Warnings(); len(warns) != 0 {

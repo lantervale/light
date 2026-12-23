@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
@@ -292,7 +293,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.features = features()
 	// The shell shows the pages' titles, addresses and text, in any script: the machine's faces draw what
 	// the engine's lack. Its sheets name only generic families, which stay the engine's faces.
-	s.doc = ui.NewDocument(ui.CSS(sheet), ui.CSS(menu.Sheet), ui.CSS(devtools.Sheet), ui.Images(icons()),
+	s.doc = ui.NewDocument(css.CSS(sheet), css.CSS(menu.Sheet), css.CSS(devtools.Sheet), ui.Images(icons()),
 		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()), ui.SystemFonts())
 	s.build()
 	win.SetMenus(s.menus())

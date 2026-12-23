@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 )
 
 // element is the selected node when it is an element of the page the
@@ -92,7 +92,7 @@ func (in *Inspector) style() {
 func (in *Inspector) listRules(n *ui.Node) {
 	filter := strings.ToLower(strings.TrimSpace(in.state.Rules))
 	var out []*ui.Node
-	for _, m := range in.docOf(n).MatchedRules(n) {
+	for _, m := range css.MatchedRules(in.docOf(n), n) {
 		var decls []*ui.Node
 		for _, d := range m.Declarations {
 			if filter != "" && !strings.Contains(strings.ToLower(d.Name+": "+d.Value), filter) {
@@ -174,7 +174,7 @@ func valued(name, value string) []*ui.Node {
 	text := span("dt-insp-value", value)
 	if r, g, b, a, ok := colourIn(name, value); ok {
 		return []*ui.Node{ui.Span(ui.Class("dt-insp-swatch"),
-			ui.Style(fmt.Sprintf("background-color: rgba(%d, %d, %d, %.3g)", r, g, b, a))), text}
+			css.Style(fmt.Sprintf("background-color: rgba(%d, %d, %d, %.3g)", r, g, b, a))), text}
 	}
 	return []*ui.Node{text}
 }
@@ -263,7 +263,7 @@ func hexed(digits string) (uint8, uint8, uint8, float64, bool) {
 func (in *Inspector) listComputed(n *ui.Node) {
 	filter := strings.ToLower(strings.TrimSpace(in.state.Computed))
 	var out []*ui.Node
-	for _, p := range in.docOf(n).ComputedStyle(n) {
+	for _, p := range css.ComputedStyle(in.docOf(n), n) {
 		if !p.Declared && !in.state.All ||
 			filter != "" && !strings.Contains(strings.ToLower(p.Name+": "+p.Value), filter) {
 			continue
@@ -365,8 +365,8 @@ func (in *Inspector) placeBox(n *ui.Node) {
 		scrolled := doc.Scroll(in.pageOf(n).Root)
 		at = at.Add(scrolled.Scale(doc.Zoom()))
 	}
-	position, _ := doc.ComputedValue(n, "position")
-	sizing, _ := doc.ComputedValue(n, "box-sizing")
+	position, _ := css.ComputedValue(doc, n, "position")
+	sizing, _ := css.ComputedValue(doc, n, "box-sizing")
 
 	placed := fmt.Sprintf("%s at %s, %s · %s · %s", sized(boxes.Border), number(at.X), number(at.Y), position, sizing)
 	if placed != in.placed {
@@ -384,7 +384,7 @@ func (in *Inspector) scrollsAway(n *ui.Node) bool {
 		return page.Doc.ScrollingViewport()
 	}
 	for at := n; at != nil && at != page.Root; at = at.Parent() {
-		if position, _ := page.Doc.ComputedValue(at, "position"); position == "fixed" {
+		if position, _ := css.ComputedValue(page.Doc, at, "position"); position == "fixed" {
 			return false
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -94,7 +95,7 @@ func (f *performance) chartRow(frames []profiler.Frame, shown window) *ui.Node {
 	axis := ui.Div(ui.Class("dt-perf-axis"),
 		ui.Span(ui.Text("Frames")),
 		ui.Span(ui.ID("dt-perf-budget-label"), ui.Class("dt-perf-slow", "dt-perf-budget-label"),
-			ui.Style("bottom: "+budget), ui.Text(ms(profiler.Budget))),
+			css.Style("bottom: "+budget), ui.Text(ms(profiler.Budget))),
 		ui.Span(ui.Text("0")))
 	chart := f.picture(ChartID, chartSVG(frames, shown, f.selected))
 	chart.AddClass("dt-perf-chart")
@@ -160,15 +161,15 @@ func (f *performance) followHover(frames []profiler.Frame) {
 		return
 	}
 	shown := f.overWin.in(float64(len(frames)))
-	f.hover.SetStyle("left: " + placed(float64(i), shown) + "; width: " +
-		strconv.FormatFloat(100/(shown.to-shown.from), 'f', 3, 64) + "%")
+	css.SetStyle(f.hover, "left: "+placed(float64(i), shown)+"; width: "+
+		strconv.FormatFloat(100/(shown.to-shown.from), 'f', 3, 64)+"%")
 	fr := frames[i]
 	f.tip.SetText(frameTip(i, fr))
 	side := "left: " + placed(float64(i)+1, shown)
 	if float64(i)-shown.from > (shown.to-shown.from)/2 {
 		side = "right: " + placed(shown.to-float64(i)+shown.from, shown)
 	}
-	f.tip.SetStyle(side)
+	css.SetStyle(f.tip, side)
 }
 
 // frameTip tells of frame i under the pointer: its number, what it took,

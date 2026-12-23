@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/bookmarks"
@@ -113,7 +114,7 @@ type hinting struct {
 // hintMark makes the place of the panel's robot, and hintBlock the one
 // of the summary.
 func (s *Screen) hintMark() *ui.Node {
-	s.doc.AddSheet(suggestSheet)
+	css.AddSheet(s.doc, suggestSheet)
 	s.hint.mark = ui.Div(ui.ID("bookmark-hint"), ui.Attr("hidden", ""))
 	return s.hint.mark
 }

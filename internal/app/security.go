@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -37,7 +38,7 @@ type securityPanel struct {
 
 // buildSecurity makes the panel, closed.
 func (s *Screen) buildSecurity() *ui.Node {
-	s.doc.AddSheet(securitySheet)
+	css.AddSheet(s.doc, securitySheet)
 	p := &s.security
 	p.notch = ui.Span(ui.Class("notch"))
 	p.body = ui.Div(ui.Class("body"))
@@ -146,7 +147,7 @@ func (s *Screen) hangFromStart(card, from *ui.Node, notch float32) {
 	left := max(anchor.Center().X-stage.X-notch, 8)
 	style := fmt.Sprintf("left: %gpx", left)
 	if card.Style() != style {
-		card.SetStyle(style)
+		css.SetStyle(card, style)
 	}
 }
 
@@ -385,7 +386,7 @@ func (s *Screen) chainList() *ui.Node {
 				s.showSecurity()
 			}),
 		)
-		item.SetStyle(fmt.Sprintf("padding-left: %dpx", 10+14*i))
+		css.SetStyle(item, fmt.Sprintf("padding-left: %dpx", 10+14*i))
 		toggle(item, "chosen", i == p.chosen)
 		list.Append(item)
 	}

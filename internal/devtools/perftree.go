@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -103,7 +104,7 @@ func (f *performance) callNode(row callRow, whole time.Duration, open bool) *ui.
 		}
 	}
 	share := strconv.FormatFloat(100*float64(row.call.Total)/float64(whole), 'f', 1, 64)
-	name := ui.Span(ui.Class("dt-perf-fn-name"), ui.Style("padding-left: "+strconv.Itoa(12*row.depth)+"px"),
+	name := ui.Span(ui.Class("dt-perf-fn-name"), css.Style("padding-left: "+strconv.Itoa(12*row.depth)+"px"),
 		ui.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), ui.Span(ui.Text(row.call.Short())))
 	node := ui.Div(ui.Class("dt-perf-fn"), ui.TabIndex(0),
 		ui.Span(ui.Class("dt-perf-num"), ui.Text(ms(row.call.Self))),

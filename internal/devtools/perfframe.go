@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -339,7 +340,7 @@ func (f *performance) ruler(marks *ui.Node, shown window) *ui.Node {
 	step := tickStep(span, f.trackWidth)
 	first := time.Duration(math.Ceil(shown.from/msOf(step))) * step
 	for at := first; msOf(at) <= shown.to; at += step {
-		mark := ui.Span(ui.Class("dt-perf-mark"), ui.Style("left: "+placed(msOf(at), shown)),
+		mark := ui.Span(ui.Class("dt-perf-mark"), css.Style("left: "+placed(msOf(at), shown)),
 			ui.Text(tickLabel(at, step)))
 		marks.Append(mark)
 	}
@@ -395,14 +396,14 @@ func (f *performance) laneRow(l *lane, depth int, shown window) *ui.Node {
 			arrow = "▾"
 		}
 	}
-	name := ui.Div(ui.Class("dt-perf-lane-name"), ui.Style("padding-left: "+strconv.Itoa(6+14*depth)+"px"),
+	name := ui.Div(ui.Class("dt-perf-lane-name"), css.Style("padding-left: "+strconv.Itoa(6+14*depth)+"px"),
 		ui.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), ui.Span(ui.Text(l.name)))
 	if l.hint != "" {
 		name.SetAttr("title", l.hint)
 	}
 	track := ui.Div(ui.Class("dt-perf-lane-track"))
 	if budget := msOf(profiler.Budget); budget >= shown.from && budget <= shown.to {
-		track.Append(ui.Div(ui.Class("dt-perf-budget"), ui.Style("left: "+placed(budget, shown))))
+		track.Append(ui.Div(ui.Class("dt-perf-budget"), css.Style("left: "+placed(budget, shown))))
 	}
 	var drawn []int
 	for i, b := range l.blocks {
@@ -492,7 +493,7 @@ func (f *performance) blockNode(b block, tone string, shown window) *ui.Node {
 	if fits(b, width, f.trackWidth) {
 		label = b.label
 	}
-	n := ui.Div(ui.Class("dt-perf-block", "dt-perf-"+tone), ui.Style(style), ui.Text(label))
+	n := ui.Div(ui.Class("dt-perf-block", "dt-perf-"+tone), css.Style(style), ui.Text(label))
 	toggle(n, "dt-perf-labelled", label != "")
 	toggle(n, "dt-perf-share", b.share)
 	n.SetAttr("title", b.label+", "+ms(b.took)+" at "+ms(b.begin)+" · double-click to fit")

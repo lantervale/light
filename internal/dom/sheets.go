@@ -11,9 +11,9 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 )
 
 // sheets are the page's stylesheets as scripts change them: one for
@@ -52,7 +52,7 @@ type sheet struct {
 	href, from string
 	loaded     bool
 	stop       func()
-	prepared   *ui.PreparedSheet
+	prepared   *css.PreparedSheet
 	// off is whether a script disabled it, adopted whether the page
 	// uses one a script made.
 	off, adopted bool
@@ -158,16 +158,16 @@ func (r *Runtime) restyle(st *sheet, next *ui.Sheet) {
 	media, _ := attribute(st.owner, "media")
 	switch {
 	case st.has == nil:
-		st.has = r.doc.InsertSheet(next, text, ui.From(r.references()), ui.Media(media))
+		st.has = css.InsertSheet(r.doc, next, text, ui.From(r.references()), css.InMedia(media))
 		st.has.SetDisabled(st.off)
 		st.text = text
 		st.version++
 	case text != st.text:
-		st.has.Replace(text)
+		css.Replace(st.has, text)
 		st.text = text
 		st.version++
 	}
-	st.has.SetMedia(media)
+	css.SetMedia(st.has, media)
 }
 
 // relink has a link's sheet be the one at its address: fetched when
@@ -186,7 +186,7 @@ func (r *Runtime) relink(st *sheet, next *ui.Sheet) {
 		st.href, st.loaded = address, false
 		r.sheets.loading++
 		q := Request{Method: methodGet, Address: address, Sheet: true}
-		st.stop = r.requestSheet(q, media, func(answer Response, prepared *ui.PreparedSheet) {
+		st.stop = r.requestSheet(q, media, func(answer Response, prepared *css.PreparedSheet) {
 			if r.sheets.by[n] != st || st.href != address || st.stop == nil {
 				return
 			}
@@ -212,7 +212,7 @@ func (r *Runtime) relink(st *sheet, next *ui.Sheet) {
 		st.version++
 	}
 	if st.has != nil {
-		st.has.SetMedia(media)
+		css.SetMedia(st.has, media)
 	}
 }
 
@@ -223,9 +223,9 @@ func (r *Runtime) insertLinked(next *ui.Sheet, st *sheet, media string) *ui.Shee
 	if st.prepared != nil {
 		prepared := st.prepared
 		st.prepared = nil
-		return r.doc.InsertPrepared(next, prepared)
+		return css.InsertPrepared(r.doc, next, prepared)
 	}
-	return r.doc.InsertSheet(next, st.text, ui.From(st.from), ui.Media(media))
+	return css.InsertSheet(r.doc, next, st.text, ui.From(st.from), css.InMedia(media))
 }
 
 // unlink leaves a link with no sheet, and nothing on its way.
@@ -259,7 +259,7 @@ func (r *Runtime) drop(st *sheet) {
 		delete(r.sheets.ids, st.id)
 		return
 	}
-	st.has = r.doc.AddSheet(kept.Text(), ui.From(kept.From()), ui.Media(kept.Media()))
+	st.has = css.AddSheet(r.doc, css.Text(kept), ui.From(kept.From()), css.InMedia(css.MediaText(kept)))
 	st.has.SetDisabled(true)
 	kept.Remove()
 	st.owner = nil
@@ -302,7 +302,7 @@ func (r *Runtime) sheetOf(has *ui.Sheet) *sheet {
 // again is the sheet old added again before another, with its rules,
 // its media and whether it is disabled.
 func (r *Runtime) again(old, before *ui.Sheet) *ui.Sheet {
-	fresh := r.doc.InsertSheet(before, old.Text(), ui.From(old.From()), ui.Media(old.Media()))
+	fresh := css.InsertSheet(r.doc, before, css.Text(old), ui.From(old.From()), css.InMedia(css.MediaText(old)))
 	fresh.SetDisabled(old.Disabled())
 	old.Remove()
 	return fresh
@@ -435,14 +435,14 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 	if st.owner != nil && st.owner.DataAtom == atom.Link {
 		href = st.href
 	}
-	return []any{st.version, r.ref(st.owner), st.has.Disabled(), st.has.Media(), href}, nil
+	return []any{st.version, r.ref(st.owner), st.has.Disabled(), css.MediaText(st.has), href}, nil
 }
 
 // insertRule puts a rule a script gives in the sheet, and answers the
 // rule as ui writes it: its selectors as CSSOM's selectorText has them.
 func (r *Runtime) insertRule(st *sheet, a arguments) (any, error) {
 	at := int(a.number(2))
-	if err := st.has.InsertRule(at, a.text(1)); err != nil {
+	if err := css.InsertRule(st.has, at, a.text(1)); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(1) + "'.")
 	}
 	return st.has.Rule(at), nil
@@ -460,7 +460,7 @@ func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
 // writes it.
 func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 	at := int(a.number(1))
-	if err := st.has.InsertRule(at, a.text(2)); err != nil {
+	if err := css.InsertRule(st.has, at, a.text(2)); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(2) + "'.")
 	}
 	if err := st.has.DeleteRule(at + 1); err != nil {
@@ -470,7 +470,7 @@ func (r *Runtime) setRule(st *sheet, a arguments) (any, error) {
 }
 
 func (r *Runtime) replaceSheet(st *sheet, a arguments) (any, error) {
-	st.has.Replace(a.text(1))
+	css.Replace(st.has, a.text(1))
 	st.version++
 	return st.version, nil
 }
@@ -482,14 +482,14 @@ func (r *Runtime) disableSheet(st *sheet, a arguments) (any, error) {
 }
 
 func (r *Runtime) setSheetMedia(st *sheet, a arguments) (any, error) {
-	st.has.SetMedia(a.text(1))
+	css.SetMedia(st.has, a.text(1))
 	return nothing()
 }
 
 // newSheet is a sheet a script made: the page uses it once adopted.
 func (r *Runtime) newSheet(a arguments) (any, error) {
 	st := r.sheets.add(nil)
-	st.has = r.doc.AddSheet("", ui.From(r.references()), ui.Media(a.text(0)))
+	st.has = css.AddSheet(r.doc, "", ui.From(r.references()), css.InMedia(a.text(0)))
 	st.off = a.flag(1)
 	st.has.SetDisabled(true)
 	r.sheets.made = append(r.sheets.made, st)
@@ -536,7 +536,7 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	if value, ok := r.computedPseudo(n, a.text(2), name); ok {
 		return value, nil
 	}
-	value, ok := r.doc.ComputedValue(n, name)
+	value, ok := css.ComputedValue(r.doc, n, name)
 	if !ok {
 		return nothing()
 	}
@@ -554,7 +554,7 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 func (r *Runtime) computedUnlaid(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	name := a.text(1)
-	value, ok := r.doc.ComputedValueBeforeLayout(n, name)
+	value, ok := css.ComputedValueBeforeLayout(r.doc, n, name)
 	if !ok {
 		return nothing()
 	}
@@ -574,7 +574,7 @@ func (r *Runtime) computedPseudo(n *ui.Node, pseudo, name string) (string, bool)
 	if !ok {
 		return "", true
 	}
-	value, ok := r.doc.ComputedPseudoValue(n, named, name)
+	value, ok := css.ComputedPseudoValue(r.doc, n, named, name)
 	if !ok {
 		return "", false
 	}
@@ -639,7 +639,7 @@ func (r *Runtime) used(n *ui.Node, name string) (string, bool) {
 		return "", false
 	}
 	of := boxes.Content
-	if sizing, _ := r.doc.ComputedValue(n, "box-sizing"); sizing == "border-box" {
+	if sizing, _ := css.ComputedValue(r.doc, n, "box-sizing"); sizing == "border-box" {
 		of = boxes.Border
 	}
 	size := of.W
@@ -654,7 +654,7 @@ func (r *Runtime) used(n *ui.Node, name string) (string, bool) {
 func (r *Runtime) computedStyle(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	all := r.doc.ComputedStyle(n)
+	all := css.ComputedStyle(r.doc, n)
 	if len(all) == 0 {
 		return nothing()
 	}
@@ -677,7 +677,7 @@ func (r *Runtime) fontSizes(n *ui.Node, name string) fontSizes {
 		if n == nil {
 			return 0
 		}
-		size, _ := r.doc.ComputedValue(n, "font-size")
+		size, _ := css.ComputedValue(r.doc, n, "font-size")
 		v, _ := strconv.ParseFloat(strings.TrimSuffix(size, "px"), 64)
 		return v
 	}
@@ -778,13 +778,13 @@ func (r *Runtime) registerProperty(a arguments) (any, error) {
 		Initial:  a.text(3),
 	}
 
-	taken := slices.ContainsFunc(r.doc.RegisteredProperties(), func(d css.PropertyDefinition) bool {
+	taken := slices.ContainsFunc(css.RegisteredProperties(r.doc), func(d css.PropertyDefinition) bool {
 		return d.Name == def.Name
 	})
 	if taken {
 		return nil, errors.New("InvalidModificationError: " + def.Name + " is already registered")
 	}
-	if err := r.doc.RegisterProperty(def); err != nil {
+	if err := css.RegisterProperty(r.doc, def); err != nil {
 		return nil, errors.New("SyntaxError: " + err.Error())
 	}
 

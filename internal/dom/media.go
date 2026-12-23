@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 )
 
 // mediaWatch is a media query the page's scripts listen to, by the

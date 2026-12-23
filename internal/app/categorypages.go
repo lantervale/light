@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/categories"
@@ -230,7 +231,7 @@ func (s *Screen) homeSorted() []*ui.Node {
 		week.Append(ui.Div(ui.Class("row"), ui.Attr("data-category", c.Name),
 			ui.Span(ui.Class("name"), markOf(c.Mark), ui.Span(ui.Text(c.Name))),
 			ui.Span(ui.Class("track"), ui.Span(ui.Class("share"),
-				ui.Style(fmt.Sprintf("width: %d%%; background: %s", max(c.Pages*100/total, 2), c.Colour)))),
+				css.Style(fmt.Sprintf("width: %d%%; background: %s", max(c.Pages*100/total, 2), c.Colour)))),
 			ui.Span(ui.Class("count"), ui.Text(read))))
 	}
 	return []*ui.Node{ui.Section(ui.ID("home-categories"),

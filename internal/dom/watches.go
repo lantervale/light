@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -306,7 +307,7 @@ func (r *Runtime) sizeOf(w *watch) (extent, bool) {
 	if w.told && now.watched() == w.sizes.watched() {
 		return now, false
 	}
-	mode, _ := kept.doc.ComputedValue(n, "writing-mode")
+	mode, _ := css.ComputedValue(kept.doc, n, "writing-mode")
 	now.vertical = laid && mode != "horizontal-tb" && mode != ""
 
 	return now, true

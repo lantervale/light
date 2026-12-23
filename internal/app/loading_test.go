@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/input"
 
 	"github.com/lantervale/light/internal/web"
@@ -202,7 +203,7 @@ func TestThePageShownStaysUntilTheNextOneIsReady(t *testing.T) {
 		s.strip[0].tab.HasClass("loading") {
 		t.Errorf("once ready: back %v, history %v", tab.CanBack(), s.Profile.visits.Len())
 	}
-	if bg, _ := s.doc.Frame(s.host).ComputedValue(s.doc.Frame(s.host).Body(), "background-color"); bg != "#102030" {
+	if bg, _ := css.ComputedValue(s.doc.Frame(s.host), s.doc.Frame(s.host).Body(), "background-color"); bg != "#102030" {
 		t.Errorf("the page comes with the background %s", bg)
 	}
 }
@@ -353,7 +354,7 @@ func TestATabWithNoPageWaitsOnLightsOwnSurface(t *testing.T) {
 			t.Fatalf("dark %v: the new tab waits on something else than light's surface", dark)
 		}
 		want := map[bool]string{false: "#ffffff", true: "#000000"}[dark]
-		if bg, _ := s.doc.ComputedValue(s.view, "background-color"); bg != want {
+		if bg, _ := css.ComputedValue(s.doc, s.view, "background-color"); bg != want {
 			t.Errorf("dark %v: the surface is %s", dark, bg)
 		}
 		if !s.strip[1].tab.HasClass("loading") || !s.doc.ByID("loadline").HasClass("shown") {
@@ -361,7 +362,7 @@ func TestATabWithNoPageWaitsOnLightsOwnSurface(t *testing.T) {
 		}
 		site.release()
 		s.until("the page comes", func() bool { return s.showing() == "slow" })
-		if bg, _ := s.doc.Frame(s.host).ComputedValue(s.doc.Frame(s.host).Body(), "background-color"); bg != "#102030" {
+		if bg, _ := css.ComputedValue(s.doc.Frame(s.host), s.doc.Frame(s.host).Body(), "background-color"); bg != "#102030" {
 			t.Errorf("dark %v: the page comes with the background %s", dark, bg)
 		}
 	}

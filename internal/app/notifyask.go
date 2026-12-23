@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"strconv"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -27,7 +28,7 @@ type notifyAsking struct {
 // buildNotifyAsk makes the label and the card, once.
 func (s *Screen) buildNotifyAsk() {
 	n := &s.notifyAsk
-	s.doc.AddSheet(notifyAskSheet)
+	css.AddSheet(s.doc, notifyAskSheet)
 	pill := ui.Span(ui.Class("pill"), ui.Text("Notifications?"))
 	n.label = ui.Button(
 		ui.ID("notify-label"),
