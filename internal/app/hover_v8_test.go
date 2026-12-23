@@ -57,3 +57,28 @@ func (s *shown) moveTo(at geom.Vec2) {
 	s.frame()
 	s.frame()
 }
+
+func TestAPageHearsWhatComesUnderAStillPointer(t *testing.T) {
+	t.Skip("light#368: a page is told what the pointer is over only when the pointer moves")
+
+	const page = `<body style="margin: 0"><div id="box" style="height: 100px">box</div><script>var seen = [];
+		for (const type of ["mouseenter", "mouseleave"]) box.addEventListener(type, () => seen.push(type));</script>`
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", page)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	s.moveTo(s.inPage("box"))
+	s.pointerHeard()
+
+	for _, c := range []struct{ name, script, want string }{
+		{"the box goes from under it", `box.style.marginTop = "300px"`, `"mouseleave"`},
+		{"the box comes back under it", `box.style.marginTop = "0"`, `"mouseenter"`},
+	} {
+		s.pageSays(c.script)
+		s.frame()
+		s.frame()
+		if got := s.pointerHeard(); got != c.want {
+			t.Errorf("%s: the page heard %s, want %s", c.name, got, c.want)
+		}
+	}
+}
