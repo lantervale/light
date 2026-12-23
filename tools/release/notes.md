@@ -18,6 +18,9 @@ This version runs on [ember at `0afb9427`](https://github.com/lantervale/ember/c
 - **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
   `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
   `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
+- **The mouse, for scripts:** a page hears the left button go down and come up, each when it happens, where it heard
+  both at the release. It hears the pointer move, and what it comes over and leaves. Menus a script opens on hover
+  work, and so do sliders a script drags.
 - **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
   answer changes.
 - **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
@@ -92,8 +95,10 @@ runs them on your machine only.
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
 - No cache, no sign-in prompt (401, 407), no file upload or `multipart/form-data` form, no AVIF, and
   `window.open` opens nothing.
-- A page's scripts hear a click, but not the mouse moving, hovering or being held: menus a script opens on hover,
-  sliders and maps to drag do not work.
+- Of the mouse, a page's scripts do not hear the right and middle buttons or a double click, and there is no touch.
+  Pointer capture does nothing: a slider or a map that counts on it stops following once the pointer leaves it. A page
+  is not told that the pointer left the window, nor what comes under a still pointer as the page moves. A `mousedown`
+  a script prevents still moves the focus and selects text.
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was started by hand before this release; the other archives were built and
