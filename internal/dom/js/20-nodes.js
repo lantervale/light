@@ -1148,7 +1148,7 @@ class Element extends Node {
   getAnimations() { return animationsOf(this); }
   setPointerCapture(pointerId) {
     heldPointer(arguments);
-    if (!this.isConnected) throw new DOMException("The element is not in the page.", "InvalidStateError");
+    if (!inPage(this)) throw new DOMException("The element is not in the page.", "InvalidStateError");
     host("setCapture", this[REF]);
   }
   releasePointerCapture(pointerId) {
@@ -1165,6 +1165,12 @@ class Element extends Node {
 const isMouse = (args) => {
   if (!args.length) throw new TypeError("A pointer is named by its pointerId.");
   return (args[0] | 0) === 1;
+};
+// inPage is whether a node is in the page, or in a shadow tree of it,
+// which isConnected leaves out.
+const inPage = (node) => {
+  const root = node.getRootNode();
+  return root instanceof ShadowRoot ? inPage(root.host) : node.isConnected;
 };
 const heldPointer = (args) => {
   if (!isMouse(args)) throw new DOMException("No active pointer has this pointerId.", "NotFoundError");

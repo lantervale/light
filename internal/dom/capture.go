@@ -16,7 +16,7 @@ type capture struct {
 
 // setCapture gives n the pointer, when its button is down in this page.
 func (r *Runtime) setCapture(n *html.Node, _ arguments) (any, error) {
-	if r.press != nil {
+	if r.press != nil && r.tree.Connected(n) {
 		r.capture.asked = r.tree.Node(n)
 	}
 	return nothing()
@@ -69,6 +69,18 @@ func (r *Runtime) follow(n *ui.Node, at Point, held Keys) {
 	if next != r.capture.on {
 		r.capture.on = next
 		r.Fire(next, "gotpointercapture", r.captured(at, held))
+	}
+}
+
+// settleCapture tells the page what it was not told yet of a capture,
+// before an event that goes to the element that has the pointer. What
+// hears that it got the pointer may let it go at once, hence twice.
+func (r *Runtime) settleCapture(n *ui.Node, at Point, held Keys) {
+	const gotAndLost = 2
+	for range gotAndLost {
+		if r.captureTurns() {
+			r.follow(n, at, held)
+		}
 	}
 }
 

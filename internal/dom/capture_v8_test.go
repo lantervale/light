@@ -178,3 +178,56 @@ func TestAClickThatWasCapturedFollowsNoLinkUnderIt(t *testing.T) {
 		})
 	}
 }
+
+// A listener of gotpointercapture may end the capture at once: the page
+// hears so before the move that began it.
+func TestACaptureEndedAsItBeginsIsLostBeforeTheMove(t *testing.T) {
+	for _, c := range []struct{ name, end, want string }{
+		{"let go", `one.releasePointerCapture(1)`, "got one,lost one,pointermove two,mousemove two"},
+		{"taken away", `one.remove()`, "got one,lost document,pointermove two,mousemove two"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := run(t, capturing+`<script>capture(one, one);
+				one.addEventListener("gotpointercapture", () => `+c.end+`);
+				const told = () => heard().split(",").filter((said) => !/over|out|enter|leave/.test(said)).join();</script>`)
+			s.rt.Press(s.byID("one"), dom.Point{}, dom.Keys{})
+			s.eval(`heard()`)
+
+			s.moveOver("two")
+			if got := s.eval(`told()`); got != c.want {
+				t.Errorf("the page heard\n     %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestACaptureEndedAsItBeginsIsLostBeforeTheRelease(t *testing.T) {
+	s := run(t, capturing+`<script>capture(one, one);
+		one.addEventListener("gotpointercapture", () => one.releasePointerCapture(1));</script>`)
+	one := s.byID("one")
+	s.moveOver("one")
+	s.rt.Press(one, dom.Point{}, dom.Keys{})
+	s.eval(`heard()`)
+
+	s.rt.Release(one, dom.Point{}, dom.Keys{})
+	s.hears(t, "at the release", "got one,lost one,pointerup one,mouseup one,click one")
+}
+
+// light shows nothing of a shadow tree: what is in one cannot have the
+// pointer, but asking for it breaks no script.
+func TestAnElementOfAShadowTreeMayAskForThePointer(t *testing.T) {
+	s := run(t, capturing+`<script>
+		const root = box.attachShadow({ mode: "open" });
+		root.append(document.createElement("i"));
+		const asks = (element) => { try { element.setPointerCapture(1); return "asked" } catch (e) { return e.name } };
+		</script>`)
+	s.rt.Press(s.byID("apart"), dom.Point{}, dom.Keys{})
+
+	if got := s.eval(`asks(root.firstChild)`); got != "asked" {
+		t.Errorf("in the page's shadow tree: %s", got)
+	}
+	s.eval(`box.remove()`)
+	if got := s.eval(`asks(root.firstChild)`); got != "InvalidStateError" {
+		t.Errorf("in one that left the page: %s", got)
+	}
+}
