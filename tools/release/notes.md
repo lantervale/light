@@ -1,4 +1,4 @@
-## light v0.2.14
+## light <VERSION>
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,21 +7,37 @@ not a browser to live in.
 
 ## What is new
 
-light v0.2.14 runs on [ember v0.2.7](https://github.com/lantervale/ember/releases/tag/v0.2.7).
+This version runs on [ember at `0afb9427`](https://github.com/lantervale/ember/commit/0afb94273a3313f32066307db456fe3c9f46e5b6).
 
-- **Connection and certificate:** a click on the shield in the address field opens a panel: whether the connection
-  is secure, the certificate (valid or not, issued to and by whom, until when), the TLS version and cipher, and the
-  site's cookies and storage, which open in the developer tools. A click on the Certificate row lists the chain from
-  the trusted root to the site; each certificate shows its names, issuer, validity with the days left, key, signature, serial
-  and SHA-256 fingerprint, with Copy SHA-256 fingerprint and Save as .pem. A certificate light refused says why. Every
-  value is the page's own connection's: nothing is fetched again.
-- **The system's right-click menu:** on macOS and Windows, a right click on a link, a picture, selected text, a
-  tab, the address field or a request of the developer tools opens the system's own menu, with the same items as
-  before. Linux keeps light's drawn menu.
-- **Documentation:** the README and docs say what light does today, with new pictures.
+- **A click that closed light:** a page could make light quit on one click. It took a label whose `for` names itself
+  (`<label id="a" for="a">`), or labels that name each other. Such a label now names nothing and the click does
+  nothing, as in Chrome. v0.2.11 and v0.2.14 both have this crash.
+- **A style sheet that closed light:** a page could make light quit as it loaded, with a rule whose `:has()` holds only
+  selectors with a namespace, such as `section:has(svg|p)`. v0.2.13 and v0.2.14 both have this crash.
+- **A label that names another label** did what a click on that other label does. It now does nothing, as in Chrome.
+- **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
+  `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
+  `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
+- **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
+  answer changes.
+- **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
+  script that changes it is followed.
+- **Measures that were wrong:** a mouse event's `offsetX` and `offsetY` are from its target, and its `pageX` and
+  `pageY` follow the scroll. A script that measures a zoomed page gets the sizes drawn. On Windows,
+  `performance.now()` moves in steps of 0.1 ms.
+- **The page menu on macOS:** a right click on selected text also has Look Up, Translate, Share and Services.
+- **Developer tools:** the Inspector rests while the page scrolls, and gives an element's place in the page. The
+  Performance tab shows the GPU time of a frame drawn in one pass, names functions that were already busy when the
+  recording began, and on Windows no longer shows a short frame as 0 ms.
+- **Crash log:** a light given a folder with `--dir` writes its `crash.log` there, and no longer over the one of the
+  light you have installed.
+- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. Long preformatted text is
+  laid out faster. A very long line shows at once, where light could stand still on it for a long time.
+- **Drawing:** a box of vertical text keeps its width and height as the window changes size, and boxes stay in place as
+  CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
 
-v0.2.13 brought the developer tools' Storage tab, sorting and resizing, and copy and paste at the first press:
-its [notes](https://github.com/lantervale/light/releases/tag/v0.2.13) say more.
+v0.2.14 brought the connection and certificate panel and the system's right-click menu:
+its [notes](https://github.com/lantervale/light/releases/tag/v0.2.14) say more.
 
 ## What to download
 
@@ -76,6 +92,8 @@ runs them on your machine only.
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
 - No cache, no sign-in prompt (401, 407), no file upload or `multipart/form-data` form, no AVIF, and
   `window.open` opens nothing.
+- A page's scripts hear a click, but not the mouse moving, hovering or being held: menus a script opens on hover,
+  sliders and maps to drag do not work.
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was started by hand before this release; the other archives were built and
