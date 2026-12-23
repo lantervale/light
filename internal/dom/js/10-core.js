@@ -10,7 +10,7 @@ const window = globalThis;
 // (15-collections.js).
 const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
   "compare", "text", "html", "query", "matches", "closest", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
-  "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
+  "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
 // windowReads are the questions about windows that change nothing.
@@ -574,7 +574,8 @@ const forgetHandler = (target, type) => {
 const handled = ["abort", "blur", "change", "click", "close", "contextmenu", "dblclick", "error", "focus",
   "focusin", "focusout", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
-  "pointerover", "pointerenter", "pointerout", "pointerleave", "reset", "resize", "scroll", "scrollend", "select", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
+  "pointerover", "pointerenter", "pointerout", "pointerleave", "gotpointercapture",
+  "lostpointercapture", "reset", "resize", "scroll", "scrollend", "select", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
   "transitionend", "animationend", "DOMContentLoaded", "readystatechange", "hashchange", "popstate", "message",
   "beforeunload", "unload", "pageshow", "pagehide", "storage", "online", "offline", "unhandledrejection",
   "visibilitychange", "loadstart", "progress", "loadend", "timeout", "animationstart", "animationiteration",

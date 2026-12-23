@@ -1146,11 +1146,35 @@ class Element extends Node {
   get shadowRoot() { return shadowOf(this); }
   animate(keyframes, options) { return animateElement(this, keyframes, options); }
   getAnimations() { return animationsOf(this); }
-  setPointerCapture() {}
-  releasePointerCapture() {}
-  hasPointerCapture() { return false; }
+  setPointerCapture(pointerId) {
+    heldPointer(arguments);
+    if (!inPage(this)) throw new DOMException("The element is not in the page.", "InvalidStateError");
+    host("setCapture", this[REF]);
+  }
+  releasePointerCapture(pointerId) {
+    heldPointer(arguments);
+    host("releaseCapture", this[REF]);
+  }
+  hasPointerCapture(pointerId) {
+    return isMouse(arguments) && host("hasCapture", this[REF]);
+  }
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
+// isMouse is whether a method of a pointer's capture is asked of the
+// mouse, the one pointer there is.
+const isMouse = (args) => {
+  if (!args.length) throw new TypeError("A pointer is named by its pointerId.");
+  return (args[0] | 0) === 1;
+};
+// inPage is whether a node is in the page, or in a shadow tree of it,
+// which isConnected leaves out.
+const inPage = (node) => {
+  const root = node.getRootNode();
+  return root instanceof ShadowRoot ? inPage(root.host) : node.isConnected;
+};
+const heldPointer = (args) => {
+  if (!isMouse(args)) throw new DOMException("No active pointer has this pointerId.", "NotFoundError");
+};
 const scrolls = (element) => element === document.documentElement || element === document.body;
 // scrollOffset is where a script's scrollTo or scrollBy arguments
 // take an element, as two numbers or a ScrollToOptions: what they leave

@@ -123,3 +123,18 @@ func TestAClickOfNoPointerIsAPointerEventToo(t *testing.T) {
 		t.Errorf("click() sends %q", got)
 	}
 }
+
+func TestWhatIsPressedIsActiveToTheListenersOfItsPress(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><body><div id="box"><button id="b">b</button></div><p id="p">p</p>`)
+	s.eval(`var seen = [];
+		const active = () => [...document.querySelectorAll("body :active")].map((e) => e.id).join(" ");
+		for (const type of ["pointerdown", "mousedown"]) {
+			document.addEventListener(type, () => seen.push(active()));
+		}`)
+
+	s.rt.Press(s.byID("b"), dom.Point{}, dom.Keys{})
+	if got := s.eval(`seen.join()`); got != "box b,box b" {
+		t.Errorf("as the button went down the page found active %q", got)
+	}
+	s.quiet()
+}

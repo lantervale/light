@@ -100,6 +100,10 @@ func (r *Runtime) elementOps() map[string]op {
 		"scrollTo":     r.on(r.scrollTo),
 		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,
+
+		"setCapture":     r.of(r.setCapture),
+		"releaseCapture": r.of(r.releaseCapture),
+		"hasCapture":     r.of(r.hasCapture),
 	}
 }
 

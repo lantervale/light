@@ -87,3 +87,21 @@ func TestHoveringIsAMoveAPageCanHear(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatThePointerIsOverIsHoveredToTheListenersOfItsComing(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><body><p id="a">a</p><p id="b">b</p>`)
+	s.eval(`var seen = [];
+		for (const id of ["a", "b"]) {
+			const p = document.getElementById(id);
+			for (const type of ["mouseenter", "mouseleave"]) {
+				p.addEventListener(type, () => seen.push(type + " " + id + " " + p.matches(":hover")));
+			}
+		}`)
+
+	s.rt.Hover(s.byID("a"), dom.Point{}, dom.Keys{})
+	s.rt.Hover(s.byID("b"), dom.Point{}, dom.Keys{})
+	if got := s.eval(`seen.join()`); got != "mouseenter a true,mouseleave a false,mouseenter b true" {
+		t.Errorf("the page heard %q", got)
+	}
+	s.quiet()
+}
