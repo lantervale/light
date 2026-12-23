@@ -197,3 +197,72 @@ func TestAFrameThatIsNotSeenLetsItsWindowRest(t *testing.T) {
 		})
 	}
 }
+
+const scrollingBox = `<!DOCTYPE html><style>html, body { margin: 0 }</style>
+	<div id="box" style="overflow: auto; height: 300px"><div style="height: 5000px"></div></div>
+	<script>
+		var heard = [];
+		for (const type of ["scroll", "scrollend"]) {
+			document.addEventListener(type, (e) => heard.push(type + " of " + e.target.id), true);
+		}
+	</script>`
+
+// endedOnce reports whether a page of scrollingBox heard its box scroll,
+// then once, last, come to rest.
+func endedOnce(heard string) bool {
+	return strings.HasPrefix(heard, `"scroll of box,`) &&
+		strings.HasSuffix(heard, `,scrollend of box"`) &&
+		strings.Count(heard, "scrollend") == 1
+}
+
+func TestAPageHearsABoxScrollAndComeToRestInTheFramesItsWindowAsksFor(t *testing.T) {
+	for how, turn := range map[string]func(*input.State){
+		"a notch of the wheel": func(in *input.State) { in.AddWheel(geom.V2(0, 1)) },
+		"a trackpad":           func(in *input.State) { in.AddPreciseWheel(geom.V2(0, 2)) },
+	} {
+		t.Run(how, func(t *testing.T) {
+			srv, _ := answers(t, map[string]answer{"/": typed("text/html", scrollingBox)})
+			s := show(t)
+			s.visit(srv.URL + "/")
+			s.rests()
+			rt := s.session().scripts.rt
+
+			view, _ := s.doc.BoxOf(s.host)
+			s.in.SetMouse(geom.V2(view.X+50, view.Y+50))
+			s.rests()
+			turn(s.in)
+			s.rests()
+			if got := s.hears(rt); !endedOnce(got) {
+				t.Errorf("the page heard %s, want scrolls of the box, then one end", got)
+			}
+
+			s.rests()
+			if got := s.hears(rt); got != `""` {
+				t.Errorf("at rest the page heard %s", got)
+			}
+		})
+	}
+}
+
+const onceEnded = `
+	const done = arguments[0];
+	const look = () => {
+		if (!heard.includes("scrollend of box")) return requestAnimationFrame(look);
+		done([box.scrollTop, heard[0], heard.at(-1)].join());
+	};
+	look();`
+
+func TestABoxScrolledOverWebDriverIsHeard(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", scrollingBox)})
+	d := drive(t)
+	d.begin("{}")
+	d.open(srv.URL + "/")
+
+	d.ok("POST", "/{s}/actions", `{"actions":[{"type":"wheel","id":"wheel","actions":[
+		{"type":"scroll","x":20,"y":20,"deltaX":0,"deltaY":130}]}]}`)
+	script := string(mustJSON(t, onceEnded))
+	got := d.ok("POST", "/{s}/execute/async", `{"args":[],"script":`+script+`}`)
+	if want := `"130,scroll of box,scrollend of box"`; got != want {
+		t.Errorf("the page says %s, want %s", got, want)
+	}
+}
