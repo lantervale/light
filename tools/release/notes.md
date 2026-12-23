@@ -31,11 +31,10 @@ This version runs on [ember at `0afb9427`](https://github.com/lantervale/ember/c
   recording began, and on Windows no longer shows a short frame as 0 ms.
 - **Crash log:** a light given a folder with `--dir` writes its `crash.log` there, and no longer over the one of the
   light you have installed.
-- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. A page with no sticky or
-  fixed box scrolls without being painted again at each frame. Long preformatted text is laid out faster.
-- **Drawing:** a line of a million characters shows in under a second on a Mac Studio, where it took up to 46, and a
-  very long line no longer ends light. A box of vertical text keeps its width and height as the window changes size,
-  and boxes stay in place as CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
+- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. Long preformatted text is
+  laid out faster. A very long line shows at once, where light could stand still on it for a long time.
+- **Drawing:** a box of vertical text keeps its width and height as the window changes size, and boxes stay in place as
+  CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
 
 v0.2.14 brought the connection and certificate panel and the system's right-click menu:
 its [notes](https://github.com/lantervale/light/releases/tag/v0.2.14) say more.
