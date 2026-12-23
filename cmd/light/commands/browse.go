@@ -53,6 +53,6 @@ func (b *Browse) Run(build *globals.Build, profile *globals.Profile) error {
 	if err != nil {
 		return err
 	}
-	run(open(opts, b.Address))
+	run(open(opts, b.Address, profile.CrashLog(false)))
 	return nil
 }

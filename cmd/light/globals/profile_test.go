@@ -1,7 +1,9 @@
 package globals_test
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lantervale/light/cmd/light/globals"
@@ -32,6 +34,52 @@ func TestTheFolderIsTheOneGivenAndNoneForAHiddenOrADrivenRun(t *testing.T) {
 	}
 	if got := given.Folder(false); got != "/somewhere" {
 		t.Fatalf("a hidden run given a folder keeps its files in %q", got)
+	}
+}
+
+func TestTheCrashLogIsInTheFolderGiven(t *testing.T) {
+	t.Setenv("EMBER_CRASH_DIR", "")
+	folder := t.TempDir()
+	given := &globals.Profile{Dir: folder}
+	want := filepath.Join(folder, "crash.log")
+
+	for _, driven := range []bool{false, true} {
+		if got := given.CrashLog(driven); got != want {
+			t.Errorf("driven %v, a light given %s writes its crash log at %q", driven, folder, got)
+		}
+	}
+}
+
+func TestADrivenLightsCrashLogIsNotThePersons(t *testing.T) {
+	t.Setenv("EMBER_CRASH_DIR", "")
+
+	got := (&globals.Profile{}).CrashLog(true)
+
+	if !strings.HasPrefix(got, os.TempDir()) || filepath.Base(got) != "crash.log" {
+		t.Errorf("a driven light given no folder writes its crash log at %q", got)
+	}
+	if _, err := os.Stat(filepath.Dir(got)); !os.IsNotExist(err) {
+		t.Errorf("its folder is there before light runs: %v", err)
+	}
+}
+
+func TestAPersonsCrashLogIsWhereEmberPutsIt(t *testing.T) {
+	t.Setenv("EMBER_CRASH_DIR", "")
+
+	if got := (&globals.Profile{}).CrashLog(false); got != "" {
+		t.Errorf("a person's light asks for its crash log at %q", got)
+	}
+}
+
+func TestTheFolderNamedForCrashLogsIsKept(t *testing.T) {
+	t.Setenv("EMBER_CRASH_DIR", t.TempDir())
+	given := &globals.Profile{Dir: t.TempDir()}
+	none := &globals.Profile{}
+
+	for _, got := range []string{given.CrashLog(false), given.CrashLog(true), none.CrashLog(true)} {
+		if got != "" {
+			t.Errorf("light writes its crash log at %q over EMBER_CRASH_DIR", got)
+		}
 	}
 }
 
