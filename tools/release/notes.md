@@ -1,4 +1,4 @@
-## light <VERSION>
+## light v0.2.15
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,7 +7,7 @@ not a browser to live in.
 
 ## What is new
 
-This version runs on [ember at `0afb9427`](https://github.com/lantervale/ember/commit/0afb94273a3313f32066307db456fe3c9f46e5b6).
+This version runs on [ember v0.2.8](https://github.com/lantervale/ember/releases/tag/v0.2.8).
 
 - **A click that closed light:** a page could make light quit on one click. It took a label whose `for` names itself
   (`<label id="a" for="a">`), or labels that name each other. Such a label now names nothing and the click does
@@ -101,8 +101,9 @@ runs them on your machine only.
   a script prevents still moves the focus and selects text.
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
-- Only the macOS app (Apple silicon) was started by hand before this release; the other archives were built and
-  packed by the release workflow and not run.
+- Only the macOS app (Apple silicon) was run before this release, built from the same source: in a hidden run, with no
+  window on screen, it started, loaded a page, followed a click to another and drew it. The other archives were built
+  and packed by the release workflow and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
 
