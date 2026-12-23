@@ -271,14 +271,20 @@ const calls = {
     const target = targetOf(ref);
     return target ? !dispatch(target, eventOf(type, init || {})) : false;
   },
-  // viewMoved tells the page that its view was resized or that it was
-  // scrolled: the document hears a scroll, then the window.
-  viewMoved(resized, scrolled) {
-    if (resized) {
-      dispatch(window, trusted(new Event("resize")));
-      dispatch(visualViewport, trusted(new Event("resize")));
+  // viewResized tells the page that its view was.
+  viewResized() {
+    dispatch(window, trusted(new Event("resize")));
+    dispatch(visualViewport, trusted(new Event("resize")));
+  },
+  // scrolled tells what scrolled of it, or of its end, each as the event
+  // and the element, null for the page: its document hears it, then the
+  // window, where an element's goes no further.
+  scrolled(...told) {
+    for (let i = 0; i < told.length; i += 2) {
+      const [type, ref] = [told[i], told[i + 1]];
+      const target = ref === null ? document : wrap(ref);
+      if (target) dispatch(target, trusted(new Event(type, { bubbles: target === document })));
     }
-    if (scrolled) dispatch(document, trusted(new Event("scroll", { bubbles: true })));
   },
   // message tells the window of what another posted it: what it wrote
   // down, read here, with the origin and the window light knows it by.

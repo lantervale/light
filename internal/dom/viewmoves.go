@@ -1,15 +1,20 @@
 package dom
 
 import (
+	"maps"
+	"slices"
+
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/ui"
 )
 
 // The events a page hears as its view moves.
 const (
 	resizing  = "resize"
 	scrolling = "scroll"
+	scrollEnd = "scrollend"
 )
 
 // viewMoves is what a page's scripts hear of its view: the events
@@ -17,12 +22,37 @@ const (
 type viewMoves struct {
 	heeded map[string]bool
 	size   geom.Vec2
-	scroll geom.Vec2
+	// within are the scroll events something can hear of any element,
+	// and boxes what scrolls, the page included, as it last was.
+	within map[string]bool
+	boxes  map[*ui.Node]scrolledBox
 }
 
-// heed marks an event of the view as listened to: until then, light
-// tells the page nothing of it.
+// scrolledBox is what scrolls as the page last heard of it: how far it
+// was, and whether the end of that scroll is still to come.
+type scrolledBox struct {
+	at     geom.Vec2
+	ending bool
+}
+
+// scrollMove is what the page is to hear of one of them.
+type scrollMove struct {
+	node         *ui.Node
+	moved, ended bool
+}
+
+// heed marks an event of the view, or of any element for one that
+// scrolls, as listened to: until then, light tells the page nothing of
+// it.
 func (r *Runtime) heed(a arguments) (any, error) {
+	if a.flag(1) {
+		if r.moves.within == nil {
+			r.moves.within = map[string]bool{}
+		}
+		r.moves.within[a.text(0)] = true
+
+		return nothing()
+	}
 	if r.moves.heeded == nil {
 		r.moves.heeded = map[string]bool{}
 	}
@@ -65,45 +95,126 @@ func (r *Runtime) viewSize() geom.Vec2 {
 	return geom.V2(width, height)
 }
 
-// viewMoved reports whether the page is to hear that its view was
-// resized, then whether that it was scrolled. A view that is not laid
-// out has no size: neither losing it nor its first one is a resize.
-func (r *Runtime) viewMoved() (bool, bool) {
-	was, size := r.moves, r.viewLaid()
+// viewResized reports whether the page is to hear that its view was
+// resized. A view that is not laid out has no size: neither losing it
+// nor its first one is a resize.
+func (r *Runtime) viewResized() bool {
+	was, size := r.moves.size, r.viewLaid()
 	none := geom.Vec2{}
-	resized := was.size != none && size != none && size != was.size
-	scrolled := r.doc.Scroll(r.doc.HTML()) != was.scroll
+	resized := was != none && size != none && size != was
 
-	return resized && r.heeds(resizing), scrolled && r.heeds(scrolling)
+	return resized && r.heeds(resizing)
 }
 
-// ViewMoved reports whether the page's scripts are to hear at the next
-// frame of what moved since the last one: its view, drawn or scrolled at
-// another size or place, an element its observers watch, or the answer
-// of a media query. A host whose frames come on demand asks for that
-// frame once the page is drawn, which is when its view moves. A page
-// that waits for an answer is to hear nothing before it.
+// scrollMoves are what scrolled since the last frame, or came to rest,
+// the page as its root element, in the order each first scrolled.
+func (r *Runtime) scrollMoves() []scrollMove {
+	var moves []scrollMove
+	for _, n := range r.doc.Scrolled() {
+		was := r.moves.boxes[n]
+		moved := r.doc.Scroll(n) != was.at
+		if !moved && !was.ending {
+			continue
+		}
+		moves = append(moves, scrollMove{node: n, moved: moved, ended: !r.doc.ScrollUnderWay(n)})
+	}
+
+	return moves
+}
+
+// hearsScroll reports whether something listens to an event of what
+// scrolls: of the page, or of an element, by a listener that can be told
+// of any or by the attribute it is written with.
+func (r *Runtime) hearsScroll(n *ui.Node, event string) bool {
+	if r.moves.within[event] {
+		return true
+	}
+	if n == r.doc.HTML() {
+		return r.heeds(event)
+	}
+	_, written := n.Attr("on" + event)
+
+	return written
+}
+
+// scrollHeard reports whether the page is to hear of a scroll, or of the
+// end of one.
+func (r *Runtime) scrollHeard() bool {
+	return slices.ContainsFunc(r.scrollMoves(), func(move scrollMove) bool {
+		return move.moved && r.hearsScroll(move.node, scrolling) || move.ended && r.hearsScroll(move.node, scrollEnd)
+	})
+}
+
+// ViewMoved reports whether the page's view moved since the last frame,
+// and its scripts are to hear of it at the next: it was drawn at another
+// size, it or an element of it scrolled or came to rest, an element its
+// observers watch moved, or a media query changed its answer. A host
+// whose frames come on demand asks for that frame once the page is
+// drawn, which is when its view moves. A page that waits for an answer
+// is to hear nothing before it.
 func (r *Runtime) ViewMoved() bool {
 	if r.closed || r.withheld() {
 		r.watches.told = false
 		return false
 	}
-	resized, scrolled := r.viewMoved()
 
-	return resized || scrolled || r.mediaMoved() || r.watchMoved()
+	return r.viewResized() || r.scrollHeard() || r.mediaMoved() || r.watchMoved()
 }
 
 // tellView tells the page's scripts how its view moved since the last
 // frame: once for each event, whatever moved in between.
 func (r *Runtime) tellView() {
-	resized, scrolled := r.viewMoved()
+	resized := r.viewResized()
 	if size := r.viewLaid(); size != (geom.Vec2{}) {
 		r.moves.size = size
 	}
-	r.moves.scroll = r.doc.Scroll(r.doc.HTML())
-	if resized || scrolled {
-		r.enter("viewMoved", resized, scrolled)
+	if resized {
+		r.enter("viewResized")
 	}
+	r.tellScrolls()
+}
+
+// tellScrolls tells them of each box that scrolled, then of each whose
+// scroll is over.
+func (r *Runtime) tellScrolls() {
+	moves := r.scrollMoves()
+	if len(moves) == 0 {
+		return
+	}
+
+	maps.DeleteFunc(r.moves.boxes, func(n *ui.Node, _ scrolledBox) bool { return !r.connected(n) })
+
+	var moved, ended []any
+	for _, move := range moves {
+		r.keepScroll(move)
+		if move.moved && r.hearsScroll(move.node, scrolling) {
+			moved = append(moved, scrolling, r.scrolledRef(move.node))
+		}
+		if move.ended && r.hearsScroll(move.node, scrollEnd) {
+			ended = append(ended, scrollEnd, r.scrolledRef(move.node))
+		}
+	}
+
+	if told := slices.Concat(moved, ended); len(told) > 0 {
+		r.enter("scrolled", told...)
+	}
+}
+
+// keepScroll keeps what scrolled as the page now knows it.
+func (r *Runtime) keepScroll(move scrollMove) {
+	if r.moves.boxes == nil {
+		r.moves.boxes = map[*ui.Node]scrolledBox{}
+	}
+	r.moves.boxes[move.node] = scrolledBox{at: r.doc.Scroll(move.node), ending: !move.ended}
+}
+
+// scrolledRef is what scrolled as the page knows it: the document for
+// its root element.
+func (r *Runtime) scrolledRef(n *ui.Node) any {
+	if n == r.doc.HTML() {
+		return nil
+	}
+	return r.refOf(n)
 }
 
 // viewAt is how far the page is scrolled, in px, once it is laid out.

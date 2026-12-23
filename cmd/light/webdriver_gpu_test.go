@@ -99,6 +99,13 @@ func same(a, b image.Image) bool {
 // its session.
 func lit(t *testing.T) *client {
 	t.Helper()
+	return litWith(t, "", "EMBER_CRASH_DIR="+t.TempDir())
+}
+
+// litWith is lit with more of a command line, and an environment over the
+// test's own.
+func litWith(t *testing.T, args string, environ ...string) *client {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -106,8 +113,13 @@ func lit(t *testing.T) *client {
 	address := l.Addr().String()
 	_ = l.Close()
 	cmd := exec.CommandContext(context.Background(), os.Args[0])
-	cmd.Env = append(os.Environ(), asLight+"=drive --address "+address, "EMBER_HIDDEN=1", "EMBER_CRASH_DIR="+t.TempDir(),
-		"LIGHT_DOWNLOADS="+t.TempDir())
+	cmd.Env = append(
+		os.Environ(),
+		asLight+"=drive --address "+address+" "+args,
+		"EMBER_HIDDEN=1",
+		"LIGHT_DOWNLOADS="+t.TempDir(),
+	)
+	cmd.Env = append(cmd.Env, environ...)
 	var said bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &said, &said
 	if err = cmd.Start(); err != nil {

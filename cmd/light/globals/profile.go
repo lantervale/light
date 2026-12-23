@@ -3,6 +3,7 @@ package globals
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/lantervale/light/internal/app"
 	"github.com/lantervale/light/internal/shell"
@@ -11,7 +12,7 @@ import (
 
 // Profile is where a light keeps its files.
 type Profile struct {
-	Dir       string `env:"LIGHT_DIR" placeholder:"FOLDER" help:"The folder the settings, the history, the list of downloads and what pages store are kept in (light's folder in the user's config folder by default; none in a hidden run and in one a test runner drives, which keep them in memory)."`
+	Dir       string `env:"LIGHT_DIR" placeholder:"FOLDER" help:"The folder the settings, the history, the list of downloads and what pages store are kept in, with the log of a crash (light's folder in the user's config folder by default; none in a hidden run and in one a test runner drives, which keep them in memory)."`
 	Downloads string `env:"LIGHT_DOWNLOADS" placeholder:"FOLDER" help:"The folder files are saved to, whatever the settings say (theirs, else ~/Downloads, by default)."`
 }
 
@@ -27,6 +28,27 @@ func (p *Profile) Folder(driven bool) string {
 		return ""
 	}
 	return filepath.Join(config, "light")
+}
+
+// CrashLog is where light writes what stopped it: in the folder given,
+// else, when a test runner drives it, in a temporary one named after its
+// process. It is empty for ember to choose: EMBER_CRASH_DIR when that is
+// set, else light's folder in the user's config folder.
+func (p *Profile) CrashLog(driven bool) string {
+	const file = "crash.log"
+
+	if os.Getenv("EMBER_CRASH_DIR") != "" {
+		return ""
+	}
+	if p.Dir != "" {
+		return filepath.Join(p.Dir, file)
+	}
+	if driven {
+		own := "light-" + strconv.Itoa(os.Getpid())
+		return filepath.Join(os.TempDir(), own, file)
+	}
+
+	return ""
 }
 
 // Options are what the command line gives the screen: where it keeps

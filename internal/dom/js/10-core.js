@@ -511,13 +511,15 @@ const windowHandled = new Set(["blur", "error", "focus", "load", "resize", "scro
   "pageshow", "popstate", "rejectionhandled", "storage", "unhandledrejection", "unload"]);
 // heedView has light tell the page of its view's moves from the first
 // listener that can hear them: a page with none is told nothing.
-const viewEvents = new Set(["resize", "scroll"]);
-const heedView = (target, type) => {
+const viewEvents = new Set(["resize", "scroll", "scrollend"]);
+// boxEvents are those of an element that scrolls. One does not bubble:
+// a listener on another element hears it only by capturing it.
+const boxEvents = new Set(["scroll", "scrollend"]);
+const heedView = (target, type, capture = false) => {
   if (type === "change" && target instanceof MediaQueryList) heedMedia(target);
-  if (!viewEvents.has(type)) return;
-  if (target !== window && target !== document && target !== visualViewport) return;
-  viewEvents.delete(type);
-  host("heed", type);
+  const ofView = target === window || target === document || target === visualViewport;
+  if (ofView && viewEvents.delete(type)) host("heed", type);
+  if ((capture || !ofView) && boxEvents.delete(type)) host("heed", type, true);
 };
 const handsToWindow = (target, type) => windowHandled.has(type) && target instanceof HTMLElement &&
   (target[TAG] === "body" || target[TAG] === "frameset");
@@ -567,7 +569,7 @@ const forgetHandler = (target, type) => {
 const handled = ["abort", "blur", "change", "click", "close", "contextmenu", "dblclick", "error", "focus",
   "focusin", "focusout", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
-  "reset", "resize", "scroll", "select", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
+  "reset", "resize", "scroll", "scrollend", "select", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
   "transitionend", "animationend", "DOMContentLoaded", "readystatechange", "hashchange", "popstate", "message",
   "beforeunload", "unload", "pageshow", "pagehide", "storage", "online", "offline", "unhandledrejection",
   "visibilitychange", "loadstart", "progress", "loadend", "timeout", "animationstart", "animationiteration",
@@ -605,7 +607,7 @@ class EventTarget {
     type = String(type);
     const list = lists.get(type) || [];
     if (list.some((l) => l.callback === callback && l.capture === capture)) return;
-    heedView(target, type);
+    heedView(target, type, capture);
     const listener = { callback, capture, once, passive };
     lists.set(type, list.concat(listener));
     if (signal) onAbort(signal, () => target.removeEventListener(type, callback, capture));

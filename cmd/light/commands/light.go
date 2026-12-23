@@ -13,8 +13,9 @@ import (
 
 // open makes a light of those options, its first window at address
 // when one is given, and the World they are in, with the system's
-// preferences the options hold.
-func open(opts app.Options, address string) (*app.Profile, *world.World) {
+// preferences the options hold. What stops it is written at crashLog, or
+// where ember puts it when that is empty.
+func open(opts app.Options, address, crashLog string) (*app.Profile, *world.World) {
 	profile := app.NewProfile(opts)
 	win := app.Window(nil)
 	screen := profile.Screen(win)
@@ -22,10 +23,14 @@ func open(opts app.Options, address string) (*app.Profile, *world.World) {
 		screen.OpenTyped(screen.Resolve(address))
 	}
 	win.Add(screen.Document())
-	w := ember.New().AddEntities(win, profile.Notifier()).AddSystems(profile)
+
+	w := ember.New(ember.CrashLog(crashLog))
+	w.AddEntities(win, profile.Notifier())
+	w.AddSystems(profile)
 	if opts.Preferences != nil {
 		w.AddEntity(opts.Preferences)
 	}
+
 	return profile, w
 }
 
