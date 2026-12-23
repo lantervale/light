@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -326,7 +327,7 @@ func (d *Driver) ElementCSSValue(ctx context.Context, element, name string) (str
 	if d.isChromed(element) {
 		var value string
 		err := d.chromeReading(ctx, element, func(s *Screen, n *ui.Node) error {
-			value, _ = s.doc.ComputedValue(n, name)
+			value, _ = css.ComputedValue(s.doc, n, name)
 			return nil
 		})
 		return value, err

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -210,7 +211,7 @@ func (p *Profile) count(address, name string) {
 func (s *Screen) buildSorting() {
 	g := &s.sorting
 	g.judged, g.marks = map[*web.Page]*judgment{}, map[*ui.Node]*tabMark{}
-	s.doc.AddSheet(sortingSheet)
+	css.AddSheet(s.doc, sortingSheet)
 	g.label = ui.Button(ui.ID("category-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
 		if s.sortingOpen() {
 			s.closeSorting(false)
@@ -266,7 +267,7 @@ func markOf(m categories.Mark, classes ...string) *ui.Node {
 			`stroke="currentColor" stroke-width="1.3"/>`
 	}
 	return ui.Svg(shape, ui.Class("mark"), ui.Class(classes...), ui.Attr("viewBox", "0 0 12 12"),
-		ui.Attr("aria-hidden", "true"), ui.Style("color: "+m.Colour))
+		ui.Attr("aria-hidden", "true"), css.Style("color: "+m.Colour))
 }
 
 // sortable reports whether a page is one the model sorts: a document
@@ -635,7 +636,7 @@ func (s *Screen) markTabs() {
 		toggle(node, "warns", marked && v.Action == categories.Warn)
 		node.RemoveAttr("data-category")
 		if marked {
-			m.line.SetStyle("background: " + v.Colour)
+			css.SetStyle(m.line, "background: "+v.Colour)
 			node.SetAttr("data-category", v.Label())
 		}
 		if marked && v.Action == categories.Warn {

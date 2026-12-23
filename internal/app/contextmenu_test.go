@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -125,7 +126,7 @@ func TestARightClickOnSelectedTextCopiesIt(t *testing.T) {
 		t.Fatalf("selected text offers %s", got)
 	}
 	s.choose("Copy")
-	family, _ := doc.ComputedValue(doc.ByID("words"), "font-family")
+	family, _ := css.ComputedValue(doc, doc.ByID("words"), "font-family")
 	// in an attribute a quoted family's quotes are &quot;, as Windows' "Times New Roman"
 	family = strings.ReplaceAll(family, `"`, "&quot;")
 	// as Chrome's copy writes it (ember's decision 0224): the text in a span of the styles it shows in

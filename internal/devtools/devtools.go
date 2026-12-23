@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -380,11 +381,11 @@ func (p *Panel) Height() int { return p.height }
 func (p *Panel) SetHeight(height int) {
 	if height <= 0 {
 		p.height = 0
-		p.root.SetStyle("")
+		css.SetStyle(p.root, "")
 		return
 	}
 	p.height = p.fit(height)
-	p.root.SetStyle("height: " + strconv.Itoa(p.height) + "px")
+	css.SetStyle(p.root, "height: "+strconv.Itoa(p.height)+"px")
 }
 
 // fit is height kept between the least the panel is high and what it is

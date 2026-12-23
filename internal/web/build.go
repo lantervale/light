@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
@@ -129,7 +130,7 @@ type stylesheet struct {
 	node *html.Node
 	// prepared is the sheet parsed where its text arrived, on the fetch's
 	// goroutine, so the Document takes it without parsing.
-	prepared *ui.PreparedSheet
+	prepared *css.PreparedSheet
 }
 
 // prepare parses the sheet's text as the Document will read it, where
@@ -140,9 +141,9 @@ func (s *stylesheet) prepare() {
 		opts = append(opts, ui.From(s.from.String()))
 	}
 	if media := attr(s.node, "media"); media != "" {
-		opts = append(opts, ui.Media(media))
+		opts = append(opts, css.InMedia(media))
 	}
-	s.prepared = ui.PrepareSheet(s.text, opts...)
+	s.prepared = css.PrepareSheet(s.text, opts...)
 }
 
 // builder makes a page's Document: its sheets fetched first, then the
@@ -380,11 +381,11 @@ const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 	opts := options()
 	if b.loader.Exact {
-		opts = append(opts, ui.CSS(exactText))
+		opts = append(opts, css.CSS(exactText))
 	}
 	for _, sheet := range b.sheets {
 		if b.tree == nil {
-			opts = append(opts, ui.CSSPrepared(sheet.prepared))
+			opts = append(opts, css.CSSPrepared(sheet.prepared))
 		}
 	}
 	if b.tree != nil {
@@ -394,7 +395,7 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}
 	doc := ui.NewDocument(append(opts, ui.FetchImages(b.watch.watched(b.picture(ctx))), ui.FetchFonts(b.fonts(ctx)),
-		ui.FetchSheets(b.imports(ctx)))...)
+		css.FetchSheets(b.imports(ctx)))...)
 	b.doc = doc
 	if b.tree != nil {
 		b.style(doc)

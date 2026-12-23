@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/lantervale/ember/ui/css"
+	"github.com/lantervale/ember/css"
 
 	"github.com/lantervale/light/internal/dom"
 )

@@ -1738,7 +1738,7 @@ A page goes through four steps:
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
 3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
    classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
-   by ember on that fetch as it arrives (`ui.PrepareSheet`), a `<style>` element's at once.
+   by ember on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
 4. **Style and draw**: ember takes the sheets parsed, lays the page out and draws it.
 
 A window draws only when something asks for a frame (ember's frames on demand): the pointer or a key, a page that

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 
@@ -125,7 +126,7 @@ func TestATranslationReadsInTheDirectionOfItsText(t *testing.T) {
 	s.pauses()
 	s.until("the model is asked", func() bool { return len(fake.Asked()) == 2 })
 	s.replied(fake)
-	if got, _ := s.doc.ComputedValue(s.node("translate-out").Children()[0], "direction"); got != "ltr" {
+	if got, _ := css.ComputedValue(s.doc, s.node("translate-out").Children()[0], "direction"); got != "ltr" {
 		t.Fatalf("an English translation reads %s", got)
 	}
 	fake.Reply = func(r model.Request) (string, error) {
@@ -138,7 +139,7 @@ func TestATranslationReadsInTheDirectionOfItsText(t *testing.T) {
 	s.pauses()
 	s.until("the model is asked again", func() bool { return len(fake.Asked()) > 2 })
 	s.replied(fake)
-	if got, _ := s.doc.ComputedValue(s.node("translate-out").Children()[0], "direction"); got != "rtl" ||
+	if got, _ := css.ComputedValue(s.doc, s.node("translate-out").Children()[0], "direction"); got != "rtl" ||
 		s.node("translate-out").Text() != "שלום עולם" {
 		t.Fatalf("the Hebrew translation %q reads %s", s.node("translate-out").Text(), got)
 	}

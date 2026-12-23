@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -68,7 +69,7 @@ type version struct {
 func (s *Screen) buildTranslation() {
 	r := &s.rendered
 	r.pages = map[*web.Page]*rendition{}
-	s.doc.AddSheet(translateSheet)
+	css.AddSheet(s.doc, translateSheet)
 	r.label = ui.Button(ui.ID("translation-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
 		if s.translationOpen() {
 			s.closeTranslation(false)
@@ -420,7 +421,7 @@ func (s *Screen) fillTranslation(t *rendition) {
 				share = v.done() * 100 / len(t.wordings)
 			}
 			r.card.Append(ui.Div(ui.Class("part"),
-				ui.Div(ui.Class("track"), ui.Div(ui.Class("share"), ui.Style("width: "+strconv.Itoa(share)+"%"))),
+				ui.Div(ui.Class("track"), ui.Div(ui.Class("share"), css.Style("width: "+strconv.Itoa(share)+"%"))),
 				ui.Span(ui.ID("translation-progress"), ui.Text(t.progress()))))
 		}
 		r.card.Append(s.translationInto(t), s.translationRule(t))
@@ -526,14 +527,14 @@ func (s *Screen) veilUntranslated(page *web.Page, t *rendition) {
 	r.veiled = placed
 	stage, _ := s.doc.BoxOf(r.veil.Parent())
 	r.veil.AddClass("shown")
-	r.veil.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
+	css.SetStyle(r.veil, fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
 		host.W, host.H))
 	empty(r.veil)
 	for _, b := range placed[1:] {
 		if b.X+b.W < 0 || b.Y+b.H < 0 || b.X > host.W || b.Y > host.H {
 			continue
 		}
-		r.veil.Append(ui.Div(ui.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", b.X, b.Y, b.W,
+		r.veil.Append(ui.Div(css.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", b.X, b.Y, b.W,
 			b.H))))
 	}
 }

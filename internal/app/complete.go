@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -150,7 +151,7 @@ func (s *Screen) followComplete() {
 	}
 	stage, field := s.view.Parent().Box(), s.field.Box()
 	if style := fmt.Sprintf("left: %gpx; width: %gpx", field.X-stage.X, field.W); c.root.Style() != style {
-		c.root.SetStyle(style)
+		css.SetStyle(c.root, style)
 	}
 }
 
@@ -227,7 +228,7 @@ func (s *Screen) highlight(at int) {
 // alone are the field's own, which a ui text field tells nobody of.
 func (s *Screen) buildComplete() {
 	c := &s.completing
-	s.doc.AddSheet(completeSheet)
+	css.AddSheet(s.doc, completeSheet)
 	c.root = ui.Div(ui.ID("complete"), ui.Class("sheet"), ui.Attr("role", "listbox"),
 		ui.Attr("aria-label", "Suggestions"))
 	c.keys = ui.Div(ui.ID("complete-keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Suggestions' keys"))

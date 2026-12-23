@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -190,6 +191,6 @@ func px(v float32) string { return strconv.FormatFloat(float64(v), 'f', -1, 32) 
 
 func restyle(n *ui.Node, style string) {
 	if n.Style() != style {
-		n.SetStyle(style)
+		css.SetStyle(n, style)
 	}
 }

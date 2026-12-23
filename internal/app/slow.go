@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -91,7 +92,7 @@ func (s *Screen) slowness(a *modal, shown bool) bool {
 func (s *Screen) slow(a *modal) {
 	if !s.modals.styled[s.doc] {
 		s.modals.styled[s.doc] = true
-		s.doc.AddSheet(askingSheet)
+		css.AddSheet(s.doc, askingSheet)
 	}
 	t := a.slow
 	chosen := func(act func()) ui.Arg {

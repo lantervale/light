@@ -134,7 +134,7 @@ type Config struct {
 	// reads one, WithWidth sets one.
 	ToolsWidths string `json:"tools_widths"`
 	// SheetCache is how many megabytes of stylesheet text the sheets
-	// kept parsed for every page may hold (ui.KeepParsedSheets), 0 for
+	// kept parsed for every page may hold (css.KeepParsedSheets), 0 for
 	// none: memory against parsing a sheet seen before again.
 	SheetCache int `json:"sheet_cache_mb"`
 	// MeasuredText is how many megabytes of text, measured in its fonts,

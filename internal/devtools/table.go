@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -140,7 +141,7 @@ func (t *Table) draw() {
 	t.grips = nil
 	template := t.template()
 	head := t.head()
-	head.SetStyle(template)
+	css.SetStyle(head, template)
 	fill(t.node, head)
 	for _, r := range t.ordered() {
 		row := ui.Div(r.Args...)
@@ -150,7 +151,7 @@ func (t *Table) draw() {
 			toggle(cell, "dt-number", t.columns[i].Number)
 			row.Append(cell)
 		}
-		row.SetStyle(template)
+		css.SetStyle(row, template)
 		t.node.Append(row)
 	}
 }
@@ -292,6 +293,6 @@ func (t *Table) template() string {
 func (t *Table) restyle() {
 	template := t.template()
 	for _, row := range t.node.Children() {
-		row.SetStyle(template)
+		css.SetStyle(row, template)
 	}
 }

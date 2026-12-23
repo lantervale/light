@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -331,9 +332,9 @@ func TestTheStartPageHasTheSizesOfItsMockup(t *testing.T) {
 		s.configure(func(cfg *config.Config) { cfg.Appearance = appearance(c.dark) })
 		s.frame()
 		card := s.node("continue").Children()[1].Children()[0]
-		ink, _ := s.doc.ComputedValue(card.Children()[1].Children()[0], "color")
-		ground, _ := s.doc.ComputedValue(card, "background-color")
-		under, _ := s.doc.ComputedValue(s.node("search"), "background-color")
+		ink, _ := css.ComputedValue(s.doc, card.Children()[1].Children()[0], "color")
+		ground, _ := css.ComputedValue(s.doc, card, "background-color")
+		under, _ := css.ComputedValue(s.doc, s.node("search"), "background-color")
 		if ink != c.ink || ground != c.card || under != c.field {
 			t.Errorf("dark %v: a card's title is %s on %s, the field %s", c.dark, ink, ground, under)
 		}

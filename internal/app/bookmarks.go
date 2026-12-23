@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -292,7 +293,7 @@ func (s *Screen) hang(card, from *ui.Node, notch float32) {
 	}
 	style := fmt.Sprintf("right: %gpx", max(stage.X+stage.W-anchor.Center().X-notch, 0))
 	if card.Style() != style {
-		card.SetStyle(style)
+		css.SetStyle(card, style)
 	}
 }
 
@@ -344,7 +345,7 @@ func (s *Screen) siteTile(address string, classes ...string) *ui.Node {
 	site := siteOf(address)
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte(site))
-	tile.SetStyle("background: " + tints[hash.Sum32()%uint32(len(tints))])
+	css.SetStyle(tile, "background: "+tints[hash.Sum32()%uint32(len(tints))])
 	letter := "?"
 	for _, r := range site {
 		letter = string(unicode.ToUpper(r))

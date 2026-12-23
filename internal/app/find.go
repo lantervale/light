@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -232,7 +233,7 @@ func (s *Screen) markFound() {
 	f.placed, f.stale = placed, false
 	stage, _ := s.doc.BoxOf(f.marks.Parent().Parent())
 	f.marks.AddClass("shown")
-	f.marks.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
+	css.SetStyle(f.marks, fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
 		host.W, host.H))
 	empty(f.marks)
 	zoom := doc.Zoom()
@@ -242,7 +243,7 @@ func (s *Screen) markFound() {
 			if r.X+r.W < 0 || r.Y+r.H < 0 || r.X > host.W || r.Y > host.H {
 				continue
 			}
-			m := ui.Div(ui.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", r.X, r.Y, r.W, r.H)))
+			m := ui.Div(css.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", r.X, r.Y, r.W, r.H)))
 			toggle(m, "current", i == f.at)
 			f.marks.Append(m)
 		}

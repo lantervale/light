@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -42,7 +43,7 @@ func (s *Screen) preview(of string) {
 			s.modals.styled = map[*ui.Document]bool{}
 		}
 		s.modals.styled[s.doc] = true
-		s.doc.AddSheet(askingSheet)
+		css.AddSheet(s.doc, askingSheet)
 	}
 	what := "light " + of
 	if of == handMade {

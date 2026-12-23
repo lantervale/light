@@ -3,6 +3,7 @@ package web
 import (
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 
 	"github.com/lantervale/light/pkg/fetch"
@@ -15,7 +16,7 @@ func smoothing(t *testing.T, loader *Loader, source string) string {
 		t.Fatalf("the page is %v", page.Err)
 	}
 	page.Doc.Layout(geom.V2(800, 600))
-	got, ok := page.Doc.ComputedValue(page.Doc.ByID("p"), "-webkit-font-smoothing")
+	got, ok := css.ComputedValue(page.Doc, page.Doc.ByID("p"), "-webkit-font-smoothing")
 	if !ok {
 		t.Fatal("the page's text has no smoothing")
 	}

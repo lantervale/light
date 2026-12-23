@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/console"
@@ -294,7 +295,7 @@ func (c *spoke) spoken(l console.Line) *ui.Node {
 		line.Append(ui.Span(ui.Class("dt-mark")))
 	}
 	if depth := min(l.Depth, deepest); depth > 0 {
-		ui.Style(fmt.Sprintf("padding-left: %dpx", 8+indent*depth)).Apply(line)
+		css.Style(fmt.Sprintf("padding-left: %dpx", 8+indent*depth)).Apply(line)
 	}
 	said := ui.Div(ui.Class("dt-said"), ui.Div(append([]ui.Arg{ui.Class("dt-text")}, c.linked(l.Text)...)...))
 	if l.Stack != "" {

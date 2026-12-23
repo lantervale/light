@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -92,8 +93,8 @@ func TestOnlyWhatAReaderReadsIsAPassage(t *testing.T) {
 		ui.H1(ui.Text("Titre")),
 		ui.P(ui.Text("Une ligne"), ui.Br(), ui.Text("puis une autre "), ui.Img(ui.Attr("alt", "x")), ui.Text(" enfin")),
 		ui.Pre(ui.Text("du code")),
-		ui.P(ui.Style("display: none"), ui.Text("caché")),
-		ui.Div(ui.Style("white-space: pre"), ui.Text("aligné   ainsi")),
+		ui.P(css.Style("display: none"), ui.Text("caché")),
+		ui.Div(css.Style("white-space: pre"), ui.Text("aligné   ainsi")),
 		ui.Textarea(ui.Text("tapé")),
 		ui.Button(ui.Text("Envoyer")),
 		ui.Ul(ui.Li(ui.Text("un")), ui.Li(ui.Text("2028")), ui.Li(ui.Text("  "))),

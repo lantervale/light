@@ -7,6 +7,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -220,7 +221,7 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	if !laid {
 		return none, nil
 	}
-	display, _ := r.doc.ComputedValue(n, "display")
+	display, _ := css.ComputedValue(r.doc, n, "display")
 	if display == inlined && !replaced[element.DataAtom] {
 		return none, nil
 	}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember"
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
@@ -133,9 +134,9 @@ func show(t *testing.T) *shown {
 	s := &shown{t: t, state: &devtools.State{Open: true}, log: netlog.New(100), srv: site(t),
 		served: &pictures{byName: map[string][]byte{}}, said: console.New(100), recorder: &profiler.Recorder{},
 		widths: map[string]int{}}
-	s.doc = ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
+	s.doc = ui.NewDocument(css.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
 		"column; }"+
-		" main { flex: 1; min-height: 0; }"), ui.CSS(devtools.Sheet),
+		" main { flex: 1; min-height: 0; }"), css.CSS(devtools.Sheet),
 		ui.FetchImages(func(name string) ([]byte, error) {
 			if data, ok := s.served.get(name); ok {
 				return data, nil

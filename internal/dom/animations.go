@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -88,9 +89,9 @@ func (r *Runtime) animate(n *ui.Node, a arguments) (any, error) {
 		return nil, err
 	}
 
-	keyframes := make([]ui.Keyframe, 0, len(frames))
+	keyframes := make([]css.ScriptKeyframe, 0, len(frames))
 	for _, f := range frames {
-		keyframe := ui.Keyframe{
+		keyframe := css.ScriptKeyframe{
 			Offset:       float32(f.Offset),
 			Easing:       f.Easing,
 			Composite:    f.Composite,
@@ -113,7 +114,7 @@ func (r *Runtime) animate(n *ui.Node, a arguments) (any, error) {
 	}
 
 	r.animations.last++
-	r.animations.running[r.animations.last] = r.doc.Animate(n, keyframes, runs)
+	r.animations.running[r.animations.last] = css.Animate(r.doc, n, keyframes, runs)
 
 	return r.animations.last, nil
 }

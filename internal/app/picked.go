@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -98,7 +99,7 @@ type pickedCard struct {
 }
 
 func (s *Screen) buildPicked() *ui.Node {
-	s.doc.AddSheet(pickedSheet)
+	css.AddSheet(s.doc, pickedSheet)
 	s.excerpt.root = ui.Div(ui.ID("picked"), ui.Class("sheet"), ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", "Selected text"))
 	return s.excerpt.root
@@ -178,7 +179,7 @@ func (s *Screen) placePicked() {
 		top = max(stage.H-height-8, 8)
 	}
 	if style := fmt.Sprintf("left: %gpx; top: %gpx", left, top); p.root.Style() != style {
-		p.root.SetStyle(style)
+		css.SetStyle(p.root, style)
 	}
 }
 

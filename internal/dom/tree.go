@@ -11,8 +11,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 
 	"github.com/lantervale/light/internal/web"
 )

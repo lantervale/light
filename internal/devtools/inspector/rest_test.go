@@ -3,6 +3,7 @@ package inspector_test
 import (
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -64,7 +65,7 @@ func TestThePanesFollowWhatTheElementBecomes(t *testing.T) {
 		"its size":          func(s *shown) { s.deep.SetText("a longer text of it") },
 		"its class":         func(s *shown) { s.card.AddClass("chosen") },
 		"an attribute":      func(s *shown) { s.card.SetAttr("data-kind", "vault") },
-		"its inline style":  func(s *shown) { s.card.SetStyle("width: 200px") },
+		"its inline style":  func(s *shown) { css.SetStyle(s.card, "width: 200px") },
 		"a class above it":  func(s *shown) { s.page.Doc.Body().AddClass("night") },
 		"another selection": func(s *shown) { s.in.Select(s.words) },
 		"none selected":     func(s *shown) { s.in.Select(s.words.Children()[0]) },
@@ -103,13 +104,13 @@ func TestTheBoxIsPlacedInThePageHoweverItIsScrolled(t *testing.T) {
 	if got := place(); got != want {
 		t.Errorf("on a scrolled page the box is %q, want %q", got, want)
 	}
-	s.card.SetStyle("position: fixed; top: 30px; left: 0")
+	css.SetStyle(s.card, "position: fixed; top: 30px; left: 0")
 	s.frames(20)
 	const held = "300 × 60 at 20, 40 · fixed · border-box"
 	if got := place(); got != held {
 		t.Errorf("fixed, the box is %q, want %q", got, held)
 	}
-	s.card.SetStyle("position: relative; top: 30px")
+	css.SetStyle(s.card, "position: relative; top: 30px")
 	s.frames(20)
 	if got := place(); got != "300 × 60 at 20, 40 · relative · border-box" {
 		t.Errorf("moved, the box is %q", got)
@@ -118,9 +119,9 @@ func TestTheBoxIsPlacedInThePageHoweverItIsScrolled(t *testing.T) {
 
 func TestTheBoxFollowsWhatScrollsItInThePage(t *testing.T) {
 	s := show(t, false)
-	s.list.SetStyle("height: 40px; overflow: auto")
+	css.SetStyle(s.list, "height: 40px; overflow: auto")
 	row := ui.Li(ui.Text("a row"))
-	s.list.Append(row, ui.Li(ui.Style("height: 400px"), ui.Text("a tall one")))
+	s.list.Append(row, ui.Li(css.Style("height: 400px"), ui.Text("a tall one")))
 	s.frames(20)
 	s.in.Select(row)
 	s.frames(20)

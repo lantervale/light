@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -17,12 +18,12 @@ func fallenBack(t *testing.T, doc *ui.Document, like *ui.Node, text string) floa
 	t.Helper()
 	look := ""
 	for _, name := range []string{"font-family", "font-size", "font-weight", "font-style"} {
-		value, _ := doc.ComputedValue(like, name)
+		value, _ := css.ComputedValue(doc, like, name)
 		look += name + ": " + value + "; "
 	}
 	width := func(opts ...ui.DocumentOption) func() float32 {
 		d := ui.NewDocument(opts...)
-		span := ui.Span(ui.Text(text), ui.Style(look))
+		span := ui.Span(ui.Text(text), css.Style(look))
 		if lang, ok := like.Attr("lang"); ok {
 			span.SetAttr("lang", lang)
 		}
@@ -54,7 +55,7 @@ func TestATabNamedInAScriptOfNoEngineFaceDrawsItsLetters(t *testing.T) {
 				t.Fatalf("the tab is named %q, want %q", got, c.title)
 			}
 			name := s.strip[s.browser.Active].name
-			s.doc.AddSheet(".tab .name { flex: none; overflow: visible; }")
+			css.AddSheet(s.doc, ".tab .name { flex: none; overflow: visible; }")
 			want := fallenBack(t, s.doc, name, c.title)
 			var got float32
 			drawn := func() bool {

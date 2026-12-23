@@ -1,6 +1,10 @@
 package web //nolint:testpackage // the builder is unexported
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lantervale/ember/css"
+)
 
 func TestAPagesRubyElementsAreRubies(t *testing.T) {
 	doc, _ := built(t, `<p><ruby id="ruby"><rb id="rb">漢</rb><rp id="rp">(</rp><rt id="rt">kan</rt><rp>)</rp>`+
@@ -10,10 +14,10 @@ func TestAPagesRubyElementsAreRubies(t *testing.T) {
 			t.Errorf("#%s is not a %s", id, want)
 		}
 	}
-	if got, _ := doc.ComputedValue(doc.ByID("ruby"), "display"); got != "ruby" {
+	if got, _ := css.ComputedValue(doc, doc.ByID("ruby"), "display"); got != "ruby" {
 		t.Errorf("the ruby's display is %q", got)
 	}
-	if got, _ := doc.ComputedValue(doc.ByID("rt"), "display"); got != "ruby-text" {
+	if got, _ := css.ComputedValue(doc, doc.ByID("rt"), "display"); got != "ruby-text" {
 		t.Errorf("the rt's display is %q", got)
 	}
 }

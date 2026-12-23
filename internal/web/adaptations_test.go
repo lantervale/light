@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -320,7 +321,7 @@ func aPageThatNamesNoFamilyIsInTimes(t *testing.T) {
 		{`<p id="p" style="font: 12px Arial">text</p>`, "Arial"},
 	} {
 		doc, _ := built(t, c.page, nil)
-		got, _ := doc.ComputedValue(doc.ByID("p"), "font-family")
+		got, _ := css.ComputedValue(doc, doc.ByID("p"), "font-family")
 		if got != c.family {
 			t.Errorf("in %s, the text's family is %q, want %q", c.page, got, c.family)
 		}

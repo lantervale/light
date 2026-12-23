@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -39,7 +40,7 @@ func (s *Screen) header() {
 	if area.Right > 0 {
 		right = area.Right + headerGap
 	}
-	s.tabs.SetStyle(fmt.Sprintf("height: %gpx; padding-left: %gpx; padding-right: %gpx", height, left, right))
+	css.SetStyle(s.tabs, fmt.Sprintf("height: %gpx; padding-left: %gpx; padding-right: %gpx", height, left, right))
 }
 
 // stripTab is a tab of the strip with its entry in the list of all tabs,
@@ -73,7 +74,7 @@ func (s *Screen) showTabs() {
 		if name != t.pictured {
 			t.pictured = name
 			depict(t.icon, name)
-			t.icon.SetStyle("")
+			css.SetStyle(t.icon, "")
 		}
 		toggle(t.tab, "loading", loads)
 		toggle(t.tab, "shown", i == s.browser.Active)
