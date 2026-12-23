@@ -23,7 +23,8 @@ class HTMLElement extends Element {
   blur() { host("blur", this[REF]); }
   click() {
     if (this.matches(":disabled")) return;
-    dispatch(this, new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window }));
+    const init = { bubbles: true, cancelable: true, composed: true, view: window, pointerId: -1 };
+    dispatch(this, new PointerEvent("click", init));
   }
 }
 withHandlers(HTMLElement.prototype);

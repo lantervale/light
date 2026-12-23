@@ -261,6 +261,9 @@ type Runtime struct {
 	// animations are those scripts run (animations.go).
 	animations animations
 
+	// press is the pointer held down in the page, nil while it is up
+	// (press.go).
+	press *press
 	// moves is what the page hears of its view (viewmoves.go).
 	moves viewMoves
 	// watches are what the page's observers watch (watches.go).

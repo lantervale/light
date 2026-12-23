@@ -267,11 +267,12 @@ class MouseEvent extends UIEvent {
 class PointerEvent extends MouseEvent {
   constructor(type, init) {
     super(type, init = dictionary(init));
-    this.pointerId = init.pointerId || 1;
-    this.pointerType = init.pointerType || "mouse";
-    this.isPrimary = true;
-    this.width = this.height = 1;
-    this.pressure = 0;
+    this.pointerId = Number(init.pointerId) || 0;
+    this.pointerType = String(init.pointerType ?? "");
+    this.isPrimary = Boolean(init.isPrimary);
+    this.width = Number(init.width ?? 1);
+    this.height = Number(init.height ?? 1);
+    this.pressure = Number(init.pressure) || 0;
   }
 }
 // keyCodeOf is the number older scripts know a key by.

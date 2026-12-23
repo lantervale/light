@@ -208,9 +208,9 @@ accessors(window, {
 const eventOf = (type, init) => {
   const full = { bubbles: true, cancelable: true, composed: true, ...init };
   let event;
-  if (/^(click|dblclick|mousedown|mouseup|mousemove|mouseover|mouseout|contextmenu)$/.test(type)) event = new MouseEvent(type, full);
+  if (/^(dblclick|mousedown|mouseup|mousemove|mouseover|mouseout|contextmenu)$/.test(type)) event = new MouseEvent(type, full);
   else if (/^mouse(enter|leave)$/.test(type)) event = new MouseEvent(type, { ...full, bubbles: false, cancelable: false });
-  else if (type.startsWith("pointer")) event = new PointerEvent(type, full);
+  else if (type === "click" || type.startsWith("pointer")) event = new PointerEvent(type, full);
   else if (type.startsWith("key")) event = new KeyboardEvent(type, full);
   else if (type === "input") event = new InputEvent(type, { ...full, cancelable: false });
   else if (type === "beforeinput") event = new InputEvent(type, full);
