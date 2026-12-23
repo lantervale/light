@@ -3,6 +3,7 @@ package dom
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -555,7 +556,13 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 				return r.modals[n]
 			}
 			u := r.tree.Node(n)
-			return u != nil && shownSelectors()[pseudo].Matches(u)
+			if u == nil {
+				return false
+			}
+			if pseudo == r.pointing.pseudo {
+				return slices.Contains(r.pointing.nodes, u)
+			}
+			return shownSelectors()[pseudo].Matches(u)
 		},
 	}
 }

@@ -17,10 +17,28 @@ type press struct {
 // button is down, as the standard has it.
 const heldPressure = 0.5
 
+// pointing is a pseudo-class of the pointer and all that it holds of. The
+// scripts are told of the pointer before ui follows it in the frame:
+// until they were, they find these elements in it, as in a browser.
+type pointing struct {
+	pseudo string
+	nodes  []*ui.Node
+}
+
+// pointingAt tells the scripts of the pointer while pseudo holds of nodes.
+func (r *Runtime) pointingAt(pseudo string, nodes []*ui.Node, tell func()) {
+	was := r.pointing
+	r.pointing = pointing{pseudo: pseudo, nodes: nodes}
+	defer func() { r.pointing = was }()
+	tell()
+}
+
 // Press tells the page's scripts the pointer went down on n, at a place
 // of the page's view, with keys held: pointerdown, then mousedown.
 func (r *Runtime) Press(n *ui.Node, at Point, held Keys) {
-	r.whenFree(func() { r.down(n, at, held) })
+	r.whenFree(func() {
+		r.pointingAt("active", chainOf(n), func() { r.down(n, at, held) })
+	})
 }
 
 func (r *Runtime) down(n *ui.Node, at Point, held Keys) {
