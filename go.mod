@@ -6,7 +6,7 @@ require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
 	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
-	github.com/lantervale/ember v0.2.9-0.20261223161424-9ee5aa3b2763
+	github.com/lantervale/ember v0.2.9-0.20261223181404-4899aacde1c8
 	github.com/lantervale/v8go-tommie v0.45.1-0.20261214102651-563bc7ea47ec
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/image v0.29.0
