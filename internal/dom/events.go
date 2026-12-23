@@ -58,40 +58,6 @@ func (r *Runtime) fire(n *html.Node, kind string, init map[string]any) bool {
 // Keys are the modifier keys held with a key or a click.
 type Keys = web.Keys
 
-// Click tells the page's scripts the pointer was pressed and released
-// on n, at a place of the page's view, with keys held. A link under it
-// is then followed only if no script prevented the click; Frame forgets
-// it, so Click comes after Frame in the frame of the click.
-func (r *Runtime) Click(n *ui.Node, x, y float32, held Keys) bool {
-	return r.ClickFrom(n, Point{X: x, Y: y}, Point{X: x, Y: y}, held)
-}
-
-// Point is a place of the page's view.
-type Point struct{ X, Y float32 }
-
-// ClickFrom is Click of a press at down released at up, both on n: its
-// mousedown is told where the button went down, its mouseup and its
-// click where it came up, so a press in a modal dialog let go over its
-// backdrop is not a click outside it.
-func (r *Runtime) ClickFrom(n *ui.Node, down, up Point, held Keys) bool {
-	prevented := false
-	r.whenFree(func() { prevented = r.clicked(n, down, up, held) })
-	return prevented
-}
-
-func (r *Runtime) clicked(n *ui.Node, down, up Point, held Keys) bool {
-	pressedAt := pointedAt(down, held)
-	at := pointedAt(up, held)
-	r.Fire(n, "mousedown", pressedAt)
-	r.Fire(n, "mouseup", at)
-	prevented := r.Fire(n, "click", at)
-	r.activation = activation{target: n, prevented: prevented}
-	if form, pressed := r.submitted(n); form != nil && !prevented {
-		r.activation.held = r.Fire(form, submit, r.by(pressed))
-	}
-	return prevented
-}
-
 // submitted is the form a click on n submits and the button of it that
 // was pressed: n is in one that submits, nil otherwise.
 func (r *Runtime) submitted(n *ui.Node) (*ui.Node, *ui.Node) {
@@ -103,13 +69,13 @@ func (r *Runtime) submitted(n *ui.Node) (*ui.Node, *ui.Node) {
 	return nil, nil
 }
 
-// pointedAt is what a mouse event of the left button at p carries.
-func pointedAt(p Point, held Keys) map[string]any {
-	return with(held, map[string]any{"clientX": p.X, "clientY": p.Y, button: 0, "detail": 1})
-}
-
 // keyboard is what a click made without the pointer carries.
-func keyboard() map[string]any { return map[string]any{"detail": 0} }
+func keyboard() map[string]any {
+	return map[string]any{
+		"detail":    0,
+		"pointerId": -1,
+	}
+}
 
 // by is what a submit event carries: the button that was pressed.
 func (r *Runtime) by(submitter *ui.Node) map[string]any {

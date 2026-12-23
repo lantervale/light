@@ -1378,6 +1378,12 @@ What does not:
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea
   submits its form, as ember's field does, unless a script prevents its keydown.
+- **The pointer**: a page hears the left button go down (`pointerdown`, `mousedown`) and come up (`pointerup`,
+  `mouseup`, then `click`), each when it happens. The document the button went down in hears it come up wherever the
+  pointer is. The click is of the innermost element that holds both places, and there is none when the button comes up
+  outside the document. A `pointerdown` a script prevents keeps `mousedown` and `mouseup` from the page, not the click.
+  What is missing: the pointer moving and hovering, the other buttons, double clicks, and touch. A `mousedown` a script
+  prevents still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or

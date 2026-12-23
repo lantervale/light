@@ -46,15 +46,15 @@ const scriptsAnswer = `{"message": "fetched by a script", "items": ["through lig
 type running struct {
 	page *web.Page
 	rt   *dom.Runtime
-	// at is the address the scripts know their page at, pressed the
-	// element the pointer went down on, and keyboard whether the last
-	// press was in the page, which then hears the keys.
+	// at is the address the scripts know their page at, pressed whether
+	// the pointer went down in it and is not up yet, and keyboard whether
+	// the last press was in the page, which then hears the keys.
 	at       string
-	pressed  *ui.Node
+	pressed  bool
 	keyboard bool
-	// pressedAt is where in the page the pointer went down, in its
-	// points.
-	pressedAt dom.Point
+	// corner is where the page's view began in the window when the
+	// pointer went down in it.
+	corner geom.Vec2
 	// acting is whether the scripts are being told of a click of the
 	// player's: what they do meanwhile is the player's act.
 	acting bool
@@ -207,46 +207,90 @@ func (s *Screen) scripted(set *framed) []*running {
 	return all
 }
 
-// click tells the scripts of a click in their document, the page's or
-// a frame's: the left button released over the element it was pressed
-// on. The page is asked what is under the pointer only as the button
-// goes down or comes up, and the scripts of one document never hear of
-// a click in another.
+// click tells the scripts of the left button going down and coming up
+// in their document, the page's or a frame's. The page is asked what is
+// under the pointer only then, and the document the button went down in
+// hears it come up wherever the pointer is, as a browser tells it.
 func (s *Screen) click(page *web.Page, set *framed) {
 	in := s.win.Input()
 	pressed, released := in.Pressed(input.MouseLeft), in.Released(input.MouseLeft)
 	if !pressed && !released {
 		return
 	}
+
+	over := s.pointed(page, set)
+	if pressed {
+		s.pressIn(over, set)
+	}
+	if released {
+		s.releaseIn(over, set)
+	}
+}
+
+// pointed is what of a page is under the pointer: the scripts of its
+// document, the element, and the place in that document's view. There
+// are no scripts off the page or where none run.
+type pointed struct {
+	live   *running
+	target *ui.Node
+	at     geom.Vec2
+}
+
+func (s *Screen) pointed(page *web.Page, set *framed) pointed {
 	at, over := s.onPage()
-	over = over && !s.overlaid()
-	var (
-		target *ui.Node
-		live   *running
-	)
-	if over {
-		s.picked++
-		var within *frame
-		target, within, at = s.under(page, at)
-		if live = set.scriptsIn(s.session(), within); live == nil || live.page.Doc.Frame(target) != nil {
-			target = nil
-		}
+	if !over || s.overlaid() {
+		return pointed{}
 	}
-	switch {
-	case pressed:
-		for _, other := range s.scripted(set) {
-			other.pressed, other.keyboard = nil, false
-		}
-		if live != nil {
-			live.pressed, live.keyboard = target, true
-			live.pressedAt = pagePoint(live, at)
-		}
-	case target != nil && target == live.pressed:
-		up := pagePoint(live, at)
-		live.acting = true
-		live.rt.ClickFrom(target, live.pressedAt, up, s.held())
-		live.acting = false
+
+	s.picked++
+	target, within, at := s.under(page, at)
+	live := set.scriptsIn(s.session(), within)
+	if target == nil || live == nil || live.page.Doc.Frame(target) != nil {
+		return pointed{}
 	}
+	return pointed{live: live, target: target, at: at}
+}
+
+// pressIn tells the scripts under the pointer of a press.
+func (s *Screen) pressIn(over pointed, set *framed) {
+	for _, other := range s.scripted(set) {
+		other.pressed, other.keyboard = false, false
+	}
+	live := over.live
+	if live == nil {
+		return
+	}
+
+	live.pressed, live.keyboard = true, true
+	live.corner = s.win.Input().Mouse().Sub(over.at)
+	live.act(func() {
+		live.rt.Press(over.target, pagePoint(live, over.at), s.held())
+	})
+}
+
+// releaseIn tells the scripts the button went down in of its release.
+func (s *Screen) releaseIn(over pointed, set *framed) {
+	for _, live := range s.scripted(set) {
+		if !live.pressed {
+			continue
+		}
+		live.pressed = false
+
+		target, at := over.target, over.at
+		if over.live != live {
+			target, at = nil, s.win.Input().Mouse().Sub(live.corner)
+		}
+		live.act(func() {
+			live.rt.Release(target, pagePoint(live, at), s.held())
+		})
+	}
+}
+
+// act runs what tells the scripts of an act of the player's.
+func (live *running) act(tell func()) {
+	live.acting = true
+	tell()
+	live.acting = false
 }
 
 // pagePoint is the place at of the window in the points of live's

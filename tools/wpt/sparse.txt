@@ -26,6 +26,7 @@ console
 FileAPI
 hr-time
 uievents
+pointerevents
 media
 ai
 web-animations
