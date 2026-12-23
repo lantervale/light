@@ -92,6 +92,8 @@ runs them on your machine only.
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
 - No cache, no sign-in prompt (401, 407), no file upload or `multipart/form-data` form, no AVIF, and
   `window.open` opens nothing.
+- A page's scripts hear a click, but not the mouse moving, hovering or being held: menus a script opens on hover,
+  sliders and maps to drag do not work.
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was started by hand before this release; the other archives were built and
