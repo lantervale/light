@@ -16,8 +16,8 @@ This version runs on [ember at `0afb9427`](https://github.com/lantervale/ember/c
   selectors with a namespace, such as `section:has(svg|p)`. v0.2.13 and v0.2.14 both have this crash.
 - **A label that names another label** did what a click on that other label does. It now does nothing, as in Chrome.
 - **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
-  `scrollBy`, and hears `scroll` and `resize`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver`
-  are there.
+  `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
+  `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
 - **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
   answer changes.
 - **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
