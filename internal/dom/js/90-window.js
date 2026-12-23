@@ -214,6 +214,7 @@ const eventOf = (type, init) => {
     const made = type.startsWith("mouse") ? MouseEvent : PointerEvent;
     event = new made(type, { ...full, bubbles: false, cancelable: false, composed: false });
   }
+  else if (type.endsWith("pointercapture")) event = new PointerEvent(type, { ...full, cancelable: false });
   else if (type === "click" || type.startsWith("pointer")) event = new PointerEvent(type, full);
   else if (type.startsWith("key")) event = new KeyboardEvent(type, full);
   else if (type === "input") event = new InputEvent(type, { ...full, cancelable: false });

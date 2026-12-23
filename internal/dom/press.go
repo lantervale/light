@@ -45,9 +45,12 @@ func (r *Runtime) down(n *ui.Node, at Point, held Keys) {
 	pointer := pointerAt(at, held)
 	pointer["buttons"] = 1
 	pointer["pressure"] = heldPressure
-	prevented := r.Fire(n, "pointerdown", pointer)
-	r.press = &press{on: n, silenced: prevented}
-	if prevented {
+
+	began := &press{on: n}
+	r.press = began
+	r.capture = capture{}
+	began.silenced = r.Fire(n, "pointerdown", pointer)
+	if began.silenced {
 		return
 	}
 
@@ -67,10 +70,10 @@ const (
 type Moved struct{ At, By Point }
 
 // HearsMoves reports whether something in the page listens to the
-// pointer moving, or to what it comes over: until then, light need not
-// say where it is.
+// pointer moving, or to what it comes over, or is to be told that an
+// element captured it: until then, light need not say where it is.
 func (r *Runtime) HearsMoves() bool {
-	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.hearsHover()
+	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.hearsHover() || r.captureTurns()
 }
 
 func (r *Runtime) hearsPointer(event string) bool {
@@ -79,13 +82,13 @@ func (r *Runtime) hearsPointer(event string) bool {
 
 // Move tells the page's scripts the pointer moved over n, nil for a
 // place outside the document it is pressed in: pointermove, then
-// mousemove.
+// mousemove. It comes after Hover, which turns the capture.
 func (r *Runtime) Move(n *ui.Node, by Moved, held Keys) {
 	r.whenFree(func() { r.moved(n, by, held) })
 }
 
 func (r *Runtime) moved(n *ui.Node, by Moved, held Keys) {
-	target := r.orRoot(n)
+	target := r.aimed(n)
 	down := r.press != nil
 
 	if r.hearsPointer(pointerMove) {
@@ -116,8 +119,12 @@ func movedBy(event map[string]any, by Moved, down bool) map[string]any {
 	return event
 }
 
-// orRoot is n, the page's root element for a place outside the page.
-func (r *Runtime) orRoot(n *ui.Node) *ui.Node {
+// aimed is the element the pointer's events go to over n: what captured
+// it, else n, the page's root element for a place outside the page.
+func (r *Runtime) aimed(n *ui.Node) *ui.Node {
+	if r.capture.on != nil {
+		return r.capture.on
+	}
 	if n == nil {
 		return r.doc.HTML()
 	}
@@ -141,19 +148,26 @@ func (r *Runtime) up(n *ui.Node, at Point, held Keys) bool {
 	if ended == nil {
 		return false
 	}
+	if r.captureTurns() {
+		r.follow(n, at, held)
+	}
 	r.press = nil
 
-	target := r.orRoot(n)
+	captor := r.capture.on
+	target := r.aimed(n)
 	r.Fire(target, "pointerup", pointerAt(at, held))
 	if !ended.silenced {
 		r.Fire(target, "mouseup", mouseAt(at, held))
 	}
 
-	clicked := holdingBoth(ended.on, n)
-	if clicked == nil {
-		return false
+	if captor == nil {
+		return r.clicked(holdingBoth(ended.on, n), at, held)
 	}
-	return r.clicked(clicked, at, held)
+	r.capture.asked = nil
+	r.follow(n, at, held)
+	prevented := r.clicked(captor, at, held)
+	r.activation.captured = true
+	return prevented
 }
 
 // Click is a press and its release on n, at one place.
@@ -163,7 +177,12 @@ func (r *Runtime) Click(n *ui.Node, x, y float32, held Keys) bool {
 	return r.Release(n, at, held)
 }
 
+// clicked tells the page of a click on n, nil or gone from it for none.
 func (r *Runtime) clicked(n *ui.Node, at Point, held Keys) bool {
+	if n == nil || !r.connected(n) {
+		return false
+	}
+
 	click := pointerAt(at, held)
 	click["detail"] = 1
 	click["isPrimary"] = false

@@ -29,10 +29,10 @@ func (r *Runtime) hearsHover() bool {
 // the page's elements: what it left since it was last told, innermost
 // first, then what it came over, outermost first.
 func (r *Runtime) Hover(n *ui.Node, at Point, held Keys) {
-	if !r.hearsHover() {
+	if !r.hearsHover() && !r.captureTurns() {
 		return
 	}
-	r.whenFree(func() { r.hover(n, at, held) })
+	r.whenFree(func() { r.follow(n, at, held) })
 }
 
 func (r *Runtime) hover(n *ui.Node, at Point, held Keys) {

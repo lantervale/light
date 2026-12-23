@@ -264,6 +264,8 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// capture is the element the pointer was given to (capture.go).
+	capture capture
 	// hovered is what the page last heard the pointer is over, innermost
 	// first (hover.go).
 	hovered []*ui.Node

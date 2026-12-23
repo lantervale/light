@@ -1386,8 +1386,9 @@ What does not:
   (`getCoalescedEvents()` is not there), and so does the document the button is held in, wherever the pointer is.
   It hears what the pointer comes over and leaves too (`pointerover`, `pointerenter`, `pointerout`, `pointerleave` and
   the mouse's own), when the pointer moves: not when the page moves under a still pointer, nor when the pointer leaves
-  the window. What is missing: the other buttons, double clicks, pointer capture, and touch. A `mousedown` a script
-  prevents still moves the focus and selects text.
+  the window. An element that captures it (`setPointerCapture()`) hears it until the button is up, wherever it is, and
+  the click is then its own: no link under it is followed. What is missing: the other buttons, double clicks, and
+  touch. A `mousedown` a script prevents still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
