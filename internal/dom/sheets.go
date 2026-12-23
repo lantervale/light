@@ -803,7 +803,7 @@ func supports(a arguments) (any, error) {
 // attribute declares it; false when the property does not take it.
 func declaration(property, value string) (css.Declaration, bool) {
 	decls, warns := css.ParseInline(property+": "+value, css.Browser())
-	if len(decls) != 1 || len(warns) != 0 || decls[0].Important {
+	if len(decls) != 1 || len(warns) != 0 || decls[0].Important() {
 		return css.Declaration{}, false
 	}
 
@@ -819,12 +819,12 @@ func declare(a arguments) (any, error) {
 		return nothing()
 	}
 	longhands := []any{}
-	for _, longhand := range declared.Longhands() {
+	for _, longhand := range css.DeclaredLonghands(declared) {
 		pair := []any{longhand.Name, longhand.Value}
 		longhands = append(longhands, pair)
 	}
 
-	return []any{declared.Specified(), longhands}, nil
+	return []any{css.SpecifiedOf(declared), longhands}, nil
 }
 
 // longhandsOf are the longhands a shorthand sets; null for a longhand.
