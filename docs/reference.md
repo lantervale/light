@@ -1382,8 +1382,10 @@ What does not:
   `mouseup`, then `click`), each when it happens. The document the button went down in hears it come up wherever the
   pointer is. The click is of the innermost element that holds both places, and there is none when the button comes up
   outside the document. A `pointerdown` a script prevents keeps `mousedown` and `mouseup` from the page, not the click.
-  What is missing: the pointer moving and hovering, the other buttons, double clicks, and touch. A `mousedown` a script
-  prevents still moves the focus and selects text.
+  A page that listens to `pointermove` or `mousemove` hears the pointer move, once a frame at most
+  (`getCoalescedEvents()` is not there), and so does the document the button is held in, wherever the pointer is.
+  What is missing: the pointer entering and leaving elements, the other buttons, double clicks, and touch. A
+  `mousedown` a script prevents still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or

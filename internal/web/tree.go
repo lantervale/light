@@ -87,8 +87,9 @@ type Tree struct {
 	// ui acts on it, on the focused element, else the open modal dialog,
 	// else the body, and reports whether ui must not act on it.
 	Pressed func(e ui.Event) bool
-	// handlers is whether an element of the page has a script's handler.
-	handlers bool
+	// handlers are the attributes that hold a script's handler (onclick)
+	// some element of the page was given.
+	handlers map[string]bool
 	// xml is a page read by XML's rules (documents.go), and prefixes
 	// what its elements were written with.
 	xml      bool
@@ -101,8 +102,12 @@ type Tree struct {
 // Scripted reports whether the page has anything for a script engine to
 // run: a script, or a handler on an element.
 func (p *Page) Scripted() bool {
-	return p.Tree != nil && (len(p.Scripts) > 0 || p.Tree.handlers)
+	return p.Tree != nil && (len(p.Scripts) > 0 || len(p.Tree.handlers) > 0)
 }
+
+// Handled reports whether an element of the page was ever given the
+// attribute that holds a script's handler of an event.
+func (t *Tree) Handled(event string) bool { return t.handlers["on"+event] }
 
 // kept are the elements ui shows nothing of that the developer tools
 // list under the page's head.

@@ -510,13 +510,16 @@ const handlers = bag.handlers;
 const windowHandled = new Set(["blur", "error", "focus", "load", "resize", "scroll", "afterprint", "beforeprint",
   "beforeunload", "hashchange", "languagechange", "message", "messageerror", "offline", "online", "pagehide",
   "pageshow", "popstate", "rejectionhandled", "storage", "unhandledrejection", "unload"]);
-// heedView has light tell the page of its view's moves from the first
-// listener that can hear them: a page with none is told nothing.
+// heedView has light tell the page of its view's moves, and of the
+// pointer's, from the first listener that can hear them: a page with none is told nothing.
 const viewEvents = new Set(["resize", "scroll", "scrollend"]);
 // boxEvents are those of an element that scrolls. One does not bubble:
 // a listener on another element hears it only by capturing it.
 const boxEvents = new Set(["scroll", "scrollend"]);
+// moveEvents are those of the pointer moving over the page.
+const moveEvents = new Set(["pointermove", "mousemove"]);
 const heedView = (target, type, capture = false) => {
+  if (moveEvents.delete(type)) host("heed", type);
   if (type === "change" && target instanceof MediaQueryList) heedMedia(target);
   const ofView = target === window || target === document || target === visualViewport;
   if (ofView && viewEvents.delete(type)) host("heed", type);
