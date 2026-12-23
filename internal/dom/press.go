@@ -49,12 +49,13 @@ const (
 type Moved struct{ At, By Point }
 
 // HearsMoves reports whether something in the page listens to the
-// pointer moving: until then, light need not say it does.
+// pointer moving, or to what it comes over: until then, light need not
+// say where it is.
 func (r *Runtime) HearsMoves() bool {
-	return r.hearsMove(pointerMove) || r.hearsMove(mouseMove)
+	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.hearsHover()
 }
 
-func (r *Runtime) hearsMove(event string) bool {
+func (r *Runtime) hearsPointer(event string) bool {
 	return r.moves.heeded[event] || r.tree.Handled(event)
 }
 
@@ -69,7 +70,7 @@ func (r *Runtime) moved(n *ui.Node, by Moved, held Keys) {
 	target := r.orRoot(n)
 	down := r.press != nil
 
-	if r.hearsMove(pointerMove) {
+	if r.hearsPointer(pointerMove) {
 		pointer := movedBy(pointerAt(by.At, held), by, down)
 		pointer[button] = -1
 		if down {
@@ -79,7 +80,7 @@ func (r *Runtime) moved(n *ui.Node, by Moved, held Keys) {
 	}
 
 	silenced := down && r.press.silenced
-	if r.hearsMove(mouseMove) && !silenced {
+	if r.hearsPointer(mouseMove) && !silenced {
 		mouse := movedBy(mouseAt(by.At, held), by, down)
 		mouse["detail"] = 0
 		r.Fire(target, mouseMove, mouse)
