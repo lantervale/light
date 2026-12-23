@@ -82,13 +82,13 @@ func (r *Runtime) hearsPointer(event string) bool {
 
 // Move tells the page's scripts the pointer moved over n, nil for a
 // place outside the document it is pressed in: pointermove, then
-// mousemove.
+// mousemove. It comes after Hover, which tells of a capture.
 func (r *Runtime) Move(n *ui.Node, by Moved, held Keys) {
 	r.whenFree(func() { r.moved(n, by, held) })
 }
 
 func (r *Runtime) moved(n *ui.Node, by Moved, held Keys) {
-	r.settleCapture(n, by.At, held)
+	r.dropGone(n, by.At, held)
 	target := r.aimed(n)
 	down := r.press != nil
 
@@ -149,7 +149,10 @@ func (r *Runtime) up(n *ui.Node, at Point, held Keys) bool {
 	if ended == nil {
 		return false
 	}
-	r.settleCapture(n, at, held)
+	if r.captureTurns() {
+		r.follow(n, at, held)
+	}
+	r.dropGone(n, at, held)
 	r.press = nil
 
 	captor := r.capture.on

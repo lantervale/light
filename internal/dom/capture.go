@@ -72,15 +72,12 @@ func (r *Runtime) follow(n *ui.Node, at Point, held Keys) {
 	}
 }
 
-// settleCapture tells the page what it was not told yet of a capture,
-// before an event that goes to the element that has the pointer. What
-// hears that it got the pointer may let it go at once, hence twice.
-func (r *Runtime) settleCapture(n *ui.Node, at Point, held Keys) {
-	const gotAndLost = 2
-	for range gotAndLost {
-		if r.captureTurns() {
-			r.follow(n, at, held)
-		}
+// dropGone tells the page that the element that had the pointer has left
+// it, before an event that would go there. One a script let go while it
+// was told it had the pointer still hears the event under way.
+func (r *Runtime) dropGone(n *ui.Node, at Point, held Keys) {
+	if on := r.capture.on; on != nil && !r.connected(on) {
+		r.follow(n, at, held)
 	}
 }
 

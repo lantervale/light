@@ -179,12 +179,13 @@ func TestAClickThatWasCapturedFollowsNoLinkUnderIt(t *testing.T) {
 	}
 }
 
-// A listener of gotpointercapture may end the capture at once: the page
-// hears so before the move that began it.
-func TestACaptureEndedAsItBeginsIsLostBeforeTheMove(t *testing.T) {
-	for _, c := range []struct{ name, end, want string }{
-		{"let go", `one.releasePointerCapture(1)`, "got one,lost one,pointermove two,mousemove two"},
-		{"taken away", `one.remove()`, "got one,lost document,pointermove two,mousemove two"},
+// A listener of gotpointercapture may end the capture at once. The move
+// that began it still goes to the element, unless that left the page.
+func TestACaptureEndedAsItBegins(t *testing.T) {
+	const overTwo = "pointermove two,mousemove two"
+	for _, c := range []struct{ name, end, first, second string }{
+		{"let go", `one.releasePointerCapture(1)`, "got one,pointermove one,mousemove one", "lost one," + overTwo},
+		{"taken away", `one.remove()`, "got one,lost document," + overTwo, overTwo},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := run(t, capturing+`<script>capture(one, one);
@@ -193,15 +194,17 @@ func TestACaptureEndedAsItBeginsIsLostBeforeTheMove(t *testing.T) {
 			s.rt.Press(s.byID("one"), dom.Point{}, dom.Keys{})
 			s.eval(`heard()`)
 
-			s.moveOver("two")
-			if got := s.eval(`told()`); got != c.want {
-				t.Errorf("the page heard\n     %q\nwant %q", got, c.want)
+			for _, want := range []string{c.first, c.second} {
+				s.moveOver("two")
+				if got := s.eval(`told()`); got != want {
+					t.Errorf("the page heard\n     %q\nwant %q", got, want)
+				}
 			}
 		})
 	}
 }
 
-func TestACaptureEndedAsItBeginsIsLostBeforeTheRelease(t *testing.T) {
+func TestACaptureEndedAsItBeginsAtTheRelease(t *testing.T) {
 	s := run(t, capturing+`<script>capture(one, one);
 		one.addEventListener("gotpointercapture", () => one.releasePointerCapture(1));</script>`)
 	one := s.byID("one")
@@ -210,7 +213,7 @@ func TestACaptureEndedAsItBeginsIsLostBeforeTheRelease(t *testing.T) {
 	s.eval(`heard()`)
 
 	s.rt.Release(one, dom.Point{}, dom.Keys{})
-	s.hears(t, "at the release", "got one,lost one,pointerup one,mouseup one,click one")
+	s.hears(t, "at the release", "got one,pointerup one,mouseup one,lost one,click one")
 }
 
 // light shows nothing of a shadow tree: what is in one cannot have the
