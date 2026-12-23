@@ -267,6 +267,9 @@ type Runtime struct {
 	// hovered is what the page last heard the pointer is over, innermost
 	// first (hover.go).
 	hovered []*ui.Node
+	// pointing is what the pointer does while the page is told of it
+	// (press.go).
+	pointing pointing
 	// moves is what the page hears of its view (viewmoves.go).
 	moves viewMoves
 	// watches are what the page's observers watch (watches.go).
