@@ -114,3 +114,24 @@ func TestAFrameHearsTheReleaseOfItsPressOverThePage(t *testing.T) {
 		t.Errorf("the page around it heard %s", got)
 	}
 }
+
+func TestAPageFindsActiveWhatIsPressedAsItHearsThePress(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<button id="b">b</button><script>
+		var active = [];
+		const b = document.getElementById("b");
+		b.addEventListener("mousedown", () => active.push(b.matches(":active"), document.body.matches(":active")));
+	</script>`)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+
+	s.pressAt(s.inPage("b"))
+	if got := s.pageSays(`active.join()`); got != `"true,true"` {
+		t.Errorf("the button and the body were active: %s", got)
+	}
+
+	s.release()
+	if got := s.pageSays(`b.matches(":active")`); got != "false" {
+		t.Errorf("with the button let go, it is active: %s", got)
+	}
+}

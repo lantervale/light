@@ -45,11 +45,13 @@ func (r *Runtime) hover(n *ui.Node, at Point, held Keys) {
 
 	pointer := pointerAt(at, held)
 	pointer[button] = -1
-	r.cross(pointerCrossing, was, now, pointer)
-
 	mouse := mouseAt(at, held)
 	mouse["detail"] = 0
-	r.cross(mouseCrossing, was, now, mouse)
+
+	r.pointingAt("hover", now, func() {
+		r.cross(pointerCrossing, was, now, pointer)
+		r.cross(mouseCrossing, was, now, mouse)
+	})
 }
 
 // cross sends the events of one kind for a pointer that was over the
