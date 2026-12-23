@@ -1006,7 +1006,9 @@ and `cookies.json` (the cookies that outlive a run, readable by you alone: they 
 in light's folder of your config folder
 (`~/Library/Application Support/light` on macOS). `--dir` or `LIGHT_DIR` names another folder. A hidden run (`EMBER_HIDDEN`)
 not given one keeps them in memory. `crash.log`, what ember wrote when light last stopped on an error, to send with a
-report, is in that folder of your config folder whatever `--dir` says.
+report, is in the folder given, else in light's folder of your config folder. A light driven over WebDriver and given
+no folder writes it in a temporary one, `light-` and the number of its process. `EMBER_CRASH_DIR` names a folder for it
+over all of these.
 
 ### What it does not do
 

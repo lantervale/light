@@ -78,7 +78,7 @@ func (d *Drive) Run(ctx context.Context, build *globals.Build, profile *globals.
 	if err != nil {
 		return err
 	}
-	driven, w := open(opts, d.Open)
+	driven, w := open(opts, d.Open, profile.CrashLog(true))
 	driver, err := app.Drive(ctx, driven, d.Address)
 	if err != nil {
 		return err
