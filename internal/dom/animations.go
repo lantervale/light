@@ -103,7 +103,7 @@ func (r *Runtime) animate(n *ui.Node, a arguments) (any, error) {
 	if timing.Infinite {
 		iterations = float32(math.Inf(1))
 	}
-	runs := ui.Timing{
+	runs := css.ScriptTiming{
 		Duration:   float32(timing.Duration / 1000),
 		Delay:      float32(timing.Delay / 1000),
 		Iterations: iterations,
