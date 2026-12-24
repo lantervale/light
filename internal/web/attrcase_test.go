@@ -3,6 +3,7 @@ package web //nolint:testpackage // uses the package's unexported test helpers (
 import (
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -60,7 +61,7 @@ func generated(t *testing.T, address, id string, scripts bool) string {
 }
 
 func contentOf(doc *ui.Document, n *ui.Node) string {
-	content, _ := doc.ComputedPseudoValue(n, "before", "content")
+	content, _ := css.ComputedPseudoValue(doc, n, "before", "content")
 
 	return content
 }
