@@ -326,11 +326,12 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	if page.references != nil {
 		b.references = page.references
 	}
+	b.xml = IsXML(page.Media)
 	if b.tree != nil {
-		b.tree.xml, b.tree.prefixes = IsXML(page.Media), prefixes
+		b.tree.xml, b.tree.prefixes = b.xml, prefixes
 	}
 	b.encode = encoderOf(answer.Body, answer.Header.Get("Content-Type"))
-	if !IsXML(page.Media) {
+	if !b.xml {
 		page.Encoding = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	}
 	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), answer.URL), answer.URL)

@@ -168,6 +168,8 @@ type builder struct {
 	// without them, and scripts the page's.
 	tree    *Tree
 	scripts []*Script
+	// xml is set for a page read by XML's rules.
+	xml bool
 	// doc is the Document built, and encode writes text in the page's
 	// encoding, which its forms are sent in.
 	doc    *ui.Document
@@ -532,9 +534,17 @@ func (b *builder) open(address, target string) {
 }
 
 func (b *builder) attributes(n *html.Node, e *ui.Node) {
+	e.SetExactNames(b.exactNames(n))
+
 	for _, a := range n.Attr {
 		b.attribute(n, e, a.Key, a.Val)
 	}
+}
+
+// exactNames reports whether the case of n's attributes' names counts:
+// on any element but one of HTML's in a page read as HTML.
+func (b *builder) exactNames(n *html.Node) bool {
+	return b.xml || n.Namespace != ""
 }
 
 // attribute sets on e, the element built for n, an attribute of n's,
