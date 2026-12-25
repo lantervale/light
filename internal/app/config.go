@@ -108,7 +108,7 @@ func (s *Screen) apply() {
 	s.loader.Store(&web.Loader{
 		Client:     s.client.Load(),
 		NoPictures: !c.Pictures, NoRefresh: !c.MetaRefresh, Zoom: float32(c.Zoom) / 100, Scripts: s.scripting(),
-		Exact: s.opts.ExactText,
+		Exact: s.opts.ExactText, Fonts: s.fonts,
 	})
 	s.browser.Start = c.StartPage
 	css.KeepParsedSheets(c.SheetCache << 20)

@@ -49,6 +49,35 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	css.KeepParsedSheets(16 << 20)
 }
 
+func TestTheFontCacheIsTunedOnItsPageAndKept(t *testing.T) {
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+
+	row := d.text("/{s}/element/" + d.find("#tune-font-cache-row") + "/text")
+	for _, said := range []string{"Font cache", "Higher:", "Lower:", "0 keeps none"} {
+		if !strings.Contains(row, said) {
+			t.Errorf("the row does not say %q: %q", said, row)
+		}
+	}
+
+	field := d.find("#tune-font-cache")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "\uE003", "4", "\uE007"))
+	if d.config.FontCache != 4 {
+		t.Fatalf("the setting is %d MB after 4 was typed", d.config.FontCache)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	if err != nil || kept.FontCache != 4 {
+		t.Fatalf("the file holds %d MB, %v", kept.FontCache, err)
+	}
+}
+
 // keys are Perform Actions pressing and letting go of each key in turn,
 // as light's own window hears them.
 func keys(pressed ...string) string {

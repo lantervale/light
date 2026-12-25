@@ -93,3 +93,22 @@ func TestAnElementScrollsByScript(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDistanceBetweenTwoBoxesIsTheSameWhereverTheyAre(t *testing.T) {
+	s := run(t, `<style>
+		body { margin: 0; }
+		.pair { height: 700.3125px; }
+		.pair div { height: 40.890625px; }
+		</style>
+		<div class="pair"><div></div><p id="near" style="margin: 0">a</p></div>
+		<div class="pair" id="second"><div></div><p id="far" style="margin: 0">a</p></div>`)
+
+	got := s.eval(`(() => {
+		const top = (id) => document.getElementById(id).getBoundingClientRect().top;
+		return [top("near"), top("far") - top("second")].join();
+	})()`)
+
+	if got != "40.890625,40.890625" {
+		t.Errorf("the two distances are %s", got)
+	}
+}

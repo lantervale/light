@@ -145,7 +145,7 @@ What does not, in short:
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.
-- **No HTTP cache**: every load asks for everything again.
+- **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
   `X-Frame-Options` are honoured.
@@ -302,7 +302,13 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   as soon as the page is parsed; sheets apply and scripts run in the page's order whatever order they arrive
   in, and each sheet is parsed as it arrives, on its own fetch, so building the page parses none. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
   connection (a third party still gets no cookie unless the settings allow it). light has no HTTP cache: every load asks
-  for everything again.
+  for everything again, but for the fonts it keeps.
+- **Fonts kept.** A font a page brought is kept in memory, 32 MB of them unless the Tuning page says otherwise, and the next page of the same site that needs
+  it does not ask for it again, as long as its answer says it is fresh (`Cache-Control`, `Expires`, or a tenth of the time
+  since `Last-Modified`, as RFC 9111 has it). It is kept for the site of the tab and the origin that asked, so no site
+  can tell from the time a font takes that another was visited. A font that says nothing of its freshness, or that came
+  by a redirect, is asked for each time. Quitting light, changing a setting, and clearing the cookies or the history
+  forget them all.
 
 ### Windows
 
@@ -372,7 +378,7 @@ third does not; a double click gives both their own widths back. The widths are 
   scrolled, and its computed style: what was declared or inherited, or every property with Browser styles ticked.
 
 What it does not show: comments and the page's own doctype, which the Document does not keep, pseudo-element rules,
-and declarations ember's ui refused (those are in Warnings). A page of light's own is inspected too.
+and declarations ember refused (those are in Warnings). A page of light's own is inspected too.
 
 #### Network
 
@@ -433,7 +439,7 @@ unless you scrolled up:
 - A line said again in a row is listed once, with how many times.
 - The bar filters by text and by level: Errors, Warnings, Info, Logs and Debug are each on or off. XHR lists the
   requests of scripts among the lines (method, address, status and time), Requests every request, and CSS what
-  ember's ui refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
+  ember refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
   too, unless Preserve log is checked.
 - The line at the bottom evaluates in the page: Enter runs it, its value comes back under it (a string in its
   quotes) or the error it threw, and `$_` is the last value. A `let` or a `const` a line begins with stays for the
@@ -577,6 +583,7 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 ### What light tells a site
@@ -1056,7 +1063,8 @@ over all of these.
   goes over `https` only, and so not to `http://localhost`. `http` and `https` are two sites for `SameSite`. A link
   opened in a new tab and a download count as asked by you, not by the page. A cookie of the run alone ends when
   light quits, not when its tab closes. With cookies off, those kept stay in their file, unsent, until cleared.
-- It has no cache: every page shown for the first time in a tab is fetched, and nothing is revalidated (no 304).
+- It has no cache but for fonts: every page shown for the first time in a tab is fetched, and nothing is revalidated
+  (no 304).
 - It follows redirects (301, 302, 303, 307, 308) and a refresh of 0 seconds, as many in a row as the settings say,
   to `http` and `https` only. A refresh that waits is left alone.
 - It reads gzip, deflate and, over https, Brotli. No zstd, and it does not ask for it.
@@ -1208,8 +1216,8 @@ What does not:
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.
-- **Styles**: a rule ember's ui does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
-  `getComputedStyle` answers what ui computed: lengths in px, colours as `rgb()` when they were written in
+- **Styles**: a rule ember's `css` does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
+  `getComputedStyle` answers what ember computed: lengths in px, colours as `rgb()` when they were written in
   hexadecimal and as written otherwise, a width and a height as laid out at the last frame; an element a script
   put in the page since then is styled and laid out at once when its style is read. A rule's `style` is its text read again: no `CSSKeyframeRule`,
   no `CSSStyleSheet` of an `@import`, no `ownerRule`.
@@ -1296,7 +1304,7 @@ What does not:
   `:read-only`, `:read-write`, `:placeholder-shown`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`. The last
   four follow the constraint validation API, which is there too (`validity`, `willValidate`, `checkValidity`,
   `reportValidity`, `setCustomValidity`, `validationMessage`; `reportValidity` shows no bubble). A sheet is
-  matched by ember's ui, which knows fewer of them.
+  matched by ember, which knows fewer of them.
 - **Interfaces** are shaped as their IDL says: one table generated from the DOM standard's IDL
   (`tools/wpt/idl.py` writes `internal/dom/js/88-idl.js` from `.wpt/wpt/interfaces/dom.idl`) gives each
   interface its operations with their number of arguments (fewer is a `TypeError`), enumerable attributes that
@@ -1738,8 +1746,10 @@ A page goes through four steps:
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
 3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
    classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
-   by ember on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
-4. **Style and draw**: ember takes the sheets parsed, lays the page out and draws it.
+   by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
+4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
+   itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
+   `internal/look`), and the page's sheets come above it.
 
 A window draws only when something asks for a frame (ember's frames on demand): the pointer or a key, a page that
 changed, an animation or a transition running, a page's script with work left or a timer due (asking for its frame at
@@ -1773,6 +1783,7 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |
 | `pkg/history` | Plain Go: the visits, by day, filtered, capped, and their file. |
+| `pkg/httpcache` | Plain Go: the answers of the web kept in memory while they are fresh, by site; the pages' fonts are. |
 | `pkg/downloads` | Plain Go: the downloads, each one's state and progress, free file names, partial files. |
 | `pkg/config` | Plain Go: the settings, their defaults and bounds, and their file. |
 | `pkg/search` | Plain Go: the search engines, one row each, and the address of what one finds. |
