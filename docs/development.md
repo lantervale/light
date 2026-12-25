@@ -183,6 +183,9 @@ is not that version's, it drafts them from the conventional commits since the la
 pull request that merges itself once green; rewrite the draft there, then run the workflow again. With the notes on
 `main`, it tags `main` and runs `release.yml` on the tag with `publish`.
 
+So notes ready on `main` are the last step before a release: from then on, one run of the workflow tags and publishes.
+Until the release is decided, draft them in an issue.
+
 It needs [GoReleaser](https://goreleaser.com) v2 (the open-source one), and syft for the SBOMs:
 `brew install goreleaser syft`.
 
