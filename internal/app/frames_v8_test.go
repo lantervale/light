@@ -71,6 +71,10 @@ func TestAScriptReachesItsPagesIframesAndTheDocumentsOfItsOrigin(t *testing.T) {
 	if one := s.frameAt("one"); !one.sandbox.On || !one.sandbox.Forms || s.framesOfPage().named("renamed") != one {
 		t.Errorf("the attributes a script set were not followed: %+v", one.sandbox)
 	}
+	const known = `[window.renamed === one.contentWindow, typeof window.first].join()`
+	if got, err := s.evaluate(known); err != nil || got != `"true,undefined"` {
+		t.Errorf("the page knows the frame by its new name and not the old: %s, %v", got, err)
+	}
 	if _, err := s.evaluate(`made()`); err != nil {
 		t.Fatal(err)
 	}
