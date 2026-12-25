@@ -160,7 +160,19 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	b := n.Box()
-	return []float32{b.X, b.Y, b.W, b.H}, nil
+	return exact(b.X, b.Y, b.W, b.H), nil
+}
+
+// exact are lengths as scripts read them. A float32 goes to a script in the
+// fewest digits that tell it from the next one, 1740.8047 for 1740.8046875, and
+// two lengths then differ by a remainder; a float64 goes whole.
+func exact(lengths ...float32) []float64 {
+	out := make([]float64, len(lengths))
+	for i, length := range lengths {
+		out[i] = float64(length)
+	}
+
+	return out
 }
 
 // textRects are the rectangles of the characters from to to of the text
@@ -175,7 +187,7 @@ func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
 
 	out := []any{}
 	for _, rect := range r.doc.TextRects(n, from, to) {
-		out = append(out, []float32{rect.X, rect.Y, rect.W, rect.H})
+		out = append(out, exact(rect.X, rect.Y, rect.W, rect.H))
 	}
 
 	return out, nil
@@ -215,7 +227,7 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	n := r.shown(element)
 	r.fresh()
 	r.reflow(n)
-	none := []float32{0, 0, 0, 0, 0, 0}
+	none := exact(0, 0, 0, 0, 0, 0)
 
 	boxes, laid := r.doc.BoxesOf(n)
 	if !laid {
@@ -230,14 +242,21 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	if display == "table" || display == "inline-table" {
 		width := boxes.Border.W / zoom
 		height := boxes.Border.H / zoom
-		return []float32{0, 0, width, height, width, height}, nil
+		return exact(0, 0, width, height, width, height), nil
 	}
 	left := (boxes.Padding.X - boxes.Border.X) / zoom
 	top := (boxes.Padding.Y - boxes.Border.Y) / zoom
 	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar).Scale(1 / zoom)
 	scrolling := boxes.Scrollable.Scale(1 / zoom)
 
-	return []float32{left, top, client.X, client.Y, max(scrolling.X, client.X), max(scrolling.Y, client.Y)}, nil
+	return exact(
+		left,
+		top,
+		client.X,
+		client.Y,
+		max(scrolling.X, client.X),
+		max(scrolling.Y, client.Y),
+	), nil
 }
 
 // laid reports whether n is laid out: shown, whatever its size.
@@ -255,7 +274,7 @@ func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	at := r.doc.Scroll(n)
 
-	return []float32{at.X, at.Y}, nil
+	return exact(at.X, at.Y), nil
 }
 
 // scrollTo scrolls n's content to the offset a script gave, kept within
