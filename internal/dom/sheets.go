@@ -628,7 +628,7 @@ func (r *Runtime) layout() {
 	if r.host.Viewport != nil {
 		size.X, size.Y = r.host.Viewport()
 	}
-	r.doc.Layout(size)
+	r.doc.Measure(size)
 }
 
 // used is the width or the height of an element as it is laid out, in
