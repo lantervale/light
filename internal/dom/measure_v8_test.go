@@ -9,8 +9,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/image/font/gofont/gobold"
+
+	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/pkg/httpcache"
 )
 
 // lateFile serves what write writes, once send is called: send returns
@@ -84,4 +88,36 @@ func TestAScriptMeasuresAnImageAsTheLastFrameHadIt(t *testing.T) {
 	s := run(t, `<img id="measured" src="`+address+`/late.png">`)
 
 	measuresOnce(t, s, send)
+}
+
+func TestTheNextPageMeasuresWithTheFontOfThePageBefore(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=3600")
+		_, _ = w.Write(gobold.TTF)
+	}))
+	t.Cleanup(srv.Close)
+	fonts := httpcache.New(1<<20, time.Now)
+	page := `<style>
+		@font-face { font-family: Kept; src: url(` + srv.URL + `/kept.ttf); }
+		#text { font-family: Kept, monospace; }
+		</style><span id="text">iiiiiiii</span><script>
+		window.first = String(document.getElementById("text").getBoundingClientRect().width);
+		</script>`
+
+	open := func() *scripted {
+		s := &scripted{t: t, fonts: fonts}
+		s.start(page, dom.Host{})
+		s.frames("the page's font", func() bool { return s.eval(`document.fonts.status`) == "loaded" })
+		return s
+	}
+	const width = `String(document.getElementById("text").getBoundingClientRect().width)`
+
+	one := open()
+	if one.eval(`first`) == one.eval(width) {
+		t.Fatal("the first page has its font at once, though nothing kept it")
+	}
+	two := open()
+	if got, want := two.eval(`first`), two.eval(width); got != want {
+		t.Errorf("the next page's script measures %s, and %s once drawn", got, want)
+	}
 }

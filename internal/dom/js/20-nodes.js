@@ -1108,8 +1108,8 @@ class Element extends Node {
 
   getBoundingClientRect() { return new DOMRect(...host("box", this[REF])); }
   getClientRects() {
-    const rect = this.getBoundingClientRect();
-    const rects = rect.width || rect.height ? [rect] : [];
+    const boxes = host("boxes", this[REF]);
+    const rects = boxes.map((box) => new DOMRect(...box));
 
     return rectList(rects);
   }

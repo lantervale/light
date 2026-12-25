@@ -19,7 +19,11 @@ func fontFor(t *testing.T, loader *Loader, page, address string) string {
 		t.Fatal(err)
 	}
 
-	body, err := loader.Font(fetch.By(t.Context(), by), address, page)
+	ctx := fetch.By(t.Context(), by)
+	if held, ok := loader.HeldFont(ctx, address); ok {
+		return string(held)
+	}
+	body, err := loader.Font(ctx, address, page)
 	if err != nil {
 		return ""
 	}

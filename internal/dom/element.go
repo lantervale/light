@@ -175,6 +175,20 @@ func exact(lengths ...float32) []float64 {
 	return out
 }
 
+// boxes are the rectangles of the element n, one on each line or in each
+// column it spans, [x, y, w, h].
+func (r *Runtime) boxes(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+
+	out := []any{}
+	for _, rect := range r.doc.BoxRects(n) {
+		out = append(out, exact(rect.X, rect.Y, rect.W, rect.H))
+	}
+
+	return out, nil
+}
+
 // textRects are the rectangles of the characters from to to of the text
 // node n, counted in UTF-16 units as scripts count them: each line's
 // part, [x, y, w, h].

@@ -18,6 +18,7 @@ import (
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/fetch"
+	"github.com/lantervale/light/pkg/httpcache"
 )
 
 const address = "https://site.test/dir/page.html?q=1#top"
@@ -36,6 +37,8 @@ func (walled) RoundTrip(r *http.Request) (*http.Response, error) {
 // scripted is a page of markup with its scripts running, and what they
 // asked of the browser.
 type scripted struct {
+	// fonts keeps the page's fonts for the next one, nil for none.
+	fonts   *httpcache.Cache
 	t       *testing.T
 	page    *web.Page
 	rt      *dom.Runtime
@@ -71,7 +74,7 @@ func (s *scripted) start(markup string, host dom.Host) {
 // startIn starts the page in a view of that size.
 func (s *scripted) startIn(markup string, host dom.Host, view func() (float32, float32)) {
 	s.t.Helper()
-	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true, Fonts: s.fonts}
 	open := func(to string) { s.opened = append(s.opened, to) }
 	post := func(by string) func(web.Submission) {
 		return func(sent web.Submission) {
