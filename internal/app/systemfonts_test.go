@@ -8,6 +8,8 @@ import (
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/look"
 )
 
 // fallenBack is how wide text is in the font of like, laid out by a
@@ -16,14 +18,14 @@ import (
 // width stays the one of a Document without the fallback.
 func fallenBack(t *testing.T, doc *ui.Document, like *ui.Node, text string) float32 {
 	t.Helper()
-	look := ""
+	font := ""
 	for _, name := range []string{"font-family", "font-size", "font-weight", "font-style"} {
 		value, _ := css.ComputedValue(doc, like, name)
-		look += name + ": " + value + "; "
+		font += name + ": " + value + "; "
 	}
 	width := func(opts ...ui.DocumentOption) func() float32 {
-		d := ui.NewDocument(opts...)
-		span := ui.Span(ui.Text(text), css.Style(look))
+		d := ui.NewDocument(append(opts, look.Default())...)
+		span := ui.Span(ui.Text(text), css.Style(font))
 		if lang, ok := like.Attr("lang"); ok {
 			span.SetAttr("lang", lang)
 		}

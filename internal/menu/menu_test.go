@@ -11,6 +11,7 @@ import (
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/align"
 
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/menu"
 )
 
@@ -28,8 +29,8 @@ const width, height = 640, 360
 func show(t *testing.T) *shown {
 	t.Helper()
 	win := platform.NewWindow(platform.Size(width, height))
-	s := &shown{t: t, doc: ui.NewDocument(css.CSS("html, body { height: 100%; } body { margin: 0; }"),
-		css.CSS(menu.Sheet))}
+	s := &shown{t: t, doc: ui.NewDocument(look.Default(),
+		css.CSS("html, body { height: 100%; } body { margin: 0; }"), css.CSS(menu.Sheet))}
 	s.menu = menu.New(s.doc)
 	s.doc.Body().Append(ui.Button(ui.ID("elsewhere"), ui.Text("Elsewhere")), s.menu.Node())
 	win.Add(s.doc)

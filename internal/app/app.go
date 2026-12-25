@@ -26,6 +26,7 @@ import (
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/internal/devtools/inspector"
 	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/menu"
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/internal/web"
@@ -293,8 +294,17 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.features = features()
 	// The shell shows the pages' titles, addresses and text, in any script: the machine's faces draw what
 	// the engine's lack. Its sheets name only generic families, which stay the engine's faces.
-	s.doc = ui.NewDocument(css.CSS(sheet), css.CSS(menu.Sheet), css.CSS(devtools.Sheet), ui.Images(icons()),
-		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()), ui.SystemFonts())
+	s.doc = ui.NewDocument(
+		look.Default(),
+		css.CSS(sheet),
+		css.CSS(menu.Sheet),
+		css.CSS(devtools.Sheet),
+		ui.Images(icons()),
+		ui.FetchImages(s.picture),
+		ui.RightDragSelects(),
+		ui.WheelScroll(p.config.ScrollFactor()),
+		ui.SystemFonts(),
+	)
 	s.build()
 	win.SetMenus(s.menus())
 	s.header()
