@@ -66,6 +66,9 @@ type Tree struct {
 	// names are those the document answers for, nil until one is asked
 	// for (ByName).
 	names index
+	// frames are the page's iframes by name, nil until one is asked for
+	// (HasFrame).
+	frames index
 	// base is the page's base element, once asked for (Base).
 	base based
 	// Activate, when set, is asked to follow a link in place of the

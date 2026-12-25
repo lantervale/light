@@ -32,6 +32,28 @@ func (t *Tree) ByName(name string) *html.Node {
 	})
 }
 
+// HasFrame reports whether an iframe of the page has that name. Like
+// ByID, it reads the page at the first question and follows its changes
+// from then on.
+func (t *Tree) HasFrame(name string) bool {
+	if t.frames == nil {
+		t.frames = index{}
+		eachElement(t.root, func(n *html.Node) { t.frames.hold(n, frameName(n)) })
+	}
+	_, has := t.frames[name]
+	return has
+}
+
+// frameName is the name of an iframe, "" for none and for any other
+// element.
+func frameName(n *html.Node) string {
+	if n.DataAtom != atom.Iframe || n.Namespace != "" {
+		return ""
+	}
+	name, _ := plainAttr(n, "name")
+	return name
+}
+
 // Base is the page's base element: the first that has an href, nil for
 // none. It is looked for again once a base entered the page, left it or
 // changed.
@@ -95,7 +117,7 @@ func plainAttr(n *html.Node, name string) (string, bool) {
 
 // keys are what an element is found by, as far as the tree keeps it.
 type keys struct {
-	id, name, other string
+	id, name, other, frame string
 }
 
 func (t *Tree) keysOf(n *html.Node) keys {
@@ -106,12 +128,17 @@ func (t *Tree) keysOf(n *html.Node) keys {
 	if t.names != nil {
 		found.name, found.other = knownAs(n)
 	}
+	if t.frames != nil {
+		found.frame = frameName(n)
+	}
 	return found
 }
 
 // follows reports whether the tree keeps anything its elements are
 // found by.
-func (t *Tree) follows() bool { return t.ids != nil || t.names != nil || t.base.known }
+func (t *Tree) follows() bool {
+	return t.ids != nil || t.names != nil || t.frames != nil || t.base.known
+}
 
 // entered adds what n and the elements under it, which entered the
 // page, are found by.
@@ -151,6 +178,7 @@ func (t *Tree) answer(n *html.Node, found keys) {
 	t.ids.hold(n, found.id)
 	t.names.hold(n, found.name)
 	t.names.hold(n, found.other)
+	t.frames.hold(n, found.frame)
 }
 
 func (t *Tree) unanswer(n *html.Node, found keys) {
@@ -160,4 +188,5 @@ func (t *Tree) unanswer(n *html.Node, found keys) {
 	t.ids.release(found.id)
 	t.names.release(found.name)
 	t.names.release(found.other)
+	t.frames.release(found.frame)
 }
