@@ -307,7 +307,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   it does not ask for it again, as long as its answer says it is fresh (`Cache-Control`, `Expires`, or a tenth of the time
   since `Last-Modified`, as RFC 9111 has it). It is kept for the site of the tab and the origin that asked, so no site
   can tell from the time a font takes that another was visited. A font that says nothing of its freshness, or that came
-  by a redirect, is asked for each time. Quitting light, changing a setting, and clearing the cookies or the history
+  by a redirect, is asked for each time. A font kept is there at the page's first layout. Quitting light, changing a setting, and clearing the cookies or the history
   forget them all.
 
 ### Windows
@@ -1122,7 +1122,7 @@ React 18); events with
 capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
 `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
 sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
-list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`); CSS Typed OM's values
+list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`, one rectangle for each line or column the element spans); CSS Typed OM's values
 (`CSSUnitValue` and the `CSS.px()` factories, the math values with their arithmetic, `to()`, `toSum()` and
 `CSSNumericValue.parse()`, keywords, `CSSUnparsedValue` and `var()` references, `CSSTransformValue` and its
 components with `toMatrix()`) and its style maps (an element's `attributeStyleMap` and `computedStyleMap()`, a

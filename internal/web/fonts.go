@@ -25,29 +25,48 @@ const (
 	maxFont     = 16 << 20
 )
 
-// fonts fetches the fonts of the page's @font-face rules as ui asks
-// for them, when text first needs one, long after the page's load.
-// They are recorded where ctx says, as asked by their sheet, and
-// outlive it.
+// fonts answers for the fonts of the page's @font-face rules as ui asks
+// for them, when text first needs one, long after the page's load: with
+// the font a page before brought, which the layout that asks then uses,
+// or with its fetch. Fetches are recorded where ctx says, as asked by
+// their sheet, and outlive it.
 func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 	detached := context.WithoutCancel(ctx)
-	return func(ref, sheet string) ([]byte, error) {
+	return func(ref, sheet string) ([]byte, func() ([]byte, error)) {
 		address := b.resolve(ref)
 		if address == "" {
-			return nil, fmt.Errorf("%q is no http or https address", ref)
+			return nil, func() ([]byte, error) {
+				return nil, fmt.Errorf("%q is no http or https address", ref)
+			}
 		}
 		if sheet == "" {
 			sheet = b.base.String()
 		}
-		timed, cancel := context.WithTimeout(detached, fontTimeout)
-		defer cancel()
-		return b.loader.Font(timed, address, sheet)
+
+		if held, ok := b.loader.HeldFont(detached, address); ok {
+			return held, nil
+		}
+		return nil, func() ([]byte, error) {
+			timed, cancel := context.WithTimeout(detached, fontTimeout)
+			defer cancel()
+			return b.loader.Font(timed, address, sheet)
+		}
 	}
 }
 
+// HeldFont is the font at address when the Loader keeps it for the page
+// ctx is by. It never waits.
+func (l *Loader) HeldFont(ctx context.Context, address string) ([]byte, bool) {
+	key, keeps := l.fontKey(ctx, address)
+	if !keeps {
+		return nil, false
+	}
+	return l.Fonts.Get(key)
+}
+
 // Font gets the font file at address for the sheet at sheet, which the
-// request names as where it comes from. A font the Loader keeps from a
-// page before is not asked for.
+// request names as where it comes from, and keeps it for the next page
+// when its answer is fresh.
 func (l *Loader) Font(ctx context.Context, address, sheet string) ([]byte, error) {
 	from, _ := url.Parse(sheet)
 	if _, err := url.Parse(address); err != nil {
@@ -55,12 +74,6 @@ func (l *Loader) Font(ctx context.Context, address, sheet string) ([]byte, error
 	}
 
 	key, keeps := l.fontKey(ctx, address)
-	if keeps {
-		if body, ok := l.Fonts.Get(key); ok {
-			return body, nil
-		}
-	}
-
 	ctx = fetch.Asking(netlog.As(ctx, bySheet, netlog.Font), identity.Request{Destination: identity.Font, Referrer: from})
 	answer, err := l.Client.Get(ctx, address, identity.Accept(identity.Font))
 	switch {

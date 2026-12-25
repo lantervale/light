@@ -77,7 +77,7 @@ const offsetFrom = (element, axis) => {
   const at = host("box", element[REF])[axis] + scrolledAbove(element, parent, axis);
   if (parent === null || parent === document.body) return Math.round(at + (axis ? window.scrollY : window.scrollX));
   if (computedStyle(parent).getPropertyValue("display") === "inline") {
-    const first = parent.getClientRects()[0];
+    const first = parent.getClientRects()[0] ?? parent.getBoundingClientRect();
     const edge = axis ? first.top : first.left;
 
     return Math.round(at - edge);
