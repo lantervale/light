@@ -372,7 +372,7 @@ third does not; a double click gives both their own widths back. The widths are 
   scrolled, and its computed style: what was declared or inherited, or every property with Browser styles ticked.
 
 What it does not show: comments and the page's own doctype, which the Document does not keep, pseudo-element rules,
-and declarations ember's ui refused (those are in Warnings). A page of light's own is inspected too.
+and declarations ember refused (those are in Warnings). A page of light's own is inspected too.
 
 #### Network
 
@@ -433,7 +433,7 @@ unless you scrolled up:
 - A line said again in a row is listed once, with how many times.
 - The bar filters by text and by level: Errors, Warnings, Info, Logs and Debug are each on or off. XHR lists the
   requests of scripts among the lines (method, address, status and time), Requests every request, and CSS what
-  ember's ui refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
+  ember refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
   too, unless Preserve log is checked.
 - The line at the bottom evaluates in the page: Enter runs it, its value comes back under it (a string in its
   quotes) or the error it threw, and `$_` is the last value. A `let` or a `const` a line begins with stays for the
@@ -1208,8 +1208,8 @@ What does not:
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.
-- **Styles**: a rule ember's ui does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
-  `getComputedStyle` answers what ui computed: lengths in px, colours as `rgb()` when they were written in
+- **Styles**: a rule ember's `css` does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
+  `getComputedStyle` answers what ember computed: lengths in px, colours as `rgb()` when they were written in
   hexadecimal and as written otherwise, a width and a height as laid out at the last frame; an element a script
   put in the page since then is styled and laid out at once when its style is read. A rule's `style` is its text read again: no `CSSKeyframeRule`,
   no `CSSStyleSheet` of an `@import`, no `ownerRule`.
@@ -1296,7 +1296,7 @@ What does not:
   `:read-only`, `:read-write`, `:placeholder-shown`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`. The last
   four follow the constraint validation API, which is there too (`validity`, `willValidate`, `checkValidity`,
   `reportValidity`, `setCustomValidity`, `validationMessage`; `reportValidity` shows no bubble). A sheet is
-  matched by ember's ui, which knows fewer of them.
+  matched by ember, which knows fewer of them.
 - **Interfaces** are shaped as their IDL says: one table generated from the DOM standard's IDL
   (`tools/wpt/idl.py` writes `internal/dom/js/88-idl.js` from `.wpt/wpt/interfaces/dom.idl`) gives each
   interface its operations with their number of arguments (fewer is a `TypeError`), enumerable attributes that
@@ -1738,8 +1738,10 @@ A page goes through four steps:
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
 3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
    classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
-   by ember on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
-4. **Style and draw**: ember takes the sheets parsed, lays the page out and draws it.
+   by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
+4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
+   itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
+   `internal/look`), and the page's sheets come above it.
 
 A window draws only when something asks for a frame (ember's frames on demand): the pointer or a key, a page that
 changed, an animation or a transition running, a page's script with work left or a timer due (asking for its frame at

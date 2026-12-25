@@ -31,7 +31,8 @@ It exists to see how far that goes on the real web.
 
 | Part | Whose |
 |---|---|
-| CSS, layout, text, painting | **ours**, in ember's `ui`, checked against headless Chrome |
+| CSS | **ours**, in ember's `css`, checked against headless Chrome |
+| Layout, text, painting | **ours**, in ember's `ui`, checked against headless Chrome |
 | DOM and web APIs (`fetch`, storage, IndexedDB, frames, modules…) | **ours**, in Go |
 | Cookies, CORS, mixed content, request headers | **ours** |
 | Tabs, windows, history, bookmarks, downloads, developer tools | **ours**, drawn like the page, on the GPU |
