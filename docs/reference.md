@@ -145,7 +145,7 @@ What does not, in short:
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.
-- **No HTTP cache**: every load asks for everything again.
+- **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
   `X-Frame-Options` are honoured.
@@ -302,7 +302,13 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   as soon as the page is parsed; sheets apply and scripts run in the page's order whatever order they arrive
   in, and each sheet is parsed as it arrives, on its own fetch, so building the page parses none. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
   connection (a third party still gets no cookie unless the settings allow it). light has no HTTP cache: every load asks
-  for everything again.
+  for everything again, but for the fonts it keeps.
+- **Fonts kept.** A font a page brought is kept in memory, 32 MB of them unless the Tuning page says otherwise, and the next page of the same site that needs
+  it does not ask for it again, as long as its answer says it is fresh (`Cache-Control`, `Expires`, or a tenth of the time
+  since `Last-Modified`, as RFC 9111 has it). It is kept for the site of the tab and the origin that asked, so no site
+  can tell from the time a font takes that another was visited. A font that says nothing of its freshness, or that came
+  by a redirect, is asked for each time. Quitting light, changing a setting, and clearing the cookies or the history
+  forget them all.
 
 ### Windows
 
@@ -577,6 +583,7 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 ### What light tells a site
@@ -1056,7 +1063,8 @@ over all of these.
   goes over `https` only, and so not to `http://localhost`. `http` and `https` are two sites for `SameSite`. A link
   opened in a new tab and a download count as asked by you, not by the page. A cookie of the run alone ends when
   light quits, not when its tab closes. With cookies off, those kept stay in their file, unsent, until cleared.
-- It has no cache: every page shown for the first time in a tab is fetched, and nothing is revalidated (no 304).
+- It has no cache but for fonts: every page shown for the first time in a tab is fetched, and nothing is revalidated
+  (no 304).
 - It follows redirects (301, 302, 303, 307, 308) and a refresh of 0 seconds, as many in a row as the settings say,
   to `http` and `https` only. A refresh that waits is left alone.
 - It reads gzip, deflate and, over https, Brotli. No zstd, and it does not ask for it.
@@ -1775,6 +1783,7 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |
 | `pkg/history` | Plain Go: the visits, by day, filtered, capped, and their file. |
+| `pkg/httpcache` | Plain Go: the answers of the web kept in memory while they are fresh, by site; the pages' fonts are. |
 | `pkg/downloads` | Plain Go: the downloads, each one's state and progress, free file names, partial files. |
 | `pkg/config` | Plain Go: the settings, their defaults and bounds, and their file. |
 | `pkg/search` | Plain Go: the search engines, one row each, and the address of what one finds. |

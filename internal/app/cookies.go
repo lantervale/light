@@ -83,7 +83,10 @@ func (r *running) address() *url.URL {
 	return u
 }
 
-func (s *Screen) clearCookies() { s.jar.Clear() }
+func (s *Screen) clearCookies() {
+	s.jar.Clear()
+	s.fonts.Clear()
+}
 
 // clearCookiesSetting is the button that forgets every cookie.
 func (s *Screen) clearCookiesSetting() *ui.Node {

@@ -31,6 +31,7 @@ func (p *Profile) record(address, title string) {
 
 func (p *Profile) clearHistory() {
 	p.visits.Clear()
+	p.fonts.Clear()
 	p.unshut("")
 	p.forgetSorted()
 	p.rewrite()

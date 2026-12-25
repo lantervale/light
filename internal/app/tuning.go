@@ -38,6 +38,17 @@ func tunables() []tunable {
 		high:  config.MaxSheetCache,
 		of:    func(c *config.Config) *int { return &c.SheetCache },
 	}, {
+		id:    "tune-font-cache",
+		label: "Font cache",
+		unit:  "MB",
+		does: "The fonts light keeps for the next pages of the site that brought them, as long as the site says they " +
+			"are fresh, so they are not asked for again.",
+		higher: "Higher: more sites show their next pages without asking for their fonts, for more memory.",
+		lower:  "Lower: less memory; 0 keeps none, and every page asks for its fonts.",
+		low:    config.MinFontCache,
+		high:   config.MaxFontCache,
+		of:     func(c *config.Config) *int { return &c.FontCache },
+	}, {
 		id:    "tune-measured-text",
 		label: "Measured text",
 		unit:  "MB",
