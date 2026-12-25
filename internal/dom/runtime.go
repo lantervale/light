@@ -325,6 +325,9 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// showing is whether the page's load waits only for a picture or a
+	// font to show (proceed).
+	showing bool
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
@@ -662,7 +665,10 @@ func (r *Runtime) frame() bool {
 // callback, a font); else at the next timer's time, zero for none. A
 // request or a sheet under way asks nothing: its answer wakes the host
 // as it lands (Host.Wake). The time is one of time.Now, which the host
-// waits by, not of the page's own clock.
+// waits by, not of the page's own clock. While the page's load waits for
+// a picture or a font, a frame is asked every showingEvery: one that
+// lands as the page is drawn is seen by the frame after, which nothing
+// else asks for.
 func (r *Runtime) Next() (bool, time.Time) {
 	if r.closed {
 		return false, time.Time{}
@@ -671,17 +677,30 @@ func (r *Runtime) Next() (bool, time.Time) {
 	if pending {
 		return true, time.Time{}
 	}
-	if r.nextTimer < 0 {
-		return false, time.Time{}
-	}
-	if r.nextTimer <= r.now() {
+	if r.nextTimer >= 0 && r.nextTimer <= r.now() {
 		return true, time.Time{}
+	}
+
+	var look time.Time
+	if r.showing && r.state == interactive {
+		look = time.Now().Add(showingEvery)
+	}
+	if r.nextTimer < 0 {
+		return false, look
 	}
 	due := time.Duration(r.nextTimer * float64(time.Millisecond))
 	left := due - clock.Since(r.began)
 
-	return false, time.Now().Add(left)
+	timer := time.Now().Add(left)
+	if !look.IsZero() && look.Before(timer) {
+		return false, look
+	}
+	return false, timer
 }
+
+// showingEvery is how often a page whose load waits for a picture or a
+// font looks whether it shows.
+const showingEvery = 50 * time.Millisecond
 
 // take is what landed since the last frame.
 func (r *Runtime) take() []func() {
