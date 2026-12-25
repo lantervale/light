@@ -447,7 +447,7 @@ func (s *Screen) arrived(tab *tabs.Tab, strategy string) (bool, error) {
 		display, _ := css.ComputedValue(page.Doc, root, "display")
 		hidden := display == "none"
 
-		return (laid || hidden) && !page.PicturesLoading(), nil
+		return (laid || hidden) && !page.PicturesLoading() && page.Doc.FontsLoading() == 0, nil
 	}
 	live := session.scripts
 	if live == nil || live.page != page || live.rt.Closed() {
