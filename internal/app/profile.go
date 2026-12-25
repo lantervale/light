@@ -34,9 +34,6 @@ import (
 // window opens, in points.
 const cascade = 28
 
-// keptFonts is how many bytes of fonts are kept from page to page.
-const keptFonts = 32 << 20
-
 // Profile is what light's windows share: the settings, the history, the
 // bookmarks, the cookies, what sites store, the downloads, the client that asks the
 // web, and the files they are kept in. It is the system that runs the
@@ -167,7 +164,7 @@ func NewProfile(opts Options) *Profile {
 	p := &Profile{
 		opts:   opts,
 		system: runtime.GOOS,
-		fonts:  httpcache.New(keptFonts, time.Now),
+		fonts:  httpcache.New(0, time.Now),
 	}
 	p.notifying = notifying{notes: platform.NewNotifier(), shown: map[string]pageNote{}}
 	p.restore()
@@ -263,6 +260,7 @@ func (p *Profile) hold() {
 		fetch.Agent(p.agent()), fetch.Languages(identity.AcceptLanguage(p.languages())),
 		fetch.Redirects(c.Redirects)))
 	p.fonts.Clear()
+	p.fonts.SetLimit(c.FontCache << 20)
 	p.jar.SetEnabled(c.Cookies)
 	p.jar.SetThirdParty(c.ThirdPartyCookies)
 	p.guard.Open(c.LocalNetwork)

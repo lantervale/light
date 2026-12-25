@@ -130,3 +130,25 @@ func TestAClearedCacheHoldsNothing(t *testing.T) {
 		t.Error("it keeps nothing after")
 	}
 }
+
+func TestALowerLimitHoldsForWhatIsKept(t *testing.T) {
+	cache := httpcache.New(10, noon)
+	hour := said("Cache-Control", "max-age=3600")
+	old, recent := httpcache.Key{Address: "old"}, httpcache.Key{Address: "recent"}
+	cache.Put(old, hour, make([]byte, 4))
+	cache.Put(recent, hour, make([]byte, 4))
+
+	cache.SetLimit(5)
+	if _, ok := cache.Get(old); ok {
+		t.Error("the older answer is still kept past the limit")
+	}
+	if _, ok := cache.Get(recent); !ok {
+		t.Error("the last answer is gone though it fits")
+	}
+
+	cache.SetLimit(0)
+	cache.Put(recent, hour, make([]byte, 4))
+	if _, ok := cache.Get(recent); ok {
+		t.Error("a limit of 0 keeps an answer")
+	}
+}

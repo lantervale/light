@@ -53,6 +53,8 @@ const (
 	// Megabytes of text kept measured by each page; none at 0.
 	MinMeasuredText = 0
 	MaxMeasuredText = 256
+	MinFontCache    = 0
+	MaxFontCache    = 256
 )
 
 // The appearances light's own pages are drawn in.
@@ -142,6 +144,10 @@ type Config struct {
 	// (ui.KeepMeasuredText), 0 for none: memory a page against shaping
 	// a word seen before again.
 	MeasuredText int `json:"measured_text_mb"`
+	// FontCache is how many megabytes of fonts are kept for the next
+	// pages of the sites that brought them, 0 for none: memory against
+	// asking for a font again.
+	FontCache int `json:"font_cache_mb"`
 	// Model is whether the language model that runs on this device is
 	// on: nothing of it is downloaded or started until it is. ModelID is
 	// the one chosen among those light knows (model.Known), "" for the
@@ -194,6 +200,7 @@ func Default() Config {
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
 		MeasuredText: 16,
+		FontCache:    32,
 	}
 }
 
@@ -222,6 +229,7 @@ func (c Config) Valid() Config {
 	c.ToolsWidths = joinWidths(splitWidths(c.ToolsWidths))
 	c.SheetCache = within(c.SheetCache, MinSheetCache, MaxSheetCache, d.SheetCache)
 	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
+	c.FontCache = within(c.FontCache, MinFontCache, MaxFontCache, d.FontCache)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validModel().validRecall().validTranslate()
 }

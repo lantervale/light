@@ -21,10 +21,10 @@ type Key struct{ Top, Asker, Address string }
 // Cache keeps answers until they are stale, those used least lately
 // leaving first past its size. It is safe for several goroutines.
 type Cache struct {
-	most int
-	now  func() time.Time
+	now func() time.Time
 
 	mu    sync.Mutex
+	most  int
 	held  int
 	byKey map[Key]*list.Element
 	// used are the entries, the one used last first.
@@ -89,6 +89,19 @@ func (c *Cache) Put(key Key, header http.Header, body []byte) {
 	c.byKey[key] = c.used.PushFront(kept)
 	c.held += len(body)
 
+	c.trim()
+}
+
+// SetLimit has the Cache hold most bytes from now on, 0 for none.
+func (c *Cache) SetLimit(most int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.most = most
+	c.trim()
+}
+
+func (c *Cache) trim() {
 	for c.held > c.most {
 		c.drop(c.used.Back())
 	}

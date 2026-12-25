@@ -303,7 +303,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   in, and each sheet is parsed as it arrives, on its own fetch, so building the page parses none. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
   connection (a third party still gets no cookie unless the settings allow it). light has no HTTP cache: every load asks
   for everything again, but for the fonts it keeps.
-- **Fonts kept.** A font a page brought is kept in memory, 32 MB of them, and the next page of the same site that needs
+- **Fonts kept.** A font a page brought is kept in memory, 32 MB of them unless the Tuning page says otherwise, and the next page of the same site that needs
   it does not ask for it again, as long as its answer says it is fresh (`Cache-Control`, `Expires`, or a tenth of the time
   since `Last-Modified`, as RFC 9111 has it). It is kept for the site of the tab and the origin that asked, so no site
   can tell from the time a font takes that another was visited. A font that says nothing of its freshness, or that came
@@ -583,6 +583,7 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 ### What light tells a site

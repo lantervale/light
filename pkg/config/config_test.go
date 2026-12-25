@@ -18,6 +18,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
 		MeasuredText: 16,
+		FontCache:    32,
 	}
 	if c != want {
 		t.Fatalf("the defaults are %+v, want %+v", c, want)
@@ -264,5 +265,26 @@ func TestTheToolsWidthsAreKeptWithinTheirBounds(t *testing.T) {
 	c = c.WithWidth("network.domain", 0)
 	if c.ToolsWidths != "storage.side=300" || c.Valid() != c {
 		t.Fatalf("a width forgotten leaves %q", c.ToolsWidths)
+	}
+}
+
+func TestTheFontsKeptAreThirtyTwoMegabytesUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.FontCache != 32 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.FontCache, err)
+	}
+
+	for set, want := range map[int]int{
+		0:                       0,
+		64:                      64,
+		config.MaxFontCache:     config.MaxFontCache,
+		-1:                      32,
+		config.MaxFontCache + 1: 32,
+	} {
+		c := config.Default()
+		c.FontCache = set
+		if got := c.Valid().FontCache; got != want {
+			t.Errorf("%d MB is kept as %d", set, got)
+		}
 	}
 }
