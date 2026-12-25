@@ -23,6 +23,7 @@ import (
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/frames"
+	"github.com/lantervale/light/pkg/httpcache"
 	"github.com/lantervale/light/pkg/identity"
 	"github.com/lantervale/light/pkg/localnet"
 	"github.com/lantervale/light/pkg/netlog"
@@ -66,6 +67,9 @@ type Loader struct {
 	// darkening, unless a page says how its own is smoothed: for a light
 	// a test runner compares the pictures of.
 	Exact bool
+	// Fonts keeps the pages' fonts from one page to the next, nil to
+	// ask for them on every page.
+	Fonts *httpcache.Cache
 }
 
 // Inline is the document of a frame's srcdoc, built as a page of the

@@ -22,6 +22,7 @@ import (
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/files"
 	"github.com/lantervale/light/pkg/history"
+	"github.com/lantervale/light/pkg/httpcache"
 	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/identity"
 	"github.com/lantervale/light/pkg/localnet"
@@ -32,6 +33,9 @@ import (
 // cascade is how far down and right of the window it comes from a new
 // window opens, in points.
 const cascade = 28
+
+// keptFonts is how many bytes of fonts are kept from page to page.
+const keptFonts = 32 << 20
 
 // Profile is what light's windows share: the settings, the history, the
 // bookmarks, the cookies, what sites store, the downloads, the client that asks the
@@ -50,6 +54,9 @@ type Profile struct {
 
 	// client asks the web as the settings stand.
 	client atomic.Pointer[fetch.Client]
+	// fonts keeps the fonts of the pages, from one page to the next,
+	// until the settings change: they were asked for as those stood.
+	fonts *httpcache.Cache
 	// pictures are what the Documents' img elements draw that no file
 	// holds, by name: ui asks for them off the frame.
 	pictures sync.Map
@@ -157,7 +164,11 @@ func NewProfile(opts Options) *Profile {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	p := &Profile{opts: opts, system: runtime.GOOS}
+	p := &Profile{
+		opts:   opts,
+		system: runtime.GOOS,
+		fonts:  httpcache.New(keptFonts, time.Now),
+	}
 	p.notifying = notifying{notes: platform.NewNotifier(), shown: map[string]pageNote{}}
 	p.restore()
 	p.restoreDownloads()
@@ -251,6 +262,7 @@ func (p *Profile) hold() {
 	p.client.Store(fetch.New(&cookies.Transport{Jar: p.jar, Base: &netlog.Transport{Base: p.files}},
 		fetch.Agent(p.agent()), fetch.Languages(identity.AcceptLanguage(p.languages())),
 		fetch.Redirects(c.Redirects)))
+	p.fonts.Clear()
 	p.jar.SetEnabled(c.Cookies)
 	p.jar.SetThirdParty(c.ThirdPartyCookies)
 	p.guard.Open(c.LocalNetwork)
