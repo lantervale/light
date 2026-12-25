@@ -17,6 +17,8 @@ import (
 // tab is the windows of a tab as a test says them: the page is window
 // 0, in a parent 1 that is the top, with a frame 2 named kid.
 type tab struct {
+	// asked are the names the frame was asked a window for.
+	asked  []string
 	posted []string
 	went   []string
 	closed map[int]bool
@@ -55,7 +57,8 @@ func (*tab) Child(of, index int) int {
 	return dom.NoWindow
 }
 
-func (*tab) Named(of int, name string) int {
+func (t *tab) Named(of int, name string) int {
+	t.asked = append(t.asked, name)
 	if of == dom.OwnWindow && name == "kid" {
 		return 2
 	}
@@ -212,7 +215,7 @@ func TestAnotherWindowAnswersTheTableAndNothingElse(t *testing.T) {
 }
 
 func TestWhatAWindowIsAskedGoesToTheBrowserAsData(t *testing.T) {
-	s, windows := framedPage(t, `<p>x</p>`, dom.Host{})
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe>`, dom.Host{})
 	s.eval(`parent.postMessage({a: [1, "two"]}, "https://site.test"); kid.postMessage("hi", "*"); top.postMessage(1)`)
 	want := []string{`1 https://site.test ["o",[["a",["a",2,[["0",1],["1","two"]]]]]]`, `2 * "hi"`, `1 / 1`}
 	if !slices.Equal(windows.posted, want) {
@@ -249,7 +252,7 @@ func TestWhatAWindowIsAskedGoesToTheBrowserAsData(t *testing.T) {
 }
 
 func TestAMessageIsReadAsThePagesOwnObjects(t *testing.T) {
-	s, windows := framedPage(t, `<script>
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe><script>
 		window.got = [];
 		addEventListener("message", (e) => got.push(e));
 		addEventListener("messageerror", (e) => got.push("error from " + e.origin));
@@ -356,7 +359,7 @@ func texts(list []dom.Posted) string {
 }
 
 func TestAPortThatLeavesIsAnEndTheBrowserHolds(t *testing.T) {
-	s, windows := framedPage(t, `<script>
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe><script>
 		window.got = [];
 		window.channel = new MessageChannel();
 		channel.port1.onmessage = (e) => got.push("one " + e.data);
@@ -448,7 +451,7 @@ func TestAPortThatComesIsThePagesOwnObject(t *testing.T) {
 }
 
 func TestAPortGoesOnWithWhatItNeverRead(t *testing.T) {
-	s, windows := framedPage(t, `<script>
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe><script>
 		addEventListener("message", (e) => { window.port = e.ports[0]; });
 	</script>`, dom.Host{})
 	s.rt.Message(dom.Posted{Text: `["P",0]`, Ports: []int{7}}, "https://other.test", 1)
@@ -469,7 +472,7 @@ func TestAPortGoesOnWithWhatItNeverRead(t *testing.T) {
 }
 
 func TestBytesCrossAsBytes(t *testing.T) {
-	s, windows := framedPage(t, `<script>
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe><script>
 		addEventListener("message", (e) => { window.data = e.data; });
 	</script>`, dom.Host{})
 	s.eval(`(() => {
@@ -524,7 +527,7 @@ func TestBytesCrossAsBytes(t *testing.T) {
 }
 
 func TestATabHasOnlySoManyChannels(t *testing.T) {
-	s, windows := framedPage(t, `<p>x</p>`, dom.Host{})
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe>`, dom.Host{})
 	got := s.eval(probe(`(() => {
 		for (let i = 0; i < 9; i++) kid.postMessage(1, "*", [new MessageChannel().port1]);
 	})()`))
@@ -572,7 +575,7 @@ func TestABroadcastChannelReachesTheBrowser(t *testing.T) {
 }
 
 func TestAWindowAsksTheBrowserForTheKeyboard(t *testing.T) {
-	s, windows := framedPage(t, `<p>x</p>`, dom.Host{})
+	s, windows := framedPage(t, `<iframe name="kid" srcdoc="x"></iframe>`, dom.Host{})
 	s.eval(`kid.focus(); parent.focus(); kid.blur()`)
 	if !slices.Equal(windows.focused, []int{2, 1}) {
 		t.Errorf("the browser was asked to focus %v", windows.focused)

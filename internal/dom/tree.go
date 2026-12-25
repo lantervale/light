@@ -682,12 +682,20 @@ func (r *Runtime) references() string {
 
 // global is what a script's bare name is, in one call: the frame of the
 // page of that name, as -1 - its window, else the element of that id,
-// 0 for none.
+// 0 for none. The windows are the frame's goroutine's: they are asked
+// only for a name the page gives an iframe, since a script may read a
+// bare name thousands of times.
 func (r *Runtime) global(a arguments) (any, error) {
-	if w := r.windows().Named(OwnWindow, a.text(0)); w != NoWindow {
-		return -1 - w, nil
+	name := a.text(0)
+	if !r.tree.HasFrame(name) {
+		return r.byID(a)
 	}
-	return r.byID(a)
+
+	window := r.windows().Named(OwnWindow, name)
+	if window == NoWindow {
+		return r.byID(a)
+	}
+	return -1 - window, nil
 }
 
 // held are the numbers of the nodes that left the page, and of those
