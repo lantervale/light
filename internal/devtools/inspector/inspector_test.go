@@ -17,6 +17,7 @@ import (
 	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
+	"github.com/lantervale/light/internal/look"
 )
 
 const screenSheet = `html, body { height: 100%; }
@@ -75,17 +76,17 @@ func (s *shown) content() []*ui.Node {
 func show(t *testing.T, own bool) *shown {
 	t.Helper()
 	s := &shown{t: t, open: true, state: &inspector.State{}}
-	s.doc = ui.NewDocument(css.CSS(screenSheet), css.CSS(inspector.Sheet))
+	s.doc = ui.NewDocument(look.Default(), css.CSS(screenSheet), css.CSS(inspector.Sheet))
 	stage := ui.Div(ui.ID("stage"))
 	area := func() (geom.Rect, bool) { return s.doc.BoxOf(stage) }
 	if own {
-		s.doc = ui.NewDocument(css.CSS(screenSheet), css.CSS(pageSheet), css.CSS(inspector.Sheet))
+		s.doc = ui.NewDocument(look.Default(), css.CSS(screenSheet), css.CSS(pageSheet), css.CSS(inspector.Sheet))
 		root := ui.Article(ui.ID("own"))
 		root.Append(s.content()...)
 		stage.Append(root)
 		s.page = inspector.Page{Doc: s.doc, Root: root, Area: area}
 	} else {
-		page := ui.NewDocument(ui.BrowserSheets(), ui.ScrollingViewport(),
+		page := ui.NewDocument(look.Default(), ui.BrowserSheets(), ui.ScrollingViewport(),
 			css.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
 		page.Body().Append(s.content()...)
 		page.Body().AddClass("home")
@@ -511,7 +512,7 @@ func TestTheTreeFollowsThePage(t *testing.T) {
 		t.Fatalf("its node gone, the selection is %v", s.in.Selected())
 	}
 
-	next := ui.NewDocument(ui.BrowserSheets())
+	next := ui.NewDocument(look.Default(), ui.BrowserSheets())
 	next.Body().Append(ui.H1(ui.Text("Vaults")))
 	canvas := s.web
 	s.page = inspector.Page{Doc: next, Root: next.HTML(), Doctype: true, Area: s.page.Area}

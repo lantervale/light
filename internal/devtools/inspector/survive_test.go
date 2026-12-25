@@ -9,6 +9,7 @@ import (
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
+	"github.com/lantervale/light/internal/look"
 )
 
 // sweep presses the pointer every few points of the whole window, the
@@ -74,7 +75,7 @@ func TestAPageSwappedUnderThePointerIsFollowed(t *testing.T) {
 	if _, ok := s.in.Highlighted(); !ok {
 		t.Fatal("picking outlines nothing")
 	}
-	next := ui.NewDocument(ui.BrowserSheets())
+	next := ui.NewDocument(look.Default(), ui.BrowserSheets())
 	next.Body().Append(ui.H1(ui.Text("Vaults")))
 	s.page = inspector.Page{Doc: next, Root: next.HTML(), Doctype: true, Area: s.page.Area}
 	s.input.SetMouseButton(input.MouseLeft, true)

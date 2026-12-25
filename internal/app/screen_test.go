@@ -120,6 +120,14 @@ func TestEveryPageIsClean(t *testing.T) {
 	}
 }
 
+func TestTheWindowIsGivenItsLook(t *testing.T) {
+	s := show(t)
+
+	if len(s.doc.DefaultSheets()) == 0 {
+		t.Error("the window's Document was given no default look")
+	}
+}
+
 func TestTheAboutPageListsEveryAdaptation(t *testing.T) {
 	s := show(t)
 	s.Open("light://about")

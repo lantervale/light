@@ -12,6 +12,8 @@ import (
 
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
+
+	"github.com/lantervale/light/internal/look"
 )
 
 const (
@@ -87,6 +89,12 @@ func Adaptations() []Adaptation {
 //nolint:gochecknoglobals // the list
 var adaptations = []adaptation{
 	// The page's Document.
+	{
+		name: "default look",
+		what: "What an element looks like before any sheet, a heading large and a button with its edge, is " +
+			"given to the page (ui.Defaults): a ui Document has only the look it is given.",
+		option: look.Default(),
+	},
 	{
 		name: "browser sheets",
 		what: "The page's sheets and style attributes are read as a browser reads them (ui.BrowserSheets): " +

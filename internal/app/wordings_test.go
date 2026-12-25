@@ -7,6 +7,8 @@ import (
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/look"
 )
 
 // written are the texts of the text nodes of n, each between bars.
@@ -23,7 +25,7 @@ func written(n *ui.Node) string {
 
 // laidOut is a Document holding the elements, laid out.
 func laidOut(body ...*ui.Node) *ui.Document {
-	doc := ui.NewDocument()
+	doc := ui.NewDocument(look.Default())
 	doc.Body().Append(body...)
 	doc.Layout(geom.V2(800, 600))
 	return doc

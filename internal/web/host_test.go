@@ -14,6 +14,7 @@ import (
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -97,7 +98,7 @@ func show(t *testing.T) *shown {
 	t.Helper()
 	s := &shown{t: t, status: &named{}}
 	win := platform.NewWindow(platform.Size(1024, 680))
-	s.doc = ui.NewDocument(css.CSS(`html, body { height: 100%; }
+	s.doc = ui.NewDocument(look.Default(), css.CSS(`html, body { height: 100%; }
 		body { margin: 0; display: flex; flex-direction: column; }
 		header { height: 85px; } main { flex: 1; min-height: 0; } canvas { display: block; width: 100%; height: 100%; }`))
 	s.host = ui.Canvas(func(c *twod.Canvas) {

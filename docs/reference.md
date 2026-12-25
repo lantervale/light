@@ -1766,6 +1766,7 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `light` (the root) | The logo, embedded. |
 | `internal/app` | The profile the windows share (settings, history, cookies, downloads, the files kept) and each window's screen: header, navigation, status bubble, light's own pages, the pages of the other kinds, the history, downloads and settings pages, the context menu, shortcuts. |
 | `internal/web` | An address turned into a page: the answer read by its kind, HTML built as a ui Document, and every adaptation made to it. |
+| `internal/look` | The default look light gives its Documents, the window and the pages: the sets of ember's `html` and `ui/kit`. |
 | `internal/menu` | The context menu as a ui element. |
 | `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the parser's tree, the ui Document following what it shows of it. |
 | `internal/devtools` | The developer tools' panel as ui elements. |

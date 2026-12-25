@@ -23,6 +23,7 @@ import (
 //
 //nolint:gochecknoglobals // the table TestEveryAdaptationIsNamedSaidAndTested walks
 var tested = map[string]func(t *testing.T){
+	"default look":        aPageIsGivenItsLook,
 	"browser sheets":      aSitesSheetIsReadAsABrowserReadsIt,
 	"sheet addresses":     aSheetsPicturesComeFromItsAddress,
 	"scrolling viewport":  theViewportScrolls,
@@ -94,6 +95,16 @@ func built(t *testing.T, body string, sheets map[string]string) (*ui.Document, *
 		t.Fatal(page.Err)
 	}
 	return page.Doc, seen
+}
+
+// aPageIsGivenItsLook is what says that a page of light's lost its look: ui gives none to a
+// Document that asks for none, and such a page still loads without a warning.
+func aPageIsGivenItsLook(t *testing.T) {
+	doc, _ := built(t, "<h1>Vaults</h1>", nil)
+
+	if len(doc.DefaultSheets()) == 0 {
+		t.Error("the page's Document was given no default look")
+	}
 }
 
 // written is a sheet as sites write them, which light hands to ui
