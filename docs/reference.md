@@ -1080,8 +1080,8 @@ over all of these.
   Lazy loading is not done.
 - An `img` in the page is told of its picture once ui has it, by `load`, or by `error` when it could not be fetched
   or read; `complete` and `decode()` follow it. One with `loading="lazy"` is told only once it is laid out. An `img`
-  out of the page fetches nothing, and its `decode()` resolves at once. The page's `load` does not wait for its
-  pictures.
+  out of the page fetches nothing, and its `decode()` resolves at once. The page's `load` waits for
+  the pictures and the fonts the page shows, until they have come or failed.
 - **Local network**: a page asks only addresses as public as the one it came from. One that came from the
   Internet reaches neither the network around this machine (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
   `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`, `fe80::/10` and the other addresses the Internet does not route)
@@ -1451,7 +1451,7 @@ actions and screenshots work.
 |---------|---|
 | Status, New Session, Delete Session | Yes. Capabilities are matched as the standard says: `browserName` `light`, `browserVersion`, `platformName` (`mac`, `linux`, `windows`), `pageLoadStrategy`, `timeouts`, `unhandledPromptBehavior` (a word or one a kind of prompt, see the alert commands), `setWindowRect` true. `acceptInsecureCerts: true`, a `proxy` and `webSocketUrl: true` match nothing: light checks every certificate, takes no proxy this way and has no WebDriver BiDi. |
 | Get and Set Timeouts | Yes: `script` (null for none), `pageLoad`, `implicit`. |
-| Navigate To, Get Current URL, Back, Forward, Refresh, Get Title, Get Page Source | Yes. A navigation waits by the page load strategy: `normal` and `eager` for the page shown and its scripts run, `none` for nothing. Pictures and fonts may land after. A page that is not reached is `unknown error` with light's reason; a load longer than `pageLoad` is `timeout`. The source is the document as it stands with the engine, as it was sent without. |
+| Navigate To, Get Current URL, Back, Forward, Refresh, Get Title, Get Page Source | Yes. A navigation waits by the page load strategy: `normal` and `eager` for the page shown and its scripts run, `none` for nothing. The pictures and the fonts the page first shows are waited for. A page that is not reached is `unknown error` with light's reason; a load longer than `pageLoad` is `timeout`. The source is the document as it stands with the engine, as it was sent without. |
 | Get Window Handle and Handles, Switch To Window, Close Window, New Window | Yes. A new `tab` opens behind the session's; Switch To Window shows it. `window` opens a window. |
 | Get and Set Window Rect, Maximize, Minimize, Fullscreen | Yes. The rect is the window's content area in points, header included: `outerWidth - innerWidth` and `outerHeight - innerHeight` tell a runner how much to add for a view of a given size. A window is no smaller than light allows. |
 | Switch To Frame, Switch To Parent Frame | Yes, with the engine, for frames that run scripts: by index, by element, `null` for the top. |

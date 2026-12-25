@@ -130,18 +130,23 @@ func (r *Runtime) proceed() {
 		r.state = interactive
 		r.enter("ready", "interactive")
 	}
-	if r.state == interactive && r.racing == 0 && r.scripts.waited == 0 && (r.host.Loading == nil || !r.host.Loading()) &&
-		!r.picturesLoading() {
-		r.state = complete
-		r.enter("ready", "complete")
+	if r.state != interactive || r.racing != 0 || r.scripts.waited != 0 || (r.host.Loading != nil && r.host.Loading()) {
+		return
 	}
+
+	r.showing = r.stillShowing()
+	if r.showing {
+		return
+	}
+	r.state = complete
+	r.enter("ready", "complete")
 }
 
-// picturesLoading lays the page out, which asks for the pictures it
-// shows, and reports whether one is still to show.
-func (r *Runtime) picturesLoading() bool {
+// stillShowing lays the page out, which asks for the pictures and the
+// fonts it shows, and reports whether one is still to show.
+func (r *Runtime) stillShowing() bool {
 	r.layout()
-	return r.page.PicturesLoading()
+	return r.page.PicturesLoading() || r.doc.FontsLoading() > 0
 }
 
 // load fetches what a module script element runs, its own text or what
