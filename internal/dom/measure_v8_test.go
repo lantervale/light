@@ -90,6 +90,28 @@ func TestAScriptMeasuresAnImageAsTheLastFrameHadIt(t *testing.T) {
 	measuresOnce(t, s, send)
 }
 
+func TestAScriptReadsAnImportedSheetThatCameBeforeTheNextFrame(t *testing.T) {
+	address, send := lateFile(t, func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/css")
+		_, _ = w.Write([]byte(`#text { position: fixed }`))
+	})
+	s := run(t, `<style>@import "`+address+`/late.css";</style><span id="text">text</span>`)
+	const position = `getComputedStyle(document.getElementById("text")).position`
+	if got := s.eval(position); got != "static" {
+		t.Fatalf("before the sheet came the text is %s", got)
+	}
+
+	send()
+	deadline := time.Now().Add(5 * time.Second)
+	for s.eval(position) != "fixed" && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if got := s.eval(position); got != "fixed" {
+		t.Errorf("the imported sheet is there and the text is %s", got)
+	}
+}
+
 func TestTheNextPageMeasuresWithTheFontOfThePageBefore(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "max-age=3600")

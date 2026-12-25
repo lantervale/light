@@ -622,11 +622,19 @@ func (r *Runtime) reflow(n *ui.Node) {
 }
 
 // layout has ui style and lay the page out in its viewport, in the px
-// of the page as ui does before it draws: its zoom is in neither.
+// of the page as ui does before it draws: its zoom is in neither. The
+// fonts and the pictures are the last frame's, so a script measures the
+// page as it shows; a sheet an @import names is taken once it came, since
+// a browser runs no script before it.
 func (r *Runtime) layout() {
 	var size geom.Vec2
 	if r.host.Viewport != nil {
 		size.X, size.Y = r.host.Viewport()
+	}
+
+	if r.doc.SheetsLoading() > 0 {
+		r.doc.Layout(size)
+		return
 	}
 	r.doc.Measure(size)
 }
