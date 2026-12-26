@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/input"
 )
 
 // A card with a frame in it is left when the pointer leaves the card,
@@ -50,6 +51,65 @@ func TestAPageHearsThePointerIntoItsFrameAsOverTheFramesElement(t *testing.T) {
 			}
 		})
 	}
+}
+
+const hoveredBox = `<body style="margin: 0"><div id="box" style="height: 100px">box</div><script>var seen = [];
+	for (const type of ["mouseenter", "mouseleave", "mousemove", "mouseup"]) document.addEventListener(type, (e) => {
+		const at = type === "mouseleave" ? " " + e.clientX + "," + e.clientY : "";
+		if (e.target === box || type === "mouseup") seen.push(type + at);
+	}, true);</script>`
+
+func TestAPageHearsThePointerLeaveTheWindowAndComeBack(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", hoveredBox)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	box := s.inPage("box")
+	place := s.pageSays(`box.offsetWidth / 2 + "," + box.offsetHeight / 2`)
+
+	s.moveTo(box)
+	if got := s.pointerHeard(); got != `"mouseenter,mousemove"` {
+		t.Fatalf("over the box, the page heard %s", got)
+	}
+
+	s.pointerInside(false)
+	if got, want := s.pointerHeard(), `"mouseleave `+strings.Trim(place, `"`)+`"`; got != want {
+		t.Errorf("out of the window, the page heard %s, want %s", got, want)
+	}
+
+	s.pointerInside(true)
+	if got := s.pointerHeard(); got != `"mouseenter"` {
+		t.Errorf("back where it was, the page heard %s", got)
+	}
+}
+
+func TestAPageHearsADragOutOfTheWindowUntilTheButtonIsUp(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", hoveredBox)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+	s.moveTo(s.inPage("box"))
+	s.pressAt(s.inPage("box"))
+	s.pageSays(`seen.length = 0; document.addEventListener("mousemove", (e) => seen.push("dragged " + (e.clientX < 0)))`)
+
+	s.in.SetMouse(geom.V2(-40, 200))
+	s.pointerInside(false)
+	heard := s.pageSays(`seen.splice(0).map((one) => one.replace(/ [-0-9.,]+$/, "")).join()`)
+	if heard != `"mouseleave,dragged true"` {
+		t.Errorf("dragged out of the window, the page heard %s", heard)
+	}
+
+	s.in.SetMouseButton(input.MouseLeft, false)
+	s.pointerInside(false)
+	if got := s.pointerHeard(); got != `"mouseup"` {
+		t.Errorf("let go outside, the page heard %s", got)
+	}
+}
+
+func (s *shown) pointerInside(inside bool) {
+	s.in.SetPointerInside(inside)
+	s.frame()
+	s.frame()
 }
 
 func (s *shown) moveTo(at geom.Vec2) {

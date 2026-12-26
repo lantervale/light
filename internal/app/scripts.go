@@ -211,23 +211,33 @@ func (s *Screen) scripted(set *framed) []*running {
 // pointer tells the scripts of the pointer moving, once a frame, and of
 // the left button going down and coming up in their document, the
 // page's or a frame's. The page is asked what is under the pointer only
-// then, and for a move only when something listens to it. The document
-// the button went down in hears of the pointer wherever it is until the
-// button is up, as a browser tells it.
+// then, and for a move only when something listens to it. A pointer that
+// leaves the window is over nothing, and once back is over what is there,
+// before it moves. The document the button went down in hears of the
+// pointer wherever it is until the button is up, as a browser tells it.
 func (s *Screen) pointer(page *web.Page, set *framed) {
 	in := s.win.Input()
 	by := in.Mouse().Sub(s.pointerWas)
 	s.pointerWas = in.Mouse()
 
-	moved := by != geom.Vec2{} && s.hearsMoves(set)
+	away := !in.PointerInside()
+	crossed := away != s.pointerAway
+	s.pointerAway = away
+
+	moved := (by != geom.Vec2{} || crossed) && s.hearsMoves(set)
 	pressed, released := in.Pressed(input.MouseLeft), in.Released(input.MouseLeft)
 	if !moved && !pressed && !released {
 		return
 	}
 
-	over := s.pointed(page, set)
+	over := pointed{}
+	if !away || pressed {
+		over = s.pointed(page, set)
+	}
 	if moved {
 		s.hoverIn(over, set)
+	}
+	if moved && by != (geom.Vec2{}) {
 		s.moveIn(over, by, set)
 	}
 	if pressed {

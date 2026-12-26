@@ -270,6 +270,8 @@ type Screen struct {
 	// pointerWas is where the pointer was at the last frame that told a
 	// page's scripts of it.
 	pointerWas geom.Vec2
+	// pointerAway is whether it was out of the window then.
+	pointerAway bool
 }
 
 // New is the screen of win, on the start page, with a Profile of its
