@@ -34,7 +34,7 @@ const probe = `(where) => {
 
 func TestAFrameAScriptMakesHasItsBlankDocumentAtOnce(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><script>var probe = ` + probe + `;
+		"site.test/": page(`<title>Top</title><script>var probe = ` + probe + `;
 			window.early = probe(document.documentElement);</script><body><p>text</p>
 			<script>window.parsing = probe(document.documentElement) + " " + probe(document.body);</script>`),
 	})

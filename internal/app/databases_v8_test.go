@@ -28,7 +28,7 @@ const counts = `<script>
 </script>`
 
 func TestDatabasesAreKeptForTheNextRun(t *testing.T) {
-	_, transport := framingOf(t, map[string]answer{"site.test/": html(`<p>counts</p>` + counts)})
+	_, transport := framingOf(t, map[string]answer{"site.test/": page(`<p>counts</p>` + counts)})
 	dir := t.TempDir()
 	s := showWith(t, Options{Dir: dir, Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -69,14 +69,14 @@ const whose = `<script>
 
 func TestTheDatabasesOfASiteAreItsOwnAndApartInAFrameOfAnother(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/":   html(`<iframe id="w" src="https://widget.test/w?under-site"></iframe>` + noted),
-		"blog.test/":   html(`<iframe id="w" src="https://widget.test/w?under-blog"></iframe>` + noted),
-		"widget.test/": html(`<iframe id="w" src="/w?in-itself"></iframe>` + noted),
-		"site.test/boxed": html(`<iframe id="w" sandbox="allow-scripts" src="https://widget.test/w?boxed"></iframe>` +
+		"site.test/":   page(`<iframe id="w" src="https://widget.test/w?under-site"></iframe>` + noted),
+		"blog.test/":   page(`<iframe id="w" src="https://widget.test/w?under-blog"></iframe>` + noted),
+		"widget.test/": page(`<iframe id="w" src="/w?in-itself"></iframe>` + noted),
+		"site.test/boxed": page(`<iframe id="w" sandbox="allow-scripts" src="https://widget.test/w?boxed"></iframe>` +
 			noted),
-		"site.test/own":      html(`<p>own</p>` + whose),
-		"widget.test/w":      html(`<p>widget</p>` + whose),
-		"widget.test/direct": html(`<p>direct</p>` + whose),
+		"site.test/own":      page(`<p>own</p>` + whose),
+		"widget.test/w":      page(`<p>widget</p>` + whose),
+		"widget.test/direct": page(`<p>direct</p>` + whose),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.configure(func(c *config.Config) { c.ThirdPartyCookies = true })
@@ -128,7 +128,7 @@ const versioned = `<script>
 </script>`
 
 func TestTwoWindowsShareTheDatabasesOfASite(t *testing.T) {
-	_, transport := framingOf(t, map[string]answer{"site.test/": html(`<p>versioned</p>` + versioned)})
+	_, transport := framingOf(t, map[string]answer{"site.test/": page(`<p>versioned</p>` + versioned)})
 	one := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	win := Window(nil)
 	screen := one.Profile.Screen(win)

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 )
@@ -129,52 +130,52 @@ func New(doc *ui.Document, host Host) *Inspector {
 	in := &Inspector{doc: doc, host: host, state: &State{}, items: map[*ui.Node]*item{}, rows: map[*ui.Node]*item{},
 		inner: map[*ui.Node]*framed{}, roots: map[*ui.Node]*framed{},
 		keys: make(map[input.Key]bool)}
-	in.pick = ui.Button(ui.ID("dt-insp-pick"), ui.Attr("aria-label", "Pick an element from the page"),
-		ui.Span(ui.Class("dt-insp-pick-box")), ui.Span(ui.Class("dt-insp-pick-arrow")),
+	in.pick = html.Button(ui.ID("dt-insp-pick"), ui.Attr("aria-label", "Pick an element from the page"),
+		html.Span(ui.Class("dt-insp-pick-box")), html.Span(ui.Class("dt-insp-pick-arrow")),
 		ui.OnClick(func() { in.SetPicking(!in.picking) }))
-	in.failure = ui.Div(ui.Class("dt-insp-none"))
+	in.failure = html.Div(ui.Class("dt-insp-none"))
 	in.search = field("dt-insp-search", "Search HTML")
 	ui.On(in.search, ui.EventInput, in.guarded(func() {
 		in.state.Search = in.doc.Value(in.search)
 		in.find(0)
 	}))
 	ui.On(in.search, ui.EventSubmit, in.guarded(func() { in.find(1) }))
-	in.count = ui.Span(ui.ID("dt-insp-count"))
-	in.tree = ui.Div(ui.ID("dt-insp-tree"))
-	in.none = ui.Div(ui.Class("dt-insp-none"), ui.Text("This tab shows no page to inspect."))
+	in.count = html.Span(ui.ID("dt-insp-count"))
+	in.tree = html.Div(ui.ID("dt-insp-tree"))
+	in.none = html.Div(ui.Class("dt-insp-none"), ui.Text("This tab shows no page to inspect."))
 	in.rulesFilter = field("dt-insp-rules-filter", "Filter Styles")
 	ui.On(in.rulesFilter, ui.EventInput, in.guarded(func() {
 		in.state.Rules = in.doc.Value(in.rulesFilter)
 		in.style()
 	}))
-	in.rules = ui.Div(ui.ID("dt-insp-rules"))
+	in.rules = html.Div(ui.ID("dt-insp-rules"))
 	in.computedFilter = field("dt-insp-computed-filter", "Filter Styles")
 	ui.On(in.computedFilter, ui.EventInput, in.guarded(func() {
 		in.state.Computed = in.doc.Value(in.computedFilter)
 		in.style()
 	}))
-	in.all = ui.Input(ui.ID("dt-insp-all"), ui.Type("checkbox"))
+	in.all = html.Input(ui.ID("dt-insp-all"), ui.Type("checkbox"))
 	ui.On(in.all, ui.EventChange, in.guarded(func() {
 		in.state.All = in.doc.Checked(in.all)
 		in.style()
 	}))
-	in.box = ui.Div(ui.ID("dt-insp-box"))
-	in.computed = ui.Div(ui.ID("dt-insp-computed"))
-	in.body = ui.Div(ui.ID("dt-insp"),
-		ui.Div(ui.ID("dt-insp-markup"), ui.Class("dt-insp-pane"),
-			ui.Div(ui.Class("dt-insp-bar"), in.pick, in.search, in.count), in.tree),
-		ui.Div(ui.ID("dt-insp-styles"), ui.Class("dt-insp-pane"),
-			ui.Div(ui.Class("dt-insp-bar"), in.rulesFilter), in.rules),
-		ui.Div(ui.ID("dt-insp-side"), ui.Class("dt-insp-pane"),
-			ui.Div(ui.Class("dt-insp-bar"), in.computedFilter,
-				ui.Label(ui.Class("dt-insp-check"), in.all, ui.Text("Browser styles"))),
-			ui.Div(ui.ID("dt-insp-layout"), in.box, in.computed)))
+	in.box = html.Div(ui.ID("dt-insp-box"))
+	in.computed = html.Div(ui.ID("dt-insp-computed"))
+	in.body = html.Div(ui.ID("dt-insp"),
+		html.Div(ui.ID("dt-insp-markup"), ui.Class("dt-insp-pane"),
+			html.Div(ui.Class("dt-insp-bar"), in.pick, in.search, in.count), in.tree),
+		html.Div(ui.ID("dt-insp-styles"), ui.Class("dt-insp-pane"),
+			html.Div(ui.Class("dt-insp-bar"), in.rulesFilter), in.rules),
+		html.Div(ui.ID("dt-insp-side"), ui.Class("dt-insp-pane"),
+			html.Div(ui.Class("dt-insp-bar"), in.computedFilter,
+				html.Label(ui.Class("dt-insp-check"), in.all, ui.Text("Browser styles"))),
+			html.Div(ui.ID("dt-insp-layout"), in.box, in.computed)))
 	in.overlays()
 	return in
 }
 
 func field(id, placeholder string) *ui.Node {
-	return ui.Input(ui.ID(id), ui.Class("dt-insp-field"), ui.Placeholder(placeholder),
+	return html.Input(ui.ID(id), ui.Class("dt-insp-field"), ui.Placeholder(placeholder),
 		ui.Attr("aria-label", placeholder), ui.Attr("autocomplete", "off"))
 }
 

@@ -15,6 +15,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
+	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
@@ -103,23 +104,96 @@ func titleOf(n *html.Node) string {
 
 //nolint:gochecknoglobals // the builder's table
 var elements = map[string]func(...ui.Arg) *ui.Node{
-	"div": ui.Div, "section": ui.Section, "header": ui.Header, "footer": ui.Footer, "nav": ui.Nav,
-	"main": ui.Main, "aside": ui.Aside, "article": ui.Article, "p": ui.P, "h1": ui.H1, "h2": ui.H2,
-	"h3": ui.H3, "h4": ui.H4, "span": ui.Span, "strong": ui.Strong, "em": ui.Em, "code": ui.Code,
-	"kbd": ui.Kbd, "samp": ui.Samp, "pre": ui.Pre, "label": ui.Label, "button": ui.Button,
-	"input": ui.Input, "select": ui.Select, "option": ui.Option, "textarea": ui.Textarea,
-	"details": ui.Details, "summary": ui.Summary, "table": ui.Table, "thead": ui.Thead,
-	"tbody": ui.Tbody, "tfoot": ui.Tfoot, "caption": ui.Caption, "tr": ui.Tr, "th": ui.Th, "td": ui.Td,
-	"progress": ui.Progress, "meter": ui.Meter, "img": ui.Img, "hr": ui.Hr, "ul": ui.Ul, "ol": ui.Ol,
-	"li": ui.Li, "menu": ui.Menu, "dl": ui.Dl, "dt": ui.Dt, "dd": ui.Dd, "h5": ui.H5, "h6": ui.H6,
-	"blockquote": ui.Blockquote, "figure": ui.Figure, "figcaption": ui.Figcaption, "form": ui.Form,
-	"fieldset": ui.Fieldset, "legend": ui.Legend, "address": ui.Address, "center": ui.Center,
-	"hgroup": ui.Hgroup, "search": ui.Search, "br": ui.Br, "a": ui.A, "b": ui.B, "i": ui.I, "u": ui.U,
-	"s": ui.S, "small": ui.Small, "big": ui.Big, "sub": ui.Sub, "sup": ui.Sup, "abbr": ui.Abbr,
-	"cite": ui.Cite, "q": ui.Q, "mark": ui.Mark, "time": ui.Time, "var": ui.Var, "font": ui.Font,
-	"del": ui.Del, "ins": ui.Ins, "dfn": ui.Dfn, "bdi": ui.Bdi, "bdo": ui.Bdo, "data": ui.Data,
-	"picture": ui.Picture, "source": ui.Source, "dialog": ui.Dialog, "ruby": ui.Ruby, "rb": ui.Rb, "rt": ui.Rt,
-	"rtc": ui.Rtc, "rp": ui.Rp,
+	"div":        emberhtml.Div,
+	"section":    emberhtml.Section,
+	"header":     emberhtml.Header,
+	"footer":     emberhtml.Footer,
+	"nav":        emberhtml.Nav,
+	"main":       emberhtml.Main,
+	"aside":      emberhtml.Aside,
+	"article":    emberhtml.Article,
+	"p":          emberhtml.P,
+	"h1":         emberhtml.H1,
+	"h2":         emberhtml.H2,
+	"h3":         emberhtml.H3,
+	"h4":         emberhtml.H4,
+	"span":       emberhtml.Span,
+	"strong":     emberhtml.Strong,
+	"em":         emberhtml.Em,
+	"code":       emberhtml.Code,
+	"kbd":        emberhtml.Kbd,
+	"samp":       emberhtml.Samp,
+	"pre":        emberhtml.Pre,
+	"label":      emberhtml.Label,
+	"button":     emberhtml.Button,
+	"input":      emberhtml.Input,
+	"select":     emberhtml.Select,
+	"option":     emberhtml.Option,
+	"textarea":   emberhtml.Textarea,
+	"details":    emberhtml.Details,
+	"summary":    emberhtml.Summary,
+	"table":      emberhtml.Table,
+	"thead":      emberhtml.Thead,
+	"tbody":      emberhtml.Tbody,
+	"tfoot":      emberhtml.Tfoot,
+	"caption":    emberhtml.Caption,
+	"tr":         emberhtml.Tr,
+	"th":         emberhtml.Th,
+	"td":         emberhtml.Td,
+	"progress":   emberhtml.Progress,
+	"meter":      emberhtml.Meter,
+	"img":        emberhtml.Img,
+	"hr":         emberhtml.Hr,
+	"ul":         emberhtml.Ul,
+	"ol":         emberhtml.Ol,
+	"li":         emberhtml.Li,
+	"menu":       emberhtml.Menu,
+	"dl":         emberhtml.Dl,
+	"dt":         emberhtml.Dt,
+	"dd":         emberhtml.Dd,
+	"h5":         emberhtml.H5,
+	"h6":         emberhtml.H6,
+	"blockquote": emberhtml.Blockquote,
+	"figure":     emberhtml.Figure,
+	"figcaption": emberhtml.Figcaption,
+	"form":       emberhtml.Form,
+	"fieldset":   emberhtml.Fieldset,
+	"legend":     emberhtml.Legend,
+	"address":    emberhtml.Address,
+	"center":     emberhtml.Center,
+	"hgroup":     emberhtml.Hgroup,
+	"search":     emberhtml.Search,
+	"br":         emberhtml.Br,
+	"a":          emberhtml.A,
+	"b":          emberhtml.B,
+	"i":          emberhtml.I,
+	"u":          emberhtml.U,
+	"s":          emberhtml.S,
+	"small":      emberhtml.Small,
+	"big":        emberhtml.Big,
+	"sub":        emberhtml.Sub,
+	"sup":        emberhtml.Sup,
+	"abbr":       emberhtml.Abbr,
+	"cite":       emberhtml.Cite,
+	"q":          emberhtml.Q,
+	"mark":       emberhtml.Mark,
+	"time":       emberhtml.Time,
+	"var":        emberhtml.Var,
+	"font":       emberhtml.Font,
+	"del":        emberhtml.Del,
+	"ins":        emberhtml.Ins,
+	"dfn":        emberhtml.Dfn,
+	"bdi":        emberhtml.Bdi,
+	"bdo":        emberhtml.Bdo,
+	"data":       emberhtml.Data,
+	"picture":    emberhtml.Picture,
+	"source":     emberhtml.Source,
+	"dialog":     emberhtml.Dialog,
+	"ruby":       emberhtml.Ruby,
+	"rb":         emberhtml.Rb,
+	"rt":         emberhtml.Rt,
+	"rtc":        emberhtml.Rtc,
+	"rp":         emberhtml.Rp,
 }
 
 // stylesheet is a sheet's text and the address it came from.
@@ -193,7 +267,7 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
-			contents: map[*html.Node]*html.Node{}, head: ui.Div()}
+			contents: map[*html.Node]*html.Node{}, head: emberhtml.Div()}
 	}
 	return b
 }
@@ -470,7 +544,7 @@ func (b *builder) children(n *html.Node, into *ui.Node) {
 // tree has of it from then on, when the page has a tree.
 func (b *builder) element(n *html.Node) *ui.Node {
 	if pictured(n) {
-		e := ui.Svg(drawing(n))
+		e := emberhtml.Svg(drawing(n))
 		if b.tree != nil {
 			b.count++
 			b.tree.keep(n, e)
@@ -501,7 +575,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 // gives it a document: what n holds is for browsers that show none. A
 // document that panics in it empties it, for whoever shows it to say.
 func (b *builder) frame(n *html.Node) *ui.Node {
-	e := ui.Iframe(nil, ui.Guarded())
+	e := emberhtml.Iframe(nil, ui.Guarded())
 	if b.tree != nil {
 		b.count++
 		b.tree.keep(n, e)
@@ -515,7 +589,7 @@ func (b *builder) frame(n *html.Node) *ui.Node {
 // on, of its width and height attributes' size: what n holds is for
 // browsers that draw no canvas.
 func (b *builder) canvas(n *html.Node) *ui.Node {
-	e := ui.Canvas(func(*twod.Canvas) {})
+	e := emberhtml.Canvas(func(*twod.Canvas) {})
 	if b.tree != nil {
 		b.count++
 		b.tree.keep(n, e)

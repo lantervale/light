@@ -7,6 +7,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -28,10 +29,10 @@ type alone struct {
 // picturePage is a picture alone on a dark page, fitted to the view; a
 // click shows it at its own size, and another fits it again.
 func (s *Screen) picturePage(page *web.Page) shownPage {
-	img := ui.Img(ui.ID("shown-picture"), ui.Attr("src", pictureOf(page.Address)), ui.Attr("alt", page.FileName),
+	img := html.Img(ui.ID("shown-picture"), ui.Attr("src", pictureOf(page.Address)), ui.Attr("alt", page.FileName),
 		ui.Attr(pictured, page.Address))
 	shown := &alone{img: img, size: geom.V2(float32(page.Size.X), float32(page.Size.Y))}
-	frame := ui.Div(ui.ID("picture"), ui.TabIndex(0), ui.Attr("aria-label", "Fit or show at its own size"), img)
+	frame := html.Div(ui.ID("picture"), ui.TabIndex(0), ui.Attr("aria-label", "Fit or show at its own size"), img)
 	ui.OnClick(func() {
 		shown.natural = !shown.natural
 		toggle(frame, "natural", shown.natural)
@@ -72,7 +73,7 @@ const pictured = "data-src"
 // never wrapped.
 func textPage(text string) shownPage {
 	shown, rest := cutText(text)
-	return shownPage{class: "text", wide: true, body: append([]*ui.Node{ui.Pre(ui.ID("text"), ui.Text(shown))},
+	return shownPage{class: "text", wide: true, body: append([]*ui.Node{html.Pre(ui.ID("text"), ui.Text(shown))},
 		rest...)}
 }
 
@@ -83,7 +84,7 @@ func cutText(text string) (string, []*ui.Node) {
 		return content.Spaced(text), nil
 	}
 	shown := content.Spaced(strings.ToValidUTF8(text[:maxShownText], ""))
-	return shown, []*ui.Node{ui.P(ui.ID("cut"), ui.Text(fmt.Sprintf(
+	return shown, []*ui.Node{html.P(ui.ID("cut"), ui.Text(fmt.Sprintf(
 		"The first %d kB of %d are shown.", maxShownText>>10, len(text)>>10)))}
 }
 
@@ -92,27 +93,27 @@ func cutText(text string) (string, []*ui.Node) {
 func (s *Screen) sourcePage(of string) shownPage {
 	if !onTheWeb(of) {
 		return shownPage{body: []*ui.Node{
-			ui.H1(ui.Text("This page has no source")),
-			ui.P(ui.Code(ui.Text(of)), ui.Text(" is not a page of the web: light builds its own pages in Go, "+
+			html.H1(ui.Text("This page has no source")),
+			html.P(html.Code(ui.Text(of)), ui.Text(" is not a page of the web: light builds its own pages in Go, "+
 				"and no server sent a text for it.")),
 		}}
 	}
 	page := s.fetched(of)
 	switch {
 	case page == nil:
-		return shownPage{body: []*ui.Node{ui.P(ui.ID("loading"))}}
+		return shownPage{body: []*ui.Node{html.P(ui.ID("loading"))}}
 	case page.Err != nil:
 		return s.unreachable(of, page.Err.Error())
 	case page.Kind != content.Page && page.Kind != content.Text:
 		return shownPage{body: []*ui.Node{
-			ui.H1(ui.Text("This page has no source")),
-			ui.P(ui.Code(ui.Text(of)), ui.Text(" is "+page.Media+", not text.")),
+			html.H1(ui.Text("This page has no source")),
+			html.P(html.Code(ui.Text(of)), ui.Text(" is "+page.Media+", not text.")),
 		}}
 	}
 	shown, rest := cutText(page.Source)
 	return shownPage{class: "source", wide: true, body: append([]*ui.Node{
-		ui.Pre(ui.ID("gutter"), ui.Attr("aria-hidden", "true"), ui.Text(numbers(shown))),
-		ui.Pre(ui.ID("source"), ui.Text(shown)),
+		html.Pre(ui.ID("gutter"), ui.Attr("aria-hidden", "true"), ui.Text(numbers(shown))),
+		html.Pre(ui.ID("source"), ui.Text(shown)),
 	}, rest...)}
 }
 
@@ -134,9 +135,9 @@ func numbers(text string) string {
 // shown: it says so, and leads to the downloads.
 func (s *Screen) savedPage(page *web.Page) shownPage {
 	return shownPage{class: "download", body: []*ui.Node{
-		ui.H1(ui.Text(page.FileName)),
-		ui.P(ui.Class("kind"), ui.Text(page.Media)),
-		ui.P(ui.Text("light does not show this kind of file: it is downloaded instead. See the "),
+		html.H1(ui.Text(page.FileName)),
+		html.P(ui.Class("kind"), ui.Text(page.Media)),
+		html.P(ui.Text("light does not show this kind of file: it is downloaded instead. See the "),
 			s.link("downloads", downloadsPage), ui.Text(".")),
 	}}
 }

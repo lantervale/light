@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -164,7 +165,7 @@ func (r *Runtime) on(do func(n *ui.Node, a arguments) (any, error)) op {
 // those, so nothing of them is fetched.
 func (r *Runtime) shown(n *html.Node) *ui.Node {
 	if r.home(n) != nil {
-		return ui.Div()
+		return emberhtml.Div()
 	}
 	if u := r.tree.Make(n); u != nil {
 		return u
@@ -172,7 +173,7 @@ func (r *Runtime) shown(n *html.Node) *ui.Node {
 	if u := r.tree.Node(n); u != nil {
 		return u
 	}
-	return ui.Div()
+	return emberhtml.Div()
 }
 
 // nodeOf is the node of the tree u shows, its nearest ancestor's that

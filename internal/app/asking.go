@@ -5,6 +5,7 @@ import (
 	"net/url"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -213,26 +214,26 @@ func (s *Screen) ask(a *modal) {
 		q.answer = &given
 	})
 	parts := []ui.Arg{ui.ID("asking"), closed, ui.Attr("role", "alertdialog"), ui.Attr("aria-label", q.says),
-		ui.H2(ui.Text(q.says)), ui.Div(ui.ID("asking-message"), ui.Text(q.Message))}
-	ok := ui.Button(ui.ID("asking-ok"), ui.Text("OK"), ui.Value(answerOK), ui.Attr("formmethod", "dialog"))
-	buttons := ui.Div(ui.ID("asking-buttons"))
+		html.H2(ui.Text(q.says)), html.Div(ui.ID("asking-message"), ui.Text(q.Message))}
+	ok := html.Button(ui.ID("asking-ok"), ui.Text("OK"), ui.Value(answerOK), ui.Attr("formmethod", "dialog"))
+	buttons := html.Div(ui.ID("asking-buttons"))
 	if q.Kind == dom.Prompt {
-		q.field = ui.Input(ui.ID("asking-answer"), ui.Value(q.text), ui.Attr("aria-label", "Answer"),
+		q.field = html.Input(ui.ID("asking-answer"), ui.Value(q.text), ui.Attr("aria-label", "Answer"),
 			ui.Attr("autofocus", ""), ui.OnSubmit(func() { s.doc.Close(q.node, answerOK) }))
 		parts = append(parts, q.field)
 	} else {
 		ok.SetAttr("autofocus", "")
 	}
 	if a.asked > stoppable {
-		q.stop = ui.Input(ui.ID("asking-stop"), ui.Type("checkbox"))
-		parts = append(parts, ui.Label(q.stop, ui.Text("Stop this page from asking again")))
+		q.stop = html.Input(ui.ID("asking-stop"), ui.Type("checkbox"))
+		parts = append(parts, html.Label(q.stop, ui.Text("Stop this page from asking again")))
 	}
 	if q.Kind != dom.Alert {
-		buttons.Append(ui.Button(ui.ID("asking-cancel"), ui.Text("Cancel"), ui.Value("cancel"),
+		buttons.Append(html.Button(ui.ID("asking-cancel"), ui.Text("Cancel"), ui.Value("cancel"),
 			ui.Attr("formmethod", "dialog")))
 	}
 	buttons.Append(ok)
-	node := ui.Dialog(append(parts, buttons)...)
+	node := html.Dialog(append(parts, buttons)...)
 	toggle(node, "dark", s.dark())
 	q.node = node
 	s.doc.Body().Append(node)

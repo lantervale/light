@@ -5,6 +5,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -120,8 +121,8 @@ func TestTheBoxIsPlacedInThePageHoweverItIsScrolled(t *testing.T) {
 func TestTheBoxFollowsWhatScrollsItInThePage(t *testing.T) {
 	s := show(t, false)
 	css.SetStyle(s.list, "height: 40px; overflow: auto")
-	row := ui.Li(ui.Text("a row"))
-	s.list.Append(row, ui.Li(css.Style("height: 400px"), ui.Text("a tall one")))
+	row := html.Li(ui.Text("a row"))
+	s.list.Append(row, html.Li(css.Style("height: 400px"), ui.Text("a tall one")))
 	s.frames(20)
 	s.in.Select(row)
 	s.frames(20)

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/bookmarks"
@@ -37,14 +38,14 @@ const project = "https://github.com/lantervale/light"
 // Then a link to light's project. Nothing is fetched to show it: a
 // site's tile is its icon only when light has it already.
 func homePage(s *Screen) []*ui.Node {
-	search := ui.Input(ui.ID("search"), ui.Type("search"), ui.Placeholder(s.searches()), ui.Attr("autofocus", ""))
+	search := html.Input(ui.ID("search"), ui.Type("search"), ui.Placeholder(s.searches()), ui.Attr("autofocus", ""))
 	ui.On(search, ui.EventSubmit, func() { s.Open(s.Resolve(s.doc.Value(search))) })
-	mark := ui.Img(ui.ID("search-mark"), ui.Attr("src", s.mark()), ui.Attr("alt", ""))
+	mark := html.Img(ui.ID("search-mark"), ui.Attr("src", s.mark()), ui.Attr("alt", ""))
 	s.fields = append(s.fields, func() {
 		search.SetAttr("placeholder", s.searches())
 		mark.SetAttr("src", s.mark())
 	})
-	held := ui.Div(ui.ID("held"))
+	held := html.Div(ui.ID("held"))
 	fill := func() {
 		s.visitsSeen, s.shutSeen = s.recorded, s.shutCount
 		empty(held)
@@ -53,7 +54,7 @@ func homePage(s *Screen) []*ui.Node {
 	}
 	s.relist, s.relistMarks = fill, fill
 	fill()
-	word := ui.Div(ui.ID("wordmark"))
+	word := html.Div(ui.ID("wordmark"))
 	name := func() {
 		noted := s.dark() && s.noted
 		word.SetText("light")
@@ -65,8 +66,8 @@ func homePage(s *Screen) []*ui.Node {
 	name()
 	s.fields = append(s.fields, name)
 	return []*ui.Node{s.switcher(), word,
-		ui.Div(ui.ID("search-box"), mark, search), held,
-		ui.P(ui.ID("project"), s.anchor(project, ui.ID("go-project"), ui.Text("light on GitHub")))}
+		html.Div(ui.ID("search-box"), mark, search), held,
+		html.P(ui.ID("project"), s.anchor(project, ui.ID("go-project"), ui.Text("light on GitHub")))}
 }
 
 // homeColumns is the start page's two columns: the last pages visited,
@@ -75,14 +76,14 @@ func homePage(s *Screen) []*ui.Node {
 // width; nothing when neither holds anything.
 func (s *Screen) homeColumns() []*ui.Node {
 	visits := s.homeVisits()
-	side := ui.Div(ui.ID("home-side"))
+	side := html.Div(ui.ID("home-side"))
 	side.Append(s.homeSorted()...)
 	side.Append(s.homeShut()...)
 	toggle(side, "empty", len(side.Children()) == 0)
 	if len(visits) == 0 && side.HasClass("empty") {
 		return nil
 	}
-	columns := ui.Div(ui.Class("columns"))
+	columns := html.Div(ui.Class("columns"))
 	columns.Append(visits...)
 	columns.Append(side)
 	return []*ui.Node{columns}
@@ -95,7 +96,7 @@ func (s *Screen) homeBookmarks() []*ui.Node {
 	if s.marks.Len() == 0 {
 		return nil
 	}
-	chips := ui.Div(ui.Class("chips"))
+	chips := html.Div(ui.Class("chips"))
 	for _, group := range s.marks.Groups() {
 		for _, chip := range s.chipsOf(group) {
 			if len(chips.Children()) < homeChips {
@@ -103,8 +104,8 @@ func (s *Screen) homeBookmarks() []*ui.Node {
 			}
 		}
 	}
-	return []*ui.Node{ui.Section(ui.ID("home-bookmarks"),
-		ui.Div(ui.Class("head"), ui.H2(ui.Text(bookmarked)),
+	return []*ui.Node{html.Section(ui.ID("home-bookmarks"),
+		html.Div(ui.Class("head"), html.H2(ui.Text(bookmarked)),
 			s.anchor(bookmarksPage, ui.ID("all-bookmarks"), ui.Text("All bookmarks"))),
 		chips)}
 }
@@ -117,7 +118,7 @@ func (s *Screen) chipsOf(group bookmarks.Group) []*ui.Node {
 			return nil
 		}
 		return []*ui.Node{s.chip(bookmarksPage, group.Folder,
-			ui.Span(ui.Class("site", "shelf"), ui.Attr("aria-hidden", "true"), glyph("folder")))}
+			html.Span(ui.Class("site", "shelf"), ui.Attr("aria-hidden", "true"), glyph("folder")))}
 	}
 	chips := make([]*ui.Node, len(group.Bookmarks))
 	for i, mark := range group.Bookmarks {
@@ -128,14 +129,14 @@ func (s *Screen) chipsOf(group bookmarks.Group) []*ui.Node {
 
 // chip is a link of the start page to address: a tile, then its name.
 func (s *Screen) chip(address, name string, tile *ui.Node) *ui.Node {
-	return s.pressed(address, ui.Class("chip"), tile, ui.Span(ui.Class("name"), ui.Text(name)))
+	return s.pressed(address, ui.Class("chip"), tile, html.Span(ui.Class("name"), ui.Text(name)))
 }
 
 // pressed is a button that opens address as a link of light's does:
 // where the keys held at its click say, named in the status bubble
 // while the pointer is over it.
 func (s *Screen) pressed(address string, args ...ui.Arg) *ui.Node {
-	return ui.Button(append([]ui.Arg{ui.Attr(linked, address),
+	return html.Button(append([]ui.Arg{ui.Attr(linked, address),
 		ui.OnClick(func() { s.activate(address) }),
 		ui.OnPointerEnter(func() { s.point(address) }),
 		ui.OnPointerLeave(func() { s.point("") })}, args...)...)
@@ -150,18 +151,18 @@ func (s *Screen) homeVisits() []*ui.Node {
 		return nil
 	}
 	now := s.opts.Now()
-	cards := ui.Div(ui.Class("cards"))
+	cards := html.Div(ui.Class("cards"))
 	for _, v := range visits {
 		title := v.Title
 		if title == "" {
 			title = shownAs(v.Address)
 		}
 		cards.Append(s.summed(v, s.pressed(v.Address, ui.Class("card"), s.siteTile(v.Address, "big"),
-			ui.Span(ui.Class("text"), ui.Strong(ui.Text(title)),
-				ui.Span(ui.Class("where"), ui.Text(siteOf(v.Address)+" · "+ago(v.At, now)))))))
+			html.Span(ui.Class("text"), html.Strong(ui.Text(title)),
+				html.Span(ui.Class("where"), ui.Text(siteOf(v.Address)+" · "+ago(v.At, now)))))))
 	}
-	head := s.summing(ui.Div(ui.Class("head"), ui.H2(ui.Text("Continue"))))
-	return []*ui.Node{ui.Section(ui.ID("continue"), head, cards)}
+	head := s.summing(html.Div(ui.Class("head"), html.H2(ui.Text("Continue"))))
+	return []*ui.Node{html.Section(ui.ID("continue"), head, cards)}
 }
 
 // closing keeps tab i, which is about to close, among the tabs closed,
@@ -201,14 +202,14 @@ func (s *Screen) homeShut() []*ui.Node {
 		return nil
 	}
 	now := s.opts.Now()
-	rows := ui.Div(ui.Class("shuts"))
+	rows := html.Div(ui.Class("shuts"))
 	for _, t := range s.shuts {
 		rows.Append(s.pressed(t.address, ui.Class("shut"), ui.OnClick(func() { s.unshut(t.address) }),
-			s.siteTile(t.address), ui.Span(ui.Class("text"), ui.Span(ui.Class("name"), ui.Text(t.title)),
-				ui.Span(ui.Class("when"), ui.Text(ago(t.at, now))))))
+			s.siteTile(t.address), html.Span(ui.Class("text"), html.Span(ui.Class("name"), ui.Text(t.title)),
+				html.Span(ui.Class("when"), ui.Text(ago(t.at, now))))))
 	}
-	return []*ui.Node{ui.Section(ui.ID("recently-closed"),
-		ui.Div(ui.Class("head"), ui.H2(ui.Text("Recently closed"))), rows)}
+	return []*ui.Node{html.Section(ui.ID("recently-closed"),
+		html.Div(ui.Class("head"), html.H2(ui.Text("Recently closed"))), rows)}
 }
 
 // lastVisits is the last n pages of the history, each address once.

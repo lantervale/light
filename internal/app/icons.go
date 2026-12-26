@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing/fstest"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light"
@@ -150,7 +151,9 @@ func drawings() map[string]drawing {
 	return glyphs
 }
 
-func glyph(name string) *ui.Node { return ui.Img(ui.Attr("src", name+".svg"), ui.Attr("alt", "")) }
+func glyph(name string) *ui.Node {
+	return html.Img(ui.Attr("src", name+".svg"), ui.Attr("alt", ""))
+}
 
 // The shield, the certificate and the rows of the panel of a page's
 // connection (security.go), drawn on a grid of 16: green for what is

@@ -11,7 +11,7 @@ const feedXML = `<?xml version="1.0"?><feed xmlns:a="urn:a"><a:entry id="e">one<
 
 func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><iframe id="x" src="/feed.xml" onload="window.loaded = 1"></iframe>
+		"site.test/": page(`<title>Top</title><iframe id="x" src="/feed.xml" onload="window.loaded = 1"></iframe>
 			<iframe id="atom" src="/feed.atom"></iframe><iframe id="broken" src="/broken.xml"></iframe>
 			<iframe id="text" src="/notes.txt"></iframe><iframe id="far" src="https://other.test/feed.xml"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="/feed.xml"></iframe><script>window.mark = "top";</script>`),

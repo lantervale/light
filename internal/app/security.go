@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -40,9 +41,9 @@ type securityPanel struct {
 func (s *Screen) buildSecurity() *ui.Node {
 	css.AddSheet(s.doc, securitySheet)
 	p := &s.security
-	p.notch = ui.Span(ui.Class("notch"))
-	p.body = ui.Div(ui.Class("body"))
-	p.root = ui.Div(
+	p.notch = html.Span(ui.Class("notch"))
+	p.body = html.Div(ui.Class("body"))
+	p.root = html.Div(
 		ui.ID("security"),
 		ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", "Connection"),
@@ -60,8 +61,8 @@ func (s *Screen) buildSecurity() *ui.Node {
 // opens the panel and closes it: smaller than the row's buttons, inside
 // the field (own-height, for ember's align checks).
 func (s *Screen) shieldButton() *ui.Node {
-	s.lock = ui.Img(ui.ID("lock"), ui.Attr("alt", ""))
-	s.shield = ui.Button(
+	s.lock = html.Img(ui.ID("lock"), ui.Attr("alt", ""))
+	s.shield = html.Button(
 		ui.ID("shield"),
 		ui.Class("own-height"),
 		ui.Attr("aria-expanded", "false"),
@@ -216,24 +217,24 @@ func (s *Screen) showSecurity() {
 // the certificate, the connection and what the site keeps.
 func (s *Screen) securitySummary() []*ui.Node {
 	r := s.security.report
-	head := ui.Div(
+	head := html.Div(
 		ui.Class("head"),
-		ui.Div(ui.Class("badge"), glyph(badgeOf(r.Kind))),
-		ui.Div(
+		html.Div(ui.Class("badge"), glyph(badgeOf(r.Kind))),
+		html.Div(
 			ui.Class("said"),
-			ui.Div(ui.ID("security-host"), ui.Text(r.Host)),
-			ui.Div(ui.ID("security-title"), ui.Text(r.Title())),
-			ui.Div(ui.ID("security-says"), ui.Text(r.Says())),
+			html.Div(ui.ID("security-host"), ui.Text(r.Host)),
+			html.Div(ui.ID("security-title"), ui.Text(r.Title())),
+			html.Div(ui.ID("security-says"), ui.Text(r.Says())),
 		),
 	)
 	nodes := []*ui.Node{head}
 	if r.Kind == connection.Secure || r.Kind == connection.Refused {
-		verdict := ui.Span(ui.ID("security-verdict"), ui.Text(r.Verdict()))
+		verdict := html.Span(ui.ID("security-verdict"), ui.Text(r.Verdict()))
 		certificate := s.securityRow(
 			"security-certificate",
 			"certificate",
-			ui.Div(ui.Text("Certificate "), verdict),
-			ui.Div(ui.ID("security-issued"), ui.Class("dim"), ui.Text(r.Issued())),
+			html.Div(ui.Text("Certificate "), verdict),
+			html.Div(ui.ID("security-issued"), ui.Class("dim"), ui.Text(r.Issued())),
 			func() {
 				s.security.certificate = true
 				s.showSecurity()
@@ -242,8 +243,8 @@ func (s *Screen) securitySummary() []*ui.Node {
 		connected := s.securityRow(
 			"security-connection",
 			"connection",
-			ui.Div(ui.Text("Connection")),
-			ui.Div(ui.ID("security-line"), ui.Class("dim"), ui.Text(r.Line())),
+			html.Div(ui.Text("Connection")),
+			html.Div(ui.ID("security-line"), ui.Class("dim"), ui.Text(r.Line())),
 			nil,
 		)
 		nodes = append(nodes, certificate, connected)
@@ -252,8 +253,8 @@ func (s *Screen) securitySummary() []*ui.Node {
 		stored := s.securityRow(
 			"security-storage",
 			"stored",
-			ui.Div(ui.Text("Cookies and site data")),
-			ui.Div(ui.ID("security-stored"), ui.Class("dim"), ui.Text(storedLine(s.storedBy()))),
+			html.Div(ui.Text("Cookies and site data")),
+			html.Div(ui.ID("security-stored"), ui.Class("dim"), ui.Text(storedLine(s.storedBy()))),
 			s.openStorage,
 		)
 		nodes = append(nodes, stored)
@@ -264,11 +265,11 @@ func (s *Screen) securitySummary() []*ui.Node {
 // securityRow is a row of the summary: its icon, its name and its line,
 // a chevron and a click when it opens something.
 func (s *Screen) securityRow(id, icon string, name, line *ui.Node, click func()) *ui.Node {
-	row := ui.Div(
+	row := html.Div(
 		ui.ID(id),
 		ui.Class("row"),
 		glyph(icon),
-		ui.Div(ui.Class("text"), name, line),
+		html.Div(ui.Class("text"), name, line),
 	)
 	if click == nil {
 		return row
@@ -276,7 +277,7 @@ func (s *Screen) securityRow(id, icon string, name, line *ui.Node, click func())
 	row.AddClass("opens")
 	ui.TabIndex(0).Apply(row)
 	ui.OnClick(click).Apply(row)
-	row.Append(ui.Span(ui.Class("chevron"), ui.Text("›")))
+	row.Append(html.Span(ui.Class("chevron"), ui.Text("›")))
 	return row
 }
 
@@ -330,7 +331,7 @@ func counted(n int, one, many string) string {
 func (s *Screen) certificateView() []*ui.Node {
 	p := &s.security
 	r := p.report
-	back := ui.Button(
+	back := html.Button(
 		ui.ID("security-back"),
 		ui.Attr("aria-label", "Back"),
 		glyph("back"),
@@ -339,20 +340,20 @@ func (s *Screen) certificateView() []*ui.Node {
 			s.showSecurity()
 		}),
 	)
-	head := ui.Div(
+	head := html.Div(
 		ui.Class("head"),
 		back,
-		ui.Div(ui.ID("security-of"), ui.Text("Certificate of "+r.Host)),
-		ui.Span(ui.ID("security-verdict"), ui.Text(r.Verdict())),
+		html.Div(ui.ID("security-of"), ui.Text("Certificate of "+r.Host)),
+		html.Span(ui.ID("security-verdict"), ui.Text(r.Verdict())),
 	)
 	return []*ui.Node{
 		head,
 		s.chainList(),
 		s.fieldGrid(),
-		ui.Div(
+		html.Div(
 			ui.Class("foot"),
-			ui.Button(ui.ID("security-copy"), ui.Text("Copy SHA-256 fingerprint"), ui.OnClick(s.copyFingerprint)),
-			ui.Button(ui.ID("security-save"), ui.Text("Save as .pem"), ui.OnClick(s.saveCertificate)),
+			html.Button(ui.ID("security-copy"), ui.Text("Copy SHA-256 fingerprint"), ui.OnClick(s.copyFingerprint)),
+			html.Button(ui.ID("security-save"), ui.Text("Save as .pem"), ui.OnClick(s.saveCertificate)),
 		),
 	}
 }
@@ -365,7 +366,7 @@ func (s *Screen) chainList() *ui.Node {
 	if p.report.Kind == connection.Refused {
 		label = "Chain, as the site sent it"
 	}
-	list := ui.Div(ui.ID("security-chain"), ui.Div(ui.Class("label"), ui.Text(label)))
+	list := html.Div(ui.ID("security-chain"), html.Div(ui.Class("label"), ui.Text(label)))
 	last := len(p.report.Chain) - 1
 	for i, link := range p.report.Chain {
 		icon := "certificate"
@@ -375,12 +376,12 @@ func (s *Screen) chainList() *ui.Node {
 		case i == last:
 			icon = "certificate-bad"
 		}
-		item := ui.Div(
+		item := html.Div(
 			ui.Class("link"),
 			ui.TabIndex(0),
 			glyph(icon),
-			ui.Span(ui.Class("name"), ui.Text(link.Name())),
-			ui.Span(ui.Class("role"), ui.Text(link.Role)),
+			html.Span(ui.Class("name"), ui.Text(link.Name())),
+			html.Span(ui.Class("role"), ui.Text(link.Role)),
 			ui.OnClick(func() {
 				p.chosen, p.all = i, false
 				s.showSecurity()
@@ -397,17 +398,17 @@ func (s *Screen) chainList() *ui.Node {
 // line; a list of names that was cut ends with what lists them all.
 func (s *Screen) fieldGrid() *ui.Node {
 	p := &s.security
-	grid := ui.Div(ui.ID("security-fields"))
+	grid := html.Div(ui.ID("security-fields"))
 	for _, f := range p.report.Fields(p.chosen, s.opts.Now(), p.all) {
-		value := ui.Div(ui.Class("value"), ui.Text(f.Value))
+		value := html.Div(ui.Class("value"), ui.Text(f.Value))
 		toggle(value, "mono", f.Mono)
 		if f.Cut {
-			value.Append(ui.Button(ui.ID("security-all"), ui.Text("show all"), ui.OnClick(func() {
+			value.Append(html.Button(ui.ID("security-all"), ui.Text("show all"), ui.OnClick(func() {
 				p.all = true
 				s.showSecurity()
 			})))
 		}
-		grid.Append(ui.Div(ui.Class("label"), ui.Text(f.Name)), value)
+		grid.Append(html.Div(ui.Class("label"), ui.Text(f.Name)), value)
 	}
 	return grid
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -70,21 +71,21 @@ func opened(rows []callRow, path string) bool {
 // or folds it.
 func (f *performance) functionRows(r *profiler.Recorder) []*ui.Node {
 	if r.Recording() {
-		return []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("The call tree comes when the recording stops."))}
+		return []*ui.Node{html.Div(ui.Class("dt-none"), ui.Text("The call tree comes when the recording stops."))}
 	}
 	if err := r.Err(); err != nil {
-		return []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("No CPU profile: "+err.Error()))}
+		return []*ui.Node{html.Div(ui.Class("dt-none"), ui.Text("No CPU profile: "+err.Error()))}
 	}
 	root := r.Tree()
 	if root.Total == 0 {
-		return []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("The CPU profile caught no Go running."))}
+		return []*ui.Node{html.Div(ui.Class("dt-none"), ui.Text("The CPU profile caught no Go running."))}
 	}
-	tree := ui.Div(ui.ID("dt-perf-tree"), ui.Class("dt-perf-tree"),
-		ui.Div(ui.Class("dt-perf-fn-head"),
-			ui.Span(ui.Class("dt-perf-num"), ui.Text("Self")),
-			ui.Span(ui.Class("dt-perf-num"), ui.Text("Total")),
-			ui.Span(ui.Class("dt-perf-num"), ui.Text("%")),
-			ui.Span(ui.Text("Function"))))
+	tree := html.Div(ui.ID("dt-perf-tree"), ui.Class("dt-perf-tree"),
+		html.Div(ui.Class("dt-perf-fn-head"),
+			html.Span(ui.Class("dt-perf-num"), ui.Text("Self")),
+			html.Span(ui.Class("dt-perf-num"), ui.Text("Total")),
+			html.Span(ui.Class("dt-perf-num"), ui.Text("%")),
+			html.Span(ui.Text("Function"))))
 	rows := treeRows(root, f.unfolded)
 	for _, row := range rows {
 		tree.Append(f.callNode(row, root.Total, opened(rows, row.path)))
@@ -104,12 +105,12 @@ func (f *performance) callNode(row callRow, whole time.Duration, open bool) *ui.
 		}
 	}
 	share := strconv.FormatFloat(100*float64(row.call.Total)/float64(whole), 'f', 1, 64)
-	name := ui.Span(ui.Class("dt-perf-fn-name"), css.Style("padding-left: "+strconv.Itoa(12*row.depth)+"px"),
-		ui.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), ui.Span(ui.Text(row.call.Short())))
-	node := ui.Div(ui.Class("dt-perf-fn"), ui.TabIndex(0),
-		ui.Span(ui.Class("dt-perf-num"), ui.Text(ms(row.call.Self))),
-		ui.Span(ui.Class("dt-perf-num"), ui.Text(ms(row.call.Total))),
-		ui.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(share)),
+	name := html.Span(ui.Class("dt-perf-fn-name"), css.Style("padding-left: "+strconv.Itoa(12*row.depth)+"px"),
+		html.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), html.Span(ui.Text(row.call.Short())))
+	node := html.Div(ui.Class("dt-perf-fn"), ui.TabIndex(0),
+		html.Span(ui.Class("dt-perf-num"), ui.Text(ms(row.call.Self))),
+		html.Span(ui.Class("dt-perf-num"), ui.Text(ms(row.call.Total))),
+		html.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(share)),
 		name,
 		ui.OnClick(func() {
 			if len(row.call.Calls) == 0 {

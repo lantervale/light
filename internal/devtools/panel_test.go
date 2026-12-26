@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -319,7 +320,7 @@ func TestATabRegisteredIsInTheToolBarAndShowsItsTool(t *testing.T) {
 	shows, updates := 0, 0
 	devtools.Register(devtools.Tab{ID: "probe", Label: "Probe", Order: 10, Icon: `<path d="M3 8h10"/>`,
 		Build: func(p *devtools.Panel) devtools.Tool {
-			body := ui.Div(ui.ID("probe-body"))
+			body := html.Div(ui.ID("probe-body"))
 			return devtools.Tool{Body: body, Show: func() {
 				shows++
 				body.SetText("probing " + p.State().Shown())
@@ -353,7 +354,7 @@ func TestATabRegisteredIsInTheToolBarAndShowsItsTool(t *testing.T) {
 func TestATabRegisteredAgainReplacesItself(t *testing.T) {
 	for _, label := range []string{"Once", "Twice"} {
 		devtools.Register(devtools.Tab{ID: "again", Label: label, Order: 900, Icon: `<path d="M3 8h10"/>`,
-			Build: func(*devtools.Panel) devtools.Tool { return devtools.Tool{Body: ui.Div()} }})
+			Build: func(*devtools.Panel) devtools.Tool { return devtools.Tool{Body: html.Div()} }})
 	}
 	s := show(t)
 	tabs := 0

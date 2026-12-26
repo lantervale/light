@@ -5,6 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -55,8 +56,8 @@ type historyAsk struct {
 // the feature off the page is as it is without one.
 func (s *Screen) askable(body []*ui.Node, filter, list *ui.Node) []*ui.Node {
 	a := &historyAsk{filter: filter, list: list, plain: s.relist, on: s.remembers(), seen: s.memory.changed}
-	a.card = ui.Div(ui.ID("history-ask"))
-	a.foot = ui.Div(ui.ID("history-remembers"))
+	a.card = html.Div(ui.ID("history-ask"))
+	a.foot = html.Div(ui.ID("history-remembers"))
 	s.asking = a
 	ui.On(filter, ui.EventSubmit, func() { s.askHistory(strings.TrimSpace(s.doc.Value(filter))) })
 	ui.On(filter, ui.EventInput, func() { s.dropQuestion() })
@@ -208,7 +209,7 @@ func (s *Screen) fillCardOfAsk() {
 				s.fillAsk()
 			})
 	}
-	tile := ui.Span(ui.Class("site", "big", "clock"), ui.Attr("aria-hidden", "true"), ui.Svg(clockHands,
+	tile := html.Span(ui.Class("site", "big", "clock"), ui.Attr("aria-hidden", "true"), html.Svg(clockHands,
 		ui.Attr("viewBox", "0 0 24 24"), ui.Attr("width", "18"), ui.Attr("height", "18"), ui.Attr("fill", "none"),
 		ui.Attr("stroke", "currentColor"), ui.Attr("stroke-width", "2.2"), ui.Attr("stroke-linecap", "round"),
 		ui.Attr("stroke-linejoin", "round")))
@@ -220,7 +221,7 @@ func (s *Screen) fillCardOfAsk() {
 				s.fillAsk()
 			})
 		}
-		a.card.Append(ui.Div(ui.Class("part"), ui.Span(ui.Text("When")), ui.Div(ui.ID("history-when"),
+		a.card.Append(html.Div(ui.Class("part"), html.Span(ui.Text("When")), html.Div(ui.ID("history-when"),
 			when("history-when-week", "Last week", true), when("history-when-any", "Any time", false))))
 	}
 	if a.confirming {
@@ -228,13 +229,13 @@ func (s *Screen) fillCardOfAsk() {
 		if s.memory.pages.Len() == 0 {
 			sure = "Remove the file that could not be read?"
 		}
-		a.card.Append(ui.Div(ui.ID("history-forget-sure"), ui.Attr("role", "alertdialog"),
-			ui.Attr("aria-label", "Forget what pages said"), ui.P(ui.Text(sure)),
-			ui.Button(ui.ID("history-forget-keep"), ui.Text("Keep"), ui.OnClick(func() {
+		a.card.Append(html.Div(ui.ID("history-forget-sure"), ui.Attr("role", "alertdialog"),
+			ui.Attr("aria-label", "Forget what pages said"), html.P(ui.Text(sure)),
+			html.Button(ui.ID("history-forget-keep"), ui.Text("Keep"), ui.OnClick(func() {
 				a.confirming = false
 				s.fillAsk()
 			})),
-			ui.Button(ui.ID("history-forget-all"), ui.Class("agree"), ui.Text("Forget"), ui.OnClick(func() {
+			html.Button(ui.ID("history-forget-all"), ui.Class("agree"), ui.Text("Forget"), ui.OnClick(func() {
 				a.confirming = false
 				s.forgetSaid()
 				s.fillAsk()
@@ -247,12 +248,12 @@ func (s *Screen) fillCardOfAsk() {
 func (s *Screen) fillRemembers() {
 	a, m := s.asking, s.memory
 	empty(a.foot)
-	note := ui.P(ui.ID("history-unremembered"), ui.Text(unremembered))
+	note := html.P(ui.ID("history-unremembered"), ui.Text(unremembered))
 	if m.problem != nil {
-		note = ui.P(ui.ID("history-unremembered"), ui.Text(unremembered+" What pages said is not in use: "+
+		note = html.P(ui.ID("history-unremembered"), ui.Text(unremembered+" What pages said is not in use: "+
 			m.problem.Error()+"."))
 	}
-	forget := ui.Button(ui.ID("history-forget"), ui.Text("Forget what pages said"), ui.OnClick(func() {
+	forget := html.Button(ui.ID("history-forget"), ui.Text("Forget what pages said"), ui.OnClick(func() {
 		a.confirming = true
 		s.fillAsk()
 		s.doc.Focus(s.doc.ByID("history-forget-keep"))
@@ -275,7 +276,7 @@ func (s *Screen) listSaid() {
 	}
 	matches := s.memory.pages.Search(a.vector, query)
 	if len(matches) == 0 {
-		a.list.Append(ui.P(ui.ID("history-unsaid"), ui.Text("No page remembered says something like it.")))
+		a.list.Append(html.P(ui.ID("history-unsaid"), ui.Text("No page remembered says something like it.")))
 	}
 	wanted := terms(a.question)
 	for _, m := range matches {
@@ -291,25 +292,25 @@ func (s *Screen) saidRow(m recall.Match, wanted map[string]bool) *ui.Node {
 	passage := []ui.Arg{ui.Class("said")}
 	for _, run := range marked(excerpt(m.Passage, wanted, excerptSize), wanted) {
 		if run.marked {
-			passage = append(passage, ui.Strong(ui.Text(run.text)))
+			passage = append(passage, html.Strong(ui.Text(run.text)))
 			continue
 		}
 		passage = append(passage, ui.Text(run.text))
 	}
-	return ui.Div(ui.Class("recalled"), s.siteTile(m.Address, "big"), ui.Div(ui.Class("text"),
-		ui.Div(ui.Class("line"), s.link(title, m.Address),
-			ui.Span(ui.Class("when"), ui.Text(m.At.Format("Mon 2 Jan")))),
-		ui.Div(ui.Class("line"), ui.Span(ui.Class("where"), ui.Text(site)),
-			ui.Button(ui.Class("forget"), ui.Text("Forget"), ui.Attr("aria-label", "Forget what this page said"),
+	return html.Div(ui.Class("recalled"), s.siteTile(m.Address, "big"), html.Div(ui.Class("text"),
+		html.Div(ui.Class("line"), s.link(title, m.Address),
+			html.Span(ui.Class("when"), ui.Text(m.At.Format("Mon 2 Jan")))),
+		html.Div(ui.Class("line"), html.Span(ui.Class("where"), ui.Text(site)),
+			html.Button(ui.Class("forget"), ui.Text("Forget"), ui.Attr("aria-label", "Forget what this page said"),
 				ui.OnClick(func() {
 					if s.memory.pages.Forget(m.Address) {
 						s.recalled()
 					}
 				})),
-			ui.Button(ui.Class("exclude"), ui.Text("Never remember this site"), ui.OnClick(func() {
+			html.Button(ui.Class("exclude"), ui.Text("Never remember this site"), ui.OnClick(func() {
 				s.configure(func(c *config.Config) { *c = c.Excluding(site) })
 			}))),
-		ui.P(passage...)))
+		html.P(passage...)))
 }
 
 // stretch is a run of a passage, marked when it is a word of the question.

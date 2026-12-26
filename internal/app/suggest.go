@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/bookmarks"
@@ -115,12 +116,12 @@ type hinting struct {
 // of the summary.
 func (s *Screen) hintMark() *ui.Node {
 	css.AddSheet(s.doc, suggestSheet)
-	s.hint.mark = ui.Div(ui.ID("bookmark-hint"), ui.Attr("hidden", ""))
+	s.hint.mark = html.Div(ui.ID("bookmark-hint"), ui.Attr("hidden", ""))
 	return s.hint.mark
 }
 
 func (s *Screen) hintBlock() *ui.Node {
-	s.hint.block = ui.P(ui.ID("bookmark-summary"), ui.Class("inset"), ui.Attr("hidden", ""))
+	s.hint.block = html.P(ui.ID("bookmark-summary"), ui.Class("inset"), ui.Attr("hidden", ""))
 	return s.hint.block
 }
 
@@ -314,5 +315,5 @@ func (s *Screen) markSummary(mark bookmarks.Bookmark) []*ui.Node {
 	}
 	ink := glyph("robot-tile")
 	ink.AddClass("ink")
-	return []*ui.Node{ui.P(ui.Class("summary"), glyph("row-model"), ink, ui.Text(mark.Summary))}
+	return []*ui.Node{html.P(ui.Class("summary"), glyph("row-model"), ink, ui.Text(mark.Summary))}
 }

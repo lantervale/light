@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -413,7 +414,7 @@ func (t *Tree) Take(from *Tree, n *html.Node) {
 }
 
 func newText(text string) *ui.Node {
-	holder := ui.Div(ui.Text(text))
+	holder := emberhtml.Div(ui.Text(text))
 	node := holder.Children()[0]
 	holder.Remove(node)
 	return node
@@ -424,7 +425,7 @@ func newText(text string) *ui.Node {
 func (t *Tree) listed(n *html.Node) *ui.Node {
 	u := t.shown[n]
 	if u == nil {
-		u = t.keep(n, ui.Div())
+		u = t.keep(n, emberhtml.Div())
 		t.b.attributes(n, u)
 		t.retext(n)
 	}

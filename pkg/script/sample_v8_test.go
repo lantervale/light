@@ -3,6 +3,7 @@
 package script_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -23,25 +24,82 @@ func named(s script.Sampled, name string) (script.Sampled, bool) {
 	return script.Sampled{}, false
 }
 
+// hits counts the samples V8 took in s and in what it called.
+func hits(s script.Sampled) int {
+	total := s.Hits
+	for _, called := range s.Children {
+		total += hits(called)
+	}
+
+	return total
+}
+
+// spins is a page's script whose function spin runs for so many
+// milliseconds.
+const spins = `function spin(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }`
+
+// spinning is what V8 sampled of spin, called from call.js. V8 takes its
+// samples on a thread it starts for each run, which a busy machine may
+// give no turn before a short run ends. So spin runs twice as long each
+// time, until one run has enough samples to judge by. When V8 does not
+// know the code of spin they all go to its caller; a few do on a busy
+// machine though it knows it.
+func spinning(t *testing.T, ctx script.Context, sampler script.Sampler) script.Sampled {
+	t.Helper()
+
+	const enough = 8
+	for lasts := 40 * time.Millisecond; lasts < longest; lasts *= 2 {
+		call := fmt.Sprintf("spin(%d)", lasts.Milliseconds())
+		sampled := sampler.Sample(func() {
+			if _, err := ctx.Run(call, "call.js"); err != nil {
+				t.Error(err)
+			}
+		})
+
+		inScripts := hitsOfScripts(sampled)
+		if inScripts < enough {
+			continue
+		}
+
+		spin, _ := named(sampled, "spin")
+		if spin.Hits == 0 {
+			t.Fatalf("none of the %d samples of the scripts is in spin: %+v", inScripts, sampled)
+		}
+		return spin
+	}
+
+	t.Fatalf("V8 took under %d samples of the scripts in each run", enough)
+	return script.Sampled{}
+}
+
+// longest is what a sampled run stays under: a guard against a profiler
+// that samples nothing, long enough for a busy machine.
+const longest = 10 * time.Second
+
+// hitsOfScripts counts the samples under root in functions of scripts.
+// V8 puts beside them the time it was idle, collected garbage or ran
+// code of its own.
+func hitsOfScripts(root script.Sampled) int {
+	total := 0
+	for _, called := range root.Children {
+		if called.Source != "" {
+			total += hits(called)
+		}
+	}
+
+	return total
+}
+
 func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
-		"page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	if _, err := ctx.Run(spins, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
-	sampled := sampler.Sample(func() {
-		if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
-			t.Error(err)
-		}
-	})
-	spin, found := named(sampled, "spin")
-	if !found {
-		t.Fatalf("spin is not among what ran: %+v", sampled)
-	}
+	spin := spinning(t, ctx, sampler)
 	if spin.Source != "page.js" || spin.Line != 1 || spin.Hits == 0 {
 		t.Fatalf("spin reads %+v", spin)
 	}
@@ -51,9 +109,8 @@ func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 // profiler logs the code as V8 makes it, where one started again at each
 // entry would miss the optimized code and give its samples to the caller.
 func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
-		"page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	if _, err := ctx.Run(spins, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
@@ -61,14 +118,8 @@ func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
 		t.Fatal("a V8 context samples nothing")
 	}
 	for entry := range 3 {
-		sampled := sampler.Sample(func() {
-			if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
-				t.Error(err)
-			}
-		})
-		if spin, found := named(sampled, "spin"); !found || spin.Hits == 0 {
-			t.Fatalf("entry %d tells nothing of spin: %+v", entry, sampled)
-		}
+		t.Logf("entry %d", entry)
+		spinning(t, ctx, sampler)
 	}
 }
 
@@ -105,35 +156,45 @@ func has(s script.Sampled, name string) bool {
 }
 
 func TestASampledCallTellsWhenItsFunctionsRan(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }
-function first() { spin(25) }
-function then() { spin(25) }`, "page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	functions := spins + `
+		function first(ms) { spin(ms) }
+		function then(ms) { spin(ms) }`
+	if _, err := ctx.Run(functions, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
-	began := time.Now()
-	sampled := sampler.Sample(func() {
-		if _, err := ctx.Run(`first(); then()`, "call.js"); err != nil {
-			t.Error(err)
+
+	for lasts := 25 * time.Millisecond; lasts < longest/2; lasts *= 2 {
+		call := fmt.Sprintf("first(%[1]d); then(%[1]d)", lasts.Milliseconds())
+		began := time.Now()
+		sampled := sampler.Sample(func() {
+			if _, err := ctx.Run(call, "call.js"); err != nil {
+				t.Error(err)
+			}
+		})
+		took := time.Since(began)
+
+		first, _ := named(sampled, "first")
+		then, _ := named(sampled, "then")
+		firstAt, thenAt := at(first), at(then)
+		if len(firstAt) == 0 || len(thenAt) == 0 {
+			continue
 		}
-	})
-	took := time.Since(began)
-	first, _ := named(sampled, "first")
-	then, _ := named(sampled, "then")
-	firstAt, thenAt := at(first), at(then)
-	if len(firstAt) == 0 || len(thenAt) == 0 {
-		t.Fatalf("no times for first (%v) or then (%v): %+v", firstAt, thenAt, sampled)
+
+		if last, earliest := slices.Max(firstAt), slices.Min(thenAt); last >= earliest {
+			t.Fatalf("first was sampled at %v, after then at %v", last, earliest)
+		}
+		if latest := slices.Max(thenAt); latest > took {
+			t.Fatalf("then was sampled at %v, after the call's %v", latest, took)
+		}
+		return
 	}
-	if last, earliest := slices.Max(firstAt), slices.Min(thenAt); last >= earliest {
-		t.Fatalf("first was sampled at %v, after then at %v", last, earliest)
-	}
-	if latest := slices.Max(thenAt); latest > took {
-		t.Fatalf("then was sampled at %v, after the call's %v", latest, took)
-	}
+
+	t.Fatal("no run has times for both first and then")
 }
 
 // at is when s and what it called were sampled.

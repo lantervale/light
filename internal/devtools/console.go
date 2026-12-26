@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/console"
@@ -82,26 +83,26 @@ type spoke struct {
 
 func newConsole(p *Panel) Tool {
 	c := &spoke{p: p, chips: make(map[console.Level]*ui.Node)}
-	c.eval = ui.Input(ui.ID("dt-eval"), ui.Placeholder("Evaluate in the page"), ui.Attr("aria-label", "Evaluate"),
+	c.eval = html.Input(ui.ID("dt-eval"), ui.Placeholder("Evaluate in the page"), ui.Attr("aria-label", "Evaluate"),
 		ui.Attr("autocomplete", "off"))
 	ui.On(c.eval, ui.EventSubmit, c.evaluate)
 	c.context = p.Button("dt-context", "top", c.next)
 	c.context.AddClass("dt-chip")
-	c.lines = ui.Div(ui.ID("dt-lines"))
-	c.scroll = ui.Div(ui.ID("dt-console"))
-	c.filter = ui.Input(ui.ID("dt-console-filter"), ui.Placeholder("Filter Output"),
+	c.lines = html.Div(ui.ID("dt-lines"))
+	c.scroll = html.Div(ui.ID("dt-console"))
+	c.filter = html.Input(ui.ID("dt-console-filter"), ui.Placeholder("Filter Output"),
 		ui.Attr("aria-label", "Filter Output"))
 	ui.On(c.filter, ui.EventInput, func() {
 		p.state.Said = p.doc.Value(c.filter)
 		c.say()
 	})
-	c.clear = ui.Button(ui.ID("dt-console-clear"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Clear the console"),
+	c.clear = html.Button(ui.ID("dt-console-clear"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Clear the console"),
 		p.Icon("clear"), ui.OnClick(func() {
 			p.console.Clear()
 			c.say()
 		}))
-	bar := ui.Div(ui.Class("dt-bar"), c.clear, ui.Label(ui.Class("dt-field"), p.Icon("filter"), c.filter),
-		ui.Div(ui.Class("dt-space")))
+	bar := html.Div(ui.Class("dt-bar"), c.clear, html.Label(ui.Class("dt-field"), p.Icon("filter"), c.filter),
+		html.Div(ui.Class("dt-space")))
 	for _, chip := range levels {
 		c.chips[chip.level] = c.chip("dt-level-"+string(chip.level), chip.name, func() {
 			if p.state.Muted == nil {
@@ -114,9 +115,9 @@ func newConsole(p *Panel) Tool {
 	c.css = c.chip("dt-show-css", "CSS", func() { p.state.CSS = !p.state.CSS })
 	c.xhr = c.chip("dt-show-xhr", "XHR", func() { p.state.XHR = !p.state.XHR })
 	c.requests = c.chip("dt-show-requests", "Requests", func() { p.state.Requests = !p.state.Requests })
-	bar.Append(ui.Div(ui.Class("dt-rule")), c.css, c.xhr, c.requests)
-	body := ui.Div(ui.ID("dt-said"), c.scroll,
-		ui.Div(ui.ID("dt-prompt"), p.Icon("input"), c.eval, c.context), c.keys())
+	bar.Append(html.Div(ui.Class("dt-rule")), c.css, c.xhr, c.requests)
+	body := html.Div(ui.ID("dt-said"), c.scroll,
+		html.Div(ui.ID("dt-prompt"), p.Icon("input"), c.eval, c.context), c.keys())
 	return Tool{Bar: bar, Body: body, Show: c.show, Update: func(shown bool) {
 		if !shown {
 			return
@@ -139,13 +140,13 @@ func (c *spoke) chip(id, name string, do func()) *ui.Node {
 // never shown: Alt with the up or down arrow. The arrows alone are the
 // line's own, which a ui text field tells nobody of.
 func (c *spoke) keys() *ui.Node {
-	menu := ui.Div(ui.ID("dt-keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Console history"))
+	menu := html.Div(ui.ID("dt-keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Console history"))
 	previous, next := historyKeys(runtime.GOOS)
 	for _, item := range []struct {
 		name, keys string
 		step       int
 	}{{"Previous line", previous, -1}, {"Next line", next, 1}} {
-		menu.Append(ui.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", item.keys), ui.Text(item.name),
+		menu.Append(html.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", item.keys), ui.Text(item.name),
 			ui.OnClick(func() {
 				if c.p.state.Open && c.p.state.Shown() == consoleTab && c.p.doc.Focused(c.eval) {
 					c.recall(item.step)
@@ -251,7 +252,7 @@ func (c *spoke) say() {
 		unscripted = p.host.Unscripted()
 	}
 	if unscripted != "" {
-		c.scroll.Append(ui.Div(ui.ID("dt-unscripted"), ui.Class("dt-none"), ui.Text(unscripted)))
+		c.scroll.Append(html.Div(ui.ID("dt-unscripted"), ui.Class("dt-none"), ui.Text(unscripted)))
 		c.eval.SetAttr("disabled", "")
 	} else {
 		c.eval.RemoveAttr("disabled")
@@ -259,9 +260,9 @@ func (c *spoke) say() {
 	c.scroll.Append(c.lines)
 	switch {
 	case len(all) == 0 && unscripted == "":
-		c.scroll.Append(ui.Div(ui.Class("dt-none"), ui.Text("This tab's page said nothing.")))
+		c.scroll.Append(html.Div(ui.Class("dt-none"), ui.Text("This tab's page said nothing.")))
 	case len(all) > 0 && len(kept) == 0:
-		c.scroll.Append(ui.Div(ui.Class("dt-none"), ui.Text("No line of the console passes the filters.")))
+		c.scroll.Append(html.Div(ui.Class("dt-none"), ui.Text("No line of the console passes the filters.")))
 	}
 	if follow && len(kept) > 0 {
 		p.doc.ScrollIntoView(c.lines.Children()[len(kept)-1])
@@ -288,24 +289,24 @@ func (c *spoke) followed() bool {
 // source.
 func (c *spoke) spoken(l console.Line) *ui.Node {
 	p := c.p
-	line := ui.Div(ui.Class("dt-line"), ui.Class("dt-"+string(l.Level)))
+	line := html.Div(ui.Class("dt-line"), ui.Class("dt-"+string(l.Level)))
 	if mark, ok := marks[l.Level]; ok {
 		line.Append(p.Icon(mark))
 	} else {
-		line.Append(ui.Span(ui.Class("dt-mark")))
+		line.Append(html.Span(ui.Class("dt-mark")))
 	}
 	if depth := min(l.Depth, deepest); depth > 0 {
 		css.Style(fmt.Sprintf("padding-left: %dpx", 8+indent*depth)).Apply(line)
 	}
-	said := ui.Div(ui.Class("dt-said"), ui.Div(append([]ui.Arg{ui.Class("dt-text")}, c.linked(l.Text)...)...))
+	said := html.Div(ui.Class("dt-said"), html.Div(append([]ui.Arg{ui.Class("dt-text")}, c.linked(l.Text)...)...))
 	if l.Stack != "" {
 		key := l.Text + "\n" + l.Stack
 		open, glyph := p.state.Unfolded[key], "folded"
 		if open {
 			glyph = "open-fold"
-			said.Append(ui.Div(ui.Class("dt-stack"), ui.Text(l.Stack)))
+			said.Append(html.Div(ui.Class("dt-stack"), ui.Text(l.Stack)))
 		}
-		line.Append(ui.Button(ui.Class("dt-fold"), ui.Attr("aria-label", "The calls that led to it"), p.Icon(glyph),
+		line.Append(html.Button(ui.Class("dt-fold"), ui.Attr("aria-label", "The calls that led to it"), p.Icon(glyph),
 			ui.OnClick(func() {
 				if p.state.Unfolded == nil {
 					p.state.Unfolded = map[string]bool{}
@@ -315,16 +316,16 @@ func (c *spoke) spoken(l console.Line) *ui.Node {
 			})))
 	}
 	if l.Times() > 1 {
-		line.Append(ui.Span(ui.Class("dt-times"), ui.Text(strconv.Itoa(l.Times()))))
+		line.Append(html.Span(ui.Class("dt-times"), ui.Text(strconv.Itoa(l.Times()))))
 	}
-	where := ui.Span(ui.Class("dt-where"), ui.Text(l.Where()))
+	where := html.Span(ui.Class("dt-where"), ui.Text(l.Where()))
 	if l.Source != "" && p.host.Source != nil {
 		ui.Attr("role", "link").Apply(where)
 		ui.TabIndex(0).Apply(where)
 		ui.OnClick(func() { p.host.Source(l.Source, l.Line) }).Apply(where)
 	}
 	if l.Frame != "" {
-		line.Append(ui.Span(ui.Class("dt-frame"), ui.Attr("title", "Said by a frame of the page"), ui.Text(l.Frame)))
+		line.Append(html.Span(ui.Class("dt-frame"), ui.Attr("title", "Said by a frame of the page"), ui.Text(l.Frame)))
 	}
 	line.Append(said, where)
 	return line
@@ -345,7 +346,7 @@ func (c *spoke) linked(text string) []ui.Arg {
 		if found[0] > at {
 			out = append(out, ui.Text(text[at:found[0]]))
 		}
-		out = append(out, ui.Span(ui.Class("dt-link"), ui.Attr("role", "link"), ui.TabIndex(0), ui.Text(address),
+		out = append(out, html.Span(ui.Class("dt-link"), ui.Attr("role", "link"), ui.TabIndex(0), ui.Text(address),
 			ui.OnClick(func() { c.p.host.Open(address) })))
 		at = found[0] + len(address)
 	}

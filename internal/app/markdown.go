@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -139,7 +140,7 @@ func markdown(text string) []*ui.Node {
 	var para []string
 	flush := func() {
 		if len(para) > 0 {
-			out = append(out, ui.P(mdSpans(strings.Join(para, " "))...))
+			out = append(out, html.P(mdSpans(strings.Join(para, " "))...))
 			para = nil
 		}
 	}
@@ -152,11 +153,11 @@ func markdown(text string) []*ui.Node {
 			flush()
 		case level > 0 && level <= 6 && strings.HasPrefix(row[level:], " "):
 			flush()
-			out = append(out, ui.H4(mdSpans(strings.TrimSpace(row[level:]))...))
+			out = append(out, html.H4(mdSpans(strings.TrimSpace(row[level:]))...))
 		case listed:
 			flush()
-			out = append(out, ui.Div(ui.Class("item"), ui.Span(ui.Class("bullet"), ui.Text(bullet)),
-				ui.Span(mdSpans(item)...)))
+			out = append(out, html.Div(ui.Class("item"), html.Span(ui.Class("bullet"), ui.Text(bullet)),
+				html.Span(mdSpans(item)...)))
 		default:
 			para = append(para, row)
 		}
@@ -194,14 +195,14 @@ func mdSpans(line string) []ui.Arg {
 		}
 	}
 	for line != "" {
-		mark, wrap := "", ui.Em
+		mark, wrap := "", html.Em
 		switch {
 		case strings.HasPrefix(line, "**"):
-			mark, wrap = "**", ui.Strong
+			mark, wrap = "**", html.Strong
 		case strings.HasPrefix(line, "__"):
-			mark, wrap = "__", ui.Strong
+			mark, wrap = "__", html.Strong
 		case line[0] == '`':
-			mark, wrap = "`", ui.Code
+			mark, wrap = "`", html.Code
 		case line[0] == '*':
 			mark = "*"
 		}

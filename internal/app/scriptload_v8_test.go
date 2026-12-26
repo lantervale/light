@@ -10,7 +10,7 @@ import (
 
 func TestAScriptThePageNamesTellsItsElementItRanOrCouldNot(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><head><script>window.log = [];
+		"site.test/": page(`<title>Top</title><head><script>window.log = [];
 			window.came = function (name) { log.push(name + " load " + typeof window[name]) };</script>
 			<script async src="https://other.test/late.js" onload="came('late')" onerror="log.push('late error')"></script>
 			<script src="/now.js" onload="came('now')"></script>
@@ -32,7 +32,7 @@ func TestAScriptThePageNamesTellsItsElementItRanOrCouldNot(t *testing.T) {
 
 func TestTheWindowLoadsOnceThePicturesOfItsPageLanded(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin: 0"><img id="pic" src="/pic.png"><img id="gone" src="/gone.png">
+		"site.test/": page(`<body style="margin: 0"><img id="pic" src="/pic.png"><img id="gone" src="/gone.png">
 			<script>addEventListener("load", () => { window.seen = pic.offsetWidth + "x" + pic.offsetHeight; });</script>`),
 		"site.test/pic.png": typed("image/png", string(picture(t, 30, 20))),
 	})
