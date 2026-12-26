@@ -910,6 +910,38 @@ const styleMethods = {
   },
   item(style, i) { return declaredNames(style)[i] || ""; },
 };
+// scriptedValues are, by element, the declarations a script's typed OM set
+// past their property's range, which ember keeps beside the attribute's
+// text (decision 0309 of ember): a corner radius below zero reads back as
+// set. Each is given again after light writes the attribute, and forgotten
+// when its text goes, or when a script writes the attribute itself.
+const scriptedValues = new WeakMap();
+const rewritingStyle = new WeakSet();
+const scriptValue = (element, name, text) => {
+  host("scriptValue", element[REF], name, text);
+  let kept = scriptedValues.get(element);
+  if (!kept) {
+    kept = new Map();
+    scriptedValues.set(element, kept);
+  }
+  kept.set(name, text);
+};
+// styleWritten follows a write of the style attribute with text: light's
+// own rewrite gives the scripted declarations still in the text again, a
+// script's write forgets them, as a browser reading the text would.
+const styleWritten = (element, text) => {
+  const kept = scriptedValues.get(element);
+  if (!kept) return;
+  if (!rewritingStyle.has(element)) {
+    scriptedValues.delete(element);
+    return;
+  }
+  const written = declarations(text);
+  for (const [name, value] of kept) {
+    if (unmarked(written.get(name) || "") === value) host("scriptValue", element[REF], name, value);
+    else kept.delete(name);
+  }
+};
 // styleOf is an element's style attribute as scripts write it:
 // el.style.color, el.style.setProperty(…), el.style.cssText.
 const styles = new WeakMap();
@@ -927,8 +959,10 @@ const styleOf = (element) => {
       checked: true,
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
+        rewritingStyle.add(element);
         if (text) element.setAttribute("style", text);
         else element.removeAttribute("style");
+        rewritingStyle.delete(element);
       },
     });
   };
@@ -1027,6 +1061,7 @@ class Element extends Node {
     const watched = observes(this, name);
     const oldValue = watching || watched ? this.getAttribute(name) : null;
     host("setAttr", this[REF], name, String(value));
+    if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
     if (name.startsWith("on")) forgetHandler(this, name.slice(2));
     if (name === "nonce") nonces.delete(this);

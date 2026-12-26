@@ -256,6 +256,7 @@ define(Element.prototype, {
     name = this._named(name);
     const row = attrRows(this).find((one) => one[0] === name);
     if (row) dropAttr(this, row);
+    if (name === "style") scriptedValues.delete(this);
   },
   getAttributeNS(namespace, local) {
     const row = attrRow(this, namespace || "", String(local));

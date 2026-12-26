@@ -379,6 +379,7 @@ func (r *Runtime) sheetOps() {
 		"shownSrc":         r.on(shownSrc),
 		"computed":         r.on(r.computed),
 		"computedUnlaid":   r.on(r.computedUnlaid),
+		"scriptValue":      r.on(r.scriptValue),
 		"computedStyle":    r.on(r.computedStyle),
 		"styleChanges":     r.on(r.styleChanges),
 		"supports":         supports,
@@ -560,6 +561,22 @@ func (r *Runtime) computedUnlaid(n *ui.Node, a arguments) (any, error) {
 	}
 
 	return resolved(name, value, r.fontSizes(n, name)), nil
+}
+
+// scriptValue gives n the declaration a script's typed OM set past its
+// property's range, name and the text light wrote in the attribute, beside
+// that text: ember keeps a corner radius below zero as set, where it holds
+// the attribute's calc() to 0, as Chrome does (its decision 0309).
+func (r *Runtime) scriptValue(n *ui.Node, a arguments) (any, error) {
+	name, text := a.text(1), a.text(2)
+	decls, warns := css.ParseInline(name+": "+text, css.Browser(), css.Scripted())
+	if len(decls) != 1 || len(warns) != 0 {
+		return nothing()
+	}
+
+	ui.SetStyled(n, decls[0])
+
+	return nothing()
 }
 
 // computedPseudo is one property of the computed style of the
