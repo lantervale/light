@@ -29,6 +29,8 @@ func (r *Runtime) fontOps() {
 		if err != nil {
 			return nil, err
 		}
+		r.fresh()
+
 		return r.doc.FontsReady(f.families, f.weight, f.italic, a.text(1)), nil
 	}
 	r.ops["fontsLoad"] = func(a arguments) (any, error) {
@@ -36,6 +38,7 @@ func (r *Runtime) fontOps() {
 		if err != nil {
 			return nil, err
 		}
+		r.fresh()
 		loaded := r.doc.LoadFonts(f.families, f.weight, f.italic, a.text(1))
 		r.fonts.waited = r.fonts.waited || !loaded
 
