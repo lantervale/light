@@ -33,41 +33,61 @@ func hits(s script.Sampled) int {
 	return total
 }
 
-// sampledRun is one sampled run of call.js, which calls functions of
-// the page. V8 takes its samples on a thread of its own: on a busy
-// machine that thread may get no turn while the script runs, and the
-// profile then tells nothing of any function. Such a run is taken again.
-func sampledRun(t *testing.T, ctx script.Context, sampler script.Sampler, source string) script.Sampled {
+// spinning is what V8 sampled of spin, called from call.js: the function,
+// its hits those of all the runs it took. V8 takes its samples on a
+// thread of its own, which gets few turns on a busy machine, or none
+// while a script runs. So spin is run until the scripts have enough
+// samples to judge by, and must have most of them: they go to its
+// caller when V8 does not know its code.
+func spinning(t *testing.T, ctx script.Context, sampler script.Sampler) script.Sampled {
 	t.Helper()
 
-	const attempts = 50
-	for range attempts {
+	const enough = 8
+	var spin script.Sampled
+	inScripts, inSpin := 0, 0
+
+	for end := time.Now().Add(waitAtMost); inScripts < enough; {
+		if time.Now().After(end) {
+			t.Fatalf("V8 took %d samples of the scripts in %v", inScripts, waitAtMost)
+		}
+
 		sampled := sampler.Sample(func() {
-			if _, err := ctx.Run(source, "call.js"); err != nil {
+			if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
 				t.Error(err)
 			}
 		})
 
-		if hits(ofScripts(sampled)) > 0 {
-			return sampled
+		inScripts += hitsOfScripts(sampled)
+		if found, ok := named(sampled, "spin"); ok {
+			spin = found
+			inSpin += found.Hits
 		}
 	}
 
-	t.Fatalf("V8 took no sample of the scripts in %d runs", attempts)
-	return script.Sampled{}
+	if inSpin <= inScripts/2 {
+		t.Fatalf("%d of the %d samples of the scripts are in spin", inSpin, inScripts)
+	}
+
+	spin.Hits = inSpin
+	return spin
 }
 
-// ofScripts is root with the functions of scripts only: V8 puts beside
-// them the time it was idle, collected garbage or ran code of its own.
-func ofScripts(root script.Sampled) script.Sampled {
-	var scripts script.Sampled
+// waitAtMost is how long a test waits for V8's samples: a guard against
+// a hang, long enough for a busy machine.
+const waitAtMost = 30 * time.Second
+
+// hitsOfScripts counts the samples under root in functions of scripts.
+// V8 puts beside them the time it was idle, collected garbage or ran
+// code of its own.
+func hitsOfScripts(root script.Sampled) int {
+	total := 0
 	for _, called := range root.Children {
 		if called.Source != "" {
-			scripts.Children = append(scripts.Children, called)
+			total += hits(called)
 		}
 	}
 
-	return scripts
+	return total
 }
 
 func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
@@ -80,11 +100,7 @@ func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
-	sampled := sampledRun(t, ctx, sampler, `spin()`)
-	spin, found := named(sampled, "spin")
-	if !found {
-		t.Fatalf("spin is not among what ran: %+v", sampled)
-	}
+	spin := spinning(t, ctx, sampler)
 	if spin.Source != "page.js" || spin.Line != 1 || spin.Hits == 0 {
 		t.Fatalf("spin reads %+v", spin)
 	}
@@ -104,10 +120,8 @@ func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
 		t.Fatal("a V8 context samples nothing")
 	}
 	for entry := range 3 {
-		sampled := sampledRun(t, ctx, sampler, `spin()`)
-		if spin, found := named(sampled, "spin"); !found || spin.Hits == 0 {
-			t.Fatalf("entry %d tells nothing of spin: %+v", entry, sampled)
-		}
+		t.Logf("entry %d", entry)
+		spinning(t, ctx, sampler)
 	}
 }
 
