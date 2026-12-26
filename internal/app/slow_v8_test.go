@@ -273,10 +273,10 @@ func TestTheBarOfASlowPageFollowsTheDarkMode(t *testing.T) {
 
 func TestAFramesSlowScriptIsNamedAsItsOwn(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><body style="margin:0"><iframe id="same" src="/spins"></iframe>
+		"site.test/": page(`<title>Top</title><body style="margin:0"><iframe id="same" src="/spins"></iframe>
 			<iframe id="other" src="https://other.test/spins"></iframe>`),
-		"site.test/spins":  html(spinsPage),
-		"other.test/spins": html(spinsPage),
+		"site.test/spins":  page(spinsPage),
+		"other.test/spins": page(spinsPage),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), Patient: true, Patience: hasty()})
 	s.visit("https://site.test/")

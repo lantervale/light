@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -67,7 +68,7 @@ func (s *Screen) page(address string) *ui.Node {
 	shown := s.pageOf(address)
 	toggle(s.view, "wide", shown.wide)
 	s.shade()
-	page := ui.Article(ui.ID("page"), ui.Class(shown.class))
+	page := html.Article(ui.ID("page"), ui.Class(shown.class))
 	page.Append(shown.body...)
 	return page
 }
@@ -102,7 +103,7 @@ func (s *Screen) webPage(address string) shownPage {
 	page := s.fetched(address)
 	switch {
 	case page == nil:
-		return shownPage{body: []*ui.Node{ui.P(ui.ID("loading"))}}
+		return shownPage{body: []*ui.Node{html.P(ui.ID("loading"))}}
 	case errors.Is(page.Err, context.DeadlineExceeded):
 		return s.unreachable(address, s.late(address))
 	case page.Err != nil:
@@ -127,7 +128,7 @@ func (s *Screen) webPage(address string) shownPage {
 // a frame, so its sheets style nothing of light's, and a panic of it
 // stops there (broken).
 func (s *Screen) hosted(page *web.Page) shownPage {
-	s.host = ui.Iframe(page.Doc, ui.ID("web"), ui.Guarded())
+	s.host = html.Iframe(page.Doc, ui.ID("web"), ui.Guarded())
 	return shownPage{class: "hosted", body: []*ui.Node{s.host}}
 }
 
@@ -161,9 +162,9 @@ func (s *Screen) unknown(address, name string) shownPage {
 
 func (s *Screen) unreachable(address, why string) shownPage {
 	return shownPage{class: "unreachable", body: []*ui.Node{
-		ui.H1(ui.Text("This page can't be reached")),
-		ui.P(ui.Code(ui.Text(address)), ui.Text(": "+why+".")),
-		ui.P(s.link("Go to the start page", tabs.Home)),
+		html.H1(ui.Text("This page can't be reached")),
+		html.P(html.Code(ui.Text(address)), ui.Text(": "+why+".")),
+		html.P(s.link("Go to the start page", tabs.Home)),
 	}}
 }
 
@@ -179,7 +180,7 @@ const linked = "data-href"
 // anchor opens address where the keys held at its click say, and names
 // it in the status bubble while the pointer is over it.
 func (s *Screen) anchor(address string, args ...ui.Arg) *ui.Node {
-	a := ui.Span(ui.Class("link"), ui.TabIndex(0), ui.Attr(linked, address),
+	a := html.Span(ui.Class("link"), ui.TabIndex(0), ui.Attr(linked, address),
 		ui.OnClick(func() { s.activate(address) }),
 		ui.OnPointerEnter(func() { s.point(address) }),
 		ui.OnPointerLeave(func() { s.point("") }))

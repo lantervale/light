@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/search"
@@ -16,11 +17,11 @@ func (s *Screen) navigation() *ui.Node {
 	s.back = s.button("back", backName, "back", func() { s.move((*tabs.Tab).Back) })
 	s.forward = s.button("forward", forwardName, "forward", func() { s.move((*tabs.Tab).Forward) })
 	s.reload = s.button("reload", "Reload", "reload", s.reloadOrStop)
-	s.address = ui.Input(ui.ID("address"), ui.Attr("aria-label", "Address"),
+	s.address = html.Input(ui.ID("address"), ui.Attr("aria-label", "Address"),
 		ui.OnInput(s.retyped), ui.OnSubmit(s.decided))
-	s.sought = ui.Img(ui.ID("sought"), ui.Attr("alt", ""))
-	s.field = ui.Div(ui.ID("field"), s.shieldButton(), s.sought, s.address, s.starButton())
-	return ui.Header(ui.ID("bar"), s.back, s.forward, s.reload,
+	s.sought = html.Img(ui.ID("sought"), ui.Attr("alt", ""))
+	s.field = html.Div(ui.ID("field"), s.shieldButton(), s.sought, s.address, s.starButton())
+	return html.Header(ui.ID("bar"), s.back, s.forward, s.reload,
 		s.button("home", "Home", "home", func() { s.Open(s.config.StartPage) }), s.field, s.downloadsButton(),
 		s.modelMark(), s.menuButton())
 }
@@ -84,7 +85,7 @@ func (s *Screen) seek() {
 func (s *Screen) Resolve(typed string) string { return tabs.Resolve(typed, s.search) }
 
 func (s *Screen) button(id, label, icon string, click func()) *ui.Node {
-	return ui.Button(ui.ID(id), ui.Attr("aria-label", label), glyph(icon), ui.OnClick(click))
+	return html.Button(ui.ID(id), ui.Attr("aria-label", label), glyph(icon), ui.OnClick(click))
 }
 
 // showNavigation shows the row for the shown tab: its address, where it

@@ -6,6 +6,7 @@ import (
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -32,7 +33,7 @@ func show(t *testing.T) *shown {
 	s := &shown{t: t, doc: ui.NewDocument(look.Default(),
 		css.CSS("html, body { height: 100%; } body { margin: 0; }"), css.CSS(menu.Sheet))}
 	s.menu = menu.New(s.doc)
-	s.doc.Body().Append(ui.Button(ui.ID("elsewhere"), ui.Text("Elsewhere")), s.menu.Node())
+	s.doc.Body().Append(html.Button(ui.ID("elsewhere"), ui.Text("Elsewhere")), s.menu.Node())
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)
 	s.in = win.Input()

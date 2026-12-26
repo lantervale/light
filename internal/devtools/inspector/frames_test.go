@@ -6,6 +6,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
@@ -22,16 +23,16 @@ const framedSheet = `body { margin: 0; }
 func framing(s *shown) (*ui.Node, *ui.Node, *ui.Node) {
 	deep := ui.NewDocument(look.Default(), ui.BrowserSheets(),
 		css.CSS(`body { margin: 0; } #leaf { margin: 5px; height: 20px; width: 50px; }`))
-	leaf := ui.P(ui.ID("leaf"), ui.Text("leaf"))
+	leaf := html.P(ui.ID("leaf"), ui.Text("leaf"))
 	deep.Body().Append(leaf)
 	child := ui.NewDocument(look.Default(), ui.BrowserSheets(),
 		css.CSS(framedSheet, ui.From("https://framed.test/frame.css")))
-	inner, nested := ui.Div(ui.ID("inner"), ui.Text("inner")), ui.Iframe(deep, ui.ID("nested"))
+	inner, nested := html.Div(ui.ID("inner"), ui.Text("inner")), html.Iframe(deep, ui.ID("nested"))
 	child.Body().Append(inner, nested)
-	frame := ui.Iframe(child, ui.ID("frame"),
+	frame := html.Iframe(child, ui.ID("frame"),
 		css.Style("position: absolute; left: 30px; top: 10px; border: 0; width: 400px; height: 150px"))
 	s.page.Doc.Body().Append(frame)
-	head := ui.Div(ui.Div(ui.Attr("name", "framed")))
+	head := html.Div(html.Div(ui.Attr("name", "framed")))
 	pages := map[*ui.Node]inspector.Page{
 		frame: {Doc: child, Root: child.HTML(), Head: head, Tag: func(n *ui.Node) string {
 			if n.Parent() == head {
@@ -141,7 +142,7 @@ func TestTheTreeFollowsWhatAFrameShows(t *testing.T) {
 	s.in.Select(inner)
 	s.frames(2)
 	other := ui.NewDocument(look.Default(), ui.BrowserSheets())
-	other.Body().Append(ui.P(ui.ID("fresh"), ui.Text("fresh")))
+	other.Body().Append(html.P(ui.ID("fresh"), ui.Text("fresh")))
 	s.page.Doc.SetFrame(frame, other)
 	was := s.page.Frame
 	s.page.Frame = func(n *ui.Node) (inspector.Page, bool) {

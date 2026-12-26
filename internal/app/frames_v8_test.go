@@ -10,7 +10,7 @@ import (
 
 func TestAScriptReachesItsPagesIframesAndTheDocumentsOfItsOrigin(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Scripted</title><iframe id="one" name="first" src="/inner" width="200"></iframe>
+		"site.test/": page(`<title>Scripted</title><iframe id="one" name="first" src="/inner" width="200"></iframe>
 			<iframe id="bad" src="javascript:alert(1)"></iframe><p id="heard"></p><script>
 			const heard = document.getElementById("heard");
 			for (const frame of document.querySelectorAll("iframe")) {
@@ -24,10 +24,10 @@ func TestAScriptReachesItsPagesIframesAndTheDocumentsOfItsOrigin(t *testing.T) {
 				frame.addEventListener("load", () => { heard.textContent += "made:load "; });
 				document.body.append(frame);
 			};</script>`),
-		"site.test/inner": html(`<p>inner</p><script>fetch("/ran"); parent.document.title = "taken";</script>
+		"site.test/inner": page(`<p>inner</p><script>fetch("/ran"); parent.document.title = "taken";</script>
 			<noscript><p>no script here</p></noscript>`),
-		"site.test/second": html(`<p>second</p>`),
-		"site.test/third":  html(`<p>third</p>`),
+		"site.test/second": page(`<p>second</p>`),
+		"site.test/third":  page(`<p>third</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

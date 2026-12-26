@@ -24,17 +24,17 @@ func (s *shown) gives(from string, wants map[string]string) {
 
 func TestADocumentReachesTheDocumentsOfItsOriginInItsFrames(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><iframe id="one" name="first" src="/inner"></iframe>
+		"site.test/": page(`<title>Top</title><iframe id="one" name="first" src="/inner"></iframe>
 			<iframe id="quiet" src="/quiet"></iframe><iframe id="blank"></iframe>
 			<iframe id="written" srcdoc="<p id=w>written</p>"></iframe><iframe id="shut" sandbox src="/quiet"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="/quiet"></iframe>
 			<iframe id="far" src="https://other.test/far"></iframe><script>window.mark = "top";</script>`),
-		"site.test/inner": html(`<p id="p">inner</p><script>window.mark = "inner";
+		"site.test/inner": page(`<p id="p">inner</p><script>window.mark = "inner";
 			window.seen = [frameElement && frameElement.id, parent.mark, top.document.title,
 				parent.document === top.document].join();</script>`),
-		"site.test/quiet":  html(`<p id="p">quiet</p>`),
-		"site.test/second": html(`<p id="p">second</p>`),
-		"other.test/far":   html(`<script>window.mark = "far"; window.seen = String(frameElement);</script>`),
+		"site.test/quiet":  page(`<p id="p">quiet</p>`),
+		"site.test/second": page(`<p id="p">second</p>`),
+		"other.test/far":   page(`<script>window.mark = "far"; window.seen = String(frameElement);</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -98,10 +98,10 @@ func TestADocumentReachesTheDocumentsOfItsOriginInItsFrames(t *testing.T) {
 
 func TestWhatAScriptHeldOfAFrameFollowsWhatTheFrameShows(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="one" src="/inner"></iframe><script>window.mark = "top";</script>`),
-		"site.test/inner": html(`<title>Inner</title><p id="p">inner</p><script>window.mark = "inner";
+		"site.test/": page(`<iframe id="one" src="/inner"></iframe><script>window.mark = "top";</script>`),
+		"site.test/inner": page(`<title>Inner</title><p id="p">inner</p><script>window.mark = "inner";
 			window.fn = () => "fn of " + document.title; window.plain = { kept: "plain" };</script>`),
-		"other.test/far": html(`<p>far</p><script>window.mark = "far";</script>`),
+		"other.test/far": page(`<p>far</p><script>window.mark = "far";</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -159,7 +159,7 @@ func TestWhatAScriptHeldOfAFrameFollowsWhatTheFrameShows(t *testing.T) {
 func TestFramesOfAPagesOriginComeAndGoAndLeaveNothing(t *testing.T) {
 	engines, documents := script.Live(), script.Contexts()
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<p id="said"></p><script>
+		"site.test/": page(`<p id="said"></p><script>
 			window.kept = [];
 			window.add = (n) => {
 				const frame = document.createElement("iframe");
@@ -172,10 +172,10 @@ func TestFramesOfAPagesOriginComeAndGoAndLeaveNothing(t *testing.T) {
 				document.body.append(frame);
 			};
 			window.drop = () => { document.getElementById("made").remove(); kept.length = 0; };</script>`),
-		"site.test/inner": html(`<title>ready</title><iframe id="deep" src="/deep"></iframe><iframe id="empty"></iframe>
+		"site.test/inner": page(`<title>ready</title><iframe id="deep" src="/deep"></iframe><iframe id="empty"></iframe>
 			<script>window.n = location.search.slice(1); window.tick = () => n; setInterval(tick, 5);
 			fetch("/slow").catch(() => {}); window.under = document.getElementById("empty").contentDocument;</script>`),
-		"site.test/deep": html(`<script>setInterval(() => parent.tick(), 5); window.up = top.document;</script>`),
+		"site.test/deep": page(`<script>setInterval(() => parent.tick(), 5); window.up = top.document;</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -228,11 +228,11 @@ func TestFramesOfAPagesOriginComeAndGoAndLeaveNothing(t *testing.T) {
 // leaves its document: no timer of theirs runs after it.
 func TestNoScriptOfAFrameRunsOnceItsElementLeftTheDocument(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><iframe id="made" src="/inner"></iframe>
+		"site.test/": page(`<title>Top</title><iframe id="made" src="/inner"></iframe>
 			<script>window.ticks = 0;</script>`),
-		"site.test/inner": html(`<iframe id="deep" src="/deep"></iframe>
+		"site.test/inner": page(`<iframe id="deep" src="/deep"></iframe>
 			<script>window.tick = () => { top.ticks++; }; setInterval(tick, 0);</script>`),
-		"site.test/deep": html(`<script>setInterval(() => parent.tick(), 0);</script>`),
+		"site.test/deep": page(`<script>setInterval(() => parent.tick(), 0);</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -254,10 +254,10 @@ func TestNoScriptOfAFrameRunsOnceItsElementLeftTheDocument(t *testing.T) {
 func TestAScriptThatNeverEndsIsStoppedWhicheverKinItRunsIn(t *testing.T) {
 	const ticking = `<script>window.ticks = 0; setInterval(() => { ticks++; }, 5);</script>`
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="spins" src="/spins"></iframe><iframe id="fine" src="/fine"></iframe>` + ticking),
-		"site.test/spins": html(`<script>window.spun = 0; window.spin = () => { spun++; for (;;) {} };
+		"site.test/": page(`<iframe id="spins" src="/spins"></iframe><iframe id="fine" src="/fine"></iframe>` + ticking),
+		"site.test/spins": page(`<script>window.spun = 0; window.spin = () => { spun++; for (;;) {} };
 			setTimeout(spin, 30);</script>` + ticking),
-		"site.test/fine": html(ticking),
+		"site.test/fine": page(ticking),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: 100 * time.Millisecond})
 	s.visit("https://site.test/")

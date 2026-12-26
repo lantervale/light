@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -69,8 +70,8 @@ func tunables() []tunable {
 func tuningBody(s *Screen) []*ui.Node {
 	s.fields = nil
 	body := []*ui.Node{
-		ui.H1(ui.Text(tuningTitle)),
-		ui.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
+		html.H1(ui.Text(tuningTitle)),
+		html.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
 			"changes, and is kept with the settings.")),
 	}
 	for _, t := range tunables() {
@@ -86,8 +87,8 @@ func (s *Screen) tuningRow(t tunable) *ui.Node {
 	row := s.numberSetting(t.id, t.label, hint, t.low, t.high, t.of)
 	row.SetAttr("id", t.id+"-row")
 	row.Append(
-		ui.Span(ui.Class("hint"), ui.Text(t.higher)),
-		ui.Span(ui.Class("hint"), ui.Text(t.lower)),
+		html.Span(ui.Class("hint"), ui.Text(t.higher)),
+		html.Span(ui.Class("hint"), ui.Text(t.lower)),
 	)
 	return row
 }

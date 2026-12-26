@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/categories"
@@ -130,11 +131,11 @@ func (s *Screen) fillSorting() {
 		case !j.off:
 			why = "The model on this device could not judge this page."
 		}
-		head := ui.Div(ui.Class("head"),
-			ui.Span(ui.Class("site", "big"), css.Style("background: "+tile.Colour),
-				ui.Svg(tag, ui.Attr("viewBox", "0 0 24 24"), ui.Attr("aria-hidden", "true"))),
-			ui.Div(ui.Class("named"), ui.Strong(ui.ID("category-title"), ui.Text("This page: "+title)),
-				ui.Span(ui.ID("category-site"), ui.Text(siteOf(j.address)))))
+		head := html.Div(ui.Class("head"),
+			html.Span(ui.Class("site", "big"), css.Style("background: "+tile.Colour),
+				html.Svg(tag, ui.Attr("viewBox", "0 0 24 24"), ui.Attr("aria-hidden", "true"))),
+			html.Div(ui.Class("named"), html.Strong(ui.ID("category-title"), ui.Text("This page: "+title)),
+				html.Span(ui.ID("category-site"), ui.Text(siteOf(j.address)))))
 		if j.off || judged && v.By == categories.ByModel {
 			head.Append(robotToggle("category-robot", judgedHere, !j.off, func() {
 				j.off = !j.off
@@ -142,11 +143,11 @@ func (s *Screen) fillSorting() {
 				s.fillSorting()
 			}))
 		}
-		rows := ui.Div(ui.ID("category-list"), ui.Attr("role", "group"), ui.Attr("aria-label", "Your categories"))
+		rows := html.Div(ui.ID("category-list"), ui.Attr("role", "group"), ui.Attr("aria-label", "Your categories"))
 		for i, c := range list.All() {
 			rows.Append(s.sortingRow(i, c, judged && c.Name == v.Name))
 		}
-		field := ui.Input(ui.ID("category-new"), ui.Placeholder("recipes without a life story first"),
+		field := html.Input(ui.ID("category-new"), ui.Placeholder("recipes without a life story first"),
 			ui.Attr("aria-label", "Describe the pages that belong in a new category"))
 		add := func() {
 			if _, added := list.Add(s.doc.Value(field)); added {
@@ -158,19 +159,19 @@ func (s *Screen) fillSorting() {
 		}
 		ui.OnSubmit(add).Apply(field)
 		_, always := list.Site(j.address)
-		site := ui.Button(ui.ID("category-site-always"), ui.Attr("aria-pressed", strconv.FormatBool(always)),
+		site := html.Button(ui.ID("category-site-always"), ui.Attr("aria-pressed", strconv.FormatBool(always)),
 			ui.Text("Always for this site"), ui.OnClick(func() { s.keepForSite(j.address, v.Name, always) }))
 		if always {
 			site.Append(glyph("check"))
 		}
 		enable(site, judged)
-		g.card.Append(ui.Span(ui.Class("notch")), head,
-			ui.P(ui.ID("category-reason"), ui.Class("inset"), ui.Text(why)),
-			ui.Div(ui.Class("part", "listing"), ui.Span(ui.Text("Your categories · first match wins")), rows),
-			ui.Div(ui.Class("part"), ui.Span(ui.Text("Add a category: describe the pages that belong in it")),
-				ui.Div(ui.Class("adding"), field, ui.Button(ui.ID("category-add"), ui.Text("+ Add"), ui.OnClick(add)))),
+		g.card.Append(html.Span(ui.Class("notch")), head,
+			html.P(ui.ID("category-reason"), ui.Class("inset"), ui.Text(why)),
+			html.Div(ui.Class("part", "listing"), html.Span(ui.Text("Your categories · first match wins")), rows),
+			html.Div(ui.Class("part"), html.Span(ui.Text("Add a category: describe the pages that belong in it")),
+				html.Div(ui.Class("adding"), field, html.Button(ui.ID("category-add"), ui.Text("+ Add"), ui.OnClick(add)))),
 			sheetFoot([]*ui.Node{site},
-				ui.Button(ui.ID("category-done"), ui.Text("Done"), ui.OnClick(func() { s.closeSorting(true) }))))
+				html.Button(ui.ID("category-done"), ui.Text("Done"), ui.OnClick(func() { s.closeSorting(true) }))))
 	}, "category-done")
 }
 
@@ -178,15 +179,15 @@ func (s *Screen) fillSorting() {
 // belongs in it and what light does with its pages. A click has the
 // page be of it, and one on the page's own takes that correction back.
 func (s *Screen) sortingRow(i int, c categories.Category, matched bool) *ui.Node {
-	name := ui.Span(ui.Class("name"), ui.Span(ui.Text(c.Name)))
+	name := html.Span(ui.Class("name"), html.Span(ui.Text(c.Name)))
 	if matched {
 		name.Append(glyph("check"))
 	}
-	return ui.Button(ui.ID("category-row-"+strconv.Itoa(i)), ui.Class("category"),
+	return html.Button(ui.ID("category-row-"+strconv.Itoa(i)), ui.Class("category"),
 		ui.Attr("aria-pressed", strconv.FormatBool(matched)),
 		ui.Attr("aria-label", c.Name+": "+c.Description+". "+c.Action.String()),
-		markOf(c.Mark), ui.Span(ui.Class("text"), name, ui.Span(ui.Class("what"), ui.Text(c.Description))),
-		ui.Span(ui.Class("does"), ui.Text(c.Action.String())),
+		markOf(c.Mark), html.Span(ui.Class("text"), name, html.Span(ui.Class("what"), ui.Text(c.Description))),
+		html.Span(ui.Class("does"), ui.Text(c.Action.String())),
 		ui.OnClick(func() { s.correct(c.Name, matched) }))
 }
 

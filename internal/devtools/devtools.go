@@ -17,6 +17,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -283,20 +284,20 @@ func New(doc *ui.Document, host Host) *Panel {
 	for name, paths := range pictures {
 		host.Serve(pictureName(name), picture(paths, pictureInk[name]))
 	}
-	bar := ui.Div(ui.Class("dt-tools"))
-	p.root = ui.Section(ui.ID("devtools"), ui.Attr("aria-label", "Developer tools"))
-	p.handle = ui.Div(ui.ID("dt-handle"))
+	bar := html.Div(ui.Class("dt-tools"))
+	p.root = html.Section(ui.ID("devtools"), ui.Attr("aria-label", "Developer tools"))
+	p.handle = html.Div(ui.ID("dt-handle"))
 	p.root.Append(p.handle, bar)
 	for _, registered := range registered {
-		t := &tab{Tab: registered, label: ui.Span(ui.Text(registered.Label))}
+		t := &tab{Tab: registered, label: html.Span(ui.Text(registered.Label))}
 		host.Serve(pictureName("tab-"+t.ID), picture(t.Icon, ""))
-		t.button = ui.Button(ui.ID("dt-tab-"+t.ID), ui.Class("dt-tab"), p.Icon("tab-"+t.ID), t.label,
+		t.button = html.Button(ui.ID("dt-tab-"+t.ID), ui.Class("dt-tab"), p.Icon("tab-"+t.ID), t.label,
 			ui.OnClick(func() {
 				p.state.Tab = t.ID
 				p.Refresh()
 			}))
 		t.tool = t.Build(p)
-		t.frame = ui.Div(ui.ID("dt-tool-"+t.ID), ui.Class("dt-tool"))
+		t.frame = html.Div(ui.ID("dt-tool-"+t.ID), ui.Class("dt-tool"))
 		if t.tool.Bar != nil {
 			t.frame.Append(t.tool.Bar)
 		}
@@ -305,19 +306,19 @@ func New(doc *ui.Document, host Host) *Panel {
 		p.root.Append(t.frame)
 		p.tabs = append(p.tabs, t)
 	}
-	p.preserve = ui.Input(ui.ID("dt-preserve"), ui.Type("checkbox"))
+	p.preserve = html.Input(ui.ID("dt-preserve"), ui.Type("checkbox"))
 	ui.On(p.preserve, ui.EventChange, func() { p.state.Preserve = p.doc.Checked(p.preserve) })
-	p.errors = ui.Span()
-	p.failed = ui.Button(ui.ID("dt-console-errors"), ui.Attr("aria-label", "Errors"),
-		ui.Span(ui.Class("dt-pill"), p.Icon("failed"), p.errors), ui.OnClick(func() {
+	p.errors = html.Span()
+	p.failed = html.Button(ui.ID("dt-console-errors"), ui.Attr("aria-label", "Errors"),
+		html.Span(ui.Class("dt-pill"), p.Icon("failed"), p.errors), ui.OnClick(func() {
 			p.state.Tab = consoleTab
 			p.Refresh()
 		}))
-	p.foot = ui.Div(ui.ID("dt-foot"))
-	bar.Append(ui.Div(ui.Class("dt-space")),
-		ui.Label(ui.Class("dt-check"), p.preserve, ui.Text("Preserve log")),
+	p.foot = html.Div(ui.ID("dt-foot"))
+	bar.Append(html.Div(ui.Class("dt-space")),
+		html.Label(ui.Class("dt-check"), p.preserve, ui.Text("Preserve log")),
 		p.failed,
-		ui.Button(ui.ID("dt-close"), ui.Attr("aria-label", "Close the developer tools"), p.Icon("close"),
+		html.Button(ui.ID("dt-close"), ui.Attr("aria-label", "Close the developer tools"), p.Icon("close"),
 			ui.OnClick(func() {
 				p.state.Open = false
 				p.Refresh()
@@ -341,13 +342,13 @@ func (p *Panel) Host() Host { return p.host }
 // Icon is one of the panel's pictures, by its name in pictures, or a
 // tab's as "tab-<ID>".
 func (p *Panel) Icon(name string) *ui.Node {
-	return ui.Img(ui.Class("dt-icon"), ui.Attr("src", pictureName(name)), ui.Attr("alt", ""))
+	return html.Img(ui.Class("dt-icon"), ui.Attr("src", pictureName(name)), ui.Attr("alt", ""))
 }
 
 // Button is a button of the panel: it does what it does, then the panel
 // shows itself again.
 func (p *Panel) Button(id, text string, do func()) *ui.Node {
-	return ui.Button(ui.ID(id), ui.Text(text), ui.OnClick(func() {
+	return html.Button(ui.ID(id), ui.Text(text), ui.OnClick(func() {
 		do()
 		p.Refresh()
 	}))

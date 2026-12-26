@@ -1744,7 +1744,7 @@ A page goes through four steps:
 
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
-3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
+3. **Build**: each element becomes the ember element of the same name (`html.Div`, `html.P`, `html.Img`…), with its id,
    classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
    by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
 4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text

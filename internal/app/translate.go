@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -119,7 +120,7 @@ type desk struct {
 func translateBody(s *Screen) []*ui.Node {
 	d := &s.desk
 	d.end()
-	*d = desk{root: ui.Div(), brought: d.brought, broughtIn: d.broughtIn}
+	*d = desk{root: html.Div(), brought: d.brought, broughtIn: d.broughtIn}
 	s.fields = append(s.fields, s.showDesk)
 	s.writeDesk()
 	return []*ui.Node{d.root}
@@ -147,28 +148,28 @@ func (s *Screen) writeDesk() {
 		return
 	}
 	d.root.SetID("translate")
-	d.text = ui.Textarea(ui.ID("translate-text"), ui.Placeholder("Type or paste a text"),
+	d.text = html.Textarea(ui.ID("translate-text"), ui.Placeholder("Type or paste a text"),
 		ui.Attr("aria-label", "The text to translate"), ui.OnInput(s.typedDesk))
-	d.count, d.stands, d.acts = ui.Span(ui.ID("translate-count")), ui.Span(ui.ID("translate-stands")), ui.Span()
-	d.from = ui.Div(ui.ID("translate-from"), ui.Class("langs"))
-	d.into = ui.Div(ui.ID("translate-into"), ui.Class("langs"))
-	d.out = ui.Div(ui.ID("translate-out"), ui.Attr("aria-live", "polite"), ui.Attr("dir", "auto"))
-	d.swap = ui.Button(ui.ID("translate-swap"), ui.Attr("aria-label", "Swap the languages"),
-		ui.Svg(swapArrows, ui.Attr("viewBox", "0 0 24 24"), ui.Attr("aria-hidden", "true")), ui.OnClick(s.swapDesk))
+	d.count, d.stands, d.acts = html.Span(ui.ID("translate-count")), html.Span(ui.ID("translate-stands")), html.Span()
+	d.from = html.Div(ui.ID("translate-from"), ui.Class("langs"))
+	d.into = html.Div(ui.ID("translate-into"), ui.Class("langs"))
+	d.out = html.Div(ui.ID("translate-out"), ui.Attr("aria-live", "polite"), ui.Attr("dir", "auto"))
+	d.swap = html.Button(ui.ID("translate-swap"), ui.Attr("aria-label", "Swap the languages"),
+		html.Svg(swapArrows, ui.Attr("viewBox", "0 0 24 24"), ui.Attr("aria-hidden", "true")), ui.OnClick(s.swapDesk))
 	d.root.Append(
-		ui.Div(ui.ID("translate-head"), ui.H1(ui.Text(translateTitle)), ui.Span(ui.ID("translate-engine"),
+		html.Div(ui.ID("translate-head"), html.H1(ui.Text(translateTitle)), html.Span(ui.ID("translate-engine"),
 			ui.Text("On this device · "+s.opts.Model.Status().Chosen.Name+" · nothing is sent"))),
-		ui.P(ui.ID("translate-intro"), ui.Text("Type or paste a text. It is translated by the model on this "+
+		html.P(ui.ID("translate-intro"), ui.Text("Type or paste a text. It is translated by the model on this "+
 			"device, and it can be wrong.")),
-		ui.Div(ui.ID("translate-panes"),
-			ui.Div(ui.Class("pane"), d.from, d.text, ui.Div(ui.Class("under"), d.count, ui.Span(
-				ui.Button(ui.ID("translate-paste"), ui.Text("Paste"), ui.OnClick(func() {
+		html.Div(ui.ID("translate-panes"),
+			html.Div(ui.Class("pane"), d.from, d.text, html.Div(ui.Class("under"), d.count, html.Span(
+				html.Button(ui.ID("translate-paste"), ui.Text("Paste"), ui.OnClick(func() {
 					s.setDesk(s.doc.Value(d.text) + s.win.Clipboard())
 				})),
-				ui.Button(ui.ID("translate-clear"), ui.Text("Clear"), ui.OnClick(func() { s.setDesk("") }))))),
-			ui.Div(ui.ID("translate-middle"), d.swap),
-			ui.Div(ui.Class("pane", "made"), d.into, d.out, ui.Div(ui.Class("under"), d.stands, d.acts))),
-		ui.P(ui.ID("translate-note"), ui.Text("Translation starts when you stop typing. The language you "+
+				html.Button(ui.ID("translate-clear"), ui.Text("Clear"), ui.OnClick(func() { s.setDesk("") }))))),
+			html.Div(ui.ID("translate-middle"), d.swap),
+			html.Div(ui.Class("pane", "made"), d.into, d.out, html.Div(ui.Class("under"), d.stands, d.acts))),
+		html.P(ui.ID("translate-note"), ui.Text("Translation starts when you stop typing. The language you "+
 			"translate into is kept, here and for selections.")))
 	s.showDesk()
 }
@@ -180,13 +181,13 @@ func (s *Screen) needsModel() []*ui.Node {
 		"started until you turn it on and agree to what it proposes.", turnOn
 	switch {
 	case !s.modelGiven():
-		return []*ui.Node{ui.H1(ui.Text(translateTitle)),
-			ui.P(ui.ID("needs-model"), ui.Text("Translating needs a model on this device, and this light has none."))}
+		return []*ui.Node{html.H1(ui.Text(translateTitle)),
+			html.P(ui.ID("needs-model"), ui.Text("Translating needs a model on this device, and this light has none."))}
 	case s.modelOn():
 		why, label = "Translating is switched off: the card of the model on this device turns it on.", modelName+"…"
 	}
-	return []*ui.Node{ui.H1(ui.Text(translateTitle)), ui.P(ui.ID("needs-model"), ui.Text(why)),
-		ui.Div(ui.Class("setting"), ui.Button(ui.ID("needs-model-on"), ui.Text(label), ui.OnClick(s.openCard)))}
+	return []*ui.Node{html.H1(ui.Text(translateTitle)), html.P(ui.ID("needs-model"), ui.Text(why)),
+		html.Div(ui.Class("setting"), html.Button(ui.ID("needs-model-on"), ui.Text(label), ui.OnClick(s.openCard)))}
 }
 
 // followDesk translates the page's text once its typing stopped, or
@@ -384,14 +385,14 @@ func (s *Screen) showDesk() {
 		detected = "Detected: " + tongue(d.detected)
 	}
 	empty(d.from)
-	d.from.Append(ui.Span(ui.Text("From")), s.pill("translate-from-detect", detected,
+	d.from.Append(html.Span(ui.Text("From")), s.pill("translate-from-detect", detected,
 		"Let the model name the language", d.source == "", func() { s.sourceDesk("") }))
 	for _, t := range sources() {
 		d.from.Append(s.pill("translate-from-"+t.tag, t.label, "Translate from "+t.name, d.source == t.tag,
 			func() { s.sourceDesk(t.tag) }))
 	}
 	empty(d.into)
-	d.into.Append(ui.Span(ui.Text("Into")))
+	d.into.Append(html.Span(ui.Text("Into")))
 	chosen := s.translatesInto()
 	for _, t := range translations() {
 		d.into.Append(s.pill("translate-into-"+t.tag, t.label, "Translate into "+t.name, t == chosen, func() {
@@ -439,21 +440,21 @@ func (s *Screen) showOut() {
 		stands = ""
 	case a.err != nil:
 		stands = "The model could not do it"
-		d.out.Append(ui.P(ui.Text(a.err.Error())))
+		d.out.Append(html.P(ui.Text(a.err.Error())))
 	case a.stopped && a.done:
 		stands = stoppedLabel
 	case !a.done:
 		stands = "Translating…"
-		d.stands.Append(ui.Span(ui.Class("dot")))
-		d.acts.Append(ui.Button(ui.ID("translate-stop"), ui.Text(stopLabel), ui.OnClick(a.stop)))
+		d.stands.Append(html.Span(ui.Class("dot")))
+		d.acts.Append(html.Button(ui.ID("translate-stop"), ui.Text(stopLabel), ui.OnClick(a.stop)))
 	case a.capped:
 		stands = "Translated the start of your text, which is long"
 	}
 	if a.err == nil {
 		d.out.Append(markdown(strings.TrimSpace(a.text))...)
 	}
-	d.stands.Append(ui.Span(ui.Text(stands)))
-	d.acts.Append(ui.Button(ui.ID("translate-copy"), ui.Text("Copy"), ui.OnClick(func() {
+	d.stands.Append(html.Span(ui.Text(stands)))
+	d.acts.Append(html.Button(ui.ID("translate-copy"), ui.Text("Copy"), ui.OnClick(func() {
 		s.win.SetClipboard(strings.TrimSpace(a.text))
 	})))
 }

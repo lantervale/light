@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools"
@@ -90,7 +91,7 @@ func (s *Screen) clearCookies() {
 
 // clearCookiesSetting is the button that forgets every cookie.
 func (s *Screen) clearCookiesSetting() *ui.Node {
-	return ui.Div(ui.Class("setting"), ui.Button(ui.ID("set-clear-cookies"), ui.Text("Clear cookies"),
+	return html.Div(ui.Class("setting"), html.Button(ui.ID("set-clear-cookies"), ui.Text("Clear cookies"),
 		ui.OnClick(s.clearCookies)))
 }
 
