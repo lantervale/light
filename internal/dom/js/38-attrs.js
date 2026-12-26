@@ -136,10 +136,12 @@ const attrChanged = (element, space, local, oldValue) => {
 const putAttr = (element, space, prefix, local, value) => {
   const old = watching || observes(element, local) ? attrRow(element, space, local) : undefined;
   host("attribute", element[REF], "set", space, prefix || "", local, value);
+  if (space === "" && local === "style") styleWritten(element, value);
   attrChanged(element, space, local, old ? old[1] : null);
 };
 const dropAttr = (element, [, value, space, , local]) => {
   host("attribute", element[REF], "remove", space, local);
+  if (space === "" && local === "style") scriptedValues.delete(element);
   letGo(element, attrKey(space, local), value);
   attrChanged(element, space, local, value);
 };

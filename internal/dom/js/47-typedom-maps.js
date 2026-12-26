@@ -311,6 +311,11 @@ const valueText = (property, value) => {
   return text;
 };
 
+// pastRange is whether value, one valueText wrote, is a number past its
+// property's range, which valueText wrapped in calc(): the text ember holds
+// to 0, where Chrome keeps the value a script set (decision 0309 of ember).
+const pastRange = (property, value) => value instanceof CSSUnitValue && !takes(property, value.toString());
+
 // standsAlone is whether value can only be the whole of a property:
 // a CSS-wide keyword, or one that holds var().
 const standsAlone = (value) => {
@@ -385,8 +390,10 @@ class StylePropertyMap extends StylePropertyMapReadOnly {
       throw new TypeError("A CSS-wide keyword or a var() is the whole of a property.");
     }
     const texts = values.map((value) => valueText(name, value));
+    const text = texts.join(", ");
 
-    this[MAP].write(name, texts.join(", "));
+    this[MAP].write(name, text);
+    if (this[MAP].script && values.some((value) => pastRange(name, value))) this[MAP].script(name, text);
   }
 
   append(property, ...values) {
@@ -413,8 +420,9 @@ class StylePropertyMap extends StylePropertyMapReadOnly {
   }
 }
 
-// mapOver is a map of Class over the CSSOM style declaration style.
-const mapOver = (Class, style) => {
+// mapOver is a map of Class over the CSSOM style declaration style; over
+// an element's own, it also hands ember a value past its property's range.
+const mapOver = (Class, style, element = null) => {
   const map = Object.create(Class.prototype);
   const names = () => {
     const list = [];
@@ -426,6 +434,7 @@ const mapOver = (Class, style) => {
       read: (name) => style.getPropertyValue(name),
       write: (name, text) => style.setProperty(name, text),
       remove: (name) => style.removeProperty(name),
+      script: element === null ? null : (name, text) => scriptValue(element, name, text),
       names,
     },
   });
@@ -440,7 +449,7 @@ Object.defineProperty(Element.prototype, "attributeStyleMap", {
   get() {
     let map = attributeMaps.get(this);
     if (!map) {
-      map = mapOver(StylePropertyMap, this.style);
+      map = mapOver(StylePropertyMap, this.style, this);
       attributeMaps.set(this, map);
     }
     return map;
