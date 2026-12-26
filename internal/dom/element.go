@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"math"
 	"strings"
 	"unicode/utf16"
 
@@ -160,7 +161,7 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	b := n.Box()
-	return exact(b.X, b.Y, b.W, b.H), nil
+	return edged(b), nil
 }
 
 // exact are lengths as scripts read them. A float32 goes to a script in the
@@ -175,6 +176,23 @@ func exact(lengths ...float32) []float64 {
 	return out
 }
 
+// edged is a rectangle as scripts read it, [x, y, w, h], its edges on
+// Chrome's grid of 1/64 px. Two boxes that touch have edges that ui's
+// float32 lengths put a remainder apart: each edge goes to the grid by
+// itself, not the size, so that they read as one.
+func edged(rect geom.Rect) []float64 {
+	left, right := onGrid(rect.X), onGrid(rect.X+rect.W)
+	top, bottom := onGrid(rect.Y), onGrid(rect.Y+rect.H)
+
+	return []float64{left, top, right - left, bottom - top}
+}
+
+func onGrid(length float32) float64 {
+	const steps = 64
+
+	return math.Round(float64(length)*steps) / steps
+}
+
 // boxes are the rectangles of the element n, one on each line or in each
 // column it spans, [x, y, w, h].
 func (r *Runtime) boxes(n *ui.Node, _ arguments) (any, error) {
@@ -183,7 +201,7 @@ func (r *Runtime) boxes(n *ui.Node, _ arguments) (any, error) {
 
 	out := []any{}
 	for _, rect := range r.doc.BoxRects(n) {
-		out = append(out, exact(rect.X, rect.Y, rect.W, rect.H))
+		out = append(out, edged(rect))
 	}
 
 	return out, nil
@@ -201,7 +219,7 @@ func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
 
 	out := []any{}
 	for _, rect := range r.doc.TextRects(n, from, to) {
-		out = append(out, exact(rect.X, rect.Y, rect.W, rect.H))
+		out = append(out, edged(rect))
 	}
 
 	return out, nil
