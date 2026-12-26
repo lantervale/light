@@ -1393,8 +1393,9 @@ What does not:
   A page that listens to `pointermove` or `mousemove` hears the pointer move, once a frame at most
   (`getCoalescedEvents()` is not there), and so does the document the button is held in, wherever the pointer is.
   It hears what the pointer comes over and leaves too (`pointerover`, `pointerenter`, `pointerout`, `pointerleave` and
-  the mouse's own), when the pointer moves: not when the page moves under a still pointer, nor when the pointer leaves
-  the window. What is missing: the other buttons, double clicks, pointer capture, and touch. A `mousedown` a script
+  the mouse's own), when the pointer moves, leaves the window or comes back to it: not when the page moves under a
+  still pointer. On macOS the pointer is in the active window alone, so a page hears it leave when another app comes
+  to the front. What is missing: the other buttons, double clicks, pointer capture, and touch. A `mousedown` a script
   prevents still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
