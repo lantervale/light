@@ -18,9 +18,9 @@ var (
 
 func (c crossing) events() []string { return []string{c.out, c.leave, c.over, c.enter} }
 
-// hearsHover reports whether something in the page listens to the
+// HearsHover reports whether something in the page listens to the
 // pointer coming over an element or leaving it.
-func (r *Runtime) hearsHover() bool {
+func (r *Runtime) HearsHover() bool {
 	return slices.ContainsFunc(pointerCrossing.events(), r.hearsPointer) ||
 		slices.ContainsFunc(mouseCrossing.events(), r.hearsPointer)
 }
@@ -29,10 +29,24 @@ func (r *Runtime) hearsHover() bool {
 // the page's elements: what it left since it was last told, innermost
 // first, then what it came over, outermost first.
 func (r *Runtime) Hover(n *ui.Node, at Point, held Keys) {
-	if !r.hearsHover() {
+	if !r.HearsHover() {
 		return
 	}
+	r.toldOver = chainOf(n)
 	r.whenFree(func() { r.hover(n, at, held) })
+}
+
+// ToldOver reports whether n, nil for none, is what the page was last
+// told the pointer is over, in the same elements.
+func (r *Runtime) ToldOver(n *ui.Node) bool {
+	for _, told := range r.toldOver {
+		if n != told {
+			return false
+		}
+		n = n.Parent()
+	}
+
+	return n == nil
 }
 
 func (r *Runtime) hover(n *ui.Node, at Point, held Keys) {

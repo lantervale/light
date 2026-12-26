@@ -213,7 +213,8 @@ func (s *Screen) scripted(set *framed) []*running {
 // page's or a frame's. The page is asked what is under the pointer only
 // then, and for a move only when something listens to it. A pointer that
 // leaves the window is over nothing, and once back is over what is there,
-// before it moves. The document the button went down in hears of the
+// before it moves; it is over what comes under it too, as the page moves.
+// The document the button went down in hears of the
 // pointer wherever it is until the button is up, as a browser tells it.
 func (s *Screen) pointer(page *web.Page, set *framed) {
 	in := s.win.Input()
@@ -223,8 +224,10 @@ func (s *Screen) pointer(page *web.Page, set *framed) {
 	away := !in.PointerInside()
 	crossed := away != s.pointerAway
 	s.pointerAway = away
+	shifted := s.shifted
+	s.shifted = false
 
-	moved := (by != geom.Vec2{} || crossed) && s.hearsMoves(set)
+	moved := (by != geom.Vec2{} || crossed || shifted) && s.hearsMoves(set)
 	pressed, released := in.Pressed(input.MouseLeft), in.Released(input.MouseLeft)
 	if !moved && !pressed && !released {
 		return
@@ -246,6 +249,31 @@ func (s *Screen) pointer(page *web.Page, set *framed) {
 	if released {
 		s.releaseIn(over, set)
 	}
+}
+
+// lookUnder finds whether something else has come under a still pointer
+// than what a document that listens to it was told, the page laid out or
+// scrolled since, and reports whether a frame is needed: to tell it, or
+// to look again once a scroll is over. As in Chrome, a page is not told
+// of all that passes under the pointer while it scrolls.
+func (s *Screen) lookUnder() bool {
+	session := s.session()
+	page := session.pages[s.browser.Tab().Current()]
+	if s.pointerAway || page == nil || !slices.ContainsFunc(s.framedScripts, (*dom.Runtime).HearsHover) {
+		return false
+	}
+	if slices.ContainsFunc(s.framedScripts, (*dom.Runtime).Scrolling) {
+		return true
+	}
+
+	set := session.frames[page]
+	over := s.pointed(page, set)
+	s.shifted = slices.ContainsFunc(s.scripted(set), func(live *running) bool {
+		return slices.Contains(s.framedScripts, live.rt) && live.rt.HearsHover() &&
+			!live.rt.ToldOver(over.hoveredIn(live))
+	})
+
+	return s.shifted
 }
 
 // hearsMoves reports whether any document of the shown page listens to
