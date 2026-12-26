@@ -25,6 +25,7 @@ const (
 	MeasureFrames      = "frames"
 	MeasureShown       = "shown.ms"
 	MeasureAlloc       = "alloc.kb"
+	MeasureAllocMedian = "alloc.median.kb"
 	MeasureRepaints    = "repaints"
 	MeasureTail        = "tail.ms"
 	// repaintPrefix begins the measures of a reason the window was drawn
@@ -37,7 +38,8 @@ const (
 func measureNames() []string {
 	return []string{
 		MeasureFrameMedian, MeasureFrameP95, MeasureStyle, MeasureLayout, MeasurePaint, MeasureGPU, MeasureGC,
-		MeasureCPU, MeasureAlloc, MeasureRestyled, MeasureRepaints, MeasureFrames, MeasureShown, MeasureTail,
+		MeasureCPU, MeasureAlloc, MeasureAllocMedian, MeasureRestyled, MeasureRepaints, MeasureFrames, MeasureShown,
+		MeasureTail,
 	}
 }
 
@@ -56,9 +58,9 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 	}
 
 	took := make([]float64, len(frames))
+	allocated := make([]float64, len(frames))
 	var style, layout, paint, gpu, gc time.Duration
 	restyled, repaints := 0, 0
-	var alloc uint64
 	for i, f := range frames {
 		took[i] = ms(f.Took)
 		style += f.Style
@@ -67,7 +69,7 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 		gpu += f.GPU
 		gc += f.GC
 		restyled += f.Restyled
-		alloc += f.Alloc
+		allocated[i] = float64(f.Alloc) / 1024
 		for reason, n := range f.Repaints {
 			m[repaintPrefix+shortReason(reason)] += float64(n)
 			repaints += n
@@ -83,7 +85,8 @@ func measureRecording(rec *profiler.Recording, cpu []byte) (measures, error) {
 	m[MeasureGC] = ms(gc) / n
 	m[MeasureRestyled] = float64(restyled)
 	m[MeasureRepaints] = float64(repaints)
-	m[MeasureAlloc] = float64(alloc) / 1024 / n
+	m[MeasureAlloc] = sum(allocated) / n
+	m[MeasureAllocMedian] = median(allocated)
 
 	span := recordingSpan(frames)
 	cpuTime, err := cpuOf(cpu)
@@ -150,6 +153,16 @@ func cpuOf(data []byte) (time.Duration, error) {
 // ms is d in milliseconds.
 func ms(d time.Duration) float64 {
 	return float64(d) / float64(time.Millisecond)
+}
+
+// sum is the total of values.
+func sum(values []float64) float64 {
+	total := 0.0
+	for _, v := range values {
+		total += v
+	}
+
+	return total
 }
 
 // percentile is the p-th percentile of values, by the nearest rank.
