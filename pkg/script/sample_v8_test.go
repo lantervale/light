@@ -3,6 +3,7 @@
 package script_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -33,48 +34,46 @@ func hits(s script.Sampled) int {
 	return total
 }
 
-// spinning is what V8 sampled of spin, called from call.js: the function,
-// its hits those of all the runs it took. V8 takes its samples on a
-// thread of its own, which gets few turns on a busy machine, or none
-// while a script runs. So spin is run until the scripts have enough
-// samples to judge by, and must have most of them: they go to its
-// caller when V8 does not know its code.
+// spins is a page's script whose function spin runs for so many
+// milliseconds.
+const spins = `function spin(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }`
+
+// spinning is what V8 sampled of spin, called from call.js. V8 takes its
+// samples on a thread it starts for each run, which a busy machine may
+// give no turn before a short run ends. So spin runs twice as long each
+// time, until one run has enough samples to judge by. Most must be in
+// spin: they go to its caller when V8 does not know its code.
 func spinning(t *testing.T, ctx script.Context, sampler script.Sampler) script.Sampled {
 	t.Helper()
 
 	const enough = 8
-	var spin script.Sampled
-	inScripts, inSpin := 0, 0
-
-	for end := time.Now().Add(waitAtMost); inScripts < enough; {
-		if time.Now().After(end) {
-			t.Fatalf("V8 took %d samples of the scripts in %v", inScripts, waitAtMost)
-		}
-
+	for lasts := 40 * time.Millisecond; lasts < longest; lasts *= 2 {
+		call := fmt.Sprintf("spin(%d)", lasts.Milliseconds())
 		sampled := sampler.Sample(func() {
-			if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
+			if _, err := ctx.Run(call, "call.js"); err != nil {
 				t.Error(err)
 			}
 		})
 
-		inScripts += hitsOfScripts(sampled)
-		if found, ok := named(sampled, "spin"); ok {
-			spin = found
-			inSpin += found.Hits
+		inScripts := hitsOfScripts(sampled)
+		if inScripts < enough {
+			continue
 		}
+
+		spin, _ := named(sampled, "spin")
+		if spin.Hits <= inScripts/2 {
+			t.Fatalf("%d of the %d samples of the scripts are in spin: %+v", spin.Hits, inScripts, sampled)
+		}
+		return spin
 	}
 
-	if inSpin <= inScripts/2 {
-		t.Fatalf("%d of the %d samples of the scripts are in spin", inSpin, inScripts)
-	}
-
-	spin.Hits = inSpin
-	return spin
+	t.Fatalf("V8 took under %d samples of the scripts in each run", enough)
+	return script.Sampled{}
 }
 
-// waitAtMost is how long a test waits for V8's samples: a guard against
-// a hang, long enough for a busy machine.
-const waitAtMost = 30 * time.Second
+// longest is what a sampled run stays under: a guard against a profiler
+// that samples nothing, long enough for a busy machine.
+const longest = 10 * time.Second
 
 // hitsOfScripts counts the samples under root in functions of scripts.
 // V8 puts beside them the time it was idle, collected garbage or ran
@@ -91,9 +90,8 @@ func hitsOfScripts(root script.Sampled) int {
 }
 
 func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
-		"page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	if _, err := ctx.Run(spins, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
@@ -110,9 +108,8 @@ func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 // profiler logs the code as V8 makes it, where one started again at each
 // entry would miss the optimized code and give its samples to the caller.
 func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
-		"page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	if _, err := ctx.Run(spins, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
