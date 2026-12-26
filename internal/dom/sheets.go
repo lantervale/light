@@ -529,7 +529,9 @@ func (r *Runtime) adoptSheets(a arguments) (any, error) {
 
 // computed is one property of an element's computed style as scripts
 // read it, or of its pseudo-element named without colons, null for an
-// element ui has not styled or a name it does not compute.
+// element ui has not styled or a name it does not compute. A custom
+// property of a styled element that has no value, as an invalid one, is
+// empty.
 func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
@@ -538,6 +540,9 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 		return value, nil
 	}
 	value, ok := css.ComputedValue(r.doc, n, name)
+	if !ok && strings.HasPrefix(name, "--") && r.styled(n) {
+		return "", nil
+	}
 	if !ok {
 		return nothing()
 	}
@@ -547,6 +552,13 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 		}
 	}
 	return resolved(name, value, r.fontSizes(n, name)), nil
+}
+
+// styled reports whether ui has styled n: it then has a display.
+func (r *Runtime) styled(n *ui.Node) bool {
+	_, ok := css.ComputedValue(r.doc, n, "display")
+
+	return ok
 }
 
 // computedUnlaid is one property of an element's computed style before
