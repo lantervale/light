@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -58,12 +59,12 @@ func (f *performance) showFrame(r *profiler.Recorder) {
 	whole := float64(frameSpan(fr, lanes)) / float64(time.Millisecond)
 	shown := f.frameWin.in(whole)
 	f.showFrameBar(frames, fr, whole)
-	marks := ui.Div(ui.Class("dt-perf-marks"))
-	view := ui.Div(ui.ID("dt-perf-frameview"), ui.Class("dt-perf-frameview"),
+	marks := html.Div(ui.Class("dt-perf-marks"))
+	view := html.Div(ui.ID("dt-perf-frameview"), ui.Class("dt-perf-frameview"),
 		f.ruler(marks, shown),
 		f.laneRows(lanes, shown),
 		frameLegend(fr))
-	fill(f.body, ui.Div(ui.Class("dt-perf-split"), view, f.framePane(fr, lanes)))
+	fill(f.body, html.Div(ui.Class("dt-perf-split"), view, f.framePane(fr, lanes)))
 	f.area = zoomArea{across: marks, down: view, whole: whole, win: &f.frameWin}
 	f.p.SetFoot(frameStatus(fr))
 }
@@ -74,26 +75,26 @@ func (f *performance) showFrame(r *profiler.Recorder) {
 func frameLegend(fr profiler.Frame) *ui.Node {
 	for _, e := range fr.Entries {
 		if len(e.Functions) > 0 && !timed(e.Functions) {
-			return ui.Div(ui.Class("dt-perf-legend"),
-				ui.Span(ui.Class("dt-perf-hatch")),
-				ui.Span(ui.Text("JS functions: placed by their share of the entry, not at the moment they ran")))
+			return html.Div(ui.Class("dt-perf-legend"),
+				html.Span(ui.Class("dt-perf-hatch")),
+				html.Span(ui.Text("JS functions: placed by their share of the entry, not at the moment they ran")))
 		}
 	}
-	return ui.Div(ui.Class("dt-perf-legend"),
-		ui.Span(ui.Class("dt-perf-sampled-mark")),
-		ui.Span(ui.Text("JS functions: placed when V8 sampled them, about once a millisecond")))
+	return html.Div(ui.Class("dt-perf-legend"),
+		html.Span(ui.Class("dt-perf-sampled-mark")),
+		html.Span(ui.Text("JS functions: placed when V8 sampled them, about once a millisecond")))
 }
 
 func (f *performance) showFrameBar(frames []profiler.Frame, fr profiler.Frame, whole float64) {
-	took := ui.Span(ui.Text(ms(fr.Took)))
+	took := html.Span(ui.Text(ms(fr.Took)))
 	toggle(took, "dt-perf-slow", fr.Slow())
 	title := fmt.Sprintf("Frame %d at %s", f.opened+1, seconds(fr.At))
 	fill(f.bar,
 		f.p.Button(AllFramesID, "‹ All frames", func() { f.opened = overview }),
-		ui.Div(ui.Class("dt-rule")),
-		ui.Span(ui.ID("dt-perf-frame-title"), ui.Class("dt-perf-title"), ui.Text(title)),
+		html.Div(ui.Class("dt-rule")),
+		html.Span(ui.ID("dt-perf-frame-title"), ui.Class("dt-perf-title"), ui.Text(title)),
 		took,
-		ui.Div(ui.Class("dt-space")),
+		html.Div(ui.Class("dt-space")),
 		f.resetButton(&f.frameWin, whole),
 		f.p.Button(PreviousSlowID, "‹ Previous slow", func() { f.openSlow(frames, -1) }),
 		f.p.Button(NextSlowID, "Next slow ›", func() { f.openSlow(frames, 1) }))
@@ -340,12 +341,12 @@ func (f *performance) ruler(marks *ui.Node, shown window) *ui.Node {
 	step := tickStep(span, f.trackWidth)
 	first := time.Duration(math.Ceil(shown.from/msOf(step))) * step
 	for at := first; msOf(at) <= shown.to; at += step {
-		mark := ui.Span(ui.Class("dt-perf-mark"), css.Style("left: "+placed(msOf(at), shown)),
+		mark := html.Span(ui.Class("dt-perf-mark"), css.Style("left: "+placed(msOf(at), shown)),
 			ui.Text(tickLabel(at, step)))
 		marks.Append(mark)
 	}
-	name := ui.Span(ui.Class("dt-perf-lane-name"), ui.Text("ms · wheel zooms, drag pans"))
-	return ui.Div(ui.Class("dt-perf-ruler"), name, marks)
+	name := html.Span(ui.Class("dt-perf-lane-name"), ui.Text("ms · wheel zooms, drag pans"))
+	return html.Div(ui.Class("dt-perf-ruler"), name, marks)
 }
 
 // msOf is d in milliseconds, msDuration the other way.
@@ -365,14 +366,14 @@ func placed(at float64, shown window) string {
 // nothing.
 func (f *performance) resetButton(win *window, whole float64) *ui.Node {
 	if !win.zoomed(whole) {
-		return ui.Span()
+		return html.Span()
 	}
 	return f.p.Button(ResetZoomID, "Reset zoom", func() { *win = window{} })
 }
 
 // laneRows are the lanes shown, those opened shown with what they hold.
 func (f *performance) laneRows(lanes []*lane, shown window) *ui.Node {
-	rows := ui.Div(ui.ID("dt-perf-lanes"), ui.Class("dt-perf-lanes"))
+	rows := html.Div(ui.ID("dt-perf-lanes"), ui.Class("dt-perf-lanes"))
 	var walk func(ls []*lane, depth int)
 	walk = func(ls []*lane, depth int) {
 		for _, l := range ls {
@@ -396,14 +397,14 @@ func (f *performance) laneRow(l *lane, depth int, shown window) *ui.Node {
 			arrow = "▾"
 		}
 	}
-	name := ui.Div(ui.Class("dt-perf-lane-name"), css.Style("padding-left: "+strconv.Itoa(6+14*depth)+"px"),
-		ui.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), ui.Span(ui.Text(l.name)))
+	name := html.Div(ui.Class("dt-perf-lane-name"), css.Style("padding-left: "+strconv.Itoa(6+14*depth)+"px"),
+		html.Span(ui.Class("dt-perf-arrow"), ui.Text(arrow)), html.Span(ui.Text(l.name)))
 	if l.hint != "" {
 		name.SetAttr("title", l.hint)
 	}
-	track := ui.Div(ui.Class("dt-perf-lane-track"))
+	track := html.Div(ui.Class("dt-perf-lane-track"))
 	if budget := msOf(profiler.Budget); budget >= shown.from && budget <= shown.to {
-		track.Append(ui.Div(ui.Class("dt-perf-budget"), css.Style("left: "+placed(budget, shown))))
+		track.Append(html.Div(ui.Class("dt-perf-budget"), css.Style("left: "+placed(budget, shown))))
 	}
 	var drawn []int
 	for i, b := range l.blocks {
@@ -424,7 +425,7 @@ func (f *performance) laneRow(l *lane, depth int, shown window) *ui.Node {
 		}
 		f.choose(l)
 	})
-	row := ui.Div(ui.ID("dt-perf-lane-"+l.id), ui.Class("dt-perf-lane"), ui.TabIndex(0), name, track, choose)
+	row := html.Div(ui.ID("dt-perf-lane-"+l.id), ui.Class("dt-perf-lane"), ui.TabIndex(0), name, track, choose)
 	toggle(row, "dt-chosen", l.id == f.lane)
 	return row
 }
@@ -493,7 +494,7 @@ func (f *performance) blockNode(b block, tone string, shown window) *ui.Node {
 	if fits(b, width, f.trackWidth) {
 		label = b.label
 	}
-	n := ui.Div(ui.Class("dt-perf-block", "dt-perf-"+tone), css.Style(style), ui.Text(label))
+	n := html.Div(ui.Class("dt-perf-block", "dt-perf-"+tone), css.Style(style), ui.Text(label))
 	toggle(n, "dt-perf-labelled", label != "")
 	toggle(n, "dt-perf-share", b.share)
 	n.SetAttr("title", b.label+", "+ms(b.took)+" at "+ms(b.begin)+" · double-click to fit")
@@ -512,16 +513,16 @@ func fits(b block, span, points float64) bool {
 
 // framePane is the details of the lane chosen, or the frame's numbers.
 func (f *performance) framePane(fr profiler.Frame, lanes []*lane) *ui.Node {
-	tabs := ui.Div(ui.Class("dt-perf-tabs"),
+	tabs := html.Div(ui.Class("dt-perf-tabs"),
 		f.paneTab("dt-perf-pane-lane", "Details", !f.frameTab, func() { f.frameTab = false }),
 		f.paneTab("dt-perf-pane-frame", "This frame", f.frameTab, func() { f.frameTab = true }))
-	content := ui.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
+	content := html.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
 	if f.frameTab {
 		content.Append(frameNumbers(fr))
 	} else {
 		content.Append(laneDetails(findLane(lanes, f.lane))...)
 	}
-	return ui.Div(ui.Class("dt-perf-pane"), tabs, content)
+	return html.Div(ui.Class("dt-perf-pane"), tabs, content)
 }
 
 func findLane(lanes []*lane, id string) *lane {
@@ -540,7 +541,7 @@ func findLane(lanes []*lane, id string) *lane {
 // long it ran; or how to choose one.
 func laneDetails(l *lane) []*ui.Node {
 	if l == nil {
-		return []*ui.Node{ui.Div(ui.Class("dt-perf-faint"), ui.Text("Click a row to see what it is."))}
+		return []*ui.Node{html.Div(ui.Class("dt-perf-faint"), ui.Text("Click a row to see what it is."))}
 	}
 	var took time.Duration
 	first := l.blocks[0].begin
@@ -549,14 +550,14 @@ func laneDetails(l *lane) []*ui.Node {
 		first = min(first, b.begin)
 	}
 	nodes := []*ui.Node{
-		ui.Div(ui.Class("dt-perf-title"), ui.Text(l.name)),
-		ui.Div(ui.Class("dt-perf-facts"),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Took")), ui.Span(ui.Text(ms(took)+", in this frame")),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Starts at")), ui.Span(ui.Text(ms(first))),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Holds")), ui.Span(ui.Text(plural(len(l.children), "row")))),
+		html.Div(ui.Class("dt-perf-title"), ui.Text(l.name)),
+		html.Div(ui.Class("dt-perf-facts"),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Took")), html.Span(ui.Text(ms(took)+", in this frame")),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Starts at")), html.Span(ui.Text(ms(first))),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Holds")), html.Span(ui.Text(plural(len(l.children), "row")))),
 	}
 	if l.tone == gpuTone {
-		nodes = append(nodes, ui.Div(ui.Class("dt-perf-faint"), ui.Text(
+		nodes = append(nodes, html.Div(ui.Class("dt-perf-faint"), ui.Text(
 			"The GPU's own times, read back a few frames later, placed after the frame's CPU work; "+
 				"each pass from when the one before it ended, as the GPU overlaps them.")))
 	}
@@ -565,7 +566,7 @@ func laneDetails(l *lane) []*ui.Node {
 
 // frameNumbers are what a frame took where and what it touched.
 func frameNumbers(fr profiler.Frame) *ui.Node {
-	facts := ui.Div(ui.Class("dt-perf-facts"))
+	facts := html.Div(ui.Class("dt-perf-facts"))
 	for _, fact := range [][2]string{
 		{"Frame", ms(fr.Took)},
 		{scriptPlace, ms(fr.Script)},
@@ -582,7 +583,7 @@ func frameNumbers(fr profiler.Frame) *ui.Node {
 		{"Allocated", kilobytes(fr.Alloc)},
 		{"Drawn again for", repaintsOf(fr)},
 	} {
-		facts.Append(ui.Span(ui.Class("dt-perf-faint"), ui.Text(fact[0])), ui.Span(ui.Text(fact[1])))
+		facts.Append(html.Span(ui.Class("dt-perf-faint"), ui.Text(fact[0])), html.Span(ui.Text(fact[1])))
 	}
 	return facts
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/cookies"
@@ -143,11 +144,11 @@ func newStorage(p *Panel) Tool {
 	s.tables[localKind].SortBy(2, true)
 	s.tables[sessionKind] = p.Table("storage-session", keyColumns)
 
-	s.sideList = ui.Div(ui.Class("dt-storage-list"))
-	side := ui.Div(ui.ID("dt-storage-side"), s.sideList)
+	s.sideList = html.Div(ui.Class("dt-storage-list"))
+	side := html.Div(ui.ID("dt-storage-side"), s.sideList)
 	side.Append(p.edgeGrip("dt-grip-storage-side", "storage.side", side, edge{own: 220, least: 120, most: 360}))
 
-	s.filter = ui.Input(
+	s.filter = html.Input(
 		ui.ID("dt-storage-filter"),
 		ui.Placeholder("Filter keys and values"),
 		ui.Attr("aria-label", "Filter keys and values"),
@@ -156,32 +157,32 @@ func newStorage(p *Panel) Tool {
 		s.state().Filter = p.doc.Value(s.filter)
 		s.list()
 	})
-	s.summary = ui.Span(ui.ID("dt-storage-summary"))
-	refresh := ui.Button(
+	s.summary = html.Span(ui.ID("dt-storage-summary"))
+	refresh := html.Button(
 		ui.ID("dt-storage-refresh"),
 		ui.Text("Refresh"),
 		ui.OnClick(s.show),
 	)
-	bar := ui.Div(
+	bar := html.Div(
 		ui.Class("dt-bar"),
-		ui.Label(ui.Class("dt-field"), p.Icon("filter"), s.filter),
+		html.Label(ui.Class("dt-field"), p.Icon("filter"), s.filter),
 		s.summary,
-		ui.Div(ui.Class("dt-space")),
+		html.Div(ui.Class("dt-space")),
 		refresh,
 	)
 
-	s.store = ui.Div(ui.ID("dt-storage-store"))
-	s.table = ui.Div(ui.ID("dt-storage-table"))
-	s.more = ui.Div(ui.ID("dt-storage-foot"))
-	s.detail = ui.Div(ui.Class("dt-storage-detail-body"))
-	detail := ui.Div(ui.ID("dt-storage-detail"), s.detail)
+	s.store = html.Div(ui.ID("dt-storage-store"))
+	s.table = html.Div(ui.ID("dt-storage-table"))
+	s.more = html.Div(ui.ID("dt-storage-foot"))
+	s.detail = html.Div(ui.Class("dt-storage-detail-body"))
+	detail := html.Div(ui.ID("dt-storage-detail"), s.detail)
 	detail.Append(p.edgeGrip("dt-grip-storage-detail", "storage.detail", detail,
 		edge{own: 400, least: 240, most: 640, left: true}))
 
-	listed := ui.Div(ui.ID("dt-storage-listed"), s.table, s.more)
-	split := ui.Div(ui.ID("dt-storage-split"), listed, detail)
-	main := ui.Div(ui.ID("dt-storage-main"), bar, s.store, split)
-	body := ui.Div(ui.ID("dt-storage"), ui.Class("dt-body"), side, main)
+	listed := html.Div(ui.ID("dt-storage-listed"), s.table, s.more)
+	split := html.Div(ui.ID("dt-storage-split"), listed, detail)
+	main := html.Div(ui.ID("dt-storage-main"), bar, s.store, split)
+	body := html.Div(ui.ID("dt-storage"), ui.Class("dt-body"), side, main)
 	return Tool{Body: body, Show: s.show}
 }
 
@@ -287,15 +288,15 @@ func (s *storage) sidebar(chosen string) {
 		localKind:   len(s.kept.Local),
 		sessionKind: len(s.kept.Session),
 	}
-	site := ui.Div(ui.Class("dt-storage-site"), ui.Text(s.kept.Site))
+	site := html.Div(ui.Class("dt-storage-site"), ui.Text(s.kept.Site))
 	fill(s.sideList, site)
 	for _, k := range storedKinds {
-		item := ui.Div(
+		item := html.Div(
 			ui.ID("dt-storage-side-"+k.id),
 			ui.Class("dt-storage-item"),
 			ui.TabIndex(0),
-			ui.Span(ui.Text(k.name)),
-			ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(counts[k.id]))),
+			html.Span(ui.Text(k.name)),
+			html.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(counts[k.id]))),
 			ui.OnClick(func() {
 				s.state().Section = k.id
 				s.list()
@@ -304,16 +305,16 @@ func (s *storage) sidebar(chosen string) {
 		toggle(item, "chosen", k.id == chosen)
 		s.sideList.Append(item)
 	}
-	databases := ui.Div(
+	databases := html.Div(
 		ui.ID("dt-storage-side-idb"),
 		ui.Class("dt-storage-label"),
-		ui.Span(ui.Text("IndexedDB")),
-		ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(len(s.kept.Databases)))),
+		html.Span(ui.Text("IndexedDB")),
+		html.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(len(s.kept.Databases)))),
 	)
 	s.sideList.Append(databases)
 	for _, db := range s.kept.Databases {
 		name := cut(db.Name) + " · v" + strconv.FormatUint(db.Version, 10)
-		s.sideList.Append(ui.Div(ui.Class("dt-storage-label", "dt-storage-db"), ui.Span(ui.Text(name))))
+		s.sideList.Append(html.Div(ui.Class("dt-storage-label", "dt-storage-db"), html.Span(ui.Text(name))))
 		for _, st := range db.Stores {
 			s.sideList.Append(s.storeItem(db, st, chosen))
 		}
@@ -393,8 +394,8 @@ func (s *storage) row(k kind, e entry) Row {
 		return Row{Args: args, Cells: cookieCells(*e.cookie), Keys: cookieKeys(*e.cookie)}
 	}
 	cells := []*ui.Node{
-		ui.Span(ui.Text(cut(e.key))),
-		ui.Span(ui.Class("dt-quiet"), ui.Text(cut(e.value))),
+		html.Span(ui.Text(cut(e.key))),
+		html.Span(ui.Class("dt-quiet"), ui.Text(cut(e.value))),
 		sizeCell(len(e.value)),
 	}
 	keys := []Key{
@@ -407,9 +408,9 @@ func (s *storage) row(k kind, e entry) Row {
 
 // sizeCell is a size, marked large past largeValue.
 func sizeCell(size int) *ui.Node {
-	cell := ui.Span(ui.Text(sizeOf(size)))
+	cell := html.Span(ui.Text(sizeOf(size)))
 	if size > largeValue {
-		cell.Append(ui.Span(ui.Class("dt-large"), ui.Text("large")))
+		cell.Append(html.Span(ui.Class("dt-large"), ui.Text("large")))
 	}
 	return cell
 }
@@ -444,7 +445,7 @@ func kindOf(id string) kind {
 }
 
 func none(text string) *ui.Node {
-	return ui.Div(ui.Class("dt-none"), ui.Text(text))
+	return html.Div(ui.Class("dt-none"), ui.Text(text))
 }
 
 // copy puts text on the clipboard, when the host has one.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -212,7 +213,7 @@ func (s *Screen) buildSorting() {
 	g := &s.sorting
 	g.judged, g.marks = map[*web.Page]*judgment{}, map[*ui.Node]*tabMark{}
 	css.AddSheet(s.doc, sortingSheet)
-	g.label = ui.Button(ui.ID("category-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
+	g.label = html.Button(ui.ID("category-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
 		if s.sortingOpen() {
 			s.closeSorting(false)
 			return
@@ -221,9 +222,9 @@ func (s *Screen) buildSorting() {
 	}))
 	s.field.Remove(s.star)
 	s.field.Append(g.label, s.star)
-	g.bar = ui.Div(ui.ID("category-bar"), ui.Attr("role", "alert"))
-	g.cover = ui.Div(ui.ID("category-cover"), ui.Attr("role", "region"), ui.Attr("aria-label", "This page is covered"))
-	g.card = ui.Div(ui.ID("categories"), ui.Class("sheet"), ui.Attr("role", "dialog"),
+	g.bar = html.Div(ui.ID("category-bar"), ui.Attr("role", "alert"))
+	g.cover = html.Div(ui.ID("category-cover"), ui.Attr("role", "region"), ui.Attr("aria-label", "This page is covered"))
+	g.card = html.Div(ui.ID("categories"), ui.Class("sheet"), ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", sortedTitle), ui.OnBack(func(e ui.Event) {
 			s.closeSorting(true)
 			e.StopPropagation()
@@ -244,7 +245,7 @@ func signOf(b categories.Banner) *ui.Node {
 		shape = `<path d="M4 .9H8L11.1 4V8L8 11.1H4L.9 8V4z" fill="currentColor"/>` +
 			`<path d="M6 3.4v3.2M6 8.6v.1" fill="none" stroke="#1c1b22" stroke-width="1.5" stroke-linecap="round"/>`
 	}
-	return ui.Svg(shape, ui.Class("mark", "sign"), ui.Attr("viewBox", "0 0 12 12"), ui.Attr("aria-hidden", "true"))
+	return html.Svg(shape, ui.Class("mark", "sign"), ui.Attr("viewBox", "0 0 12 12"), ui.Attr("aria-hidden", "true"))
 }
 
 // markOf draws a mark: its shape in its colour.
@@ -266,7 +267,7 @@ func markOf(m categories.Mark, classes ...string) *ui.Node {
 			`stroke-width="1.3"/><path d="M6 5v2.6M6 9.1v.1" stroke-linecap="round" fill="none" ` +
 			`stroke="currentColor" stroke-width="1.3"/>`
 	}
-	return ui.Svg(shape, ui.Class("mark"), ui.Class(classes...), ui.Attr("viewBox", "0 0 12 12"),
+	return html.Svg(shape, ui.Class("mark"), ui.Class(classes...), ui.Attr("viewBox", "0 0 12 12"),
 		ui.Attr("aria-hidden", "true"), css.Style("color: "+m.Colour))
 }
 
@@ -523,12 +524,12 @@ func (s *Screen) showSorting() {
 	case hinted:
 		s.labelHint(hint, siteOf(j.address))
 	case waited:
-		g.label.Append(ui.Span(ui.Class("pill"), ui.Span(ui.Text("…"))))
+		g.label.Append(html.Span(ui.Class("pill"), html.Span(ui.Text("…"))))
 		g.label.SetAttr("aria-label", "This page is being sorted. "+sortedTitle)
 	case marked:
-		g.label.Append(ui.Span(ui.Class("pill"), markOf(v.Mark), ui.Span(ui.Text(v.Label()))))
+		g.label.Append(html.Span(ui.Class("pill"), markOf(v.Mark), html.Span(ui.Text(v.Label()))))
 	case judged:
-		g.label.Append(ui.Span(ui.Class("pill"), ui.Span(ui.Text(v.Label()))))
+		g.label.Append(html.Span(ui.Class("pill"), html.Span(ui.Text(v.Label()))))
 	}
 	if judged {
 		g.label.SetAttr("aria-label", "This page: "+v.Name+". "+sortedTitle)
@@ -551,12 +552,12 @@ func (s *Screen) showSorting() {
 		s.fillBanner(v, pass)
 	}
 	if covered {
-		g.cover.Append(markOf(v.Mark, "big"), ui.Strong(ui.Text(v.Name)),
-			ui.P(ui.Text("You asked light to dim or hide pages like this: "+v.Description+".")),
-			ui.P(ui.ID("category-cover-why"), ui.Text(whyOf(v))),
-			ui.Div(ui.Class("choices"),
-				ui.Button(ui.ID("category-cover-why-more"), ui.Text("Why"), ui.OnClick(s.openSorting)),
-				ui.Button(ui.ID("category-show"), ui.Text("Show this page"), ui.OnClick(pass))))
+		g.cover.Append(markOf(v.Mark, "big"), html.Strong(ui.Text(v.Name)),
+			html.P(ui.Text("You asked light to dim or hide pages like this: "+v.Description+".")),
+			html.P(ui.ID("category-cover-why"), ui.Text(whyOf(v))),
+			html.Div(ui.Class("choices"),
+				html.Button(ui.ID("category-cover-why-more"), ui.Text("Why"), ui.OnClick(s.openSorting)),
+				html.Button(ui.ID("category-show"), ui.Text("Show this page"), ui.OnClick(pass))))
 	}
 }
 
@@ -564,11 +565,11 @@ func (s *Screen) showSorting() {
 // site was of, and three dots: the shown page of it is being judged.
 func (s *Screen) labelHint(hint categories.Category, site string) {
 	label := s.sorting.label
-	pill := ui.Span(ui.Class("pill", "refreshing"))
+	pill := html.Span(ui.Class("pill", "refreshing"))
 	if hint.Action != categories.NoMark {
 		pill.Append(markOf(hint.Mark))
 	}
-	pill.Append(ui.Span(ui.Text(hint.Label() + "…")))
+	pill.Append(html.Span(ui.Text(hint.Label() + "…")))
 	label.Append(pill)
 	label.SetAttr("aria-label", "This page is being sorted. The last page of "+site+" was: "+hint.Name+". "+
 		sortedTitle)
@@ -582,9 +583,9 @@ func (s *Screen) fillBanner(v categories.Verdict, pass func()) {
 	if v.Message != "" {
 		said = v.Message
 	}
-	s.sorting.bar.Append(signOf(v.Banner), ui.Strong(ui.Text(v.Label())), ui.Span(ui.Class("why"), ui.Text(said)),
-		ui.Button(ui.ID("category-bar-why"), ui.Text("Why"), ui.OnClick(s.openSorting)),
-		ui.Button(ui.ID("category-bar-close"), ui.Attr("aria-label", "Hide this banner"), glyph("close"),
+	s.sorting.bar.Append(signOf(v.Banner), html.Strong(ui.Text(v.Label())), html.Span(ui.Class("why"), ui.Text(said)),
+		html.Button(ui.ID("category-bar-why"), ui.Text("Why"), ui.OnClick(s.openSorting)),
+		html.Button(ui.ID("category-bar-close"), ui.Attr("aria-label", "Hide this banner"), glyph("close"),
 			ui.OnClick(pass)))
 }
 
@@ -618,8 +619,8 @@ func (s *Screen) markTabs() {
 		live[node] = true
 		m := g.marks[node]
 		if m == nil {
-			m = &tabMark{line: ui.Span(ui.Class("category-line"), ui.Attr(overflows, "")),
-				sign: ui.Span(ui.Class("category-sign"))}
+			m = &tabMark{line: html.Span(ui.Class("category-line"), ui.Attr(overflows, "")),
+				sign: html.Span(ui.Class("category-sign"))}
 			g.marks[node] = m
 			node.Append(m.line, m.sign)
 		}

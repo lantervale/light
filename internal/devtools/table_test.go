@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -33,9 +34,9 @@ func tabled() {
 					row := devtools.Row{
 						Args: []ui.Arg{ui.ID("tabled-" + piece.name)},
 						Cells: []*ui.Node{
-							ui.Span(ui.Text(piece.name)),
-							ui.Span(ui.Text("a " + piece.name)),
-							ui.Span(ui.Text(weight)),
+							html.Span(ui.Text(piece.name)),
+							html.Span(ui.Text("a " + piece.name)),
+							html.Span(ui.Text(weight)),
 						},
 						Keys: []devtools.Key{
 							devtools.Text(piece.name),

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/clock"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -116,9 +117,9 @@ func newPerformance(p *Panel) Tool {
 	f := &performance{p: p, level: profiler.Touched, opened: overview, lanes: map[string]bool{}, trackWidth: trackPoints,
 		unfolded: map[string]bool{}, order: defaultOrder, selected: overview}
 	f.sizes = newPerfSizes(p)
-	f.bar = ui.Div(ui.Class("dt-bar"))
-	f.body = ui.Div(ui.Class("dt-perf-view"))
-	body := ui.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
+	f.bar = html.Div(ui.Class("dt-bar"))
+	f.body = html.Div(ui.Class("dt-perf-view"))
+	body := html.Div(ui.Class("dt-body", "dt-perf"), f.shortcut(), f.body)
 	return Tool{Bar: f.bar, Body: body, Show: f.show, Update: f.update}
 }
 
@@ -126,14 +127,14 @@ func newPerformance(p *Panel) Tool {
 // is open on this tab and the pointer is over it: elsewhere Space is the
 // page's, to scroll. It is a menu never shown, as the console's keys.
 func (f *performance) shortcut() *ui.Node {
-	item := ui.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", "Space"), ui.Text("Record or stop"),
+	item := html.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", "Space"), ui.Text("Record or stop"),
 		ui.OnClick(func() {
 			if f.spaceApplies() {
 				f.toggle()
 				f.p.Refresh()
 			}
 		}))
-	return ui.Div(ui.Class("away"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Performance"), item)
+	return html.Div(ui.Class("away"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Performance"), item)
 }
 
 // spaceApplies reports whether Space is the tab's: the panel open on it,
@@ -160,7 +161,7 @@ func (f *performance) show() {
 	switch {
 	case r == nil:
 		fill(f.bar)
-		fill(f.body, ui.Div(ui.Class("dt-none"), ui.Text("This screen records nothing.")))
+		fill(f.body, html.Div(ui.Class("dt-none"), ui.Text("This screen records nothing.")))
 	case r.Recording():
 		f.showRecording(r)
 	case r.Shown() == nil:
@@ -177,11 +178,11 @@ func (f *performance) show() {
 // so far. The frames are drawn once it stops, as drawing them now would
 // cost the frames it measures.
 func (f *performance) showRecording(r *profiler.Recorder) {
-	f.counter = ui.Span(ui.Class("dt-perf-faint"), ui.Text(recordedFor(r.Frames())))
-	fill(f.bar, f.recordButton(), f.reloadButton(), ui.Div(ui.Class("dt-space")), f.counter)
-	fill(f.body, ui.Div(ui.Class("dt-perf-recording"),
-		ui.Span(ui.Class("dt-perf-dot")),
-		ui.Span(ui.Text("Recording. Use the page as you would, then stop: every frame shows here."))))
+	f.counter = html.Span(ui.Class("dt-perf-faint"), ui.Text(recordedFor(r.Frames())))
+	fill(f.bar, f.recordButton(), f.reloadButton(), html.Div(ui.Class("dt-space")), f.counter)
+	fill(f.body, html.Div(ui.Class("dt-perf-recording"),
+		html.Span(ui.Class("dt-perf-dot")),
+		html.Span(ui.Text("Recording. Use the page as you would, then stop: every frame shows here."))))
 	f.p.SetFoot("Space starts and stops a recording while the pointer is over the panel")
 }
 
@@ -254,7 +255,7 @@ func (f *performance) recordButton() *ui.Node {
 	}
 	button := f.p.Button(RecordID, "", f.toggle)
 	button.AddClass("dt-perf-record")
-	button.Append(ui.Span(ui.Class("dt-perf-dot")), ui.Span(ui.Text(label)))
+	button.Append(html.Span(ui.Class("dt-perf-dot")), html.Span(ui.Text(label)))
 	toggle(button, "dt-recording", f.recorder().Recording())
 	return button
 }
@@ -276,7 +277,7 @@ func (f *performance) picture(id, svg string, args ...ui.Arg) *ui.Node {
 		ui.Attr("alt", ""),
 	}
 	all = append(all, args...)
-	return ui.Img(all...)
+	return html.Img(all...)
 }
 
 // ms is d in milliseconds, to a tenth.

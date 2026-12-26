@@ -9,6 +9,7 @@ import (
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/twod"
@@ -101,12 +102,12 @@ func show(t *testing.T) *shown {
 	s.doc = ui.NewDocument(look.Default(), css.CSS(`html, body { height: 100%; }
 		body { margin: 0; display: flex; flex-direction: column; }
 		header { height: 85px; } main { flex: 1; min-height: 0; } canvas { display: block; width: 100%; height: 100%; }`))
-	s.host = ui.Canvas(func(c *twod.Canvas) {
+	s.host = html.Canvas(func(c *twod.Canvas) {
 		if s.page != nil && s.page.Doc != nil {
 			s.page.Doc.Draw(c)
 		}
 	})
-	s.doc.Body().Append(ui.Header(), ui.Main(s.host))
+	s.doc.Body().Append(html.Header(), html.Main(s.host))
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)
 	s.in = win.Input()

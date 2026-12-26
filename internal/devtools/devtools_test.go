@@ -19,6 +19,7 @@ import (
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -190,7 +191,7 @@ func show(t *testing.T) *shown {
 		Reload:      func() { s.reloads++ },
 		OpenProfile: func() { s.opens++ },
 	})
-	s.doc.Body().Append(ui.Main(), s.panel.Node())
+	s.doc.Body().Append(html.Main(), s.panel.Node())
 	win := platform.NewWindow(platform.Size(1024, 680))
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)

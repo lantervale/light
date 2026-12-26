@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -177,7 +178,7 @@ func filled(m web.Mark) float32 {
 // the shown tab's load is. It lies over the top of the page, so the
 // page never moves for it.
 func (s *Screen) loadline() *ui.Node {
-	s.line = ui.Div(ui.ID("loadline"), ui.Attr("role", "progressbar"), ui.Attr("aria-label", "Loading"),
+	s.line = html.Div(ui.ID("loadline"), ui.Attr("role", "progressbar"), ui.Attr("aria-label", "Loading"),
 		ui.Attr("aria-hidden", "true"))
 	return s.line
 }

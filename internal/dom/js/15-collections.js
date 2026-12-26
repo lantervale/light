@@ -134,11 +134,27 @@ const listHandler = {
   },
 };
 
+// A static list's nodes are its target's own elements, so the engine
+// reads them without a call of light's: a page that loops over a list
+// reads it millions of times. Only what a list refuses, or tells
+// otherwise than an object does, goes through a trap.
+const staticHandler = {
+  getOwnPropertyDescriptor: listHandler.getOwnPropertyDescriptor,
+  set: listHandler.set,
+  defineProperty: listHandler.defineProperty,
+  deleteProperty: listHandler.deleteProperty,
+};
+const staticTarget = (Class, nodes) => {
+  const target = Object.create(Class.prototype);
+  for (let i = 0; i < nodes.length; i++) target[i] = nodes[i];
+  return target;
+};
+
 // listOfKind makes a list of a class: of the nodes given, or live, of
 // those read gives each time the tree has changed.
 const listOfKind = (Class, nodes, read = null, more = null) => {
-  const target = Object.create(Class.prototype);
-  const list = new Proxy(target, listHandler);
+  const target = read ? Object.create(Class.prototype) : staticTarget(Class, nodes);
+  const list = new Proxy(target, read ? listHandler : staticHandler);
   const state = { list, kind: Class.kind, nodes, read, seen: -1, names: null, ...more };
   nodeLists.set(target, state);
   nodeLists.set(list, state);

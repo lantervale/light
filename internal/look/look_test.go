@@ -6,6 +6,7 @@ import (
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
 
@@ -24,9 +25,9 @@ func TestADocumentGivenTheLookSaysNothingWrong(t *testing.T) {
 }
 
 func TestAnElementLooksAsHTMLSaysBeforeAnySheet(t *testing.T) {
-	heading := ui.H1(ui.Text("Vaults"))
-	hidden := ui.P(ui.Attr("hidden", ""), ui.Text("unseen"))
-	button := ui.Button(ui.Text("Go"))
+	heading := html.H1(ui.Text("Vaults"))
+	hidden := html.P(ui.Attr("hidden", ""), ui.Text("unseen"))
+	button := html.Button(ui.Text("Go"))
 	doc := pageOf("", heading, hidden, button)
 
 	expect(t, doc, heading, map[string]string{
@@ -39,14 +40,14 @@ func TestAnElementLooksAsHTMLSaysBeforeAnySheet(t *testing.T) {
 }
 
 func TestAFieldOfAPageDoesNotTakeItsParentsIndent(t *testing.T) {
-	field := ui.Input()
+	field := html.Input()
 	doc := pageOf("body { text-indent: 20px }", field)
 
 	expect(t, doc, field, map[string]string{"text-indent": "0px"})
 }
 
 func TestAFieldTheKeyboardIsOnShowsARing(t *testing.T) {
-	field := ui.Input()
+	field := html.Input()
 	doc := pageOf("", field)
 
 	window := platform.NewWindow(platform.Size(800, 600))

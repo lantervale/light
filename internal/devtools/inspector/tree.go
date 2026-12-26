@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -152,9 +153,9 @@ func (in *Inspector) build(n *ui.Node, parent *item) *item {
 
 // make makes the elements of an item and fills its row.
 func (in *Inspector) make(it *item) {
-	it.row = ui.Div(ui.Class("dt-insp-row"),
+	it.row = html.Div(ui.Class("dt-insp-row"),
 		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"))
-	it.node = ui.Div(ui.Class("dt-insp-node"), it.row)
+	it.node = html.Div(ui.Class("dt-insp-node"), it.row)
 	in.rows[it.row] = it
 	in.say(it)
 }
@@ -205,7 +206,7 @@ func cut(text string, n int) string {
 	return string([]rune(text)[:n]) + "…"
 }
 
-func span(class, text string) *ui.Node { return ui.Span(ui.Class(class), ui.Text(text)) }
+func span(class, text string) *ui.Node { return html.Span(ui.Class(class), ui.Text(text)) }
 
 // say fills the row of an item: a doctype, a text, or an element's
 // opening tag with its attributes, then what it holds when that is a
@@ -213,7 +214,7 @@ func span(class, text string) *ui.Node { return ui.Span(ui.Class(class), ui.Text
 // badges.
 func (in *Inspector) say(it *item) {
 	it.said = in.said(it)
-	twist := ui.Span(ui.Class("dt-insp-twist"))
+	twist := html.Span(ui.Class("dt-insp-twist"))
 	switch {
 	case it.doctype:
 		it.expandable = false
@@ -282,7 +283,7 @@ var void = map[string]bool{"area": true, "base": true, "br": true, "col": true, 
 	"img": true, "input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true}
 
 func closing(name string) *ui.Node {
-	return ui.Span(ui.Class("dt-insp-end"), span("dt-insp-p", "</"), span("dt-insp-tag", name), span("dt-insp-p", ">"))
+	return html.Span(ui.Class("dt-insp-end"), span("dt-insp-p", "</"), span("dt-insp-tag", name), span("dt-insp-p", ">"))
 }
 
 // badges name what an element is to its children: a flex or a grid
@@ -329,10 +330,10 @@ func (in *Inspector) toggle(it *item) {
 // tag under them.
 func (in *Inspector) open(it *item) {
 	it.open = true
-	it.under = ui.Div(ui.Class("dt-insp-kids"))
-	it.close = ui.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-close"),
+	it.under = html.Div(ui.Class("dt-insp-kids"))
+	it.close = html.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-close"),
 		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"),
-		ui.Span(ui.Class("dt-insp-twist")), closing(in.tag(it.n)))
+		html.Span(ui.Class("dt-insp-twist")), closing(in.tag(it.n)))
 	in.rows[it.close] = it
 	it.node.Append(it.under, it.close)
 	in.list(it)
@@ -404,7 +405,7 @@ func (in *Inspector) list(it *item) {
 		}
 	}
 	rest := func(class string, count int) *ui.Node {
-		line := ui.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-rest"), ui.Class(class),
+		line := html.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-rest"), ui.Class(class),
 			css.Style("padding-left: "+strconv.Itoa(6+(it.depth+1)*indent+2*hang)+"px"),
 			ui.Text(fmt.Sprintf("… %d more nodes", count)))
 		in.rows[line] = it

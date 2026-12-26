@@ -18,6 +18,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -331,10 +332,10 @@ func (s *Screen) Document() *ui.Document { return s.doc }
 
 // build makes the screen's elements, once.
 func (s *Screen) build() {
-	s.tabs = ui.Nav(ui.ID("tabs"))
-	s.view = ui.Main(ui.ID("view"))
-	s.status = ui.Div(ui.ID("status"), ui.Attr("aria-hidden", "true"))
-	s.list = ui.Div(ui.ID("tab-list"))
+	s.tabs = html.Nav(ui.ID("tabs"))
+	s.view = html.Main(ui.ID("view"))
+	s.status = html.Div(ui.ID("status"), ui.Attr("aria-hidden", "true"))
+	s.list = html.Div(ui.ID("tab-list"))
 	s.menu = menu.New(s.doc)
 	s.inspect = devtools.Inspect(s.doc, s.inspectorHost())
 	s.tools = devtools.New(s.doc, devtools.Host{
@@ -384,7 +385,7 @@ func (s *Screen) build() {
 	s.doc.Body().Append(
 		s.tabs,
 		s.navigation(),
-		ui.Div(ui.ID("split"), ui.Div(ui.ID("stage"), s.view, s.loadline(), s.inspect.Overlay(), s.status, s.list,
+		html.Div(ui.ID("split"), html.Div(ui.ID("stage"), s.view, s.loadline(), s.inspect.Overlay(), s.status, s.list,
 			s.recent, s.buildPanel(), s.buildSecurity(), s.choices, s.card.root, s.buildAnswer(), s.buildPicked(),
 			s.buildFind()),
 			s.tools.Node()),
