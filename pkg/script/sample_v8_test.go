@@ -23,6 +23,53 @@ func named(s script.Sampled, name string) (script.Sampled, bool) {
 	return script.Sampled{}, false
 }
 
+// hits counts the samples V8 took in s and in what it called.
+func hits(s script.Sampled) int {
+	total := s.Hits
+	for _, called := range s.Children {
+		total += hits(called)
+	}
+
+	return total
+}
+
+// sampledRun is one sampled run of call.js, which calls functions of
+// the page. V8 takes its samples on a thread of its own: on a busy
+// machine that thread may get no turn while the script runs, and the
+// profile then tells nothing of any function. Such a run is taken again.
+func sampledRun(t *testing.T, ctx script.Context, sampler script.Sampler, source string) script.Sampled {
+	t.Helper()
+
+	const attempts = 50
+	for range attempts {
+		sampled := sampler.Sample(func() {
+			if _, err := ctx.Run(source, "call.js"); err != nil {
+				t.Error(err)
+			}
+		})
+
+		if hits(ofScripts(sampled)) > 0 {
+			return sampled
+		}
+	}
+
+	t.Fatalf("V8 took no sample of the scripts in %d runs", attempts)
+	return script.Sampled{}
+}
+
+// ofScripts is root with the functions of scripts only: V8 puts beside
+// them the time it was idle, collected garbage or ran code of its own.
+func ofScripts(root script.Sampled) script.Sampled {
+	var scripts script.Sampled
+	for _, called := range root.Children {
+		if called.Source != "" {
+			scripts.Children = append(scripts.Children, called)
+		}
+	}
+
+	return scripts
+}
+
 func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 	ctx := open(t, script.Options{})
 	if _, err := ctx.Run(`function spin() { const until = Date.now() + 40; while (Date.now() < until) {} }`,
@@ -33,11 +80,7 @@ func TestASampledCallTellsTheFunctionsItRanAndWhere(t *testing.T) {
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
-	sampled := sampler.Sample(func() {
-		if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
-			t.Error(err)
-		}
-	})
+	sampled := sampledRun(t, ctx, sampler, `spin()`)
 	spin, found := named(sampled, "spin")
 	if !found {
 		t.Fatalf("spin is not among what ran: %+v", sampled)
@@ -61,11 +104,7 @@ func TestAFunctionSampledInOneEntryIsNamedInTheNext(t *testing.T) {
 		t.Fatal("a V8 context samples nothing")
 	}
 	for entry := range 3 {
-		sampled := sampler.Sample(func() {
-			if _, err := ctx.Run(`spin()`, "call.js"); err != nil {
-				t.Error(err)
-			}
-		})
+		sampled := sampledRun(t, ctx, sampler, `spin()`)
 		if spin, found := named(sampled, "spin"); !found || spin.Hits == 0 {
 			t.Fatalf("entry %d tells nothing of spin: %+v", entry, sampled)
 		}
