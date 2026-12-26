@@ -122,6 +122,11 @@ func (r *Runtime) scrollMoves() []scrollMove {
 	return moves
 }
 
+// Scrolling reports whether a scroll in the page is not over.
+func (r *Runtime) Scrolling() bool {
+	return slices.ContainsFunc(r.doc.Scrolled(), r.doc.ScrollUnderWay)
+}
+
 // hearsScroll reports whether something listens to an event of what
 // scrolls: of the page, or of an element, by a listener that can be told
 // of any or by the attribute it is written with.

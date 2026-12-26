@@ -267,6 +267,9 @@ type Runtime struct {
 	// hovered is what the page last heard the pointer is over, innermost
 	// first (hover.go).
 	hovered []*ui.Node
+	// toldOver is what it was told since, which a script that waits for
+	// an answer has it hear later.
+	toldOver []*ui.Node
 	// pointing is what the pointer does while the page is told of it
 	// (press.go).
 	pointing pointing

@@ -8,10 +8,11 @@ import (
 	"github.com/lantervale/light/internal/dom"
 )
 
-// viewWatch asks for the frame a page hears of its view's moves in. ui
-// lays the page out and scrolls it as it draws, after the frame's scripts
-// ran, so the watch draws nothing over the screen's Document and looks
-// then: on demand, no other frame may come to tell the page.
+// viewWatch asks for the frame a page hears of its view's moves in, and
+// of what they bring under a still pointer. ui lays the page out and
+// scrolls it as it draws, after the frame's scripts ran, so the watch
+// draws nothing over the screen's Document and looks then: on demand, no
+// other frame may come to tell the page.
 type viewWatch struct {
 	twod.Item
 	screen *Screen
@@ -31,7 +32,7 @@ func (w *viewWatch) Draw(c *twod.Canvas) {
 	if win := c.Window(); win != nil {
 		win.DrewKept()
 	}
-	if w.screen.viewMoved() {
+	if w.screen.lookUnder() || w.screen.viewMoved() {
 		w.screen.wake()
 	}
 }

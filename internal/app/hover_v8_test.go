@@ -118,9 +118,42 @@ func (s *shown) moveTo(at geom.Vec2) {
 	s.frame()
 }
 
-func TestAPageHearsWhatComesUnderAStillPointer(t *testing.T) {
-	t.Skip("light#368: a page is told what the pointer is over only when the pointer moves")
+func TestAPageHearsWhatAScrollBringsUnderThePointerOnceItIsOver(t *testing.T) {
+	const page = `<body style="margin: 0"><script>var seen = [];
+		for (let i = 0; i < 200; i++) {
+			const row = document.createElement("div");
+			row.style.height = "20px";
+			for (const type of ["mouseenter", "mouseleave"]) row.addEventListener(type, () => seen.push(type));
+			document.body.append(row);
+		}</script>`
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", page)})
+	for how, turn := range map[string]func(*input.State){
+		"a wheel":    func(in *input.State) { in.AddWheel(geom.V2(0, 10)) },
+		"a trackpad": func(in *input.State) { in.AddPreciseWheel(geom.V2(0, 30)) },
+	} {
+		t.Run(how, func(t *testing.T) {
+			s := show(t)
+			s.visit(srv.URL + "/")
+			s.rests()
+			view, _ := s.doc.BoxOf(s.host)
+			s.in.SetMouse(geom.V2(view.X+50, view.Y+50))
+			s.rests()
+			s.pointerHeard()
 
+			turn(s.in)
+			s.rests()
+
+			if at := s.pageSays(`scrollY > 100`); at != "true" {
+				t.Fatal("the page did not scroll past a few rows")
+			}
+			if got := s.pointerHeard(); got != `"mouseleave,mouseenter"` {
+				t.Errorf("over a scroll the page heard %s, want one row left and one entered", got)
+			}
+		})
+	}
+}
+
+func TestAPageHearsWhatComesUnderAStillPointer(t *testing.T) {
 	const page = `<body style="margin: 0"><div id="box" style="height: 100px">box</div><script>var seen = [];
 		for (const type of ["mouseenter", "mouseleave"]) box.addEventListener(type, () => seen.push(type));</script>`
 	srv, _ := answers(t, map[string]answer{"/": typed("text/html", page)})
@@ -133,6 +166,11 @@ func TestAPageHearsWhatComesUnderAStillPointer(t *testing.T) {
 	for _, c := range []struct{ name, script, want string }{
 		{"the box goes from under it", `box.style.marginTop = "300px"`, `"mouseleave"`},
 		{"the box comes back under it", `box.style.marginTop = "0"`, `"mouseenter"`},
+		{"the page is longer", `document.body.style.height = "5000px"`, `""`},
+		{"the page scrolls the box away", `scrollTo(0, 400)`, `"mouseleave"`},
+		{"the page scrolls it back", `scrollTo(0, 0)`, `"mouseenter"`},
+		{"the box is taken out", `var kept = box; box.remove()`, `""`},
+		{"it is put back", `document.body.prepend(kept)`, `"mouseenter"`},
 	} {
 		s.pageSays(c.script)
 		s.frame()

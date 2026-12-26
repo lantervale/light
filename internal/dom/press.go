@@ -70,7 +70,7 @@ type Moved struct{ At, By Point }
 // pointer moving, or to what it comes over: until then, light need not
 // say where it is.
 func (r *Runtime) HearsMoves() bool {
-	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.hearsHover()
+	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.HearsHover()
 }
 
 func (r *Runtime) hearsPointer(event string) bool {

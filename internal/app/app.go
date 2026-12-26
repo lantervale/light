@@ -272,6 +272,9 @@ type Screen struct {
 	pointerWas geom.Vec2
 	// pointerAway is whether it was out of the window then.
 	pointerAway bool
+	// shifted is whether something else has come under a still pointer
+	// since.
+	shifted bool
 }
 
 // New is the screen of win, on the start page, with a Profile of its
