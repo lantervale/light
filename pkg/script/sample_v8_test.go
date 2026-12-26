@@ -156,35 +156,45 @@ func has(s script.Sampled, name string) bool {
 }
 
 func TestASampledCallTellsWhenItsFunctionsRan(t *testing.T) {
-	ctx := open(t, script.Options{})
-	if _, err := ctx.Run(`function spin(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }
-function first() { spin(25) }
-function then() { spin(25) }`, "page.js"); err != nil {
+	ctx := open(t, script.Options{Budget: longest})
+	functions := spins + `
+		function first(ms) { spin(ms) }
+		function then(ms) { spin(ms) }`
+	if _, err := ctx.Run(functions, "page.js"); err != nil {
 		t.Fatal(err)
 	}
 	sampler, ok := ctx.(script.Sampler)
 	if !ok {
 		t.Fatal("a V8 context samples nothing")
 	}
-	began := time.Now()
-	sampled := sampler.Sample(func() {
-		if _, err := ctx.Run(`first(); then()`, "call.js"); err != nil {
-			t.Error(err)
+
+	for lasts := 25 * time.Millisecond; lasts < longest/2; lasts *= 2 {
+		call := fmt.Sprintf("first(%[1]d); then(%[1]d)", lasts.Milliseconds())
+		began := time.Now()
+		sampled := sampler.Sample(func() {
+			if _, err := ctx.Run(call, "call.js"); err != nil {
+				t.Error(err)
+			}
+		})
+		took := time.Since(began)
+
+		first, _ := named(sampled, "first")
+		then, _ := named(sampled, "then")
+		firstAt, thenAt := at(first), at(then)
+		if len(firstAt) == 0 || len(thenAt) == 0 {
+			continue
 		}
-	})
-	took := time.Since(began)
-	first, _ := named(sampled, "first")
-	then, _ := named(sampled, "then")
-	firstAt, thenAt := at(first), at(then)
-	if len(firstAt) == 0 || len(thenAt) == 0 {
-		t.Fatalf("no times for first (%v) or then (%v): %+v", firstAt, thenAt, sampled)
+
+		if last, earliest := slices.Max(firstAt), slices.Min(thenAt); last >= earliest {
+			t.Fatalf("first was sampled at %v, after then at %v", last, earliest)
+		}
+		if latest := slices.Max(thenAt); latest > took {
+			t.Fatalf("then was sampled at %v, after the call's %v", latest, took)
+		}
+		return
 	}
-	if last, earliest := slices.Max(firstAt), slices.Min(thenAt); last >= earliest {
-		t.Fatalf("first was sampled at %v, after then at %v", last, earliest)
-	}
-	if latest := slices.Max(thenAt); latest > took {
-		t.Fatalf("then was sampled at %v, after the call's %v", latest, took)
-	}
+
+	t.Fatal("no run has times for both first and then")
 }
 
 // at is when s and what it called were sampled.
