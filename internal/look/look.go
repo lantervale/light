@@ -4,8 +4,8 @@ package look
 
 import (
 	"github.com/lantervale/ember/html"
+	"github.com/lantervale/ember/kit"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/kit"
 )
 
 // Default gives a Document its look. A page takes the kit's base too, though it is written
