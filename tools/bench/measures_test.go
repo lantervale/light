@@ -40,6 +40,29 @@ func TestARecordingIsMeasuredFrameByFrame(t *testing.T) {
 	}
 }
 
+func TestOneLargeFrameMovesTheMeanAllocationAndNotTheMedian(t *testing.T) {
+	const kb = 1024
+	rec := &profiler.Recording{Frames: []profiler.Frame{
+		{Alloc: 80 * kb},
+		{Alloc: 90 * kb},
+		{Alloc: 5000 * kb, GC: time.Millisecond},
+		{Alloc: 90 * kb},
+		{Alloc: 100 * kb},
+	}}
+
+	m, err := measureRecording(rec, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mean := m[MeasureAlloc]; mean != 1072 {
+		t.Errorf("mean %g KB a frame, want 1072", mean)
+	}
+	if middle := m[MeasureAllocMedian]; middle != 90 {
+		t.Errorf("median %g KB a frame, want 90", middle)
+	}
+}
+
 func TestAnEmptyRecordingHasNoFrames(t *testing.T) {
 	m, err := measureRecording(&profiler.Recording{}, nil)
 

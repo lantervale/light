@@ -99,9 +99,11 @@ resize sweep of the window, typing in its first field, and on the devtools page 
 scroll again with an element selected in the Inspector. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
 measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
 percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
-frame, the elements restyled, how often the window was drawn again and for which of ember's reasons (`repaint.live`,
-`repaint.changed`, `repaint.input`…), and the frames drawn; the load adds the time to the page shown, the tail how
-long after the load its last busy frame began. Every scenario runs three times (`-runs`), and the
+frame, as the mean (`alloc.kb`) and the median (`alloc.median.kb`), the elements restyled, how often the window was
+drawn again and for which of ember's reasons (`repaint.live`, `repaint.changed`, `repaint.input`…), and the frames
+drawn; the load adds the time to the page shown, the tail how long after the load its last busy frame began. A frame
+with a garbage collection in it can count some 5 MB, which moves the mean of a scenario at rest and not its median:
+read the two together. Every scenario runs three times (`-runs`), and the
 table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
 the median: a budget tighter than the spread measures noise. The report goes to `.bench/report.json` with where it
 ran (both commits, the machine, the load average before and after, the corpus's checksums).
