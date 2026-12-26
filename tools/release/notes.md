@@ -1,4 +1,4 @@
-## light v0.2.15
+## light v0.2.16
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,40 +7,72 @@ not a browser to live in.
 
 ## What is new
 
-This version runs on [ember v0.2.8](https://github.com/lantervale/ember/releases/tag/v0.2.8).
+This version runs on [ember v0.2.9](https://github.com/lantervale/ember/releases/tag/v0.2.9), commit 3d55a47f.
 
-- **A click that closed light:** a page could make light quit on one click. It took a label whose `for` names itself
-  (`<label id="a" for="a">`), or labels that name each other. Such a label now names nothing and the click does
-  nothing, as in Chrome. v0.2.11 and v0.2.14 both have this crash.
-- **A style sheet that closed light:** a page could make light quit as it loaded, with a rule whose `:has()` holds only
-  selectors with a namespace, such as `section:has(svg|p)`. v0.2.13 and v0.2.14 both have this crash.
-- **A label that names another label** did what a click on that other label does. It now does nothing, as in Chrome.
-- **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
-  `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
-  `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
-- **The mouse, for scripts:** a page hears the left button go down and come up, each when it happens, where it heard
-  both at the release. It hears the pointer move, and what it comes over and leaves. Menus a script opens on hover
-  work, and so do sliders a script drags.
-- **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
-  answer changes.
-- **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
-  script that changes it is followed.
-- **Measures that were wrong:** a mouse event's `offsetX` and `offsetY` are from its target, and its `pageX` and
-  `pageY` follow the scroll. A script that measures a zoomed page gets the sizes drawn. On Windows,
-  `performance.now()` moves in steps of 0.1 ms.
-- **The page menu on macOS:** a right click on selected text also has Look Up, Translate, Share and Services.
-- **Developer tools:** the Inspector rests while the page scrolls, and gives an element's place in the page. The
-  Performance tab shows the GPU time of a frame drawn in one pass, names functions that were already busy when the
-  recording began, and on Windows no longer shows a short frame as 0 ms.
-- **Crash log:** a light given a folder with `--dir` writes its `crash.log` there, and no longer over the one of the
-  light you have installed.
-- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. Long preformatted text is
-  laid out faster. A very long line shows at once, where light could stand still on it for a long time.
-- **Drawing:** a box of vertical text keeps its width and height as the window changes size, and boxes stay in place as
-  CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
+- **Two pages that took all the memory:** a style sheet could make light run out of memory and stop, with a custom
+  function whose default calls itself, or with custom properties that double at each step. light now stops both early.
+  v0.2.15 has this fault.
+- **Faster scripts:** a script that uses an element by its bare name (`container` for `<div id="container">`) no
+  longer waits for the window at each use. A test page that does it 75,000 times takes 3.6 s of processor time, where
+  v0.2.15 takes 8.4 s.
+- **Symbols shown as "?":** a star, a warning sign or another symbol could be drawn as "?" when a page showed it
+  early. It is now drawn.
+- **Gradients:** a hard stop between two colours is sharp, without a half-tone line along it.
+- **Japanese on macOS 26.6 and later:** kana in a page that names no language is drawn with the font macOS itself
+  picks.
+- **`<details>`:** its summary shows first, wherever the page writes it.
+- **SVG:** text on a path follows `side="right"`.
+- **What a script reads back:** `getComputedStyle` gives gradients, `url()` with its options, and custom properties as
+  Chrome does in many more cases. `@property` and `@function` rules are followed when a page adds them later.
+- **Fonts:** a font a page has used is kept, so the next page that uses it has it at its first layout. The `load`
+  event waits for the fonts the page asked for, as in Chrome.
+- **Positions a script reads:** `getBoundingClientRect` gives them without rounding to the pixel, and `getClientRects`
+  gives one rectangle for each line or column.
+- **Inside:** ember's interface engine no longer contains the CSS language, and light now asks for the default look of
+  a page itself. Pages are meant to look the same: three test pages are drawn the same, to the pixel, before and after
+  light asks for it.
 
-v0.2.14 brought the connection and certificate panel and the system's right-click menu:
-its [notes](https://github.com/lantervale/light/releases/tag/v0.2.14) say more.
+**Time and memory** on two pages of Wikipedia, on an Apple M4, against v0.2.15, five runs of each in turn:
+
+| Page | GPU time a frame | CPU time a second |
+|---|---|---|
+| Home page, scrolling | 3.00 ms, was 3.00 | 347.9 ms, was 349.9 |
+| Article, at rest | 3.29 ms, was 3.30 | 280.9 ms, was 280.4 |
+| Article, scrolling | 3.23 ms, was 3.15 | 388.5 ms, was 395.1 |
+
+Memory at rest is level: the middle frame of the article allocates 86 to 89 KB, was 86 to 90. One frame of about 5 MB,
+with a garbage collection in it, falls in the five seconds measured more often than before: in about 31 runs of 47,
+against 5 of 29. The cause is not known (lantervale/ember#1380).
+
+**What was measured** (web platform tests, against v0.2.15). They ran on ember f82709c9; of the code light uses, only
+how gradients are drawn has changed since. `css-images` and `css-backgrounds`, 1,190 tests, were run again before and
+after that change: all 8,246 results are the same.
+
+| Tests | Checks won | Lost |
+|---|---|---|
+| All of `css/`, 34,492 tests | 829 | 254 |
+| `html/`, `dom/` and others, 2,930 tests | 93 | 1 |
+
+237 of the 254 are two `shape-outside` files that timed out while the machine was slow, cause not found; both pass
+whole in 4 reruns of 4. The figure that stands is 17 lost in `css/`:
+
+- 7 for page cuts that light hid before (lantervale/ember#1322), 1 for a table row not laid out again
+  (lantervale/ember#1321), 1 for edges apart by a remainder (#399).
+- 4 for a negative corner radius set by a script, which now reads back as 0 (lantervale/ember#1344). A still corner is
+  drawn the same; one that then moves in a transition rounds too early.
+- The other 4 come and go from one run to the next.
+
+The one lost in `dom/` is an old fault, in v0.2.15 as well: a test page that reads a list of elements in a very long
+loop ends in about 25 seconds, or has not ended after 180 (#404).
+
+12 more checks depend on what ran before: a script can now measure before the page's font is there, when no page
+before brought it. Chrome does the same in a fresh browser. They pass in this run and were lost in the one before.
+
+**What was not covered:** the tests of `html/rendering`, 827 files on how HTML's own elements and old attributes look,
+have never been run on light.
+
+v0.2.15 brought scrolling, sizes and the mouse to a page's scripts:
+its [notes](https://github.com/lantervale/light/releases/tag/v0.2.15) say more.
 
 ## What to download
 
@@ -100,9 +132,11 @@ runs them on your machine only.
   is not told that the pointer left the window, nor what comes under a still pointer as the page moves. A `mousedown`
   a script prevents still moves the focus and selects text.
 - It draws what ember's UI draws: many pages look right, many do not.
+- A repeating gradient (`repeating-linear-gradient`, `repeating-radial-gradient`) and a gradient in `border-image`
+  draw nothing. This is not new: v0.2.15 does the same (lantervale/ember#1379).
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was run before this release, built from the same source: in a hidden run, with no
-  window on screen, it started, loaded a page, followed a click to another and drew it. The other archives were built
+  window on screen, it started, loaded a page, ran a script, answered a click and drew it. The other archives were built
   and packed by the release workflow and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
