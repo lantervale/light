@@ -118,7 +118,10 @@ func TestTimersRunAtTheirFrames(t *testing.T) {
 	if got := s.eval(`seen.join()`); got != "script,micro,promise" {
 		t.Fatalf("before a frame the page saw %q", got)
 	}
-	s.frames("the last timer", func() bool { return strings.Contains(s.eval(`seen.join()`), "later") })
+	s.frames("the last timers", func() bool {
+		seen := s.eval(`seen.join()`)
+		return strings.Contains(seen, "tick 2") && strings.Contains(seen, "later")
+	})
 	got := s.eval(`seen.join()`)
 	for _, want := range []string{"soon 12", "frame number", "tick 1", "tick 2", "later"} {
 		if !strings.Contains(got, want) {
