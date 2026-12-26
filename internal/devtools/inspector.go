@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
@@ -94,11 +95,11 @@ func newPanes(p *Panel, body *ui.Node) {
 		},
 	}
 	ps.apply()
-	styles := ui.Span(
+	styles := html.Span(
 		ui.ID("dt-grip-inspector-styles"),
 		ui.Class("dt-grip", "dt-grip-left"),
 	)
-	side := ui.Span(
+	side := html.Span(
 		ui.ID("dt-grip-inspector-side"),
 		ui.Class("dt-grip", "dt-grip-left"),
 	)

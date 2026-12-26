@@ -85,7 +85,7 @@ func (f *framing) header(to, name string) string {
 	return "(none)"
 }
 
-func html(body string) answer { return answer{body: body} }
+func page(body string) answer { return answer{body: body} }
 
 func with(a answer, name, value string) answer {
 	header := map[string]string{name: value}
@@ -182,16 +182,16 @@ func (s *shown) consoleSays(level console.Level, text string) bool {
 
 func TestAPageShowsTheDocumentsOfItsFrames(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Framing</title><body style="margin:0">
+		"site.test/": page(`<title>Framing</title><body style="margin:0">
 			<iframe id="same" src="/inner?x=1"></iframe>
 			<iframe id="cross" src="https://other.test/box/page" width="200" height="100"></iframe>
 			<iframe id="inline" src="/never"
 				srcdoc="&lt;p id=said&gt;written in place &lt;img src=inline.png alt=x&gt;"></iframe>
 			<iframe id="blank" src="about:blank"></iframe><iframe id="none"></iframe>
 			<iframe id="script" src="javascript:alert(1)"></iframe>`),
-		"site.test/inner":         html(`<body><p id="in">an inner page</p><iframe id="deep" src="deeper"></iframe>`),
-		"site.test/deeper":        html(`<p>a deeper page</p>`),
-		"other.test/box/page":     html(`<link rel="stylesheet" href="look.css"><p>another site <img src="pic.png" alt="p">`),
+		"site.test/inner":         page(`<body><p id="in">an inner page</p><iframe id="deep" src="deeper"></iframe>`),
+		"site.test/deeper":        page(`<p>a deeper page</p>`),
+		"other.test/box/page":     page(`<link rel="stylesheet" href="look.css"><p>another site <img src="pic.png" alt="p">`),
 		"other.test/box/look.css": typed("text/css", "p { color: red }"),
 		"other.test/box/pic.png":  typed("image/png", string(picture(t, 4, 4))),
 		"site.test/inline.png":    typed("image/png", string(picture(t, 4, 4))),
@@ -271,19 +271,19 @@ func TestALinkInAFrameOpensWhereItsTargetSays(t *testing.T) {
 		<form action="/found" target="_self"><input name="q" value="a b"><button id="find">find</button></form>
 		<form action="/sent" method="post"><input name="p" value="1"><button id="send">send</button></form>`
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0"><iframe id="one" src="https://other.test/links" width="500"></iframe>
+		"site.test/": page(`<body style="margin:0"><iframe id="one" src="https://other.test/links" width="500"></iframe>
 			<iframe id="two" name="side" src="/empty"></iframe><iframe id="outer" src="/outer" width="500"></iframe>
 			<a id="aim" href="/aimed" target="side" style="display:block">aim</a>`),
-		"site.test/outer":  html(`<body style="margin:0"><iframe id="nested" src="https://other.test/links" width="480">`),
-		"site.test/empty":  html(`<p>empty</p>`),
-		"site.test/aimed":  html(`<p>aimed at</p>`),
-		"other.test/links": html(inner),
-		"other.test/next":  html(`<p>the next page</p>`),
-		"other.test/up":    html(`<p>the parent's page</p>`),
-		"other.test/side":  html(`<p>the side page</p>`),
-		"other.test/found": html(`<p>found it</p>`),
-		"other.test/sent":  html(`<p>it was sent</p>`),
-		"other.test/away":  html(`<title>Away</title><p>the whole tab</p>`),
+		"site.test/outer":  page(`<body style="margin:0"><iframe id="nested" src="https://other.test/links" width="480">`),
+		"site.test/empty":  page(`<p>empty</p>`),
+		"site.test/aimed":  page(`<p>aimed at</p>`),
+		"other.test/links": page(inner),
+		"other.test/next":  page(`<p>the next page</p>`),
+		"other.test/up":    page(`<p>the parent's page</p>`),
+		"other.test/side":  page(`<p>the side page</p>`),
+		"other.test/found": page(`<p>found it</p>`),
+		"other.test/sent":  page(`<p>it was sent</p>`),
+		"other.test/away":  page(`<title>Away</title><p>the whole tab</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -373,8 +373,8 @@ func (s *shown) framedTextOf(id, address string) string {
 
 func TestFramesAreASetting(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/":      html(`<iframe id="one" src="/inner"></iframe>`),
-		"site.test/inner": html(`<p>an inner page</p>`),
+		"site.test/":      page(`<iframe id="one" src="/inner"></iframe>`),
+		"site.test/inner": page(`<p>an inner page</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.configure(func(c *config.Config) { c.Frames = false })

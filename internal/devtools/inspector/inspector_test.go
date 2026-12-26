@@ -9,6 +9,7 @@ import (
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/twod"
@@ -64,24 +65,24 @@ func (f frames) Update(world.Frame) {
 
 // content is a small page's elements.
 func (s *shown) content() []*ui.Node {
-	s.deep = ui.Span(ui.ID("deep"), ui.Text("deep"))
-	s.words = ui.P(ui.Text("The lower vaults stay wet."))
-	s.card = ui.Div(ui.ID("main"), ui.Class("card"), ui.Attr("data-kind", "crypt"), ui.P(s.deep, ui.Text(" water")))
-	s.button = ui.Button(ui.ID("press"), ui.Text("Press"), ui.OnClick(func() { s.clicks++ }))
-	s.list = ui.Ul(ui.ID("list"))
-	s.foot = ui.P(ui.ID("foot"), ui.Text("The foot."))
-	return []*ui.Node{s.card, s.words, s.button, s.list, ui.Div(ui.ID("tall")), s.foot}
+	s.deep = html.Span(ui.ID("deep"), ui.Text("deep"))
+	s.words = html.P(ui.Text("The lower vaults stay wet."))
+	s.card = html.Div(ui.ID("main"), ui.Class("card"), ui.Attr("data-kind", "crypt"), html.P(s.deep, ui.Text(" water")))
+	s.button = html.Button(ui.ID("press"), ui.Text("Press"), ui.OnClick(func() { s.clicks++ }))
+	s.list = html.Ul(ui.ID("list"))
+	s.foot = html.P(ui.ID("foot"), ui.Text("The foot."))
+	return []*ui.Node{s.card, s.words, s.button, s.list, html.Div(ui.ID("tall")), s.foot}
 }
 
 func show(t *testing.T, own bool) *shown {
 	t.Helper()
 	s := &shown{t: t, open: true, state: &inspector.State{}}
 	s.doc = ui.NewDocument(look.Default(), css.CSS(screenSheet), css.CSS(inspector.Sheet))
-	stage := ui.Div(ui.ID("stage"))
+	stage := html.Div(ui.ID("stage"))
 	area := func() (geom.Rect, bool) { return s.doc.BoxOf(stage) }
 	if own {
 		s.doc = ui.NewDocument(look.Default(), css.CSS(screenSheet), css.CSS(pageSheet), css.CSS(inspector.Sheet))
-		root := ui.Article(ui.ID("own"))
+		root := html.Article(ui.ID("own"))
 		root.Append(s.content()...)
 		stage.Append(root)
 		s.page = inspector.Page{Doc: s.doc, Root: root, Area: area}
@@ -90,8 +91,8 @@ func show(t *testing.T, own bool) *shown {
 			css.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
 		page.Body().Append(s.content()...)
 		page.Body().AddClass("home")
-		head := ui.Div(ui.Div(ui.Attr("charset", "utf-8")))
-		s.web = ui.Canvas(func(c *twod.Canvas) { page.Draw(c) }, ui.ID("web"))
+		head := html.Div(html.Div(ui.Attr("charset", "utf-8")))
+		s.web = html.Canvas(func(c *twod.Canvas) { page.Draw(c) }, ui.ID("web"))
 		stage.Append(s.web)
 		s.page = inspector.Page{Doc: page, Root: page.HTML(), Head: head, Doctype: true, Area: area,
 			Tag: func(n *ui.Node) string {
@@ -110,7 +111,7 @@ func show(t *testing.T, own bool) *shown {
 		Source:   func(address string, line int) { s.sources = append(s.sources, fmt.Sprint(address, ":", line)) },
 	})
 	stage.Append(s.in.Overlay())
-	s.doc.Body().Append(stage, ui.Div(ui.ID("tools"), s.in.Body()))
+	s.doc.Body().Append(stage, html.Div(ui.ID("tools"), s.in.Body()))
 	win.Add(s.doc)
 	s.world = ember.New().AddEntities(win).AddSystems(frames{s})
 	s.in.Show(s.state)
@@ -484,7 +485,7 @@ func TestPickingSelectsTheElementOfThePageUnderAPress(t *testing.T) {
 func TestTheTreeFollowsThePage(t *testing.T) {
 	s := show(t, false)
 	s.click(s.row(s.words))
-	added := ui.Li(ui.Text("added"))
+	added := html.Li(ui.Text("added"))
 	s.list.Append(added)
 	s.card.SetAttr("data-kind", "vault")
 	s.frames(40)
@@ -497,7 +498,7 @@ func TestTheTreeFollowsThePage(t *testing.T) {
 	}
 	s.click(s.twist(s.list))
 	same(t, s.rows()[7:10], []string{`<ul id="list">`, "<li>added</li>", "</ul>"})
-	second := ui.Li(ui.Text("second"))
+	second := html.Li(ui.Text("second"))
 	s.list.Append(second)
 	s.frames(40)
 	same(t, s.rows()[7:11], []string{`<ul id="list">`, "<li>added</li>", "<li>second</li>", "</ul>"})
@@ -513,7 +514,7 @@ func TestTheTreeFollowsThePage(t *testing.T) {
 	}
 
 	next := ui.NewDocument(look.Default(), ui.BrowserSheets())
-	next.Body().Append(ui.H1(ui.Text("Vaults")))
+	next.Body().Append(html.H1(ui.Text("Vaults")))
 	canvas := s.web
 	s.page = inspector.Page{Doc: next, Root: next.HTML(), Doctype: true, Area: s.page.Area}
 	s.frames(1)
@@ -659,8 +660,8 @@ func TestALargePageStaysQuick(t *testing.T) {
 	s := show(t, false)
 	var last *ui.Node
 	for i := range 3000 {
-		last = ui.Li(ui.Class("entry"), ui.A(ui.Attr("href", fmt.Sprint("/entry/", i)), ui.Text(fmt.Sprint("Entry ", i))),
-			ui.Span(ui.Text(" and its note")))
+		last = html.Li(ui.Class("entry"), html.A(ui.Attr("href", fmt.Sprint("/entry/", i)), ui.Text(fmt.Sprint("Entry ", i))),
+			html.Span(ui.Text(" and its note")))
 		s.list.Append(last)
 	}
 	s.frames(40)

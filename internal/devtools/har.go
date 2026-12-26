@@ -3,6 +3,7 @@ package devtools
 import (
 	"bytes"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/har"
@@ -21,7 +22,7 @@ const Exported = "cookies and credentials redacted; addresses and bodies, a form
 // holds, until a click, which leaves the screen to say what came of it.
 func (n *network) export() *ui.Node {
 	p := n.p
-	return ui.Button(ui.ID(ExportID), ui.Class("dt-glyph"), ui.Attr("aria-label", "Save all as HAR"), p.Icon("save"),
+	return html.Button(ui.ID(ExportID), ui.Class("dt-glyph"), ui.Attr("aria-label", "Save all as HAR"), p.Icon("save"),
 		ui.OnClick(func() {
 			p.host.Point("")
 			if p.host.Export != nil {

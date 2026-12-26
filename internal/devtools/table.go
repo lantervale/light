@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -100,7 +101,7 @@ type Table struct {
 
 // Table is a table of the panel, by its ID, empty until filled.
 func (p *Panel) Table(id string, columns []Column) *Table {
-	node := ui.Div(
+	node := html.Div(
 		ui.ID("dt-table-"+id),
 		ui.Class("dt-table"),
 	)
@@ -144,7 +145,7 @@ func (t *Table) draw() {
 	css.SetStyle(head, template)
 	fill(t.node, head)
 	for _, r := range t.ordered() {
-		row := ui.Div(r.Args...)
+		row := html.Div(r.Args...)
 		row.AddClass("dt-trow")
 		for i, cell := range r.Cells {
 			cell.AddClass("dt-cell")
@@ -177,14 +178,14 @@ func (t *Table) ordered() []Row {
 // head is the table's header: each column's name, its sort and, when
 // it has a width of its own, its divider.
 func (t *Table) head() *ui.Node {
-	head := ui.Div(ui.Class("dt-trow", "dt-thead"))
+	head := html.Div(ui.Class("dt-trow", "dt-thead"))
 	for i, column := range t.columns {
-		cell := ui.Span(
+		cell := html.Span(
 			ui.ID("dt-column-"+t.id+"-"+column.ID),
 			ui.Class("dt-cell"),
 			ui.Attr("role", "button"),
 			ui.TabIndex(0),
-			ui.Span(ui.Class("dt-label"), ui.Text(column.Name)),
+			html.Span(ui.Class("dt-label"), ui.Text(column.Name)),
 			ui.OnClick(func() { t.clicked(i) }),
 		)
 		toggle(cell, "dt-number", column.Number)
@@ -228,7 +229,7 @@ func (t *Table) clicked(column int) {
 // grip is the divider on the right edge of column, which the panel
 // follows the pointer on (Panel.followGrip, boundaryGrip).
 func (t *Table) grip(column int) *ui.Node {
-	node := ui.Span(
+	node := html.Span(
 		ui.ID("dt-grip-"+t.id+"-"+t.columns[column].ID),
 		ui.Class("dt-grip"),
 	)

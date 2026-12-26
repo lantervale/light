@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/content"
@@ -69,24 +70,24 @@ func newNetwork(p *Panel) Tool {
 	rows := table.Node()
 	rows.SetAttr("id", "dt-rows")
 	n := &network{p: p, table: table, chips: make(map[netlog.Type]*ui.Node), rows: rows,
-		details: ui.Div(ui.ID("dt-details"))}
+		details: html.Div(ui.ID("dt-details"))}
 	n.width = p.paneSizer("network.details", edge{least: 240, most: 1600, left: true})
 	n.names = p.sizer("network.names", edge{own: 130, least: 60, most: 600}, func(width int) string {
 		return "width: " + strconv.Itoa(width) + "px"
 	})
-	n.filter = ui.Input(ui.ID("dt-filter"), ui.Placeholder("Filter URLs"), ui.Attr("aria-label", "Filter URLs"))
+	n.filter = html.Input(ui.ID("dt-filter"), ui.Placeholder("Filter URLs"), ui.Attr("aria-label", "Filter URLs"))
 	ui.On(n.filter, ui.EventInput, func() {
 		p.state.Filter = p.doc.Value(n.filter)
 		n.list()
 	})
-	wipe := ui.Button(ui.ID("dt-clear"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Clear"), p.Icon("clear"),
+	wipe := html.Button(ui.ID("dt-clear"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Clear"), p.Icon("clear"),
 		ui.OnClick(func() {
 			p.log.Clear()
 			p.state.Selected = 0
 			n.list()
 		}))
-	bar := ui.Div(ui.Class("dt-bar"), wipe, n.export(), ui.Label(ui.Class("dt-field"), p.Icon("filter"), n.filter),
-		ui.Div(ui.Class("dt-rule")))
+	bar := html.Div(ui.Class("dt-bar"), wipe, n.export(), html.Label(ui.Class("dt-field"), p.Icon("filter"), n.filter),
+		html.Div(ui.Class("dt-rule")))
 	for _, chip := range kinds {
 		id := "dt-chip-" + string(chip.kind)
 		if chip.kind == netlog.Any {
@@ -96,7 +97,7 @@ func newNetwork(p *Panel) Tool {
 		n.chips[chip.kind].AddClass("dt-chip")
 		bar.Append(n.chips[chip.kind])
 	}
-	return Tool{Bar: bar, Body: ui.Div(ui.Class("dt-body"), n.rows, n.details), Show: n.show,
+	return Tool{Bar: bar, Body: html.Div(ui.Class("dt-body"), n.rows, n.details), Show: n.show,
 		Update: func(shown bool) {
 			if shown && p.log.Version() != n.seen {
 				n.list()
@@ -136,11 +137,11 @@ func (n *network) list() {
 // row is a request's row of the table, a cell and a key each column.
 func (n *network) row(r netlog.Row) Row {
 	p := n.p
-	domain := ui.Span(ui.Class("dt-domain"))
+	domain := html.Span(ui.Class("dt-domain"))
 	if r.Secure() {
 		domain.Append(p.Icon("lock"))
 	}
-	domain.Append(ui.Span(ui.Text(r.Host())))
+	domain.Append(html.Span(ui.Text(r.Host())))
 	classes := []string{"dt-row"}
 	if r.Failed() {
 		classes = append(classes, "failed")
@@ -167,14 +168,14 @@ func (n *network) row(r netlog.Row) Row {
 	}
 	cells := []*ui.Node{
 		n.status(r),
-		ui.Span(ui.Class("dt-method"), ui.Text(r.Method)),
+		html.Span(ui.Class("dt-method"), ui.Text(r.Method)),
 		domain,
-		ui.Span(ui.Class("dt-file"), ui.Text(r.Name())),
-		ui.Span(ui.Class("dt-initiator"), ui.Text(r.Initiator)),
-		ui.Span(ui.Class("dt-type"), ui.Text(r.Kind())),
-		ui.Span(ui.Class("dt-transferred"), ui.Text(transferred(r))),
-		ui.Span(ui.Class("dt-size"), ui.Text(size(r.Size))),
-		ui.Span(ui.Class("dt-duration"), ui.Text(took(r))),
+		html.Span(ui.Class("dt-file"), ui.Text(r.Name())),
+		html.Span(ui.Class("dt-initiator"), ui.Text(r.Initiator)),
+		html.Span(ui.Class("dt-type"), ui.Text(r.Kind())),
+		html.Span(ui.Class("dt-transferred"), ui.Text(transferred(r))),
+		html.Span(ui.Class("dt-size"), ui.Text(size(r.Size))),
+		html.Span(ui.Class("dt-duration"), ui.Text(took(r))),
 	}
 	keys := []Key{
 		Number(float64(r.Status)),
@@ -194,14 +195,14 @@ func (n *network) row(r netlog.Row) Row {
 // kind, a sign for a request that was blocked or got no answer, and
 // nothing until one comes.
 func (n *network) status(r netlog.Row) *ui.Node {
-	cell := ui.Span(ui.Class("dt-status"))
+	cell := html.Span(ui.Class("dt-status"))
 	switch {
 	case r.Blocked:
 		cell.Append(n.p.Icon("blocked"))
 	case r.Err != "":
 		cell.Append(n.p.Icon("error"))
 	case r.Status != 0:
-		badge := ui.Span(ui.Class("dt-code"), ui.Text(strconv.Itoa(r.Status)))
+		badge := html.Span(ui.Class("dt-code"), ui.Text(strconv.Itoa(r.Status)))
 		toggle(badge, "dt-moved", r.Status >= 300 && r.Status < 400)
 		toggle(badge, "dt-bad", r.Status >= 400)
 		cell.Append(badge)
@@ -229,7 +230,7 @@ func (n *network) detail(all []netlog.Row) {
 	response.AddClass("dt-chip")
 	toggle(headers, "chosen", !p.state.Response)
 	toggle(response, "chosen", p.state.Response)
-	shown := ui.Div(ui.ID("dt-detail"))
+	shown := html.Div(ui.ID("dt-detail"))
 	if p.state.Response {
 		shown.Append(n.response(r)...)
 	} else {
@@ -238,8 +239,8 @@ func (n *network) detail(all []netlog.Row) {
 		shown.Append(n.timing(r)...)
 	}
 	fill(n.details,
-		ui.Div(ui.Class("dt-bar"), headers, response, ui.Div(ui.Class("dt-space")),
-			ui.Button(ui.ID("dt-details-close"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Close the details"),
+		html.Div(ui.Class("dt-bar"), headers, response, html.Div(ui.Class("dt-space")),
+			html.Button(ui.ID("dt-details-close"), ui.Class("dt-glyph"), ui.Attr("aria-label", "Close the details"),
 				p.Icon("close"), ui.OnClick(func() {
 					p.state.Selected = 0
 					n.list()
@@ -278,7 +279,7 @@ func (n *network) timing(r netlog.Row) []*ui.Node {
 	if len(steps) == 0 {
 		return nil
 	}
-	out := []*ui.Node{ui.H4(ui.ID("dt-timing"), ui.Text("Timing of the page, since it was asked for"))}
+	out := []*ui.Node{html.H4(ui.ID("dt-timing"), ui.Text("Timing of the page, since it was asked for"))}
 	for _, step := range steps {
 		out = append(out, pair(step[0], step[1]))
 	}
@@ -299,7 +300,7 @@ func connection(r netlog.Row, all []netlog.Row) []*ui.Node {
 	case r.Reused:
 		how = "used again"
 	}
-	out := []*ui.Node{ui.H4(ui.ID("dt-connection"), ui.Text("Connection")), pair("Connection", how)}
+	out := []*ui.Node{html.H4(ui.ID("dt-connection"), ui.Text("Connection")), pair("Connection", how)}
 	if r.Proto != "" {
 		out = append(out, pair("Protocol", r.Proto))
 	}
@@ -327,7 +328,7 @@ func connection(r netlog.Row, all []netlog.Row) []*ui.Node {
 func millis(d time.Duration) string { return fmt.Sprintf("%.1f ms", float64(d.Microseconds())/1000) }
 
 func headersOf(r netlog.Row, chain []netlog.Row) []*ui.Node {
-	out := []*ui.Node{ui.H4(ui.Text("General")), pair("Address", r.Address), pair("Method", r.Method),
+	out := []*ui.Node{html.H4(ui.Text("General")), pair("Address", r.Address), pair("Method", r.Method),
 		pair("Status", strings.TrimSpace(status(r)+" "+r.Reason)), pair("Initiator", r.Initiator)}
 	if r.Err != "" {
 		out = append(out, pair("Error", r.Err))
@@ -340,9 +341,9 @@ func headersOf(r netlog.Row, chain []netlog.Row) []*ui.Node {
 			out = append(out, pair("Redirected from", hop.Address))
 		}
 	}
-	out = append(out, ui.H4(ui.Text("Response headers")))
+	out = append(out, html.H4(ui.Text("Response headers")))
 	out = append(out, pairs(r.Response)...)
-	out = append(out, ui.H4(ui.Text("Request headers")))
+	out = append(out, html.H4(ui.Text("Request headers")))
 	return append(out, pairs(r.Request)...)
 }
 
@@ -355,29 +356,29 @@ func pairs(header map[string][]string) []*ui.Node {
 }
 
 func pair(name, value string) *ui.Node {
-	return ui.Div(ui.Class("dt-pair"), ui.Span(ui.Class("dt-name"), ui.Text(name)),
-		ui.Span(ui.Class("dt-value"), ui.Text(value)))
+	return html.Div(ui.Class("dt-pair"), html.Span(ui.Class("dt-name"), ui.Text(name)),
+		html.Span(ui.Class("dt-value"), ui.Text(value)))
 }
 
 // response is what a row keeps of its body: text as it was sent, a
 // picture drawn, and for the rest what it is.
 func (n *network) response(r netlog.Row) []*ui.Node {
-	preview := ui.Pre(ui.ID("dt-preview"))
+	preview := html.Pre(ui.ID("dt-preview"))
 	out := []*ui.Node{preview}
 	switch kind, media := content.Of(r.Response.Get("Content-Type"), r.Preview, r.Address); {
 	case len(r.Preview) == 0:
-		out = []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("This request has no body to show."))}
+		out = []*ui.Node{html.Div(ui.Class("dt-none"), ui.Text("This request has no body to show."))}
 	case kind == content.Picture && r.Done && !r.Truncated:
 		name := "netlog:" + strconv.Itoa(r.ID)
 		n.p.host.Serve(name, content.Drawable(r.Preview))
-		preview.Append(ui.Img(ui.Attr("src", name), ui.Attr("alt", r.Name())))
+		preview.Append(html.Img(ui.Attr("src", name), ui.Attr("alt", r.Name())))
 	case kind == content.Page || kind == content.Text:
 		preview.SetText(content.Spaced(string(r.Preview)))
 	default:
-		out = []*ui.Node{ui.Div(ui.Class("dt-none"), ui.Text("No preview of "+media+"."))}
+		out = []*ui.Node{html.Div(ui.Class("dt-none"), ui.Text("No preview of "+media+"."))}
 	}
 	if r.Truncated {
-		out = append(out, ui.Div(ui.Class("dt-none"),
+		out = append(out, html.Div(ui.Class("dt-none"),
 			ui.Text(fmt.Sprintf("Cut at %s: a row keeps no more of a body.", size(netlog.PreviewCap)))))
 	}
 	return out

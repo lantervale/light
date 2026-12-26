@@ -19,15 +19,15 @@ func blankSite(t *testing.T) (*framing, *shown) {
 		<form action="/sent" method="post" target="_blank"><input name="p" value="1"><button id="send">send</button>
 		</form>`
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(asking + `<iframe id="one" src="https://other.test/links" width="500"></iframe>
+		"site.test/": page(asking + `<iframe id="one" src="https://other.test/links" width="500"></iframe>
 			<iframe id="closed" sandbox src="https://other.test/links" width="500"></iframe>`),
-		"site.test/next":   html(`<title>Next</title><p>the next page</p>`),
-		"site.test/found":  html(`<title>Found</title><p>found it</p>`),
-		"site.test/sent":   html(`<title>Sent</title><p>it was sent</p>`),
-		"other.test/links": html(asking),
-		"other.test/next":  html(`<title>Next</title><p>the next page</p>`),
-		"other.test/found": html(`<title>Found</title><p>found it</p>`),
-		"other.test/sent":  html(`<title>Sent</title><p>it was sent</p>`),
+		"site.test/next":   page(`<title>Next</title><p>the next page</p>`),
+		"site.test/found":  page(`<title>Found</title><p>found it</p>`),
+		"site.test/sent":   page(`<title>Sent</title><p>it was sent</p>`),
+		"other.test/links": page(asking),
+		"other.test/next":  page(`<title>Next</title><p>the next page</p>`),
+		"other.test/found": page(`<title>Found</title><p>found it</p>`),
+		"other.test/sent":  page(`<title>Sent</title><p>it was sent</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.system = "darwin"
@@ -163,12 +163,12 @@ func TestASandboxedFrameWithoutPopupsOpensNoWindowAndGoesNowhere(t *testing.T) {
 		<a id="named" href="/next" target="elsewhere">named</a>
 		<form action="/found" target="_blank"><button id="find">find</button></form>`
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0">
+		"site.test/": page(`<body style="margin:0">
 			<iframe id="leaving" sandbox="allow-top-navigation allow-forms" src="https://other.test/links" width="500"></iframe>
 			<iframe id="closed" sandbox="allow-forms" src="https://other.test/links" width="500"></iframe>`),
-		"other.test/links": html(links),
-		"other.test/next":  html(`<p>the next page</p>`),
-		"other.test/found": html(`<p>found it</p>`),
+		"other.test/links": page(links),
+		"other.test/next":  page(`<p>the next page</p>`),
+		"other.test/found": page(`<p>found it</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -205,14 +205,14 @@ func escaping(t *testing.T, more, body string) (*framing, *shown) {
 		<form action="/found" target="_blank"><button id="find">find</button></form>
 		<form id="post" action="/sent" method="post" target="_blank"><button id="send">send</button></form>`
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0">
+		"site.test/": page(`<body style="margin:0">
 			<iframe id="held" sandbox="allow-popups allow-forms ` + more + `" src="https://other.test/links" width="500">
 			</iframe><iframe id="free" sandbox="allow-popups allow-popups-to-escape-sandbox allow-forms ` + more + `"
 			src="https://other.test/links" width="500"></iframe>`),
-		"other.test/links": html(links + body),
-		"other.test/next":  html(`<title>Next</title><p>the next page</p>`),
-		"other.test/found": html(`<title>Found</title><p>found it</p>`),
-		"other.test/sent":  html(`<title>Sent</title><p>it was sent</p>`),
+		"other.test/links": page(links + body),
+		"other.test/next":  page(`<title>Next</title><p>the next page</p>`),
+		"other.test/found": page(`<title>Found</title><p>found it</p>`),
+		"other.test/sent":  page(`<title>Sent</title><p>it was sent</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

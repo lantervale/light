@@ -7,6 +7,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -99,7 +100,7 @@ type edge struct {
 // edgeGrip is the divider, named id, that sizes pane: the screen keeps
 // the width by key, a double click gives the pane its own back.
 func (p *Panel) edgeGrip(id, key string, pane *ui.Node, e edge) *ui.Node {
-	node := ui.Span(
+	node := html.Span(
 		ui.ID(id),
 		ui.Class("dt-grip"),
 	)
@@ -194,7 +195,7 @@ func (z *sizer) apply(n *ui.Node) {
 // grip is a divider of the width, on the right edge of what it sizes,
 // or on its left with e.left; id names it, "" for none.
 func (z *sizer) grip(id string) *ui.Node {
-	node := ui.Span(ui.Class("dt-grip"))
+	node := html.Span(ui.Class("dt-grip"))
 	if id != "" {
 		node.SetAttr("id", id)
 	}
@@ -302,7 +303,7 @@ func (g *gridSizer) grip(cell *ui.Node, column int) {
 	if !hasBoundary(g, column) {
 		return
 	}
-	node := ui.Span(
+	node := html.Span(
 		ui.ID("dt-grip-"+strings.ReplaceAll(g.key, ".", "-")+"-"+g.ids[column]),
 		ui.Class("dt-grip"),
 	)

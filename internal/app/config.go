@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -198,34 +199,34 @@ func percent(value int, before string) string { return fmt.Sprintf("%s%d %%", be
 // as it changes, and a button back to the defaults.
 func configBody(s *Screen) []*ui.Node {
 	s.fields = nil
-	body := []*ui.Node{ui.Div(ui.ID("config-head"), ui.H1(ui.Text(settings)),
-		ui.Button(ui.ID("set-reset"), ui.Text("Reset to defaults"), ui.OnClick(func() {
+	body := []*ui.Node{html.Div(ui.ID("config-head"), html.H1(ui.Text(settings)),
+		html.Button(ui.ID("set-reset"), ui.Text("Reset to defaults"), ui.OnClick(func() {
 			s.configure(func(c *config.Config) { *c = config.Default() })
 		})))}
 	if s.misread != nil {
-		body = append(body, ui.P(ui.ID("config-problem"), ui.Text("The settings' file is not in use: "+
+		body = append(body, html.P(ui.ID("config-problem"), ui.Text("The settings' file is not in use: "+
 			s.misread.Error()+". It is written again when a setting changes.")))
 	}
 	body = append(body,
-		ui.H2(ui.Text("Start")),
+		html.H2(ui.Text("Start")),
 		s.textSetting("set-start-page", "Start page", "What a new tab and the home button show: "+tabs.Home+
 			" or an address.", func(c *config.Config) *string { return &c.StartPage }, address),
-		ui.H2(ui.Text("Search")),
+		html.H2(ui.Text("Search")),
 		s.engineSetting(),
-		ui.H2(ui.Text("Appearance")),
+		html.H2(ui.Text("Appearance")),
 		s.appearanceSetting(),
-		ui.H2(ui.Text(saves)),
+		html.H2(ui.Text(saves)),
 		s.textSetting("set-downloads", "Folder", "Where files are saved. Empty is the system's: "+
 			s.opts.DefaultDownloads+".", func(c *config.Config) *string { return &c.Downloads }, same),
 		s.given(),
-		ui.H2(ui.Text(visited)),
+		html.H2(ui.Text(visited)),
 		s.checkSetting("set-keep-history", "Keep the pages visited",
 			func(c *config.Config) *bool { return &c.KeepHistory }),
 		s.numberSetting("set-history-limit", "Visits kept", "", config.MinHistory, config.MaxHistory,
 			func(c *config.Config) *int { return &c.HistoryLimit }),
-		ui.Div(ui.Class("setting"), ui.Button(ui.ID("set-clear-history"), ui.Text("Clear history"),
+		html.Div(ui.Class("setting"), html.Button(ui.ID("set-clear-history"), ui.Text("Clear history"),
 			ui.OnClick(s.clearHistory))),
-		ui.H2(ui.Text("Pages")),
+		html.H2(ui.Text("Pages")),
 		s.zoomSetting(),
 		s.checkSetting("set-scroll-reversed", "Reverse the way the wheel and the trackpad scroll (light's own "+
 			"pages too)", func(c *config.Config) *bool { return &c.ScrollReversed }),
@@ -240,17 +241,17 @@ func configBody(s *Screen) []*ui.Node {
 			func(c *config.Config) *bool { return &c.MetaRefresh }),
 		s.checkSetting("set-javascript", "Run JavaScript (pages loaded from now on)",
 			func(c *config.Config) *bool { return &c.JavaScript }),
-		ui.P(ui.ID("javascript-engine"), ui.Class("hint"), ui.Text(engine())),
-		ui.H2(ui.Text("Cookies")),
+		html.P(ui.ID("javascript-engine"), ui.Class("hint"), ui.Text(engine())),
+		html.H2(ui.Text("Cookies")),
 		s.checkSetting("set-cookies", "Keep the cookies sites set, and send them back",
 			func(c *config.Config) *bool { return &c.Cookies }),
 		s.checkSetting("set-third-party-cookies", "Those of other sites than the page's too",
 			func(c *config.Config) *bool { return &c.ThirdPartyCookies }),
 		s.clearCookiesSetting(),
 		s.clearDatabasesSetting(),
-		ui.H2(ui.Text("Notifications")),
+		html.H2(ui.Text("Notifications")),
 		s.notificationsSetting(),
-		ui.H2(ui.Text("Network")),
+		html.H2(ui.Text("Network")),
 		s.checkSetting("set-local-network", "Let pages reach this machine and the local network",
 			func(c *config.Config) *bool { return &c.LocalNetwork }),
 		s.numberSetting("set-timeout", "Request timeout", "Seconds a page and its sheets may take.",
@@ -261,13 +262,13 @@ func configBody(s *Screen) []*ui.Node {
 			"page's scripts. Empty is light's own.", func(c *config.Config) *string { return &c.UserAgent }, same),
 			identity.Default(s.opts.Version)),
 		s.languagesSetting(),
-		ui.H2(ui.Text("Developer tools")),
+		html.H2(ui.Text("Developer tools")),
 		s.checkSetting("set-preserve-log", "Preserve the log in new tabs",
 			func(c *config.Config) *bool { return &c.PreserveLog }),
 		s.numberSetting("set-requests", "Requests kept", "In each tab's Network panel.",
 			config.MinRequests, config.MaxRequests, func(c *config.Config) *int { return &c.Requests }),
-		ui.H2(ui.Text(tuningTitle)),
-		ui.P(
+		html.H2(ui.Text(tuningTitle)),
+		html.P(
 			ui.Class("hint"),
 			ui.Text("Values that trade memory, quality or care for speed are on the "),
 			s.anchor(own+tuningName, ui.ID("set-tuning-link"), ui.Text(tuningTitle)),
@@ -275,9 +276,9 @@ func configBody(s *Screen) []*ui.Node {
 		),
 	)
 	if s.modelGiven() {
-		body = append(body, ui.H2(ui.ID("experimental"), ui.Text("Experimental")),
-			ui.P(ui.Class("hint"), ui.Text("New, and it can be wrong. Off unless you turn it on.")),
-			ui.H3(ui.Text(modelName)), s.modelSettings(), s.sortingSettings(), s.recallSettings(),
+		body = append(body, html.H2(ui.ID("experimental"), ui.Text("Experimental")),
+			html.P(ui.Class("hint"), ui.Text("New, and it can be wrong. Off unless you turn it on.")),
+			html.H3(ui.Text(modelName)), s.modelSettings(), s.sortingSettings(), s.recallSettings(),
 			s.translationSettings())
 	}
 	return body
@@ -297,9 +298,9 @@ const asSystem = "system"
 // one whatever the system's.
 func (s *Screen) appearanceSetting() *ui.Node {
 	const id = "set-appearance"
-	field := ui.Select(ui.ID(id), ui.Option(ui.Value(asSystem), ui.Text("As the system")),
-		ui.Option(ui.Value(config.AppearanceLight), ui.Text("Light")),
-		ui.Option(ui.Value(config.AppearanceDark), ui.Text("Dark")))
+	field := html.Select(ui.ID(id), html.Option(ui.Value(asSystem), ui.Text("As the system")),
+		html.Option(ui.Value(config.AppearanceLight), ui.Text("Light")),
+		html.Option(ui.Value(config.AppearanceDark), ui.Text("Dark")))
 	ui.On(field, ui.EventChange, func() {
 		chosen := s.doc.Value(field)
 		if chosen == asSystem {
@@ -335,15 +336,15 @@ func (s *Screen) languagesSetting() *ui.Node {
 // engineSetting is the choice of the search engine.
 func (s *Screen) engineSetting() *ui.Node {
 	const id = "set-search-engine"
-	field := ui.Select(ui.ID(id))
+	field := html.Select(ui.ID(id))
 	for _, e := range search.Engines() {
-		field.Append(ui.Option(ui.Value(e.ID), ui.Text(e.Name)))
+		field.Append(html.Option(ui.Value(e.ID), ui.Text(e.Name)))
 	}
 	ui.On(field, ui.EventChange, func() {
 		chosen := s.doc.Value(field)
 		s.configure(func(c *config.Config) { c.SearchEngine = chosen })
 	})
-	mark := ui.Img(ui.ID("engine-mark"), ui.Attr("alt", ""))
+	mark := html.Img(ui.ID("engine-mark"), ui.Attr("alt", ""))
 	show := func() {
 		s.doc.SetValue(field, s.config.SearchEngine)
 		mark.SetAttr("src", s.mark())
@@ -351,7 +352,7 @@ func (s *Screen) engineSetting() *ui.Node {
 	s.fields = append(s.fields, show)
 	show()
 	return setting(id, "Search engine", "What is typed in the address bar and is not an address is sent to it, "+
-		"on Enter.", ui.Div(ui.Class("choice"), mark, field))
+		"on Enter.", html.Div(ui.Class("choice"), mark, field))
 }
 
 // engine says what runs a page's scripts in this build.
@@ -366,7 +367,7 @@ func engine() string {
 // given says the run was given a downloads folder, which the setting
 // does not change.
 func (s *Screen) given() *ui.Node {
-	note := ui.P(ui.ID("downloads-given"), ui.Class("hint"))
+	note := html.P(ui.ID("downloads-given"), ui.Class("hint"))
 	if s.opts.Downloads != "" {
 		note.SetText("This run was given a folder, used whatever the setting: " + s.opts.Downloads + ".")
 	}
@@ -375,9 +376,9 @@ func (s *Screen) given() *ui.Node {
 
 // setting is one row of the page: a label, its field, and what it is.
 func setting(id, label, hint string, field *ui.Node) *ui.Node {
-	row := ui.Div(ui.Class("setting"), ui.Label(ui.Attr("for", id), ui.Text(label)), field)
+	row := html.Div(ui.Class("setting"), html.Label(ui.Attr("for", id), ui.Text(label)), field)
 	if hint != "" {
-		row.Append(ui.Span(ui.Class("hint"), ui.Text(hint)))
+		row.Append(html.Span(ui.Class("hint"), ui.Text(hint)))
 	}
 	return row
 }
@@ -394,7 +395,7 @@ func (s *Screen) entered(field *ui.Node, apply, refresh func()) {
 // is typed.
 func (s *Screen) textSetting(id, label, hint string, of func(*config.Config) *string,
 	read func(string) string) *ui.Node {
-	field := ui.Input(ui.ID(id), ui.Value(*of(&s.config)))
+	field := html.Input(ui.ID(id), ui.Value(*of(&s.config)))
 	s.entered(field, func() {
 		typed := s.doc.Value(field)
 		s.configure(func(c *config.Config) {
@@ -416,7 +417,7 @@ func placeholder(row *ui.Node, text string) *ui.Node {
 // numberSetting is a setting that is a whole number between low and
 // high.
 func (s *Screen) numberSetting(id, label, hint string, low, high int, of func(*config.Config) *int) *ui.Node {
-	field := ui.Input(ui.ID(id), ui.Type("number"), ui.Attr("min", strconv.Itoa(low)),
+	field := html.Input(ui.ID(id), ui.Type("number"), ui.Attr("min", strconv.Itoa(low)),
 		ui.Attr("max", strconv.Itoa(high)), ui.Value(strconv.Itoa(*of(&s.config))))
 	s.entered(field, func() {
 		typed, err := strconv.Atoi(s.doc.Value(field))
@@ -430,7 +431,7 @@ func (s *Screen) numberSetting(id, label, hint string, low, high int, of func(*c
 
 // checkSetting is a setting that is on or off.
 func (s *Screen) checkSetting(id, label string, of func(*config.Config) *bool) *ui.Node {
-	field := ui.Input(ui.ID(id), ui.Type("checkbox"))
+	field := html.Input(ui.ID(id), ui.Type("checkbox"))
 	if *of(&s.config) {
 		field.SetAttr("checked", "")
 	}
@@ -439,15 +440,15 @@ func (s *Screen) checkSetting(id, label string, of func(*config.Config) *bool) *
 		s.configure(func(c *config.Config) { *of(c) = on })
 	})
 	s.fields = append(s.fields, func() { s.doc.SetChecked(field, *of(&s.config)) })
-	return ui.Div(ui.Class("setting"), ui.Label(ui.Class("check"), field, ui.Text(label)))
+	return html.Div(ui.Class("setting"), html.Label(ui.Class("check"), field, ui.Text(label)))
 }
 
 // zoomSetting is the zoom of pages of the web: a slider, and what it
 // stands at.
 func (s *Screen) zoomSetting() *ui.Node {
 	const id = "set-zoom"
-	shown := ui.Span(ui.ID("zoom-shown"), ui.Text(percent(s.config.Zoom, "")))
-	field := ui.Input(ui.ID(id), ui.Type("range"), ui.Attr("min", strconv.Itoa(config.MinZoom)),
+	shown := html.Span(ui.ID("zoom-shown"), ui.Text(percent(s.config.Zoom, "")))
+	field := html.Input(ui.ID(id), ui.Type("range"), ui.Attr("min", strconv.Itoa(config.MinZoom)),
 		ui.Attr("max", strconv.Itoa(config.MaxZoom)), ui.Attr("step", strconv.Itoa(zoomStep)),
 		ui.Value(strconv.Itoa(s.config.Zoom)))
 	apply := func() {
@@ -459,6 +460,6 @@ func (s *Screen) zoomSetting() *ui.Node {
 		s.doc.SetValue(field, strconv.Itoa(s.config.Zoom))
 		shown.SetText(percent(s.config.Zoom, ""))
 	})
-	return ui.Div(ui.Class("setting"), ui.Label(ui.Attr("for", id), ui.Text("Zoom of pages of the web")), field,
+	return html.Div(ui.Class("setting"), html.Label(ui.Attr("for", id), ui.Text("Zoom of pages of the web")), field,
 		shown)
 }

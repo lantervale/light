@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -29,8 +30,8 @@ type notifyAsking struct {
 func (s *Screen) buildNotifyAsk() {
 	n := &s.notifyAsk
 	css.AddSheet(s.doc, notifyAskSheet)
-	pill := ui.Span(ui.Class("pill"), ui.Text("Notifications?"))
-	n.label = ui.Button(
+	pill := html.Span(ui.Class("pill"), ui.Text("Notifications?"))
+	n.label = html.Button(
 		ui.ID("notify-label"),
 		ui.Attr("aria-haspopup", "dialog"),
 		ui.Attr("aria-label", "This site asks to show notifications"),
@@ -39,7 +40,7 @@ func (s *Screen) buildNotifyAsk() {
 	)
 	s.field.Remove(s.star)
 	s.field.Append(n.label, s.star)
-	n.card = ui.Div(
+	n.card = html.Div(
 		ui.ID("notify-ask"),
 		ui.Class("sheet"),
 		ui.Attr("role", "dialog"),
@@ -97,9 +98,9 @@ func (s *Screen) openNotifyAsk() {
 	empty(card)
 	head := sheetHead(s.siteTile(origin, "big"), "notify-ask", siteOf(origin)+" asks to show notifications",
 		"In this Mac's notifications, while light runs", nil)
-	block := ui.Button(ui.ID("notify-block"), ui.Text("Block"), ui.OnClick(answer(config.NotifyBlocked)))
-	allow := ui.Button(ui.ID("notify-allow"), ui.Text("Allow"), ui.OnClick(answer(config.NotifyAllowed)))
-	card.Append(ui.Span(ui.Class("notch")), head, sheetFoot([]*ui.Node{block}, allow))
+	block := html.Button(ui.ID("notify-block"), ui.Text("Block"), ui.OnClick(answer(config.NotifyBlocked)))
+	allow := html.Button(ui.ID("notify-allow"), ui.Text("Allow"), ui.OnClick(answer(config.NotifyAllowed)))
+	card.Append(html.Span(ui.Class("notch")), head, sheetFoot([]*ui.Node{block}, allow))
 	card.AddClass("shown")
 	s.notifyAsk.label.SetAttr("aria-expanded", "true")
 }
@@ -139,12 +140,12 @@ func (s *Screen) followNotifyAsk() {
 // notifications, each with its answer and a button that forgets it, so
 // that its pages ask again.
 func (s *Screen) notificationsSetting() *ui.Node {
-	list := ui.Div(ui.ID("set-notifications"), ui.Class("setting"))
+	list := html.Div(ui.ID("set-notifications"), ui.Class("setting"))
 	fill := func() {
 		empty(list)
 		rows := s.notifyRows()
 		if len(rows) == 0 {
-			list.Append(ui.Span(ui.Class("hint"), ui.Text("No site has asked to show notifications yet.")))
+			list.Append(html.Span(ui.Class("hint"), ui.Text("No site has asked to show notifications yet.")))
 			return
 		}
 		list.Append(rows...)
@@ -165,14 +166,14 @@ func (s *Screen) notifyRows() []*ui.Node {
 		{s.config.NotifyBlockedSites, "Blocked"},
 	} {
 		for _, origin := range config.Origins(kind.listed) {
-			forget := ui.Button(ui.ID("forget-notify-"+strconv.Itoa(len(rows))), ui.Text("Forget"),
+			forget := html.Button(ui.ID("forget-notify-"+strconv.Itoa(len(rows))), ui.Text("Forget"),
 				ui.Attr("aria-label", "Forget "+origin), ui.OnClick(func() {
 					s.configure(func(c *config.Config) { *c = c.WithNotifyRule(origin, config.NotifyAsk) })
 				}))
-			row := ui.Div(
+			row := html.Div(
 				ui.Class("site-rule"),
-				ui.Span(ui.Class("origin"), ui.Text(origin)),
-				ui.Span(ui.Class("hint"), ui.Text(kind.said)),
+				html.Span(ui.Class("origin"), ui.Text(origin)),
+				html.Span(ui.Class("hint"), ui.Text(kind.said)),
 				forget,
 			)
 			rows = append(rows, row)

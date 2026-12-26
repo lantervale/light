@@ -119,13 +119,13 @@ func keeper(name string) string {
 
 func (k kin) pages() map[string]answer {
 	pages := map[string]answer{
-		"site.test/": html(`<title>top</title><body style="margin:0">
+		"site.test/": page(`<title>top</title><body style="margin:0">
 			<iframe id="a" name="first" src="https://` + k.first + `/mid"` + k.sandbox + `></iframe>
 			<iframe id="b" name="second" src="https://` + k.second + `/sib"` + k.sandbox + `></iframe>` + keeper("top")),
 	}
-	pages[k.first+"/mid"] = html(`<iframe id="n" name="nested" src="https://` + k.far + `/leaf"></iframe>` + keeper("mid"))
-	pages[k.second+"/sib"] = html(`<p>sib</p>` + keeper("sib"))
-	pages[k.far+"/leaf"] = html(`<p>leaf</p>` + keeper("leaf"))
+	pages[k.first+"/mid"] = page(`<iframe id="n" name="nested" src="https://` + k.far + `/leaf"></iframe>` + keeper("mid"))
+	pages[k.second+"/sib"] = page(`<p>sib</p>` + keeper("sib"))
+	pages[k.far+"/leaf"] = page(`<p>leaf</p>` + keeper("leaf"))
 	return pages
 }
 
@@ -768,10 +768,10 @@ const boxedHeld = `<a id="l" href="/away">away</a><form id="f" action="/sent"></
 func TestASandboxedKinSendsNothingItsSandboxKeepsItFrom(t *testing.T) {
 	const two, tab = `parent.frames[1]`, `top`
 	web, transport := framingOf(t, map[string]answer{
-		"site.test/boxed":  html(`<p>boxed</p><script>window.mark = "boxed";</script>`),
-		"site.test/second": html(`<p>second</p>` + boxedHeld),
-		"site.test/away":   html(`<title>Away</title><p>away</p>`),
-		"site.test/sent":   html(`<title>Sent</title><p>sent</p>`),
+		"site.test/boxed":  page(`<p>boxed</p><script>window.mark = "boxed";</script>`),
+		"site.test/second": page(`<p>second</p>` + boxedHeld),
+		"site.test/away":   page(`<title>Away</title><p>away</p>`),
+		"site.test/sent":   page(`<title>Sent</title><p>sent</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	const scripts, unsafe, unsent = "allow-scripts allow-same-origin", "Unsafe attempt", "A form was not sent"
@@ -842,7 +842,7 @@ func TestASandboxedKinSendsNothingItsSandboxKeepsItFrom(t *testing.T) {
 			sandbox = ` sandbox="` + a.tokens + `"`
 		}
 		top := "https://site.test/boxed-" + strconv.Itoa(i)
-		web.add(strings.TrimPrefix(top, "https://"), html(boxedTop(sandbox)))
+		web.add(strings.TrimPrefix(top, "https://"), page(boxedTop(sandbox)))
 		s.visit(top)
 		s.running("", "one", "two")
 		if warned := s.consoleSays(console.Warn, "can escape its sandboxing"); warned != (a.tokens != "") {
@@ -878,7 +878,7 @@ func TestASandboxedKinSendsNothingItsSandboxKeepsItFrom(t *testing.T) {
 			t.Errorf("%s: the console says %q, want %q in it", name, s.said(), a.says)
 		}
 	}
-	web.add("site.test/asks", html(boxedTop(` sandbox="`+scripts+` allow-modals"`)))
+	web.add("site.test/asks", page(boxedTop(` sandbox="`+scripts+` allow-modals"`)))
 	s.visit("https://site.test/asks")
 	s.running("", "one", "two")
 	s.does("one", `setTimeout(() => { window.answered = String(parent.confirm("asked")); }, 0);`)

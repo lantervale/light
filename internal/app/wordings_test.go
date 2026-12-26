@@ -6,6 +6,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/look"
@@ -32,8 +33,8 @@ func laidOut(body ...*ui.Node) *ui.Document {
 }
 
 func TestAPassageIsGivenAsMarkdownAndItsTranslationWrittenBackNodeByNode(t *testing.T) {
-	para := ui.P(ui.Text(" The new ferry is expected to "), ui.B(ui.Text("enter service in 2028")),
-		ui.Text(", once the "), ui.A(ui.Attr("href", "/arms"), ui.Text("charging arms")), ui.Text(" are installed. "))
+	para := html.P(ui.Text(" The new ferry is expected to "), html.B(ui.Text("enter service in 2028")),
+		ui.Text(", once the "), html.A(ui.Attr("href", "/arms"), ui.Text("charging arms")), ui.Text(" are installed. "))
 	doc := laidOut(para)
 	units := wordingsOf(doc)
 	if len(units) != 1 {
@@ -74,7 +75,9 @@ func TestAPassageIsGivenAsMarkdownAndItsTranslationWrittenBackNodeByNode(t *test
 }
 
 func TestAPassageKeepsItsCodeAndWhatAScriptWroteSince(t *testing.T) {
-	para := ui.P(ui.Text("Run "), ui.Code(ui.Text("make all")), ui.Text(" then "), ui.Em(ui.Text("wait")), ui.Text("."))
+	command := html.Code(ui.Text("make all"))
+	stressed := html.Em(ui.Text("wait"))
+	para := html.P(ui.Text("Run "), command, ui.Text(" then "), stressed, ui.Text("."))
 	u := wordingsOf(laidOut(para))[0]
 	if got := u.markdown(); got != "Run `make all` then *wait*." {
 		t.Fatalf("the passage is given as %q", got)
@@ -92,15 +95,15 @@ func TestAPassageKeepsItsCodeAndWhatAScriptWroteSince(t *testing.T) {
 
 func TestOnlyWhatAReaderReadsIsAPassage(t *testing.T) {
 	doc := laidOut(
-		ui.H1(ui.Text("Titre")),
-		ui.P(ui.Text("Une ligne"), ui.Br(), ui.Text("puis une autre "), ui.Img(ui.Attr("alt", "x")), ui.Text(" enfin")),
-		ui.Pre(ui.Text("du code")),
-		ui.P(css.Style("display: none"), ui.Text("caché")),
-		ui.Div(css.Style("white-space: pre"), ui.Text("aligné   ainsi")),
-		ui.Textarea(ui.Text("tapé")),
-		ui.Button(ui.Text("Envoyer")),
-		ui.Ul(ui.Li(ui.Text("un")), ui.Li(ui.Text("2028")), ui.Li(ui.Text("  "))),
-		ui.P(ui.Span(ui.Text("seul"))))
+		html.H1(ui.Text("Titre")),
+		html.P(ui.Text("Une ligne"), html.Br(), ui.Text("puis une autre "), html.Img(ui.Attr("alt", "x")), ui.Text(" enfin")),
+		html.Pre(ui.Text("du code")),
+		html.P(css.Style("display: none"), ui.Text("caché")),
+		html.Div(css.Style("white-space: pre"), ui.Text("aligné   ainsi")),
+		html.Textarea(ui.Text("tapé")),
+		html.Button(ui.Text("Envoyer")),
+		html.Ul(html.Li(ui.Text("un")), html.Li(ui.Text("2028")), html.Li(ui.Text("  "))),
+		html.P(html.Span(ui.Text("seul"))))
 	var got []string
 	for _, u := range wordingsOf(doc) {
 		got = append(got, u.markdown())

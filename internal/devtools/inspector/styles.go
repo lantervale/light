@@ -11,6 +11,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -77,7 +78,7 @@ func (in *Inspector) unstyledFor() string {
 func (in *Inspector) style() {
 	n := in.element()
 	if n == nil {
-		fill(in.rules, ui.Div(ui.Class("dt-insp-none"), ui.Text(in.unstyledFor())))
+		fill(in.rules, html.Div(ui.Class("dt-insp-none"), ui.Text(in.unstyledFor())))
 		fill(in.box)
 		fill(in.computed)
 		return
@@ -102,7 +103,7 @@ func (in *Inspector) listRules(n *ui.Node) {
 			if d.Important {
 				value += " !important"
 			}
-			decl := ui.Div(ui.Class("dt-insp-decl"), span("dt-insp-name", d.Name), span("dt-insp-p", ": "))
+			decl := html.Div(ui.Class("dt-insp-decl"), span("dt-insp-name", d.Name), span("dt-insp-p", ": "))
 			decl.Append(valued(d.Name, value)...)
 			decl.Append(span("dt-insp-p", ";"))
 			toggle(decl, "overridden", d.Overridden)
@@ -111,13 +112,13 @@ func (in *Inspector) listRules(n *ui.Node) {
 		if filter != "" && len(decls) == 0 {
 			continue
 		}
-		rule := ui.Div(ui.Class("dt-insp-rule"))
+		rule := html.Div(ui.Class("dt-insp-rule"))
 		toggle(rule, "dt-insp-agent", m.Origin == css.Agent)
 		if m.Layer != "" {
-			rule.Append(ui.Div(ui.Class("dt-insp-at"), ui.Text("@layer "+m.Layer)))
+			rule.Append(html.Div(ui.Class("dt-insp-at"), ui.Text("@layer "+m.Layer)))
 		}
 		for _, media := range m.Media {
-			rule.Append(ui.Div(ui.Class("dt-insp-at"), ui.Text("@media "+media)))
+			rule.Append(html.Div(ui.Class("dt-insp-at"), ui.Text("@media "+media)))
 		}
 		selector, from := m.Selector, in.source(m)
 		switch m.Origin {
@@ -127,14 +128,14 @@ func (in *Inspector) listRules(n *ui.Node) {
 			selector = "attributes"
 		case css.Author, css.Agent:
 		}
-		rule.Append(ui.Div(ui.Class("dt-insp-head"),
-			ui.Span(ui.Class("dt-insp-selector"), ui.Text(selector), span("dt-insp-p", " {")), from))
+		rule.Append(html.Div(ui.Class("dt-insp-head"),
+			html.Span(ui.Class("dt-insp-selector"), ui.Text(selector), span("dt-insp-p", " {")), from))
 		rule.Append(decls...)
-		rule.Append(ui.Div(ui.Class("dt-insp-p"), ui.Text("}")))
+		rule.Append(html.Div(ui.Class("dt-insp-p"), ui.Text("}")))
 		out = append(out, rule)
 	}
 	if len(out) == 0 {
-		out = append(out, ui.Div(ui.Class("dt-insp-none"), ui.Text("No rule passes the filter.")))
+		out = append(out, html.Div(ui.Class("dt-insp-none"), ui.Text("No rule passes the filter.")))
 	}
 	fill(in.rules, out...)
 }
@@ -173,7 +174,7 @@ func (in *Inspector) source(m css.Match) *ui.Node {
 func valued(name, value string) []*ui.Node {
 	text := span("dt-insp-value", value)
 	if r, g, b, a, ok := colourIn(name, value); ok {
-		return []*ui.Node{ui.Span(ui.Class("dt-insp-swatch"),
+		return []*ui.Node{html.Span(ui.Class("dt-insp-swatch"),
 			css.Style(fmt.Sprintf("background-color: rgba(%d, %d, %d, %.3g)", r, g, b, a))), text}
 	}
 	return []*ui.Node{text}
@@ -268,15 +269,15 @@ func (in *Inspector) listComputed(n *ui.Node) {
 			filter != "" && !strings.Contains(strings.ToLower(p.Name+": "+p.Value), filter) {
 			continue
 		}
-		row := ui.Div(ui.Class("dt-insp-prop"), span("dt-insp-name", p.Name))
+		row := html.Div(ui.Class("dt-insp-prop"), span("dt-insp-name", p.Name))
 		toggle(row, "dt-insp-initial", !p.Declared)
-		value := ui.Span(ui.Class("dt-insp-computed"))
+		value := html.Span(ui.Class("dt-insp-computed"))
 		value.Append(valued(p.Name, p.Value)...)
 		row.Append(value)
 		out = append(out, row)
 	}
 	if len(out) == 0 {
-		out = append(out, ui.Div(ui.Class("dt-insp-none"), ui.Text("No property passes the filter.")))
+		out = append(out, html.Div(ui.Class("dt-insp-none"), ui.Text("No property passes the filter.")))
 	}
 	fill(in.computed, out...)
 }
@@ -326,14 +327,14 @@ func (l level) edges() [4]string {
 func (in *Inspector) showBox(n *ui.Node) {
 	boxes, ok := in.docOf(n).BoxesOf(n)
 	if !ok {
-		fill(in.box, ui.Div(ui.Class("dt-insp-none"), ui.Text("This element has no box: it is not shown.")))
+		fill(in.box, html.Div(ui.Class("dt-insp-none"), ui.Text("This element has no box: it is not shown.")))
 		return
 	}
 
-	inner := ui.Div(ui.ID("dt-insp-box-content"), ui.Text(sized(boxes.Content)))
+	inner := html.Div(ui.ID("dt-insp-box-content"), ui.Text(sized(boxes.Content)))
 	for _, level := range levelsOf(boxes) {
 		edges := level.edges()
-		inner = ui.Div(
+		inner = html.Div(
 			ui.ID("dt-insp-box-"+level.name),
 			ui.Class("dt-insp-edges"),
 			span("dt-insp-edge-name", level.name),
@@ -346,7 +347,7 @@ func (in *Inspector) showBox(n *ui.Node) {
 	}
 
 	in.placed = ""
-	in.boxAt = ui.Div(ui.ID("dt-insp-box-at"))
+	in.boxAt = html.Div(ui.ID("dt-insp-box-at"))
 	fill(in.box, inner, in.boxAt)
 	in.placeBox(n)
 }

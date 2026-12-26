@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -112,28 +113,28 @@ type bookmarkPanel struct {
 // buildPanel makes the panel, closed.
 func (s *Screen) buildPanel() *ui.Node {
 	p := &s.panel
-	p.notch = ui.Span(ui.Class("notch"))
-	p.tile = ui.Span(ui.ID("bookmark-tile"))
-	p.name = ui.Input(ui.ID("bookmark-name"), ui.Attr("aria-label", "Name"),
+	p.notch = html.Span(ui.Class("notch"))
+	p.tile = html.Span(ui.ID("bookmark-tile"))
+	p.name = html.Input(ui.ID("bookmark-name"), ui.Attr("aria-label", "Name"),
 		ui.OnInput(func() {
 			if s.marks.Rename(p.address, s.doc.Value(p.name)) {
 				s.remark()
 			}
 		}),
 		ui.OnSubmit(func() { s.closePanel(true) }))
-	p.site = ui.Span(ui.ID("bookmark-site"))
-	p.folders = ui.Div(ui.ID("bookmark-folders"))
-	p.root = ui.Div(ui.ID("bookmark"), ui.Attr("role", "dialog"), ui.Attr("aria-label", "Bookmark"), p.notch,
-		ui.Div(ui.Class("head"), p.tile, ui.Div(ui.Class("named"), p.name, p.site), s.hintMark()), s.hintBlock(),
-		ui.Div(ui.Class("filed"), ui.Span(ui.Text("Folder")), p.folders),
-		ui.Div(ui.Class("foot"),
-			ui.Button(ui.ID("bookmark-remove"), ui.Text("Remove bookmark"), ui.OnClick(func() {
+	p.site = html.Span(ui.ID("bookmark-site"))
+	p.folders = html.Div(ui.ID("bookmark-folders"))
+	p.root = html.Div(ui.ID("bookmark"), ui.Attr("role", "dialog"), ui.Attr("aria-label", "Bookmark"), p.notch,
+		html.Div(ui.Class("head"), p.tile, html.Div(ui.Class("named"), p.name, p.site), s.hintMark()), s.hintBlock(),
+		html.Div(ui.Class("filed"), html.Span(ui.Text("Folder")), p.folders),
+		html.Div(ui.Class("foot"),
+			html.Button(ui.ID("bookmark-remove"), ui.Text("Remove bookmark"), ui.OnClick(func() {
 				s.marks.Remove(p.address)
 				s.remark()
 				s.closePanel(true)
 				s.showStar()
 			})),
-			ui.Button(ui.ID("bookmark-done"), ui.Text("Done"), ui.OnClick(func() { s.closePanel(true) }))),
+			html.Button(ui.ID("bookmark-done"), ui.Text("Done"), ui.OnClick(func() { s.closePanel(true) }))),
 		ui.OnBack(func(e ui.Event) {
 			s.leavePanel()
 			e.StopPropagation()
@@ -190,7 +191,7 @@ func (s *Screen) showFolders() {
 	mark, _ := s.marks.Lookup(p.address)
 	for _, folder := range s.marks.Folders() {
 		chosen := folder == mark.Folder
-		chip := ui.Button(ui.Class("folder"), ui.Attr("aria-pressed", strconv.FormatBool(chosen)), ui.OnClick(func() {
+		chip := html.Button(ui.Class("folder"), ui.Attr("aria-pressed", strconv.FormatBool(chosen)), ui.OnClick(func() {
 			to := folder
 			if chosen {
 				to = ""
@@ -200,16 +201,16 @@ func (s *Screen) showFolders() {
 		if chosen {
 			chip.Append(glyph("check"))
 		}
-		chip.Append(ui.Span(ui.Text(folder)))
+		chip.Append(html.Span(ui.Text(folder)))
 		p.folders.Append(chip)
 	}
 	if !p.naming {
-		p.folders.Append(ui.Button(ui.ID("bookmark-new"), ui.Class("folder"), ui.Text("+ New"), ui.OnClick(func() {
+		p.folders.Append(html.Button(ui.ID("bookmark-new"), ui.Class("folder"), ui.Text("+ New"), ui.OnClick(func() {
 			s.nameFolder(true)
 		})))
 		return
 	}
-	field := ui.Input(ui.ID("bookmark-folder"), ui.Placeholder("Folder name"), ui.Attr("aria-label", "New folder"))
+	field := html.Input(ui.ID("bookmark-folder"), ui.Placeholder("Folder name"), ui.Attr("aria-label", "New folder"))
 	ui.OnSubmit(func() { s.file(s.doc.Value(field)) }).Apply(field)
 	p.folders.Append(field)
 	s.doc.Focus(field)
@@ -336,10 +337,10 @@ func (s *Screen) siteIcon(address string) string {
 // siteTile is the square that stands for the site of address: its icon,
 // else the first letter of its name on a colour of its own.
 func (s *Screen) siteTile(address string, classes ...string) *ui.Node {
-	tile := ui.Span(ui.Class("site"), ui.Class(classes...), ui.Attr("aria-hidden", "true"))
+	tile := html.Span(ui.Class("site"), ui.Class(classes...), ui.Attr("aria-hidden", "true"))
 	if name := s.siteIcon(address); name != "" {
 		tile.AddClass("pictured")
-		tile.Append(ui.Img(ui.Attr("src", name), ui.Attr("alt", "")))
+		tile.Append(html.Img(ui.Attr("src", name), ui.Attr("alt", "")))
 		return tile
 	}
 	site := siteOf(address)
@@ -351,17 +352,17 @@ func (s *Screen) siteTile(address string, classes ...string) *ui.Node {
 		letter = string(unicode.ToUpper(r))
 		break
 	}
-	tile.Append(ui.Span(ui.Text(letter)))
+	tile.Append(html.Span(ui.Text(letter)))
 	return tile
 }
 
 // bookmarksBody is the bookmarks' page: every bookmark by folder, those
 // in none first.
 func bookmarksBody(s *Screen) []*ui.Node {
-	list := ui.Div(ui.ID("bookmarks-list"))
-	body := []*ui.Node{ui.H1(ui.Text(bookmarked))}
+	list := html.Div(ui.ID("bookmarks-list"))
+	body := []*ui.Node{html.H1(ui.Text(bookmarked))}
 	if s.unkept != nil {
-		body = append(body, ui.P(ui.ID("bookmarks-problem"), ui.Text("The bookmarks' file is not in use: "+
+		body = append(body, html.P(ui.ID("bookmarks-problem"), ui.Text("The bookmarks' file is not in use: "+
 			s.unkept.Error()+".")))
 	}
 	s.relistMarks = func() { s.listMarks(list) }
@@ -374,17 +375,17 @@ func bookmarksBody(s *Screen) []*ui.Node {
 func (s *Screen) listMarks(list *ui.Node) {
 	empty(list)
 	if s.marks.Len() == 0 {
-		list.Append(ui.P(ui.ID("bookmarks-none"), ui.Text("No page bookmarked. The star in the address field keeps "+
+		list.Append(html.P(ui.ID("bookmarks-none"), ui.Text("No page bookmarked. The star in the address field keeps "+
 			"the page it shows.")))
 	}
 	for _, group := range s.marks.Groups() {
 		if group.Folder != "" {
-			list.Append(ui.H2(ui.Text(group.Folder)))
+			list.Append(html.H2(ui.Text(group.Folder)))
 		}
 		for _, mark := range group.Bookmarks {
-			list.Append(ui.Div(ui.Class("visit"), s.siteTile(mark.Address), s.link(mark.Name, mark.Address),
-				ui.Span(ui.Class("address"), ui.Text(shownAs(mark.Address))),
-				ui.Button(ui.Class("remove"), ui.Attr("aria-label", "Remove the bookmark"), ui.Text("×"),
+			list.Append(html.Div(ui.Class("visit"), s.siteTile(mark.Address), s.link(mark.Name, mark.Address),
+				html.Span(ui.Class("address"), ui.Text(shownAs(mark.Address))),
+				html.Button(ui.Class("remove"), ui.Attr("aria-label", "Remove the bookmark"), ui.Text("×"),
 					ui.OnClick(func() {
 						s.marks.Remove(mark.Address)
 						s.remark()

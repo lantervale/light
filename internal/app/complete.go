@@ -8,6 +8,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -229,14 +230,14 @@ func (s *Screen) highlight(at int) {
 func (s *Screen) buildComplete() {
 	c := &s.completing
 	css.AddSheet(s.doc, completeSheet)
-	c.root = ui.Div(ui.ID("complete"), ui.Class("sheet"), ui.Attr("role", "listbox"),
+	c.root = html.Div(ui.ID("complete"), ui.Class("sheet"), ui.Attr("role", "listbox"),
 		ui.Attr("aria-label", "Suggestions"))
-	c.keys = ui.Div(ui.ID("complete-keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Suggestions' keys"))
+	c.keys = html.Div(ui.ID("complete-keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Suggestions' keys"))
 	for _, item := range []struct {
 		name, keys string
 		by         int
 	}{{"Next suggestion", "Alt+ArrowDown", 1}, {"Previous suggestion", "Alt+ArrowUp", -1}} {
-		c.keys.Append(ui.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", item.keys),
+		c.keys.Append(html.Div(ui.Attr("role", "menuitem"), ui.Attr("aria-keyshortcuts", item.keys),
 			ui.Attr("aria-disabled", "true"), ui.Text(item.name), ui.OnClick(func() { c.step = item.by })))
 	}
 	s.view.Parent().Append(c.root, c.keys)
@@ -275,14 +276,14 @@ func (s *Screen) fillComplete(typed string) {
 	empty(c.root)
 	for _, row := range c.rows {
 		said := strings.TrimSpace(row.label + " " + row.words + " " + row.where)
-		node := ui.Div(ui.ID(row.id), ui.Class("offer"), ui.Attr("role", "option"), ui.Attr("aria-label", said),
+		node := html.Div(ui.ID(row.id), ui.Class("offer"), ui.Attr("role", "option"), ui.Attr("aria-label", said),
 			row.lead)
 		if row.label != "" {
-			node.Append(ui.Span(ui.Class("label"), ui.Text(row.label)))
+			node.Append(html.Span(ui.Class("label"), ui.Text(row.label)))
 		}
-		node.Append(ui.Span(ui.Class("words"), ui.Text(row.words)))
+		node.Append(html.Span(ui.Class("words"), ui.Text(row.words)))
 		if row.where != "" {
-			node.Append(ui.Span(ui.Class("where"), ui.Text(row.where)))
+			node.Append(html.Span(ui.Class("where"), ui.Text(row.where)))
 		}
 		c.root.Append(node)
 	}
@@ -314,7 +315,7 @@ func (s *Screen) offers(typed string) []offer {
 	enter := offer{id: "complete-enter", lead: lead(glyph("open")), label: "Go to", words: shownAs(address),
 		address: address}
 	if query != "" && address == s.search(query) {
-		enter.lead, enter.label, enter.words = lead(ui.Img(ui.Attr("src", s.mark()), ui.Attr("alt", ""))),
+		enter.lead, enter.label, enter.words = lead(html.Img(ui.Attr("src", s.mark()), ui.Attr("alt", ""))),
 			"Search "+s.engine().Name+":", query
 	}
 	rows = append(rows, enter)
@@ -331,7 +332,7 @@ func (s *Screen) offers(typed string) []offer {
 
 // lead is the place of a row's mark, as wide as a site's tile.
 func lead(mark *ui.Node) *ui.Node {
-	return ui.Span(ui.Class("lead"), ui.Attr("aria-hidden", "true"), mark)
+	return html.Span(ui.Class("lead"), ui.Attr("aria-hidden", "true"), mark)
 }
 
 // local are the pages this device holds but the one at address: the

@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -26,7 +27,7 @@ type answerCard struct {
 }
 
 func (s *Screen) buildAnswer() *ui.Node {
-	s.replying.root = ui.Div(ui.ID("answer"), ui.Class("sheet"), ui.Attr("role", "dialog"),
+	s.replying.root = html.Div(ui.ID("answer"), ui.Class("sheet"), ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", "Answer from this page"), ui.OnBack(func(e ui.Event) {
 			s.closeAnswer(true)
 			e.StopPropagation()
@@ -138,7 +139,7 @@ func (s *Screen) fillAnswer() {
 	c := &s.replying
 	s.refill(c.root, func() {
 		engine := s.engine().Name
-		search := ui.Button(ui.ID("answer-search"), ui.OnClick(func() {
+		search := html.Button(ui.ID("answer-search"), ui.OnClick(func() {
 			question := c.question
 			s.closeAnswer(false)
 			s.Open(s.search(question))
@@ -150,7 +151,7 @@ func (s *Screen) fillAnswer() {
 		})
 		if c.off {
 			search.SetText("Search")
-			c.root.Append(ui.Span(ui.Class("notch")),
+			c.root.Append(html.Span(ui.Class("notch")),
 				sheetHead(s.siteTile(c.address, "big"), "answer", c.question,
 					"Not sent anywhere. Search sends these words to "+engine+".", robot),
 				sheetFoot(nil, search))
@@ -163,15 +164,15 @@ func (s *Screen) fillAnswer() {
 		if title == "" {
 			title = c.question
 		}
-		c.root.Append(ui.Span(ui.Class("notch")),
+		c.root.Append(html.Span(ui.Class("notch")),
 			sheetHead(s.siteTile(c.address, "big"), "answer", title, s.answerStands(), robot))
 		if detail != "" {
-			c.root.Append(ui.P(ui.ID("answer-text"), ui.Class("inset"), ui.Text(detail)))
+			c.root.Append(html.P(ui.ID("answer-text"), ui.Class("inset"), ui.Text(detail)))
 		}
 		search.SetText("Search " + engine)
-		last := ui.Button(ui.ID("answer-done"), ui.Text("Done"), ui.OnClick(func() { s.closeAnswer(true) }))
+		last := html.Button(ui.ID("answer-done"), ui.Text("Done"), ui.OnClick(func() { s.closeAnswer(true) }))
 		if !c.asked.done {
-			last = ui.Button(ui.ID("answer-stop"), ui.Text("Stop"), ui.OnClick(c.asked.stop))
+			last = html.Button(ui.ID("answer-stop"), ui.Text("Stop"), ui.OnClick(c.asked.stop))
 		}
 		c.root.Append(sheetFoot([]*ui.Node{search}, last))
 	}, "answer-done", "answer-search")
@@ -202,8 +203,8 @@ func (s *Screen) answerStands() string {
 // sheetHead is a card's first row: a tile, a title and what stands
 // under it, named after the card, then what is at its right end.
 func sheetHead(tile *ui.Node, name, title, sub string, end *ui.Node) *ui.Node {
-	head := ui.Div(ui.Class("head"), tile, ui.Div(ui.Class("named"),
-		ui.Strong(ui.ID(name+"-title"), ui.Text(title)), ui.Span(ui.ID(name+"-sub"), ui.Text(sub))))
+	head := html.Div(ui.Class("head"), tile, html.Div(ui.Class("named"),
+		html.Strong(ui.ID(name+"-title"), ui.Text(title)), html.Span(ui.ID(name+"-sub"), ui.Text(sub))))
 	if end != nil {
 		head.Append(end)
 	}

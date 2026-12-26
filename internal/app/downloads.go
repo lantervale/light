@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -64,13 +65,13 @@ func (s *Screen) sourceShown() *web.Page {
 // downloadsButton makes the navigation row's button, with the bar that
 // fills as the downloads in progress come, and the list it opens.
 func (s *Screen) downloadsButton() *ui.Node {
-	s.progress = ui.Span(ui.ID("downloads-progress"))
-	s.recent = ui.Div(ui.ID("downloads-recent"))
+	s.progress = html.Span(ui.ID("downloads-progress"))
+	s.recent = html.Div(ui.ID("downloads-recent"))
 	s.downloads = s.button("downloads", saves, "download", func() {
 		toggle(s.recent, "shown", !s.recent.HasClass("shown"))
 		s.showRecent()
 	})
-	s.downloads.Append(ui.Span(ui.ID("downloads-track")), s.progress)
+	s.downloads.Append(html.Span(ui.ID("downloads-track")), s.progress)
 	return s.downloads
 }
 
@@ -174,7 +175,7 @@ func (l *listing) built(s *Screen, items []downloads.Item) bool {
 
 // state is the element saying where item stands, kept to be updated.
 func (l *listing) state(s *Screen, item downloads.Item) *ui.Node {
-	l.states[item.ID] = ui.Div(ui.Class("state"), ui.Text(s.state(item)))
+	l.states[item.ID] = html.Div(ui.Class("state"), ui.Text(s.state(item)))
 	return l.states[item.ID]
 }
 
@@ -192,13 +193,13 @@ func (s *Screen) showRecent() {
 	}
 	empty(s.recent)
 	if len(items) == 0 {
-		s.recent.Append(ui.P(ui.Class("none"), ui.Text("Nothing downloaded.")))
+		s.recent.Append(html.P(ui.Class("none"), ui.Text("Nothing downloaded.")))
 	}
 	for _, item := range items {
-		s.recent.Append(ui.Div(ui.Class("recent"),
-			ui.Div(ui.Class("name"), ui.Text(named(item))), s.recentShown.state(s, item)))
+		s.recent.Append(html.Div(ui.Class("recent"),
+			html.Div(ui.Class("name"), ui.Text(named(item))), s.recentShown.state(s, item)))
 	}
-	s.recent.Append(ui.Div(ui.ID("all-downloads"), ui.Class("link"), ui.TabIndex(0), ui.Text("All downloads"),
+	s.recent.Append(html.Div(ui.ID("all-downloads"), ui.Class("link"), ui.TabIndex(0), ui.Text("All downloads"),
 		ui.OnClick(func() { s.Open(downloadsPage) })))
 }
 
@@ -245,12 +246,12 @@ func onDisk(path string) bool {
 // downloadsBody is the downloads page: a button that clears the list,
 // and the downloads under it, newest first.
 func downloadsBody(s *Screen) []*ui.Node {
-	s.listed, s.listedShown = ui.Div(ui.ID("downloads-list")), listing{}
-	forget := ui.Button(ui.ID("downloads-clear"), ui.Text("Clear all"), ui.OnClick(s.saves.Clear))
+	s.listed, s.listedShown = html.Div(ui.ID("downloads-list")), listing{}
+	forget := html.Button(ui.ID("downloads-clear"), ui.Text("Clear all"), ui.OnClick(s.saves.Clear))
 	s.listDownloads(s.listed)
 	return []*ui.Node{
-		ui.Div(ui.ID("downloads-head"), ui.H1(ui.Text(saves)), forget),
-		ui.P(ui.Class("kind"), ui.Text("Saved to "+s.downloadsDir()+". Clearing the list removes no file; "+
+		html.Div(ui.ID("downloads-head"), html.H1(ui.Text(saves)), forget),
+		html.P(ui.Class("kind"), ui.Text("Saved to "+s.downloadsDir()+". Clearing the list removes no file; "+
 			"downloaded files are not scanned.")),
 		s.listed,
 	}
@@ -265,13 +266,13 @@ func (s *Screen) listDownloads(list *ui.Node) {
 	}
 	empty(list)
 	if len(items) == 0 {
-		list.Append(ui.P(ui.ID("downloads-none"), ui.Text("Nothing downloaded.")))
+		list.Append(html.P(ui.ID("downloads-none"), ui.Text("Nothing downloaded.")))
 	}
 	for _, item := range items {
-		list.Append(ui.Div(ui.ID("download-"+strconv.Itoa(item.ID)), ui.Class("download"),
-			ui.Div(ui.Class("what"),
-				ui.Div(ui.Class("name"), ui.Text(named(item))),
-				ui.Div(ui.Class("address"), ui.Text(item.Address))),
+		list.Append(html.Div(ui.ID("download-"+strconv.Itoa(item.ID)), ui.Class("download"),
+			html.Div(ui.Class("what"),
+				html.Div(ui.Class("name"), ui.Text(named(item))),
+				html.Div(ui.Class("address"), ui.Text(item.Address))),
 			s.listedShown.state(s, item),
 			s.actions(item)))
 	}
@@ -279,9 +280,9 @@ func (s *Screen) listDownloads(list *ui.Node) {
 
 // actions are the buttons of a download: those its state allows.
 func (s *Screen) actions(item downloads.Item) *ui.Node {
-	row := ui.Div(ui.Class("actions"))
+	row := html.Div(ui.Class("actions"))
 	act := func(class, label string, do func()) {
-		row.Append(ui.Button(ui.Class(class), ui.Text(label), ui.OnClick(do)))
+		row.Append(html.Button(ui.Class(class), ui.Text(label), ui.OnClick(do)))
 	}
 	if item.State == downloads.Done && !item.Missing(onDisk) && s.opts.Files != nil {
 		act("open", "Open", func() { s.withFile(item.ID, s.opts.Files.Open) })

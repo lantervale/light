@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -94,7 +95,7 @@ func (f *performance) costTable(costs []profiler.Cost, frames int) *ui.Node {
 	if len(costs) > 0 {
 		f.cost = costKey(costs[chosen])
 	}
-	table := ui.Div(ui.ID("dt-perf-costs"), ui.Class("dt-perf-costs"), f.costHead())
+	table := html.Div(ui.ID("dt-perf-costs"), ui.Class("dt-perf-costs"), f.costHead())
 	for i, c := range costs {
 		key := costKey(c)
 		choose := ui.OnClick(func() {
@@ -107,7 +108,7 @@ func (f *performance) costTable(costs []profiler.Cost, frames int) *ui.Node {
 		table.Append(row)
 	}
 	if len(costs) == 0 {
-		table.Append(ui.Div(ui.Class("dt-none"), ui.Text(waitingText(frames))))
+		table.Append(html.Div(ui.Class("dt-none"), ui.Text(waitingText(frames))))
 	}
 	return table
 }
@@ -115,7 +116,7 @@ func (f *performance) costTable(costs []profiler.Cost, frames int) *ui.Node {
 // costHead is the costs' row of heads, each sorting by its column, the
 // one they are in the order of with an arrow.
 func (f *performance) costHead() *ui.Node {
-	head := ui.Div(ui.ID("dt-perf-head"), ui.Class("dt-perf-head"))
+	head := html.Div(ui.ID("dt-perf-head"), ui.Class("dt-perf-head"))
 	for column, name := range costHeads {
 		label := name
 		if f.order.column == column {
@@ -125,7 +126,7 @@ func (f *performance) costHead() *ui.Node {
 		if column >= perFrameColumn {
 			class = append(class, "dt-perf-num")
 		}
-		cell := ui.Span(ui.ID("dt-perf-sort-"+strconv.Itoa(column)), ui.Class(class...), ui.Text(label),
+		cell := html.Span(ui.ID("dt-perf-sort-"+strconv.Itoa(column)), ui.Class(class...), ui.Text(label),
 			ui.Attr("role", "button"), ui.TabIndex(0), ui.OnClick(func() {
 				if f.p.pressedGrip {
 					return

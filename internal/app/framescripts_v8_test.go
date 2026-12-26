@@ -60,14 +60,14 @@ func (s *shown) becomes(from, expression, want string) {
 func TestTheScriptsOfAFramesDocumentRun(t *testing.T) {
 	base, baseContexts := script.Live(), script.Contexts()
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0"><iframe id="one" src="https://other.test/inner" width="400"
+		"site.test/": page(`<body style="margin:0"><iframe id="one" src="https://other.test/inner" width="400"
 			height="120"></iframe><iframe id="plain" src="/plain"></iframe>
 			<iframe id="shut" sandbox src="/inner2"></iframe><script>
 			window.heard = [];
 			addEventListener("click", () => heard.push("click"));
 			addEventListener("keydown", (e) => heard.push("key " + e.key));
 			console.log("the page says hi");</script>`),
-		"other.test/inner": html(`<body style="margin:0"><button id="more" style="display:block;height:24px">more</button>
+		"other.test/inner": page(`<body style="margin:0"><button id="more" style="display:block;height:24px">more</button>
 			<p id="out">none</p><iframe id="deep" src="/deep" width="100" height="30"></iframe>
 			<script src="/classic.js"></script><script type="module" src="/mod.js"></script>
 			<noscript>no script</noscript>`),
@@ -87,9 +87,9 @@ func TestTheScriptsOfAFramesDocumentRun(t *testing.T) {
 		"other.test/data":   typed("text/plain", "data"),
 		"site.test/shared":  with(typed("text/plain", "shared"), "Access-Control-Allow-Origin", "https://other.test"),
 		"site.test/closed":  typed("text/plain", "closed"),
-		"other.test/deep":   html(`<p>deep</p><script>parent.postMessage("from deep", "*");</script>`),
-		"site.test/plain":   html(`<p>plain</p>`),
-		"site.test/inner2": html(`<p>shut</p><script>fetch("/ran2");</script>
+		"other.test/deep":   page(`<p>deep</p><script>parent.postMessage("from deep", "*");</script>`),
+		"site.test/plain":   page(`<p>plain</p>`),
+		"site.test/inner2": page(`<p>shut</p><script>fetch("/ran2");</script>
 			<noscript><p>shown without scripts</p></noscript>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
@@ -151,10 +151,10 @@ func TestTheScriptsOfAFramesDocumentRun(t *testing.T) {
 
 func TestAMessageComesToTheDocumentAndTheOriginItWasPostedFor(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="f" src="https://other.test/a"></iframe>
+		"site.test/": page(`<iframe id="f" src="https://other.test/a"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="https://other.test/a"></iframe>` + noted),
-		"other.test/a": html(`<p>a</p>` + noted),
-		"third.test/b": html(`<p>b</p>` + noted),
+		"other.test/a": page(`<p>a</p>` + noted),
+		"third.test/b": page(`<p>b</p>` + noted),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -218,14 +218,14 @@ const keeps = `<script>
 
 func TestWhatASiteKeepsInAFrameOfAnotherIsKeptApart(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/":   html(`<iframe id="w" src="https://widget.test/w?under-site"></iframe>` + noted),
-		"blog.test/":   html(`<iframe id="w" src="https://widget.test/w?under-blog"></iframe>` + noted),
-		"widget.test/": html(`<iframe id="w" src="/w?in-itself"></iframe>` + noted),
-		"site.test/boxed": html(`<iframe id="w" sandbox="allow-scripts" src="https://widget.test/w?boxed"></iframe>` +
+		"site.test/":   page(`<iframe id="w" src="https://widget.test/w?under-site"></iframe>` + noted),
+		"blog.test/":   page(`<iframe id="w" src="https://widget.test/w?under-blog"></iframe>` + noted),
+		"widget.test/": page(`<iframe id="w" src="/w?in-itself"></iframe>` + noted),
+		"site.test/boxed": page(`<iframe id="w" sandbox="allow-scripts" src="https://widget.test/w?boxed"></iframe>` +
 			noted),
-		"widget.test/w":      html(`<p>widget</p>` + keeps),
+		"widget.test/w":      page(`<p>widget</p>` + keeps),
 		"widget.test/asked":  typed("text/plain", "ok"),
-		"widget.test/direct": html(`<p>direct</p>` + keeps),
+		"widget.test/direct": page(`<p>direct</p>` + keeps),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.configure(func(c *config.Config) { c.ThirdPartyCookies = true })
@@ -290,13 +290,13 @@ const acts = `<body style="margin:0"><button id="go" style="display:block;height
 
 func TestAFramesScriptsSendOtherFramesOnlyWhereTheyMay(t *testing.T) {
 	web, transport := framingOf(t, map[string]answer{
-		"site.test/acts":   html(acts),
-		"other.test/acts":  html(acts),
-		"other.test/away":  html(`<title>Away</title><p>away</p>`),
-		"site.test/away":   html(`<p>away here</p>`),
-		"site.test/sent":   html(`<p>sent</p>`),
-		"site.test/second": html(`<p>second</p>`),
-		"other.test/sent":  html(`<p>sent there</p>`),
+		"site.test/acts":   page(acts),
+		"other.test/acts":  page(acts),
+		"other.test/away":  page(`<title>Away</title><p>away</p>`),
+		"site.test/away":   page(`<p>away here</p>`),
+		"site.test/sent":   page(`<p>sent</p>`),
+		"site.test/second": page(`<p>second</p>`),
+		"other.test/sent":  page(`<p>sent there</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	for _, c := range []struct {
@@ -340,7 +340,7 @@ func TestAFramesScriptsSendOtherFramesOnlyWhereTheyMay(t *testing.T) {
 		}
 		top := "https://site.test/" + strings.ReplaceAll(c.name, " ", "-")
 		src := "https://" + c.host + "/acts?click=" + strings.ReplaceAll(c.act, " ", "+")
-		web.add(strings.TrimPrefix(top, "https://"), html(`<title>Top</title><body style="margin:0">
+		web.add(strings.TrimPrefix(top, "https://"), page(`<title>Top</title><body style="margin:0">
 			<iframe id="one" width="300" height="60" src="`+src+`"`+sandbox+`></iframe>
 			<iframe id="two" src="/second"></iframe>`+noted))
 		s.visit(top)
@@ -385,15 +385,15 @@ func TestAFrameThatFailsLeavesTheOthersRunning(t *testing.T) {
 	base, baseContexts := script.Live(), script.Contexts()
 	const ticking = `<script>window.ticks = 0; setInterval(() => { ticks++; }, 5);</script>`
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="throws" src="https://other.test/throws"></iframe>
+		"site.test/": page(`<iframe id="throws" src="https://other.test/throws"></iframe>
 			<iframe id="spins" src="https://third.test/spins"></iframe><iframe id="fine" src="https://other.test/fine"></iframe>
 			<iframe id="breaks" src="/breaks"></iframe>` + ticking),
-		"other.test/throws": html(`<script>setTimeout(() => { throw new Error("thrown in a frame"); }, 20);
+		"other.test/throws": page(`<script>setTimeout(() => { throw new Error("thrown in a frame"); }, 20);
 			window.started = true; missing.call();</script>` + ticking),
-		"third.test/spins": html(`<script>window.spun = 0; setTimeout(() => { spun = 1; for (;;) {} }, 30);</script>` +
+		"third.test/spins": page(`<script>window.spun = 0; setTimeout(() => { spun = 1; for (;;) {} }, 30);</script>` +
 			ticking),
-		"other.test/fine":  html(ticking),
-		"site.test/breaks": html(ticking),
+		"other.test/fine":  page(ticking),
+		"site.test/breaks": page(ticking),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: 100 * time.Millisecond})
 	s.visit("https://site.test/")
@@ -430,7 +430,7 @@ func TestAFrameThatFailsLeavesTheOthersRunning(t *testing.T) {
 func TestFramesThatComeAndGoLeaveNoEngineBehind(t *testing.T) {
 	base, baseContexts := script.Live(), script.Contexts()
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<p id="said"></p><script>
+		"site.test/": page(`<p id="said"></p><script>
 			addEventListener("message", (e) => { document.getElementById("said").textContent = e.data; });
 			window.add = (n) => {
 				const frame = document.createElement("iframe");
@@ -439,10 +439,10 @@ func TestFramesThatComeAndGoLeaveNoEngineBehind(t *testing.T) {
 				document.body.append(frame);
 			};
 			window.drop = () => document.getElementById("made").remove();</script>`),
-		"other.test/inner": html(`<iframe id="deep" src="/deep"></iframe><script>
+		"other.test/inner": page(`<iframe id="deep" src="/deep"></iframe><script>
 			setInterval(() => {}, 5); fetch("/slow").catch(() => {});
 			parent.postMessage("ready " + location.search.slice(1), "*");</script>`),
-		"other.test/deep": html(`<script>setInterval(() => {}, 5);</script>`),
+		"other.test/deep": page(`<script>setInterval(() => {}, 5);</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

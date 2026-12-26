@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -25,13 +26,13 @@ func (f *performance) showOverview(r *profiler.Recorder) {
 	fill(f.bar,
 		f.recordButton(),
 		f.reloadButton(),
-		ui.Div(ui.Class("dt-rule")),
+		html.Div(ui.Class("dt-rule")),
 		f.p.Button(ClearID, "Clear", func() {
 			r.Clear()
 			f.opened, f.overWin, f.selected = overview, window{}, overview
 		}),
-		ui.Div(ui.Class("dt-space")),
-		ui.Span(ui.ID("dt-perf-range"), ui.Class("dt-perf-faint"), ui.Text(rangeText(frames, shown))),
+		html.Div(ui.Class("dt-space")),
+		html.Span(ui.ID("dt-perf-range"), ui.Class("dt-perf-faint"), ui.Text(rangeText(frames, shown))),
 		f.resetButton(&f.overWin, whole),
 		save)
 	costs := profiler.CostsOf(visible)
@@ -41,7 +42,7 @@ func (f *performance) showOverview(r *profiler.Recorder) {
 		f.track("Input", inputTrack, frames, shown),
 		f.track("Network", "network", frames, shown),
 		f.track("GC", "gc", frames, shown),
-		ui.Div(ui.Class("dt-perf-split"), f.costTable(costs, len(visible)), f.overviewPane(r, costs, len(visible))))
+		html.Div(ui.Class("dt-perf-split"), f.costTable(costs, len(visible)), f.overviewPane(r, costs, len(visible))))
 	f.area = zoomArea{across: f.chart, whole: whole, win: &f.overWin}
 	f.p.SetFoot(overviewStatus(visible))
 }
@@ -92,19 +93,19 @@ func recordedFor(frames []profiler.Frame) string {
 func (f *performance) chartRow(frames []profiler.Frame, shown window) *ui.Node {
 	top := chartScale(framesIn(frames, shown))
 	budget := strconv.FormatFloat(100*float64(profiler.Budget)/float64(top), 'f', 2, 64) + "%"
-	axis := ui.Div(ui.Class("dt-perf-axis"),
-		ui.Span(ui.Text("Frames")),
-		ui.Span(ui.ID("dt-perf-budget-label"), ui.Class("dt-perf-slow", "dt-perf-budget-label"),
+	axis := html.Div(ui.Class("dt-perf-axis"),
+		html.Span(ui.Text("Frames")),
+		html.Span(ui.ID("dt-perf-budget-label"), ui.Class("dt-perf-slow", "dt-perf-budget-label"),
 			css.Style("bottom: "+budget), ui.Text(ms(profiler.Budget))),
-		ui.Span(ui.Text("0")))
+		html.Span(ui.Text("0")))
 	chart := f.picture(ChartID, chartSVG(frames, shown, f.selected))
 	chart.AddClass("dt-perf-chart")
-	f.hover = ui.Div(ui.ID("dt-perf-hover"), ui.Class("dt-perf-hover", "dt-hidden"))
-	f.tip = ui.Div(ui.ID("dt-perf-tip"), ui.Class("dt-perf-tip", "dt-hidden"))
+	f.hover = html.Div(ui.ID("dt-perf-hover"), ui.Class("dt-perf-hover", "dt-hidden"))
+	f.tip = html.Div(ui.ID("dt-perf-tip"), ui.Class("dt-perf-tip", "dt-hidden"))
 	f.hovered = overview
-	f.chart = ui.Div(ui.ID("dt-perf-chartbox"), ui.Class("dt-perf-chartbox"), ui.TabIndex(0), chart, f.hover, f.tip,
+	f.chart = html.Div(ui.ID("dt-perf-chartbox"), ui.Class("dt-perf-chartbox"), ui.TabIndex(0), chart, f.hover, f.tip,
 		ui.OnClick(func() { f.clickChart(frames) }))
-	return ui.Div(ui.Class("dt-perf-chartrow"), axis, f.chart)
+	return html.Div(ui.Class("dt-perf-chartrow"), axis, f.chart)
 }
 
 // clickChart chooses the frame under the pointer, or opens it on a
@@ -182,8 +183,8 @@ func frameTip(i int, fr profiler.Frame) string {
 // track is a row under the chart: its name and its marks over the frames
 // shown.
 func (f *performance) track(name, which string, frames []profiler.Frame, shown window) *ui.Node {
-	return ui.Div(ui.Class("dt-perf-track"),
-		ui.Span(ui.Class("dt-perf-track-name"), ui.Text(name)),
+	return html.Div(ui.Class("dt-perf-track"),
+		html.Span(ui.Class("dt-perf-track-name"), ui.Text(name)),
 		f.picture("dt-perf-track-"+which, trackSVG(frames, which, shown)))
 }
 
@@ -198,23 +199,23 @@ func waitingText(frames int) string {
 func costRow(class, where, what, perFrame, total, frames string, args ...ui.Arg) *ui.Node {
 	all := []ui.Arg{
 		ui.Class(class),
-		ui.Span(ui.Class("dt-perf-where"), ui.Text(where)),
-		ui.Span(ui.Class("dt-perf-what"), ui.Text(what)),
-		ui.Span(ui.Class("dt-perf-num"), ui.Text(perFrame)),
-		ui.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(total)),
-		ui.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(frames)),
+		html.Span(ui.Class("dt-perf-where"), ui.Text(where)),
+		html.Span(ui.Class("dt-perf-what"), ui.Text(what)),
+		html.Span(ui.Class("dt-perf-num"), ui.Text(perFrame)),
+		html.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(total)),
+		html.Span(ui.Class("dt-perf-num", "dt-perf-faint"), ui.Text(frames)),
 	}
 	all = append(all, args...)
-	return ui.Div(all...)
+	return html.Div(all...)
 }
 
 // overviewPane is the details of the chosen cost, or the Go functions the
 // recording's CPU profile spent most in.
 func (f *performance) overviewPane(r *profiler.Recorder, costs []profiler.Cost, frames int) *ui.Node {
-	tabs := ui.Div(ui.Class("dt-perf-tabs"),
+	tabs := html.Div(ui.Class("dt-perf-tabs"),
 		f.paneTab("dt-perf-pane-details", "Details", !f.goTab, func() { f.goTab = false }),
 		f.paneTab("dt-perf-pane-go", "Go call tree", f.goTab, func() { f.goTab = true }))
-	content := ui.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
+	content := html.Div(ui.ID("dt-perf-details"), ui.Class("dt-perf-pane-body"))
 	switch {
 	case f.goTab:
 		content.AddClass("dt-perf-flush")
@@ -224,7 +225,7 @@ func (f *performance) overviewPane(r *profiler.Recorder, costs []profiler.Cost, 
 	case len(costs) > 0:
 		content.Append(costDetails(costs, f.chosenCost(costs), frames)...)
 	}
-	return ui.Div(ui.Class("dt-perf-pane"), tabs, content)
+	return html.Div(ui.Class("dt-perf-pane"), tabs, content)
 }
 
 func (f *performance) paneTab(id, label string, chosen bool, do func()) *ui.Node {
@@ -239,10 +240,10 @@ func (f *performance) paneTab(id, label string, chosen bool, do func()) *ui.Node
 func (f *performance) chosenFrame(frames []profiler.Frame) []*ui.Node {
 	i := f.selected
 	fr := frames[i]
-	title := ui.Span(ui.Text(fmt.Sprintf("Frame %d at %s, %s", i+1, seconds(fr.At), ms(fr.Took))))
+	title := html.Span(ui.Text(fmt.Sprintf("Frame %d at %s, %s", i+1, seconds(fr.At), ms(fr.Took))))
 	toggle(title, "dt-perf-slow", fr.Slow())
 	open := f.p.Button(OpenFrameID, "Open frame ›", func() { f.opened, f.lane, f.frameWin = i, "", window{} })
-	return []*ui.Node{ui.Div(ui.Class("dt-perf-title"), title), frameNumbers(fr), open}
+	return []*ui.Node{html.Div(ui.Class("dt-perf-title"), title), frameNumbers(fr), open}
 }
 
 // costDetails tells of costs[at]: what it is, what it took a frame and in
@@ -260,15 +261,15 @@ func costDetails(costs []profiler.Cost, at, frames int) []*ui.Node {
 		share = int(100 * c.Total / where)
 	}
 	return []*ui.Node{
-		ui.Div(ui.Class("dt-perf-mono"), ui.Text(c.What)),
-		ui.Div(ui.Class("dt-perf-facts"),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Where")), ui.Span(ui.Text(c.Where)),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Per frame")), ui.Span(ui.Text(ms(c.PerFrame())+" a frame")),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Total")), ui.Span(ui.Text(seconds(c.Total))),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Frames")),
-			ui.Span(ui.Text(strconv.Itoa(c.Frames)+" of "+strconv.Itoa(frames))),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text("Share of "+c.Where)), ui.Span(ui.Text(strconv.Itoa(share)+"%"))),
-		ui.Div(ui.Class("dt-perf-faint"), ui.Text(whereSays[c.Where])),
+		html.Div(ui.Class("dt-perf-mono"), ui.Text(c.What)),
+		html.Div(ui.Class("dt-perf-facts"),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Where")), html.Span(ui.Text(c.Where)),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Per frame")), html.Span(ui.Text(ms(c.PerFrame())+" a frame")),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Total")), html.Span(ui.Text(seconds(c.Total))),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Frames")),
+			html.Span(ui.Text(strconv.Itoa(c.Frames)+" of "+strconv.Itoa(frames))),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text("Share of "+c.Where)), html.Span(ui.Text(strconv.Itoa(share)+"%"))),
+		html.Div(ui.Class("dt-perf-faint"), ui.Text(whereSays[c.Where])),
 	}
 }
 

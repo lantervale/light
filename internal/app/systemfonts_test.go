@@ -7,6 +7,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/look"
@@ -25,7 +26,7 @@ func fallenBack(t *testing.T, doc *ui.Document, like *ui.Node, text string) floa
 	}
 	width := func(opts ...ui.DocumentOption) func() float32 {
 		d := ui.NewDocument(append(opts, look.Default())...)
-		span := ui.Span(ui.Text(text), css.Style(font))
+		span := html.Span(ui.Text(text), css.Style(font))
 		if lang, ok := like.Attr("lang"); ok {
 			span.SetAttr("lang", lang)
 		}

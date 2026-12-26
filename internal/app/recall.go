@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -300,34 +301,34 @@ func (s *Screen) forgetOffer(name string) *ui.Node {
 			}
 		}
 	}
-	return ui.Div(ui.ID(name+"-offer"), ui.Class("offer"),
-		ui.P(ui.Text("Light still keeps "+keptOf(m.pages.Len())+".")),
-		ui.Button(ui.ID(name+"-keep"), ui.Text("Keep"), ui.OnClick(done(false))),
-		ui.Button(ui.ID(name+"-forget"), ui.Class("agree"), ui.Text("Forget"), ui.OnClick(done(true))))
+	return html.Div(ui.ID(name+"-offer"), ui.Class("offer"),
+		html.P(ui.Text("Light still keeps "+keptOf(m.pages.Len())+".")),
+		html.Button(ui.ID(name+"-keep"), ui.Text("Keep"), ui.OnClick(done(false))),
+		html.Button(ui.ID(name+"-forget"), ui.Class("agree"), ui.Text("Forget"), ui.OnClick(done(true))))
 }
 
 // recallSettings is the settings' part of what pages said, there while
 // the model is on: what turns remembering on, the sites never
 // remembered, and what forgets.
 func (s *Screen) recallSettings() *ui.Node {
-	remembering := ui.Input(ui.ID("set-recall"), ui.Type("checkbox"))
+	remembering := html.Input(ui.ID("set-recall"), ui.Type("checkbox"))
 	ui.On(remembering, ui.EventChange, func() { s.setRemembering(s.doc.Checked(remembering)) })
-	kept := ui.Span(ui.ID("recall-kept"), ui.Class("hint"))
-	forget := ui.Button(ui.ID("set-recall-clear"), ui.Text("Forget what pages said"), ui.OnClick(s.forgetSaid))
-	offer := ui.Div(ui.ID("recall-offered"))
-	on := ui.Div(
-		ui.H2(ui.Text(recallLabel)),
-		ui.Div(ui.Class("setting"), ui.Label(ui.Class("check"), remembering,
+	kept := html.Span(ui.ID("recall-kept"), ui.Class("hint"))
+	forget := html.Button(ui.ID("set-recall-clear"), ui.Text("Forget what pages said"), ui.OnClick(s.forgetSaid))
+	offer := html.Div(ui.ID("recall-offered"))
+	on := html.Div(
+		html.H2(ui.Text(recallLabel)),
+		html.Div(ui.Class("setting"), html.Label(ui.Class("check"), remembering,
 			ui.Text("Remember what the pages you visit say, to search the history by meaning"))),
 		offer,
-		ui.P(ui.Class("hint"), ui.Text("Off until you switch it on, even with the model on. Once on, light keeps "+
+		html.P(ui.Class("hint"), ui.Text("Off until you switch it on, even with the model on. Once on, light keeps "+
 			"passages of the pages you visit, and what the model made of them, in its folder on this device: "+
 			"nothing of it is sent anywhere, and no page reads it. Removing a visit or clearing the history forgets "+
 			"what its page said. "+unremembered)),
 		s.textSetting("set-recall-excluded", "Sites never remembered", "Their hosts, as bank.example, mail.example. "+
 			"What their pages said is forgotten.", func(c *config.Config) *string { return &c.RecallExcluded }, same),
-		ui.Div(ui.Class("setting"), forget, kept))
-	held := ui.Div(ui.ID("recall-settings"))
+		html.Div(ui.Class("setting"), forget, kept))
+	held := html.Div(ui.ID("recall-settings"))
 	seen := ^uint64(0)
 	show := func() {
 		if !s.modelOn() {
