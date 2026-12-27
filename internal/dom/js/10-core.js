@@ -181,7 +181,10 @@ class Event {
     const state = eventState(this);
     state.stopped = state.halted = true;
   }
-  composedPath() { return eventState(this).path.slice(); }
+  composedPath() {
+    const state = eventState(this);
+    return state.steps ? openPath(state.steps, state.currentTarget) : state.path.slice();
+  }
   get returnValue() { return !eventState(this).prevented; }
   set returnValue(value) { if (!value) this.preventDefault(); }
   get cancelBubble() { return eventState(this).stopped; }
@@ -649,20 +652,40 @@ class EventTarget {
   }
 }
 
+// shadowsMade says that a script made a shadow root: until then an event
+// takes the short way, up its target's ancestors.
+let shadowsMade = false;
+
+// viewAbove is the window an event goes on to from top, the last node of
+// its path, null for none: a load does not reach the window.
+const viewAbove = (top, event) => {
+  if (event.type === "load") return null;
+  if (top === document) return window;
+  const keeps = bag.mixed && keptBy(top);
+  return (keeps && keeps.viewOf(top)) || null;
+};
+
 // pathOf is where an event on target goes: the target, its ancestors,
-// the document and the window. A load does not reach the window.
+// the document and the window.
 const pathOf = (target, event) => {
   const path = [target];
   if (target instanceof Node) {
     for (let n = target.parentNode; n; n = n.parentNode) path.push(n);
-    if (path[path.length - 1] === document && event.type !== "load") path.push(window);
-    else if (bag.mixed && event.type !== "load") {
-      const keeps = keptBy(path[path.length - 1]);
-      const view = keeps && keeps.viewOf(path[path.length - 1]);
-      if (view) path.push(view);
-    }
+    const view = viewAbove(path[path.length - 1], event);
+    if (view) path.push(view);
   }
   return path;
+};
+
+// sendUp tells the nodes of path of event: down to its target, at it, then
+// back up when it bubbles.
+const sendUp = (path, event) => {
+  const state = eventStates.get(event);
+  for (let i = path.length - 1; i > 0 && !state.stopped; i--) invoke(path[i], event, CAPTURING);
+  if (!state.stopped) invoke(path[0], event, AT_TARGET, true);
+  if (!state.stopped) invoke(path[0], event, AT_TARGET, false);
+  if (!state.bubbles) return;
+  for (let i = 1; i < path.length && !state.stopped; i++) invoke(path[i], event, BUBBLING);
 };
 
 // dispatch sends event to target as a browser does: down to it, at it,
@@ -672,15 +695,14 @@ const dispatch = (target, event) => {
   state.target = target;
   state.sent = true;
   if (event instanceof MouseEvent) state.scrolled = host("viewKept");
-  const path = state.path = pathOf(target, event);
-  const acts = activation(event, path);
-  for (let i = path.length - 1; i > 0 && !state.stopped; i--) invoke(path[i], event, CAPTURING);
-  if (!state.stopped) invoke(target, event, AT_TARGET, true);
-  if (!state.stopped) invoke(target, event, AT_TARGET, false);
-  if (state.bubbles) {
-    for (let i = 1; i < path.length && !state.stopped; i++) invoke(path[i], event, BUBBLING);
-  }
-  Object.assign(state, { currentTarget: null, phase: NONE, sent: false, stopped: false, halted: false, path: [] });
+  const steps = state.steps = shadowsMade && target instanceof Node ? shadowPath(target, event) : null;
+  const path = state.path = steps ? steps.map((step) => step.at) : pathOf(target, event);
+  const acts = path.length > 0 ? activation(event, path) : null;
+  if (steps && steps.length > 0) sendThrough(steps, event);
+  if (!steps) sendUp(path, event);
+  Object.assign(state, {
+    currentTarget: null, phase: NONE, sent: false, stopped: false, halted: false, path: [], steps: null,
+  });
   if (acts) acts(!state.prevented);
   return !state.prevented;
 };

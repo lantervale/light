@@ -306,7 +306,11 @@ class Node extends EventTarget {
     }
   }
   hasChildNodes() { return host("child", this[REF], 0, false) !== 0; }
-  getRootNode() {
+  getRootNode(options) {
+    if (shadowsMade && dictionary(options).composed) {
+      const root = this.getRootNode();
+      return root instanceof ShadowRoot ? root.host.getRootNode(options) : root;
+    }
     if (!bag.mixed && this[REF] !== undefined && !(this instanceof Document)) {
       const top = host("treeTop", this[REF]);
       return top === "document" ? document : wrap(top);
