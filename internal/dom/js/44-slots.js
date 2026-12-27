@@ -24,13 +24,29 @@ const slotOf = (node) => {
   return foundIn(root, "slot").find((slot) => slot.name === wanted) || null;
 };
 
-// givenTo are the nodes slot is given, in the order it shows them.
+// assignmentsOf are the nodes each slot of root is given, in the order it
+// shows them, by slot.
+const assignmentsOf = (root) => {
+  const slots = foundIn(root, "slot");
+  if (root.slotAssignment === "manual") {
+    const takes = (node) => node.parentNode === root.host;
+    return new Map(slots.map((slot) => [slot, (manualNodes.get(slot) || []).filter(takes)]));
+  }
+
+  const given = new Map(slots.map((slot) => [slot, []]));
+  const named = new Map();
+  for (const slot of slots) if (!named.has(slot.name)) named.set(slot.name, slot);
+  for (const node of slots.length > 0 ? kidsOf(root.host).filter(slottable) : []) {
+    const slot = named.get(node instanceof Element ? node.slot : "");
+    if (slot) given.get(slot).push(node);
+  }
+  return given;
+};
+
+// givenTo are the nodes slot is given.
 const givenTo = (slot) => {
   const root = slot.getRootNode();
-  if (!(root instanceof ShadowRoot)) return [];
-
-  const candidates = root.slotAssignment === "manual" ? manualNodes.get(slot) || [] : kidsOf(root.host);
-  return candidates.filter((node) => node.parentNode === root.host && slotOf(node) === slot);
+  return root instanceof ShadowRoot ? assignmentsOf(root).get(slot) || [] : [];
 };
 
 // flattened are the nodes slot shows: those it is given, or its own
@@ -61,8 +77,75 @@ define(HTMLSlotElement.prototype, {
       manualSlots.set(node, this);
     }
     manualNodes.set(this, given);
+
+    const root = this.getRootNode();
+    if (root instanceof ShadowRoot) reassign(root);
   },
 });
+
+// A slot tells that what it is given changed once the script that changed
+// it is over, however many changes it made: toldSlots are those to tell,
+// and assignedBefore what the slots of a root were last given.
+const assignedBefore = new WeakMap();
+const toldSlots = new Set();
+const tellSlot = (slot) => {
+  toldSlots.add(slot);
+  if (toldSlots.size > 1) return;
+  Promise.resolve().then(() => {
+    const changed = [...toldSlots];
+    toldSlots.clear();
+    for (const one of changed) dispatch(one, trusted(new Event("slotchange", { bubbles: true })));
+  });
+};
+
+// reassign gives the slots of root their nodes again, and tells those
+// that are given others than before.
+const reassign = (root) => {
+  const before = assignedBefore.get(root) || new Map();
+  const given = assignmentsOf(root);
+  assignedBefore.set(root, given);
+
+  for (const slot of new Set([...given.keys(), ...before.keys()])) {
+    const was = before.get(slot) || [];
+    const is = given.get(slot) || [];
+    if (was.length !== is.length || was.some((node, i) => node !== is[i])) tellSlot(slot);
+  }
+};
+
+// movedUnder are the nodes whose children a change under way moved.
+// settleSlots brings the slots that depend on them up to date once it is
+// over: those of the shadow tree each hosts, and of the one it is in.
+const movedUnder = new Set();
+const settleSlots = () => {
+  if (movedUnder.size === 0) return;
+  const parents = [...movedUnder];
+  movedUnder.clear();
+
+  const roots = new Set();
+  for (const parent of parents) {
+    const hosted = shadows.get(parent);
+    if (hosted) roots.add(hosted);
+    const root = parent.getRootNode();
+    if (!(root instanceof ShadowRoot)) continue;
+    roots.add(root);
+    if (parent instanceof HTMLSlotElement && givenTo(parent).length === 0) tellSlot(parent);
+  }
+  roots.forEach(reassign);
+};
+const childrenMoved = (parent) => {
+  if (!shadowsMade) return;
+  movedUnder.add(parent);
+  if (!hushed) settleSlots();
+};
+
+// slotAttributeChanged follows the two attributes that say which slot
+// takes a node: the slot of a host's child, and the name of a slot.
+const slotAttributeChanged = (element, name) => {
+  if (!shadowsMade) return;
+  const root = name === "slot" ? element.parentNode && shadows.get(element.parentNode)
+    : name === "name" && element instanceof HTMLSlotElement && element.getRootNode();
+  if (root instanceof ShadowRoot) reassign(root);
+};
 
 // openSlotOf is the slot a script may know node by: none in a closed root.
 const openSlotOf = {

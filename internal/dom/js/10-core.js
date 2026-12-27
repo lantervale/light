@@ -692,10 +692,10 @@ const sendUp = (path, event) => {
 // then back up when it bubbles. It reports whether its default stands.
 const dispatch = (target, event) => {
   const state = eventStates.get(event);
-  state.target = target;
   state.sent = true;
   if (event instanceof MouseEvent) state.scrolled = host("viewKept");
   const steps = state.steps = shadowsMade && target instanceof Node ? shadowPath(target, event) : null;
+  state.target = steps && steps.length === 0 ? null : target;
   const path = state.path = steps ? steps.map((step) => step.at) : pathOf(target, event);
   const acts = path.length > 0 ? activation(event, path) : null;
   if (steps && steps.length > 0) sendThrough(steps, event);

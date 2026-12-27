@@ -685,6 +685,7 @@ class ShadowRoot extends DocumentFragment {
   set innerHTML(markup) {
     for (const child of kidsOf(this)) child.remove();
     host("setHTML", this[REF], markup === null ? "" : String(markup));
+    childrenMoved(this);
   }
   getHTML() { return this.innerHTML; }
   setHTMLUnsafe(markup) { this.innerHTML = markup; }
