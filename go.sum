@@ -407,8 +407,8 @@ github.com/kunwardeep/paralleltest v1.0.16 h1:I0gQkLNgfigjpxWAGhx7PYj3VpswzfGrSV
 github.com/kunwardeep/paralleltest v1.0.16/go.mod h1:di4moFqtfz3ToSKxhNjhOZL+696QtJGCFe132CbBLGk=
 github.com/lantervale/ember v0.2.9-0.20261226235308-2ddad4535001 h1:k+WzREvMCvPl7SZl2hu+EPZPRPJNk4pfsOUItUFP8CU=
 github.com/lantervale/ember v0.2.9-0.20261226235308-2ddad4535001/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
-github.com/lantervale/v8go-tommie v0.45.1-0.20261214102651-563bc7ea47ec h1:zKBjsXvvamrUrOqSaYnF1JCqKKZeJhdOUtl35r7suIQ=
-github.com/lantervale/v8go-tommie v0.45.1-0.20261214102651-563bc7ea47ec/go.mod h1:UWMD3Tj3ttp8dcv1qC+mmoJNzyUWeHlc4z8uPxVTU1g=
+github.com/lantervale/v8go-tommie v0.45.1-0.20261222131026-c21f7e7de59b h1:SiXvvtWzQe4/lkY60nCfF6heMFa13wvjovog01sPBBo=
+github.com/lantervale/v8go-tommie v0.45.1-0.20261222131026-c21f7e7de59b/go.mod h1:xdxQ2aXatRk2zH81CPZX9OAEGfpb80F/fEYCcIWaTtU=
 github.com/ldez/exptostd v0.4.5 h1:kv2ZGUVI6VwRfp/+bcQ6Nbx0ghFWcGIKInkG/oFn1aQ=
 github.com/ldez/exptostd v0.4.5/go.mod h1:QRjHRMXJrCTIm9WxVNH6VW7oN7KrGSht69bIRwvdFsM=
 github.com/ldez/gomoddirectives v0.10.0 h1:Zb23rfMMkG21B6pZ9OfESzemByP5Qr7YvWcXQZE/S3Q=
