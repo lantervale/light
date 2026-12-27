@@ -99,6 +99,9 @@ func (s *scripted) startIn(markup string, host dom.Host, view func() (float32, f
 	host.Post = post("script ")
 	host.Moved = func(how, to string) { s.went = append(s.went, how+" "+to) }
 	host.Viewport = view
+	if host.Budget == 0 {
+		host.Budget = waitAtMost
+	}
 	if host.Fetch == nil {
 		host.Fetch = s.fetch
 	}

@@ -398,7 +398,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	r.ctx = ctx
-	if err = r.install(); err == nil {
+	r.ctx.Unbounded(func() { err = r.install() })
+	if err == nil {
 		err = host.Kin.join(r)
 	}
 	if err != nil {
