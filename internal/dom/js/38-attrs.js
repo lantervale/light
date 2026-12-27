@@ -132,6 +132,7 @@ const attrChanged = (element, space, local, oldValue) => {
   if (watching) {
     observed({ type: "attributes", target: element, attributeName: local, attributeNamespace: space || null, oldValue });
   }
+  if (space === "") slotAttributeChanged(element, local);
 };
 const putAttr = (element, space, prefix, local, value) => {
   const old = watching || observes(element, local) ? attrRow(element, space, local) : undefined;

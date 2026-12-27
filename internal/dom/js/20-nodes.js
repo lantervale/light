@@ -211,7 +211,9 @@ const hushing = (run) => {
   } finally {
     hushed--;
   }
-  if (!hushed) loadEmptyFrames();
+  if (hushed) return;
+  loadEmptyFrames();
+  settleSlots();
 };
 
 // ownerRef is the number of the document a node is of, 0 for the page's.
@@ -299,6 +301,7 @@ class Node extends EventTarget {
     emptied(this);
     host("setText", this[REF], text === null || text === undefined ? "" : String(text));
     customLeft(leaving);
+    childrenMoved(this);
     if (!watching) return;
     const added = kidsOf(this);
     if (removed.length || added.length) {
@@ -522,6 +525,7 @@ const insert = (parent, child, before, replaced = null) => {
   }
   if (frames) emptyFrames.push(...frames);
   if (!hushed) loadEmptyFrames();
+  childrenMoved(parent);
   return child;
 };
 const detach = (child) => {
@@ -534,9 +538,9 @@ const detach = (child) => {
     popoversLeaving(child);
   }
   const leaving = customLeaving([child]);
-  // Only an observer and a hook need the parent: light removes a node
-  // without one as nothing.
-  if (!watching && !treeHooked()) {
+  // Only an observer, a hook and a slot need the parent: light removes a
+  // node without one as nothing.
+  if (!watching && !treeHooked() && !shadowsMade) {
     host("remove", child[REF]);
     customLeft(leaving);
     return;
@@ -550,6 +554,7 @@ const detach = (child) => {
   if (watching && !hushed) {
     observed({ type: "childList", target: parent, addedNodes: [], removedNodes: [child], previousSibling, nextSibling });
   }
+  childrenMoved(parent);
 };
 // nodesOf turns what append and its kin take, nodes and strings, into
 // one node.
@@ -1157,6 +1162,7 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
+    slotAttributeChanged(this, name);
   }
   toggleAttribute(name, force) {
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
@@ -1180,6 +1186,7 @@ class Element extends Node {
     host("setHTML", this[REF], markup === null ? "" : String(markup));
     customLeft(leaving);
     customWrittenIn(this);
+    childrenMoved(this);
     if (watching) observed({ type: "childList", target: this, removedNodes: removed, addedNodes: kidsOf(this) });
   }
   get outerHTML() { return host("html", this[REF], true); }
