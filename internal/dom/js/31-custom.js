@@ -73,12 +73,34 @@ let heldBack = false;
 const upgrade = (element) => {
   const definition = element[CUSTOM] || heldBack ? undefined : definitionOf(element[TAG], element[NS]);
   if (!definition || !ofThePage(element)) return false;
+
+  const attributes = attrRows(element), connected = element.isConnected;
   builtQuietly(definition, element);
-  for (const [, value, space, , local] of attrRows(element)) {
-    attributeChanged(element, local, null, value, space || null);
+  for (const [, value, space, , local] of attributes) {
+    if (observes(element, local)) owe(element, "attributeChangedCallback", [local, null, value, space || null]);
   }
-  if (element.isConnected) react(element, "connectedCallback", []);
+  if (connected) owe(element, "connectedCallback", []);
+  tellOwed(element);
+
   return true;
+};
+
+// owed are what elements are still to be told, in the order it happened to
+// each: a callback that moves an element not told yet has it hear the first
+// thing first, as the spec's custom element reactions do.
+const owed = new WeakMap();
+
+// oweTurn adds what tells element of a thing to what it is owed.
+const oweTurn = (element, tell) => {
+  const turns = owed.get(element);
+  if (turns) turns.push(tell);
+  else owed.set(element, [tell]);
+};
+
+// tellOwed tells element all it is owed.
+const tellOwed = (element) => {
+  const turns = owed.get(element);
+  while (turns && turns.length > 0) turns.shift()();
 };
 
 // builtDefinition is the definition that built element, undefined for
@@ -86,17 +108,26 @@ const upgrade = (element) => {
 const builtDefinition = (element) =>
   (element[CUSTOM] === "custom" ? definitionOf(element[TAG], element[NS]) : undefined);
 
-// react calls the callback name of the class that built element, if it
-// has one, with args; what it throws is reported.
-const react = (element, name, args) => {
+// owe has element owed a call of the callback name of the class that built
+// it, if it has one, with args; what it throws is reported.
+const owe = (element, name, args) => {
   const definition = builtDefinition(element);
   const callback = definition && definition.callbacks[name];
   if (!callback) return;
-  try {
-    callback.apply(element, args);
-  } catch (error) {
-    report(error);
-  }
+
+  oweTurn(element, () => {
+    try {
+      callback.apply(element, args);
+    } catch (error) {
+      report(error);
+    }
+  });
+};
+
+// react is owe, told now, after what element is owed already.
+const react = (element, name, args) => {
+  owe(element, name, args);
+  tellOwed(element);
 };
 
 // observes reports whether the class that built element observes its
@@ -212,18 +243,26 @@ const customWrittenIn = (parent) => {
   if (definitions.size > 0 && parent.isConnected) tellEntered(customUnder(parent));
 };
 
-// tellEntered tells the elements of refs, just put in the page, of it.
+// tellEntered tells the elements of refs, just put in the page, of it: all
+// are owed it before the first hears it, for its callback may move the others.
 const tellEntered = (refs) => {
-  for (const ref of refs) {
-    const element = met(ref);
-    if (element && !upgrade(element)) react(element, "connectedCallback", []);
-    if (!element) wrap(ref);
+  const elements = refs.map(met);
+  for (const element of elements) {
+    if (!element) continue;
+    if (element[CUSTOM]) owe(element, "connectedCallback", []);
+    else oweTurn(element, () => upgrade(element));
   }
+
+  refs.forEach((ref, at) => {
+    if (elements[at]) tellOwed(elements[at]);
+    else wrap(ref);
+  });
 };
 
 // customLeft tells elements, taken out of the page, that they left it.
 const customLeft = (elements) => {
-  for (const element of elements) react(element, "disconnectedCallback", []);
+  for (const element of elements) owe(element, "disconnectedCallback", []);
+  for (const element of elements) tellOwed(element);
 };
 
 // customLeaving are the elements built by the classes defined that
