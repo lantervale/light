@@ -406,7 +406,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed = r.pressed
+	page.Tree.Pressed, page.Tree.Selected = r.pressed, r.selectionMoved
 	return r, nil
 }
 

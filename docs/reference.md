@@ -1284,7 +1284,8 @@ What does not:
   off a node that leaves, as the DOM says) with any `NodeFilter`. A range gives the
   rectangles of its text (`getClientRects`, `getBoundingClientRect`).
 - **The selection** (`getSelection()`) has its one range, its ends and its text: what a script selects is painted and
-  copied, and what the reader selects is read back. Missing: `modify`, and the events `selectionchange` and `selectstart`.
+  copied, and what the reader selects is read back; `selectionchange` tells the document of both, once a task. Missing: `modify`,
+  `selectstart`, and `selectionchange` for the text selected in a field.
 - **Events** go down to their target and back as the DOM orders it (the capturing listeners of the target first),
   with `composedPath`, `cancelBubble`, `returnValue`, `srcElement`, `window.event`, `once`, `passive`, a `signal`
   that takes a listener away, `createEvent` with the names the DOM keeps, and `initEvent` and its kin. A click a

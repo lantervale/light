@@ -185,6 +185,12 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 	})
 }
 
+// selectionMoved is the page's selection changed, by the reader or by a
+// script: scripts hear of what they do not know yet.
+func (r *Runtime) selectionMoved() {
+	r.waiting = append(r.waiting, func() { r.enter("selectionMoved") })
+}
+
 // breakLine is Enter pressed in a textarea, told to scripts before ui
 // breaks its line, as a browser tells them: keydown, keypress, then
 // beforeinput, each once no script prevented the one before. It reports

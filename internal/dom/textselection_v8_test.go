@@ -4,6 +4,7 @@ package dom_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/lantervale/ember/ui"
 )
@@ -63,5 +64,52 @@ func TestAScriptReadsWhatTheReaderSelected(t *testing.T) {
 	doc.ClearSelection()
 	if got := s.eval(`chosen.rangeCount`); got != "0" {
 		t.Errorf("the script reads %s ranges once the reader let the selection go, want 0", got)
+	}
+}
+
+func TestAPageHearsOfItsSelection(t *testing.T) {
+	const counted = selectionPage + `<script>
+		let heard = 0, byHandler = 0;
+		document.addEventListener("selectionchange", () => heard++);
+		document.onselectionchange = () => byHandler++;
+	</script>`
+	const told = `[heard, byHandler].join()`
+
+	s := run(t, counted)
+	draw := s.window()
+	frame := func() {
+		for range 3 {
+			draw()
+			s.rt.Frame()
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+	s.eval(`chosen.selectAllChildren(second); chosen.selectAllChildren(bold); 0`)
+	if got := s.eval(told); got != "0,0" {
+		t.Errorf("the script that selects heard %s of it at once, want 0,0", got)
+	}
+
+	frame()
+	if got := s.eval(told); got != "1,1" {
+		t.Errorf("after two selections in one task the page heard %s, want 1,1", got)
+	}
+
+	s.eval(`chosen.selectAllChildren(bold); 0`)
+	frame()
+	if got := s.eval(told); got != "1,1" {
+		t.Errorf("after the same selection again the page heard %s, want 1,1", got)
+	}
+
+	text := s.page.Tree.Node(s.page.Tree.ByID("bold").FirstChild)
+	s.page.Doc.Select(ui.Position{Node: text, Offset: 0}, ui.Position{Node: text, Offset: 2})
+	frame()
+	if got := s.eval(told + ` + " " + chosen`); got != "2,2 tw" {
+		t.Errorf("after the reader selected the page heard %q, want 2,2 tw", got)
+	}
+
+	s.page.Doc.ClearSelection()
+	frame()
+	if got := s.eval(told); got != "3,3" {
+		t.Errorf("after the reader let the selection go the page heard %s, want 3,3", got)
 	}
 }
