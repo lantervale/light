@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-27",
+  "area": "css",
+  "started": "2026-12-27T21:39:26Z",
+  "finished": "2026-12-27T22:21:14Z",
+  "light": "bf89ee7b0cc2bbabdaaac27cf55a56ba5effef30",
+  "version": "bf89ee7, from a clean worktree (git status empty; light --version reads dev)",
+  "ember": "95400652230e53b73154f1fff9895d5c2c1fd80f",
+  "wpt": "d6179d36cdff2a6285822f3043edbdfa7bdf09e3",
+  "machine": "macOS 26.4, arm64 (Apple M4, 10 cores, 32 GB), Go 1.27.1, light built with -tags v8 on the ember its go.mod pins (GOWORK=off), hidden (EMBER_HIDDEN=1), at 1x (EMBER_SCALE=1, as task wpt now sets it; the 2026-12-13 run was at the display's 2x), other measure runs idle during it",
+  "command": "GOWORK=off WPT_PORTS=7 EMBER_HIDDEN=1 EMBER_SCALE=1 EMBER_WGPU_LIB=<ember's libwgpu_native.dylib> wpt run --no-manifest-update --no-install-fonts --processes 10 --no-pause-after-test --no-fail-on-unexpected --no-restart-on-unexpected --binary .wpt/light light /css/  (task wpt's command, run by hand)",
+  "subset": "/css/, every test of the area",
+  "test_passed": "a script test whose harness is OK and every subtest PASS, a reference test that is PASS",
+  "statuses": {
+    "CRASH": 2,
+    "ERROR": 251,
+    "FAIL": 8730,
+    "OK": 7940,
+    "PASS": 17078,
+    "TIMEOUT": 491
+  },
+  "total": {
+    "tests": 34492,
+    "tests_passed": 21803,
+    "subtests": 191380,
+    "subtests_passed": 167909
+  }
+}
