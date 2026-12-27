@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="en"><head><title>Two trees</title><style>p { color: red; }</style></head>
+<body><div id="root"><p>One</p></div><script>
+let state = 1;
+const random = (n) => {
+  state = (state * 48271) % 2147483647;
+  return state % n;
+};
+const pick = (list) => list[random(list.length)];
+
+const tags = ["div", "p", "span", "b", "i", "a", "ul", "ol", "li", "dl", "dt", "dd", "table", "tbody", "thead", "tr",
+  "td", "th", "caption", "colgroup", "col", "select", "option", "optgroup", "input", "textarea", "button", "form",
+  "label", "fieldset", "legend", "details", "summary", "dialog", "img", "br", "hr", "pre", "section", "h1", "x-y",
+  "ruby", "rt", "progress", "meter", "output", "datalist", "map", "area", "picture", "source", "slot", "math",
+  "script", "style", "link", "meta", "template", "noscript", "object", "embed", "video", "audio", "iframe", "canvas"];
+const snippets = ["", "text", "<p>a<p>b", "<b>x</b> <i>y</i>", "<table><tr><td>1<td>2</table>",
+  "<ul><li>a<li>b</ul>", "<select><option>1<option selected>2</select>", "<!-- c --><p>after</p>",
+  "<style>i { color: blue }</style><i>z</i>", "<script>never()<\/script><u>u</u>",
+  "<svg><rect width=5 height=5 /></svg>", "<template><p>t</p></template>", "<details open><summary>s</summary>d</details>",
+  "<tr><td>loose</td></tr>", "<textarea>typed</textarea>", "<x-y><slot></slot></x-y>", " \n ", "a&amp;b&nbsp;c"];
+const names = ["id", "class", "style", "title", "hidden", "href", "open", "data-x", "Data-Y", "onclick", "autofocus",
+  "colspan", "width", "value", "type", "dir", "lang", "role", "tabindex", "disabled", "checked"];
+const values = ["", "a", " a  b ", "1", "color: red", "x y z", "AbC", "é"];
+
+const root = () => document.getElementById("root") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "root" }));
+const elements = () => [...root().querySelectorAll("*")];
+const some = () => pick([root(), ...elements()]);
+const inner = () => pick(elements().length ? elements() : [root().appendChild(document.createElement("p"))]);
+const nodes = (n) => [...n.childNodes];
+const make = () => {
+  const n = document.createElement(pick(tags));
+  if (n.localName === "script") n.type = "none";
+  if (random(2)) n.append("t" + random(9));
+  return n;
+};
+const at = (n) => (n.childNodes.length && random(3) ? pick(nodes(n)) : null);
+
+const changes = {
+  add: () => some().insertBefore(make(), null),
+  insert: () => { const n = some(); n.insertBefore(make(), at(n)); },
+  text: () => { const n = some(); n.insertBefore(document.createTextNode("w" + random(9)), at(n)); },
+  comment: () => { const n = some(); n.insertBefore(document.createComment("c"), at(n)); },
+  remove: () => inner().remove(),
+  move: () => {
+    const n = inner(), to = some();
+    if (!n.contains(to)) to.insertBefore(n, at(to) === n ? null : at(to));
+  },
+  replace: () => inner().replaceWith(make(), "r", make()),
+  innerHTML: () => { some().innerHTML = pick(snippets); },
+  outerHTML: () => { inner().outerHTML = pick(snippets); },
+  adjacent: () => inner().insertAdjacentHTML(pick(["beforebegin", "afterbegin", "beforeend", "afterend"]), pick(snippets)),
+  textContent: () => { some().textContent = pick(["", "all", " "]); },
+  data: () => {
+    const walk = document.createTreeWalker(root(), NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walk.nextNode()) texts.push(walk.currentNode);
+    if (!texts.length) return;
+    const n = pick(texts);
+    pick([() => { n.data = "d" + random(9); }, () => n.splitText(random(n.length + 1)), () => n.appendData("+")])();
+  },
+  normalize: () => some().normalize(),
+  attribute: () => { const n = inner(); if (n.localName !== "script") n.setAttribute(pick(names), pick(values)); },
+  attributeOff: () => { const n = inner(); n.removeAttribute(pick(n.getAttributeNames().concat("title"))); },
+  classes: () => inner().classList.toggle("k" + random(3)),
+  styled: () => { const n = inner(); if (n.style) n.style.setProperty("width", random(50) + "px"); },
+  clone: () => some().append(inner().cloneNode(true)),
+  fragment: () => {
+    const f = document.createDocumentFragment();
+    f.append(make(), "f", make());
+    const n = some();
+    n.insertBefore(f, at(n));
+  },
+  adopt: () => {
+    const other = new DOMParser().parseFromString("<p>o<b>p</b></p><style>a{}</style>", "text/html");
+    some().append(...other.body.childNodes);
+  },
+  children: () => some().replaceChildren(make(), "only"),
+  turn: () => { const n = some(); if (n.firstChild) n.append(n.firstChild); },
+};
+
+const wander = () => {
+  const name = pick(Object.keys(changes));
+  try {
+    changes[name]();
+  } catch (e) {
+    if (!(e instanceof DOMException)) throw e;
+    return name + " refused: " + e.name;
+  }
+  if (root().outerHTML.length > 6000) root().innerHTML = "<p>Again</p>";
+  return name;
+};
+const one = (tag, html) => {
+  root().innerHTML = "<p>before</p>" + html + "<p>after</p>";
+};
+</script></body></html>

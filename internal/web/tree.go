@@ -292,37 +292,92 @@ func (t *Tree) apart(n *html.Node) {
 func (t *Tree) bind(root *html.Node, doc *ui.Document) {
 	t.root, t.doc = root, doc
 	t.apart(root)
-	var top, head, body *html.Node
-	for c := root.FirstChild; c != nil && top == nil; c = c.NextSibling {
+	t.settleTop()
+	t.hearKeys(doc.Body())
+	t.hearSelection(doc.Body())
+	if top := t.page(); top != nil {
+		t.enter(top, nil)
+	}
+}
+
+// page is the page's html element, nil for a page left without one.
+func (t *Tree) page() *html.Node {
+	for c := t.root.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.ElementNode {
-			top = c
+			return c
 		}
 	}
-	if top == nil {
+
+	return nil
+}
+
+// settleTop has ui's html and body be those of the page, which a script
+// may have replaced.
+func (t *Tree) settleTop() {
+	if t.unshown {
 		return
 	}
-	for c := top.FirstChild; c != nil; c = c.NextSibling {
-		switch {
-		case c.Type != html.ElementNode:
-		case c.DataAtom == atom.Head && head == nil:
-			head = c
-		case c.DataAtom == atom.Body && body == nil:
-			body = c
+
+	top := t.page()
+	var head, body *html.Node
+	if top != nil {
+		for c := top.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case c.Type != html.ElementNode:
+			case c.DataAtom == atom.Head && head == nil:
+				head = c
+			case c.DataAtom == atom.Body && body == nil:
+				body = c
+			}
 		}
 	}
-	t.keep(top, doc.HTML())
-	t.b.attributes(top, doc.HTML())
-	if head != nil {
-		t.keep(head, t.head)
+
+	t.become(t.doc.HTML(), top)
+	t.become(t.head, head)
+	if t.become(t.doc.Body(), body) && body != nil {
+		t.b.count = 0
+		t.b.children(body, t.doc.Body())
 	}
-	if body != nil {
-		t.keep(body, doc.Body())
-		t.b.attributes(body, doc.Body())
-		t.b.children(body, doc.Body())
-		t.hearKeys(doc.Body())
-		t.hearSelection(doc.Body())
+}
+
+// become makes u, one of the elements ui always has, that of n, nil for
+// none, in the place of the one it was of; it reports whether it was
+// another's.
+func (t *Tree) become(u *ui.Node, n *html.Node) bool {
+	was := t.of[u]
+	if was == n {
+		return false
 	}
-	t.enter(top, nil)
+
+	if was != nil {
+		t.leaveTop(u, was)
+	}
+	if n != nil {
+		t.keep(n, u)
+		if u != t.head {
+			t.b.attributes(n, u)
+		}
+	}
+
+	return true
+}
+
+// leaveTop takes off u what it had of was: its attributes, and the nodes
+// was holds.
+func (t *Tree) leaveTop(u *ui.Node, was *html.Node) {
+	if u != t.head {
+		for _, a := range was.Attr {
+			t.unset(was, QualifiedAttr(a))
+		}
+		for _, c := range slices.Clone(u.Children()) {
+			if t.of[c] != nil && c != t.doc.Body() {
+				u.Remove(c)
+			}
+		}
+	}
+
+	delete(t.shown, was)
+	delete(t.of, u)
 }
 
 func (t *Tree) hearSelection(body *ui.Node) {
@@ -525,27 +580,49 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 	t.redraw(parent)
 	if into := t.shown[parent]; into != nil && t.holds(parent) {
 		if u := t.Make(child); u != nil {
-			place(into, u, t.next(into, child.NextSibling))
+			holder, before := t.next(into, u, child.NextSibling)
+			place(holder, u, before)
 		}
 	}
 	t.retext(parent)
 	if !t.Connected(parent) {
 		return nil
 	}
+	if t.atTop(parent) {
+		t.settleTop()
+	}
 	t.entered(child)
 	t.settleBase()
 	return t.enter(child, nil)
 }
 
-// next is what ui has, under into, of the first of n and the nodes
-// after it that it has anything of there.
-func (t *Tree) next(into *ui.Node, n *html.Node) *ui.Node {
+// atTop reports whether n holds the page's html element, or its body.
+func (t *Tree) atTop(n *html.Node) bool { return n == t.root || n.Parent == t.root }
+
+// next is where ui puts u, a child of into: before what it has of the
+// first of n and the nodes after it that it has anything of there, nil for
+// none. A row of a table without a tbody is in one ui added: another row
+// goes in it too, and anything else before it.
+func (t *Tree) next(into, u *ui.Node, n *html.Node) (*ui.Node, *ui.Node) {
 	for ; n != nil; n = n.NextSibling {
-		if u := t.shown[n]; u != nil && u.Parent() == into {
-			return u
+		after := t.shown[n]
+		if after == nil || after.Parent() == nil {
+			continue
 		}
+
+		holder := after.Parent()
+		switch {
+		case holder == into:
+			return into, after
+		case holder.Parent() != into:
+			continue
+		case u.TagName() == after.TagName():
+			return holder, after
+		}
+		return into, holder
 	}
-	return nil
+
+	return into, nil
 }
 
 // place puts child in parent before one of its children, at its end
@@ -567,14 +644,18 @@ func (t *Tree) Remove(child *html.Node) {
 	if parent == nil {
 		return
 	}
-	if u := t.shown[child]; u != nil && u.Parent() != nil && u.Parent() != t.head {
+	if u := t.shown[child]; u != nil && u.Parent() != nil && u.Parent() != t.head && u != t.doc.Body() {
 		u.Parent().Remove(u)
 	}
-	if t.Connected(parent) {
+	connected := t.Connected(parent)
+	if connected {
 		t.leave(child)
 		t.left(child)
 	}
 	parent.RemoveChild(child)
+	if connected && t.atTop(parent) {
+		t.settleTop()
+	}
 	t.changes++
 	t.settleBase()
 	t.redraw(parent)

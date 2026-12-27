@@ -585,7 +585,17 @@ class Document extends Node {
   get documentElement() { return wrap(partsOf(this)[0]); }
   get head() { return wrap(partsOf(this)[1]); }
   get body() { return wrap(partsOf(this)[2]); }
-  set body(_) {}
+  set body(given) {
+    if (given !== null && !(given instanceof HTMLElement)) throw new TypeError("The value given is not an HTMLElement.");
+
+    const taken = given instanceof HTMLBodyElement || given instanceof HTMLFrameSetElement;
+    const current = this.body, top = this.documentElement;
+    if (!taken || !top) throw new DOMException("A document's body is a body or a frameset, in its html.", "HierarchyRequestError");
+    if (given === current) return;
+
+    if (current) current.replaceWith(given);
+    else top.append(given);
+  }
   get scrollingElement() { return this[PAGE] ? this.documentElement : null; }
   get defaultView() { return this[PAGE] ? kinView() : null; }
   get location() { return this[PAGE] ? window.location : null; }
