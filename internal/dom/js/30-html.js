@@ -506,6 +506,19 @@ const legacyEvents = {
 // base element searched the whole document each time (light#180).
 const basesKnown = new WeakMap();
 
+// partsOf are the numbers of a document's element, head and body, asked
+// again once a node changed its place.
+const DOC_PARTS = Symbol("parts"), DOC_PARTS_AS_OF = Symbol("parts as of");
+const partsOf = (doc) => {
+  if (bag.mixed) return host("document", "parts", doc[REF]);
+  if (doc[DOC_PARTS_AS_OF] !== bag.places) {
+    doc[DOC_PARTS] = host("document", "parts", doc[REF]);
+    doc[DOC_PARTS_AS_OF] = bag.places;
+    treeRead();
+  }
+  return doc[DOC_PARTS];
+};
+
 class Document extends Node {
   constructor(key, ref) {
     if (key !== token) {
@@ -542,9 +555,9 @@ class Document extends Node {
   get previousSibling() { return null; }
   get textContent() { return null; }
   set textContent(_) {}
-  get documentElement() { return wrap(host("document", "parts", this[REF])[0]); }
-  get head() { return wrap(host("document", "parts", this[REF])[1]); }
-  get body() { return wrap(host("document", "parts", this[REF])[2]); }
+  get documentElement() { return wrap(partsOf(this)[0]); }
+  get head() { return wrap(partsOf(this)[1]); }
+  get body() { return wrap(partsOf(this)[2]); }
   set body(_) {}
   get scrollingElement() { return this[PAGE] ? this.documentElement : null; }
   get defaultView() { return this[PAGE] ? kinView() : null; }
@@ -682,8 +695,10 @@ class Document extends Node {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
     if (node instanceof Attr) return attrAdopted(this, node);
     const ref = refOf(node);
+    const owner = ownerRef(node);
     detach(node);
     host("document", "adopt", this[REF], ref);
+    ownerLeft(owner);
     return node;
   }
   cloneNode(deep) { return wrap(host("document", "clone", this[REF], Boolean(deep))); }
@@ -707,7 +722,7 @@ class Document extends Node {
     else if (items.length) insert(this, nodesOf(items), null);
   }
   contains(other) {
-    return other === this || (other instanceof Node && other[REF] !== undefined && host("contains", this[REF], other[REF]));
+    return other === this || (other instanceof Node && other[REF] !== undefined && isAbove(this, other));
   }
 }
 withHandlers(Document.prototype);
