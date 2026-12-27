@@ -715,10 +715,26 @@ func (s *Screen) openFrom(f *frame, address, target string) {
 // reach is the frame of that name a link or a form of f may lead to:
 // a sandboxed frame reaches only those in it.
 func (s *Screen) reach(f *frame, name string) *frame {
-	if to := f.set.named(name); to != nil && (!f.sandbox.On || to.within(f)) {
+	if to := s.frameCalled(f.set, f, name); to != nil && (!f.sandbox.On || to.within(f)) {
 		return to
 	}
 	return nil
+}
+
+// frameCalled is the frame of the tab with that name, nil for none, as
+// the document of from asks, the page's for nil. The iframes that came
+// into that document since the last frame are followed first: a script may
+// send a form to one just after it.
+func (s *Screen) frameCalled(set *framed, from *frame, name string) *frame {
+	if to := set.named(name); to != nil {
+		return to
+	}
+	if from != nil && from.page != nil {
+		set.adopt(from, from.page)
+	}
+	s.frames()
+
+	return set.named(name)
 }
 
 // target is the frame a link or a form of f with that target leads to,
@@ -769,7 +785,7 @@ func (s *Screen) aimedFromTop(tab *tabs.Tab, address, target string, form *web.S
 	if top == nil || frames.TargetOf(target) != frames.Named {
 		return false
 	}
-	to := s.framesOf(tab, top).named(target)
+	to := s.frameCalled(s.framesOf(tab, top), nil, target)
 	if to == nil {
 		return false
 	}
