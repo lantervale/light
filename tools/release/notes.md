@@ -138,9 +138,11 @@ runs them on your machine only.
   picture that `cross-origin(anonymous)` should block drawn (#1632). Three more faults are open: selected text with an
   `ß` shown as `SS` (#1563), an initial letter beside a ruby (#1558) and a masked inline split across columns
   (#1557).
-- github.com's load restyles more elements than in v0.2.16, and not the same count each load: 9,847 to 11,080 where
-  v0.2.16 restyled 9,065, in three loads of each. The cause is not known (lantervale/ember#1635). The same load takes
-  less processor time and has shorter slow frames than in v0.2.16 (the table above).
+- github.com's load restyles more elements than in v0.2.16, and not the same count each load: 9,194 to 11,750 where
+  v0.2.16 restyled 9,065, in ten loads of each. It is the same work cut into more frames (lantervale/ember#1635):
+  each frame in which the page's scripts change it restyles the same 1,400 elements or so, and shorter frames spread
+  those changes over 8 or 9 frames where v0.2.16 piled them into 7. The load takes less processor time and has
+  shorter slow frames than in v0.2.16 (the table above).
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was run before this release, built from the same source: in a hidden run, with no
   window on screen, it started, loaded a page, ran a script, answered a click and drew it. The other archives were built
