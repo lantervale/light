@@ -61,7 +61,7 @@ func (r *Runtime) value(n *ui.Node, _ arguments) (any, error) {
 		return r.doc.Value(n), nil
 	}
 	value, set := n.Attr("value")
-	if kind, _ := n.Attr("type"); !set && (kind == "checkbox" || kind == "radio") {
+	if kind, _ := n.Attr("type"); !set && (kind == checkbox || kind == radios) {
 		return "on", nil
 	}
 	return value, nil
@@ -75,7 +75,7 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 	case input:
 		kind, _ := n.Attr("type")
 		switch strings.ToLower(kind) {
-		case "checkbox", "radio", button, submit, "reset", "hidden", "image":
+		case checkbox, radios, button, submit, reset, "hidden", "image":
 			return false
 		}
 		return true

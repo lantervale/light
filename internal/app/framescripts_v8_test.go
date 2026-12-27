@@ -130,7 +130,7 @@ func TestTheScriptsOfAFramesDocumentRun(t *testing.T) {
 
 	s.clickAt(s.inFrame(s.frameAt("one"), "more"))
 	s.press(input.KeyEnter)
-	s.becomes("one", `heard.slice(2).join()`, "click,key Enter")
+	s.becomes("one", `heard.slice(2).join()`, "click,key Enter,click")
 	if got := s.within("", `heard.join()`); got != "" {
 		t.Errorf("the page heard %q of a click and a key in its frame", got)
 	}

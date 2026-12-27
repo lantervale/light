@@ -157,7 +157,7 @@ func submits(n *html.Node) bool {
 	kind, _ := attribute(n, "type")
 	kind = strings.ToLower(kind)
 	if n.Data == button {
-		return kind != "reset" && kind != button
+		return kind != reset && kind != button
 	}
 	return n.Data == input && (kind == "submit" || kind == image)
 }

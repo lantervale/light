@@ -59,6 +59,9 @@ const endReaderClick = (held, stands) => {
   if (stands) setTimeout(releaseSends, 0, held);
   else releaseSends(held);
 };
+// checking is whether the click sent is a key's on a checkbox or a radio,
+// which its script sets, as for a click it made: ember leaves the key.
+let checking = false;
 // activation is asked by dispatch of each event before it is sent: for
 // a click a script made it gives what to run once the listeners have,
 // told whether the click stands.
@@ -71,7 +74,7 @@ activation = (event, path) => {
   if (!node) return null;
 
   const held = holdSends(node);
-  if (state.trusted) return held && ((stands) => endReaderClick(held, stands));
+  if (state.trusted && !(checking && checkable(node))) return held && ((stands) => endReaderClick(held, stands));
 
   const back = preActivated(node);
   return (stands) => {
