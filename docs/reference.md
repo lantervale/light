@@ -1281,8 +1281,9 @@ What does not:
   `comparePoint`, `intersectsNode`, its text) and live: its ends follow every change a script makes to the tree
   and to text (`splitText`, `normalize`, `replaceData`…). `StaticRange`, `TreeWalker` and `NodeIterator` (moved
   off a node that leaves, as the DOM says) with any `NodeFilter`. What is missing: a range's rectangles
-  (`getClientRects`, `getBoundingClientRect`) and the selection's ranges (`getRangeAt`, `addRange`): the
-  selection is ember's and is not a script's to set.
+  (`getClientRects`, `getBoundingClientRect`) and
+  `getSelection()`, with its one range: what a script selects is painted and copied, and what the reader selects is
+  read back. Missing: `modify`, and the events `selectionchange` and `selectstart`.
 - **Events** go down to their target and back as the DOM orders it (the capturing listeners of the target first),
   with `composedPath`, `cancelBubble`, `returnValue`, `srcElement`, `window.event`, `once`, `passive`, a `signal`
   that takes a listener away, `createEvent` with the names the DOM keeps, and `initEvent` and its kin. A click a

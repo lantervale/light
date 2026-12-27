@@ -588,13 +588,6 @@ const computedStyle = (element, pseudo) => {
   });
 };
 
-const selection = {
-  rangeCount: 0, isCollapsed: true, type: "None", anchorNode: null, focusNode: null, anchorOffset: 0, focusOffset: 0,
-  toString() { return host("selectedText"); },
-  removeAllRanges() {}, addRange() {}, collapse() {}, empty() {}, selectAllChildren() {},
-  getRangeAt() { throw new DOMException("light gives scripts no range of the selection.", "IndexSizeError"); },
-};
-
 // Bytes cross to light and back in a buffer both see: shared is one
 // holding bytes, for light to read, and a new one is for it to fill.
 const SharedBuffer = SharedArrayBuffer;
