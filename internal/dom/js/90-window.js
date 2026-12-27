@@ -275,6 +275,8 @@ const calls = {
     const target = targetOf(ref);
     return target ? !dispatch(target, eventOf(type, init || {})) : false;
   },
+  // selectionMoved says the reader may have selected something else.
+  selectionMoved() { selectedNow(); },
   // viewResized tells the page that its view was.
   viewResized() {
     dispatch(window, trusted(new Event("resize")));

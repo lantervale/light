@@ -93,6 +93,9 @@ type Tree struct {
 	// ui acts on it, on the focused element, else the open modal dialog,
 	// else the body, and reports whether ui must not act on it.
 	Pressed func(e ui.Event) bool
+	// Selected, when set, is told that the text selected in the page
+	// changed.
+	Selected func()
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
@@ -317,8 +320,17 @@ func (t *Tree) bind(root *html.Node, doc *ui.Document) {
 		t.b.attributes(body, doc.Body())
 		t.b.children(body, doc.Body())
 		t.hearKeys(doc.Body())
+		t.hearSelection(doc.Body())
 	}
 	t.enter(top, nil)
+}
+
+func (t *Tree) hearSelection(body *ui.Node) {
+	ui.OnSelectionChange(func() {
+		if t.Selected != nil {
+			t.Selected()
+		}
+	}).Apply(body)
 }
 
 // hearKeys has Pressed told of each key pressed in the page before ui

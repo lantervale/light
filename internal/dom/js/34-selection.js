@@ -51,7 +51,32 @@ const tellSelection = () => {
   picked.told = host("selectedEnds").join();
 };
 
+// tellSelectionMoved gives the page one selectionchange, in a task of
+// its own, for the changes since the last.
+let selectionToTell = false;
+const tellSelectionMoved = () => {
+  if (selectionToTell) return;
+  selectionToTell = true;
+
+  setTimeout(() => {
+    selectionToTell = false;
+    dispatch(document, trusted(new Event("selectionchange")));
+  }, 0);
+};
+
+const sameSelection = (range, backward) => {
+  const before = picked.range;
+  if (!range || !before) return range === before;
+
+  const was = rangeState(before), is = rangeState(range);
+  const sameStart = was.sn === is.sn && was.so === is.so;
+  const sameEnd = was.en === is.en && was.eo === is.eo;
+  return sameStart && sameEnd && picked.backward === backward;
+};
+
 const choose = (range, backward) => {
+  if (!sameSelection(range, backward)) tellSelectionMoved();
+
   picked.range = range;
   picked.backward = backward;
   tellSelection();
@@ -64,6 +89,7 @@ const selectedNow = () => {
   if (told === picked.told) return picked;
 
   picked.told = told;
+  tellSelectionMoved();
   if (ends.length > 0) {
     const anchor = wrap(ends[0]), focus = wrap(ends[2]);
     const made = rangeBetween(anchor, unitsIn(anchor.data, ends[1]), focus, unitsIn(focus.data, ends[3]));
