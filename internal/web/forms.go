@@ -124,17 +124,29 @@ func (t *Tree) Submission(form, submitter *ui.Node, entries []Entry) (Submission
 	return sent, err
 }
 
-// Submitter is the button Enter in a field of form presses: its first
-// that submits, nil for a form without one.
-func Submitter(form *ui.Node) *ui.Node {
-	var first *ui.Node
+// EnterSends is the button Enter in a field of form presses, nil for a form
+// without one that submits, and whether it sends the form: not when that
+// button is disabled, nor without a button when the form has several fields
+// Enter could send it from.
+func EnterSends(form *ui.Node) (*ui.Node, bool) {
+	var button *ui.Node
+	fields := 0
 	top(form).Walk(func(n *ui.Node) bool {
-		if first == nil && !n.IsText() && n != form && SubmittedBy(n) == form {
-			first = n
+		switch {
+		case n.IsText() || button != nil || FormOf(n) != form:
+		case submitting(n):
+			button = n
+		case submitsImplicitly(n):
+			fields++
 		}
-		return first == nil
+
+		return button == nil
 	})
-	return first
+	if button != nil {
+		return button, !disabled(button)
+	}
+
+	return nil, fields <= 1
 }
 
 func (b *builder) send(form, submitter *ui.Node) error {
@@ -159,17 +171,52 @@ func (b *builder) sendEntries(form, submitter *ui.Node, entries []Entry) error {
 // SubmittedBy is the form a click on control sends, nil for a control
 // that sends none: a button or an input that submits, enabled, of a form.
 func SubmittedBy(control *ui.Node) *ui.Node {
-	if control.IsText() {
+	if control.IsText() || !submitting(control) || disabled(control) {
 		return nil
 	}
+
+	return FormOf(control)
+}
+
+// submitting reports whether control is a button or an input that submits,
+// disabled or not.
+func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
-	_, disabled := control.Attr("disabled")
-	switch tag := control.Tag().String(); {
-	case disabled, tag == tagButton && kind != typeSubmit && commands(control):
-	case tag == tagButton && kind != tagButton && kind != "reset",
-		tag == tagInput && (kind == typeSubmit || kind == "image"):
-		return FormOf(control)
+	switch control.Tag().String() {
+	case tagButton:
+		return kind == typeSubmit || kind != tagButton && kind != "reset" && !commands(control)
+	case tagInput:
+		return kind == typeSubmit || kind == "image"
 	}
+
+	return false
+}
+
+// disabled reports whether control is disabled: by its own attribute, or by
+// a fieldset it is in, but in the fieldset's first legend.
+func disabled(control *ui.Node) bool {
+	if _, own := control.Attr("disabled"); own {
+		return true
+	}
+	for in, at := control, control.Parent(); at != nil; in, at = at, at.Parent() {
+		if at.Tag().String() != "fieldset" {
+			continue
+		}
+		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func firstLegend(fieldset *ui.Node) *ui.Node {
+	for _, held := range fieldset.Children() {
+		if !held.IsText() && held.Tag().String() == "legend" {
+			return held
+		}
+	}
+
 	return nil
 }
 
