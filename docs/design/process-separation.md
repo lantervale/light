@@ -109,14 +109,18 @@ Isolation, USENIX Security 2019](https://www.usenix.org/conference/usenixsecurit
 | Page, load | Calls | Inside them | A call | Called most |
 |---|---|---|---|---|
 | The article, before | 24,171 | 96 to 118 ms (M1 Max, busy) | 4 to 5 µs | whose document a node is of (half of all) |
-| The article, with [#433](https://github.com/lantervale/light/pull/433) | 13,152 | to measure | to measure | a node's name, `matches`, a node's parent |
+| The article, with [#433](https://github.com/lantervale/light/pull/433) | 13,152 | 122 ms (M1 Max, busier) | – | a node's name, `matches`, a node's parent |
 | GitHub, before | 38,679 | 69 ms (M4) | 1.8 µs | `contains` (13,204) |
-| GitHub, with #433 | being counted | – | – | – |
+| GitHub, with #433 | 24,670 to 25,605 | 62 to 66 ms (M4) | 2.6 µs | `getAttribute` (3,788), `matches` (3,516) |
 
-- At rest, GitHub makes no call. 20 steps of the wheel make 3,528 on GitHub and about 3,700 on the article.
+- At rest, GitHub makes no call. 20 steps of the wheel make 3,528 on GitHub (3,443 with
+  #433) and about 3,700 on the article (3,491).
 - [#426](https://github.com/lantervale/light/pull/426) makes each call cross from script to light once, not about six
   times: 11.4 µs before and 3.3 µs after for reading one attribute (M1 Max, busy), and 41 ms less script on the French
   article's language panel (M4).
+
+On GitHub a third of the calls are gone but little of the time: those were the cheapest ones. A load's script takes
+29 ms less (M4).
 
 Fewer calls make the first cut below cheaper, but they do not change its nature: a script still waits for each answer.
 
