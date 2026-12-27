@@ -194,6 +194,10 @@ type Host struct {
 	// window's own sizes are read from (navigator.go).
 	Navigator Navigator
 	Window    func() Window
+	// Ratio is how many pixels a px of the page is drawn with, 1 when nil.
+	// It is read many times a frame, where Window asks the system for the
+	// window's place.
+	Ratio func() float32
 	// Budget is how long one script may run, script.DefaultBudget when 0.
 	Budget time.Duration
 	// Origin is the origin of the page's document as the browser holds

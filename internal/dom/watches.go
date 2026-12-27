@@ -324,10 +324,10 @@ func (r *Runtime) hasNoSize(doc *ui.Document, element *html.Node, n *ui.Node) bo
 
 // pixelRatio is how many pixels a px of the page is drawn with.
 func (r *Runtime) pixelRatio() float32 {
-	if r.host.Window == nil {
+	if r.host.Ratio == nil {
 		return 1
 	}
-	if ratio := float32(r.host.Window().Ratio); ratio > 0 {
+	if ratio := r.host.Ratio(); ratio > 0 {
 		return ratio
 	}
 

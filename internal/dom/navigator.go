@@ -21,10 +21,9 @@ type Navigator struct {
 }
 
 // Window is the window around a page's view: its size and its place on
-// the screen, in points, and Ratio how many pixels a pixel of the page
-// is drawn with.
+// the screen, in points.
 type Window struct {
-	Width, Height, X, Y, Ratio float32
+	Width, Height, X, Y float32
 }
 
 func (r *Runtime) navigator(arguments) (any, error) {
@@ -46,16 +45,15 @@ func (r *Runtime) navigator(arguments) (any, error) {
 }
 
 // around is the window around the page as scripts read it: its width,
-// its height, where it is, and the pixels a pixel of the page is drawn
-// with. A page shown in no window is its own view, drawn as it is.
+// its height and where it is. A page shown in no window is its own view.
 func (r *Runtime) around(arguments) (any, error) {
 	if r.host.Window == nil {
 		width, height := float32(0), float32(0)
 		if r.host.Viewport != nil {
 			width, height = r.host.Viewport()
 		}
-		return []float32{width, height, 0, 0, 1}, nil
+		return []float32{width, height, 0, 0}, nil
 	}
 	w := r.host.Window()
-	return []float32{w.Width, w.Height, w.X, w.Y, w.Ratio}, nil
+	return []float32{w.Width, w.Height, w.X, w.Y}, nil
 }
