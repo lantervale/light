@@ -126,6 +126,8 @@ func (in *Inspector) listRules(n *ui.Node) {
 			selector = "element"
 		case css.Hint:
 			selector = "attributes"
+		case css.BaseStyle:
+			selector = "base style"
 		case css.Author, css.Agent:
 		}
 		rule.Append(html.Div(ui.Class("dt-insp-head"),
@@ -149,6 +151,8 @@ func (in *Inspector) source(m css.Match) *ui.Node {
 		return span("dt-insp-from", "inline")
 	case css.Hint:
 		return span("dt-insp-from", "attributes")
+	case css.BaseStyle:
+		return span("dt-insp-from", "base style")
 	case css.Agent:
 		return span("dt-insp-from", "(user agent)")
 	case css.Author:
