@@ -82,6 +82,7 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 	var stop func()
 	rt := hosted(t, `<title>One</title><p id="p">x</p><script>
 		window.wide = innerWidth + outerWidth + screenX;
+		window.ratio = devicePixelRatio;
 		console.log("said");
 		console.clear();
 		localStorage.setItem("k", "v");
@@ -102,7 +103,8 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 		Console:  func(dom.Message) { where("console") },
 		Cleared:  func() { where("cleared") },
 		Viewport: func() (float32, float32) { where("viewport"); return 800, 600 },
-		Window:   func() dom.Window { where("window"); return dom.Window{Width: 900, Height: 700, X: 10, Y: 20, Ratio: 2} },
+		Window:   func() dom.Window { where("window"); return dom.Window{Width: 900, Height: 700, X: 10, Y: 20} },
+		Ratio:    func() float32 { where("ratio"); return 2 },
 		Titled:   func(string) { where("titled") },
 		Moved:    func(string, string) { where("moved") },
 		Steps:    func() int { where("steps"); return 2 },
@@ -115,9 +117,9 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 	})
 	rt.Frame()
 	_ = stop
-	for _, what := range []string{"ask", "console", "cleared", "viewport", "window", "titled", "moved", "steps", "storage",
-		"storage get", "storage set", "storage remove", "storage clear", "storage keys", "cookies get", "cookies set",
-		"cookies enabled", "fetch", "fetch cancelled"} {
+	for _, what := range []string{"ask", "console", "cleared", "viewport", "window", "ratio", "titled", "moved", "steps",
+		"storage", "storage get", "storage set", "storage remove", "storage clear", "storage keys", "cookies get",
+		"cookies set", "cookies enabled", "fetch", "fetch cancelled"} {
 		if at, was := called[what]; !was || at != frame {
 			t.Errorf("%s is answered on goroutine %q (called: %v), the frame's being %s", what, at, was, frame)
 		}

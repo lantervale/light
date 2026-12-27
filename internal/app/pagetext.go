@@ -70,6 +70,7 @@ type passage struct {
 // run is a text node of a page and where its text begins in the text
 // of its block.
 type run struct {
+	doc  *ui.Document
 	node *ui.Node
 	at   int
 }
@@ -94,7 +95,7 @@ func blocks(doc *ui.Document) ([]string, [][]run) {
 			texts, runs, last = append(texts, ""), append(runs, nil), block
 		}
 		i := len(texts) - 1
-		runs[i] = append(runs[i], run{n, len(texts[i])})
+		runs[i] = append(runs[i], run{doc, n, len(texts[i])})
 		texts[i] += n.Text()
 		return true
 	})
@@ -164,7 +165,9 @@ func sentence(out []passage, text string, runs []run, start, end int) []passage 
 func place(runs []run, at int, closing bool) ui.Position {
 	for i := len(runs) - 1; i >= 0; i-- {
 		if r := runs[i]; at > r.at || at == r.at && (!closing || i == 0) {
-			return ui.Position{Node: r.node, Offset: utf8.RuneCountInString(r.node.Text()[:at-r.at])}
+			written := utf8.RuneCountInString(r.node.Text()[:at-r.at])
+
+			return ui.Position{Node: r.node, Offset: r.doc.ShownOffset(r.node, written)}
 		}
 	}
 	return ui.Position{}

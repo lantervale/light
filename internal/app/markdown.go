@@ -62,10 +62,10 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 		text := []rune(n.Text())
 		start, end := 0, len(text)
 		if i == first {
-			start = min(max(from.Offset, 0), len(text))
+			start = min(max(doc.WrittenOffset(n, from.Offset), 0), len(text))
 		}
 		if i == last {
-			end = min(max(to.Offset, start), len(text))
+			end = min(max(doc.WrittenOffset(n, to.Offset), start), len(text))
 		}
 		if of := blockOf(n); of != block || i == first {
 			flush()
