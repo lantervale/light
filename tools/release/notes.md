@@ -1,4 +1,4 @@
-## light v0.2.15
+## light v0.2.17
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
@@ -7,40 +7,70 @@ not a browser to live in.
 
 ## What is new
 
-This version runs on [ember v0.2.8](https://github.com/lantervale/ember/releases/tag/v0.2.8).
+This version runs on [ember v0.2.10](https://github.com/lantervale/ember/releases/tag/v0.2.10), commit 32f71a2c, and
+comes from light commit de1c5f5.
 
-- **A click that closed light:** a page could make light quit on one click. It took a label whose `for` names itself
-  (`<label id="a" for="a">`), or labels that name each other. Such a label now names nothing and the click does
-  nothing, as in Chrome. v0.2.11 and v0.2.14 both have this crash.
-- **A style sheet that closed light:** a page could make light quit as it loaded, with a rule whose `:has()` holds only
-  selectors with a namespace, such as `section:has(svg|p)`. v0.2.13 and v0.2.14 both have this crash.
-- **A label that names another label** did what a click on that other label does. It now does nothing, as in Chrome.
-- **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
-  `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
-  `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
-- **The mouse, for scripts:** a page hears the left button go down and come up, each when it happens, where it heard
-  both at the release. It hears the pointer move, and what it comes over and leaves. Menus a script opens on hover
-  work, and so do sliders a script drags.
-- **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
-  answer changes.
-- **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
-  script that changes it is followed.
-- **Measures that were wrong:** a mouse event's `offsetX` and `offsetY` are from its target, and its `pageX` and
-  `pageY` follow the scroll. A script that measures a zoomed page gets the sizes drawn. On Windows,
-  `performance.now()` moves in steps of 0.1 ms.
-- **The page menu on macOS:** a right click on selected text also has Look Up, Translate, Share and Services.
-- **Developer tools:** the Inspector rests while the page scrolls, and gives an element's place in the page. The
-  Performance tab shows the GPU time of a frame drawn in one pass, names functions that were already busy when the
-  recording began, and on Windows no longer shows a short frame as 0 ms.
-- **Crash log:** a light given a folder with `--dir` writes its `crash.log` there, and no longer over the one of the
-  light you have installed.
-- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. Long preformatted text is
-  laid out faster. A very long line shows at once, where light could stand still on it for a long time.
-- **Drawing:** a box of vertical text keeps its width and height as the window changes size, and boxes stay in place as
-  CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
+- **Much less work at rest and on a hover:** against v0.2.16, on an Apple M4 beside a busy thread, github.com on a
+  hover takes 119 ms of processor time a second where it took 235, and the Wikipedia article at rest takes 62 where it
+  took 162. The graphics processor's time falls on every page and scenario measured (the table below).
+- **Pages that load and resize faster:** github.com's style work on a resize falls from 5.70 to 2.29 ms a frame; the
+  slowest 5 % of frames while github.com loads take 101 ms where they took 162, and the Wikipedia article's 75 where
+  they took 120.
+- **A script's calls into light cross once** (#426): the French Wikipedia page's language panel takes 41 ms less script
+  time (165.2 to 123.8 ms). Scripts ask light once for what has not changed (#433): while github.com loads, calls from
+  script into light fall by 36 %. The engine reads a static list without calling light (#405): one indexed read of a
+  100-item list takes 51 ns of processor time where it took 420. A page at rest is not walked for its stylesheets
+  (#429).
+- **Forms:** a page hears `formdata` before its form goes and changes what it sends, and `new FormData(form, submitter)`
+  gives the same list (#443). A form goes as `multipart/form-data`, files included; a script gives a file field its
+  files through a `DataTransfer`. `requestSubmit()` checks the form first. A form a script sends as its button is
+  clicked goes once, not twice (#445). A control no one can change misses no value, and a required date, time, week,
+  month or number that does not read counts as empty (#446). A form a script sends shows in the frame it names (#436).
+- **Frames:** an `iframe` a script puts in the page with no address loads at once, before the script goes on (#441), and
+  a frame that left the page no longer takes a form meant for the next frame of the same name. A script reads a frame it
+  just resized at its new size (#422).
+- **What a page hears and can do:** it hears the pointer leave the window (#412) and what comes under a still pointer
+  (#413); it hears `selectionchange` (#438); a script selects the page's text (#434); `document.fonts` sees a sheet the
+  script just added (#420); a page's scripts wait for the sheets an `@import` names (#435); light's own script is none
+  of the page's time budget (#437), which on a busy machine could leave a page with no scripts at all.
+- **What a script reads back:** an `@function` rule reads as a `CSSFunctionRule`, with its test arguments (#423, #428);
+  a radius a script sets below zero reads back as set (#406); an invalid custom property reads as empty (#418); edges
+  that touch read as one (#419); computed inline and block sizes are those of the box (#430).
+- **Inside:** the elements come from `ember/html` (#407). light follows ember's moving pins (#408, #410, #421, #432,
+  #439, #442, #447). A sampled run lasts until V8 has sampled it enough (#409), and the rendering bench reports a
+  frame's median allocation beside the mean (#411).
 
-v0.2.14 brought the connection and certificate panel and the system's right-click menu:
-its [notes](https://github.com/lantervale/light/releases/tag/v0.2.14) say more.
+ember's own changes since v0.2.9 reach light through this version: repeating gradients and a gradient in `border-image`
+are drawn, `image-set()` works wherever an image goes, a container a script names restyles what it holds, kept layouts
+hold among floats and absolute boxes, and a long list of differences with Chrome in what a script reads back are
+closed. The [ember v0.2.10 notes](https://github.com/lantervale/ember/releases/tag/v0.2.10) list them.
+
+**Time on two pages**, on an Apple M4 (macOS 26.4), against v0.2.16 as tagged, both beside a busy thread, five
+interleaved runs of each, hidden at 60 fps; medians, v0.2.16 to this version:
+
+| Page, scenario | CPU time a second | GPU time a frame | Slowest 5 % of frames |
+|---|---|---|---|
+| github.com, hover | 235 ms, now 119 | 7.05 ms, now 2.79 | level |
+| github.com, at rest | 14 ms, now 10 | 10.62 ms, now 3.27 | 1,944 ms, now 1,654 |
+| github.com, resize | 709 ms, now 492 | 5.62 ms, now 3.13 | 34.5 ms, now 28.6 |
+| github.com, load | 998 ms, now 904 | 2.33 ms, now 2.02 | 162 ms, now 101 |
+| github.com, scroll | 200 ms, now 184 | 4.09 ms, now 3.54 | level |
+| Wikipedia article, at rest | 162 ms, now 62 | 3.32 ms, now 2.40 | level |
+| Wikipedia article, hover | 166 ms, now 74 | 3.29 ms, now 2.50 | level |
+| Wikipedia article, scroll | 352 ms, now 289 | 3.11 ms, now 2.26 | level |
+| Wikipedia article, resize | 407 ms, now 358 | 2.65 ms, now 2.19 | level |
+| Wikipedia article, load | 994 ms, now 958 | 1.58 ms, now 1.44 | 120 ms, now 75 |
+
+Processor time a second is the figure to read: on a machine with nothing else to do, the cores slow down when light does
+less, and the same work then shows as more milliseconds in one stage. The Wikipedia article's load shows more style
+work a frame in the recording (17,777 restyled elements, now 24,493), because it now ends sooner and a burst of restyling
+now falls inside the recording; the page is the same work, reached about 60 ms sooner (lantervale/ember#1625).
+No stage of any other row rises by more than 0.1 ms. Memory was not measured for this version.
+
+**What was measured** (web platform tests, against v0.2.16, on the same 37,422 files): **333,943 checks pass, where
+330,522 passed on v0.2.16 (3,421 more)**, with no crash. The eight checks that passed on v0.2.16 and fail now
+are listed under Known limits.
+v0.2.16's [notes](https://github.com/lantervale/light/releases/tag/v0.2.16) say what that version brought.
 
 ## What to download
 
@@ -93,16 +123,27 @@ runs them on your machine only.
 ## Known limits
 
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
-- No cache, no sign-in prompt (401, 407), no file upload or `multipart/form-data` form, no AVIF, and
-  `window.open` opens nothing.
+- No cache, no sign-in prompt (401, 407), no AVIF, and `window.open` opens nothing. A form goes as
+  `multipart/form-data`, with the files a script gives its file field; whether a person can choose a file is not
+  covered here.
 - Of the mouse, a page's scripts do not hear the right and middle buttons or a double click, and there is no touch.
-  Pointer capture does nothing: a slider or a map that counts on it stops following once the pointer leaves it. A page
-  is not told that the pointer left the window, nor what comes under a still pointer as the page moves. A `mousedown`
+  Pointer capture does nothing: a slider or a map that counts on it stops following once the pointer leaves it. A `mousedown`
   a script prevents still moves the focus and selects text.
 - It draws what ember's UI draws: many pages look right, many do not.
+- Repeating gradients are missing inside `image-set()` and `filter()` (lantervale/ember#1562). Elsewhere they are
+  drawn now, and so is a gradient in `border-image`.
+- Eight web platform checks that passed on v0.2.16 fail now, in five files, none of them holding the release: a
+  quirks-mode table with an image in it (lantervale/ember#1628), text with breaks under `nowrap` measured too wide (#1629), Thai text under `auto-phrase`
+  with no line breaking (#1630), `steps(sibling-index(), jump-none)` refused in a transition (#1631), and an `image-set()`
+  picture that `cross-origin(anonymous)` should block drawn (#1632). Three more faults are open: selected text with an
+  `ß` shown as `SS` (#1563), an initial letter beside a ruby (#1558) and a masked inline split across columns
+  (#1557).
+- github.com's load restyles more elements than in v0.2.16, and not the same count each load: 9,847 to 11,080 where
+  v0.2.16 restyled 9,065, in three loads of each. The cause is not known (lantervale/ember#1635). The same load takes
+  less processor time and has shorter slow frames than in v0.2.16 (the table above).
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - Only the macOS app (Apple silicon) was run before this release, built from the same source: in a hidden run, with no
-  window on screen, it started, loaded a page, followed a click to another and drew it. The other archives were built
+  window on screen, it started, loaded a page, ran a script, answered a click and drew it. The other archives were built
   and packed by the release workflow and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
