@@ -159,7 +159,10 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 			r.Fire(field, submit, nil)
 			return
 		}
-		pressed := web.Submitter(form)
+		pressed, sends := web.EnterSends(form)
+		if !sends {
+			return
+		}
 		if pressed != nil && r.Fire(pressed, "click", keyboard()) {
 			return
 		}
