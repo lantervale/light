@@ -1682,7 +1682,7 @@ the area in its name, so that `task wpt:table` does not take it for the latest d
 README's table in place of the subset's tests of that area. All of `css/` ran on 27 December 2026 (light `bf89ee7`
 on the ember its `go.mod` pins, `9540065`, the same web-platform-tests, 42 min in ten lights at once on an Apple M4,
 at 1x as `task wpt` now has it, `GOWORK=off WPT_PORTS=7 WPT_PROCESSES=10 task wpt -- /css/`): 21,803 of 34,492 tests
-passed whole, 167,909 of their 191,380 subtests; scored against the whole suite, 184,953 of `css`'s 229,173 subtests
+passed whole, 167,909 of their 191,380 subtests; scored against the whole suite, 184,945 of `css`'s 229,156 subtests
 (80.7%) (`tools/wpt/results/whole/css-2026-12-27.json`). Its first run, from 30 November to 1 December 2026 on light
 `4b2733f`, scored 76,834 (33.8%); two runs on 1 December, on light `4de14b5` and `cf97099`, 145,588 (64.1%) and
 165,136 (72.7%); the run of 2 December, on light `58dabd0`, 177,212 of 227,047 (78.1%), which is 177,196 (77.5%)
