@@ -83,8 +83,12 @@ type Page struct {
 const Elements = maxElements
 
 // Cut reports whether the page has more elements than it is built up to:
-// its end is then not shown. It is asked on the frame.
-func (p *Page) Cut() bool { return p.extent != nil && p.extent.cut }
+// its end is then not shown. It is false once the reader was told
+// (ToldOfCut), and is asked on the frame.
+func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent.lacks() }
+
+// ToldOfCut has Cut answer false from now on: the reader closed what said so.
+func (p *Page) ToldOfCut() { p.extent.told = true }
 
 // PicturesLoading reports whether a picture the page's Document asked
 // for is on its way, or came and has yet to show, as a browser holds
