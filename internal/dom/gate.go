@@ -130,6 +130,8 @@ func (g *gate) JSON(text, address string) (script.Module, error) {
 // Interrupt stops the script that runs, from any goroutine.
 func (g *gate) Interrupt() { g.ctx.Interrupt() }
 
+func (g *gate) Unbounded(do func()) { g.ctx.Unbounded(do) }
+
 func (g *gate) Pause() func() {
 	if !g.r.asking.script {
 		return func() {}

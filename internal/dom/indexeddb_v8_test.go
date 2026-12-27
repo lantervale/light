@@ -558,9 +558,9 @@ func TestATransactionIsActiveInItsCallbacksAlone(t *testing.T) {
 		const empty = db.transaction("s");
 		say("no request", await over(empty), thrown(() => empty.objectStore("s")));
 
-		const waited = db.transaction("s", "readwrite");
+		const waited = db.transaction("s", "readwrite"), late = waited.objectStore("s");
 		const fetched = fetch("/missing").then((answer) => answer.status);
-		say("after a fetch", await fetched, thrown(() => waited.objectStore("s").put("late", 9)));
+		say("after a fetch", await fetched, thrown(() => late.put("late", 9)));
 
 		const committed = db.transaction("s", "readwrite"), store = committed.objectStore("s");
 		const kept = store.put("kept", 5);
@@ -570,15 +570,14 @@ func TestATransactionIsActiveInItsCallbacksAlone(t *testing.T) {
 		kept.onsuccess = () => say("the request of a commit", thrown(() => store.get(5)));
 		say("committed", await over(committed), await got(db.transaction("s").objectStore("s").get(5)));
 
-		const inner = db.transaction("s", "readwrite");
-		inner.objectStore("s").get(1).onsuccess = () => {
-			const other = db.transaction("t", "readwrite");
-			other.objectStore("t").put("made in a callback", 1);
+		const inner = db.transaction("s", "readwrite"), inners = inner.objectStore("s");
+		inners.get(1).onsuccess = () => {
+			const other = db.transaction("t", "readwrite"), others = other.objectStore("t");
+			others.put("made in a callback", 1);
 			other.oncomplete = () => say("a transaction made in a callback completes");
 			Promise.resolve().then(() => say("then", thrown(() => other.objectStore("t").put("x", 2)),
 				thrown(() => inner.objectStore("s").get(1))));
-			setTimeout(() => say("a task later", thrown(() => other.objectStore("t").put("x", 3)),
-				thrown(() => inner.objectStore("s").get(1))), 0);
+			setTimeout(() => say("a task later", thrown(() => others.put("x", 3)), thrown(() => inners.get(1))), 0);
 		};
 		await over(inner);
 		await tick();
@@ -592,13 +591,13 @@ func TestATransactionIsActiveInItsCallbacksAlone(t *testing.T) {
 			"InvalidStateError asked pending,success,complete",
 		"finished InvalidStateError InvalidStateError null [1,2,3]",
 		"no request complete InvalidStateError",
-		"after a fetch 404 InvalidStateError",
+		"after a fetch 404 TransactionInactiveError",
 		"committing TransactionInactiveError InvalidStateError InvalidStateError pending",
 		"the request of a commit TransactionInactiveError",
 		"committed complete kept",
 		"then nothing nothing",
 		"a transaction made in a callback completes",
-		"a task later InvalidStateError InvalidStateError",
+		"a task later TransactionInactiveError TransactionInactiveError",
 		"in order asked pending,success,complete",
 	)
 }

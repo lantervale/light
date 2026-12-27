@@ -85,6 +85,8 @@ type context struct {
 	opts Options
 	*isolate
 	ctx *v8.Context
+	// unbounded is set while Unbounded runs.
+	unbounded bool
 	// closed is set as the context closes, for Interrupt.
 	closed atomic.Bool
 	// fence stands between the scripts of a context that has kin and
@@ -386,7 +388,7 @@ func (c *context) within(enter func() error) error {
 	var watchdog *time.Timer
 	if outermost {
 		c.watch.Lock()
-		c.late, c.ran, c.wait, c.paused = c.opts.Late, 0, c.opts.budget(), false
+		c.late, c.ran, c.wait, c.paused = c.opts.Late, 0, c.budget(), false
 		c.armed++
 		c.running = true
 		run := c.armed
@@ -413,6 +415,25 @@ func (c *context) within(enter func() error) error {
 		return ErrInterrupted
 	}
 	return nil
+}
+
+// noBudget is the budget of a run that has none.
+const noBudget = 24 * time.Hour
+
+func (c *context) Unbounded(do func()) {
+	before := c.unbounded
+	c.unbounded = true
+	defer func() { c.unbounded = before }()
+
+	do()
+}
+
+func (c *context) budget() time.Duration {
+	if c.unbounded {
+		return noBudget
+	}
+
+	return c.opts.budget()
 }
 
 func (c *context) Pause() func() {

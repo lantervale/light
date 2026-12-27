@@ -61,6 +61,9 @@ type Context interface {
 	// function it called: the time until resume is called is none of
 	// its budget.
 	Pause() (resume func())
+	// Unbounded runs do, whose runs and calls have no budget: for what
+	// the host runs of its own, which is none of the page's time.
+	Unbounded(do func())
 	// Close frees the context; it is safe to call twice.
 	Close()
 }
