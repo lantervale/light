@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/internal/web"
 )
 
 const signup = `<form id="form" method="post" action="/join"><input id="who" name="who" value="Ada">
@@ -38,6 +39,21 @@ func TestAPageHasItsSayInWhatItsFormSends(t *testing.T) {
 			func(*scripted) {}, nil},
 		{"with one, unchecked", `form.who.required = form.noValidate = true; form.who.value = ""; form.requestSubmit()`,
 			func(*scripted) {}, []string{"script " + to + "who="}},
+		{"by a script as its button is clicked", `go.onclick = () => { form.who.value = "first"; form.submit();
+			form.who.value = "last"; }; go.click()`, func(*scripted) {}, []string{"script " + to + "who=last&by=go"}},
+		{"by a script as a click it prevents is told", `go.onclick = () => { form.submit(); form.action = "/late";
+			return false; }; go.click()`, func(*scripted) {}, []string{"script " + to + "who=Ada"}},
+		{"by a script as its reader clicks its button", `go.onclick = () => form.submit()`, func(s *scripted) {
+			s.press("go")
+			s.rt.Frame()
+		}, []string{to + "who=Ada&by=go"}},
+		{"by a script as its reader's click is prevented", `go.onclick = () => { form.submit(); return false; }`,
+			func(s *scripted) {
+				s.press("go")
+				s.rt.Frame()
+			}, []string{"script " + to + "who=Ada"}},
+		{"by a script, twice", `form.submit(); form.submit()`, func(*scripted) {},
+			[]string{"script " + to + "who=Ada", "script " + to + "who=Ada"}},
 		{"by a click on its image", `map.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`,
 			func(*scripted) {}, []string{"script " + to + "who=Ada&at.x=0&at.y=0"}},
 	} {
@@ -119,6 +135,31 @@ func TestAFormDataHoldsWhatAFormSends(t *testing.T) {
 	} {
 		if got := s.eval(script); got != want {
 			t.Errorf("%s is %q, want %q", script, got, want)
+		}
+	}
+}
+
+func TestAButtonWithACommandSendsNoFormUnlessItsTypeSaysSo(t *testing.T) {
+	for attrs, sends := range map[string]bool{
+		``:                               true,
+		`type="nope"`:                    true,
+		`command="show-popover"`:         false,
+		`type="nope" commandfor="x"`:     false,
+		`type="Submit" command="--mine"`: true,
+		`type="button"`:                  false,
+	} {
+		for _, reader := range []bool{true, false} {
+			s := run(t, `<form id="form" method="post" action="/join"></form><button id="go" form="form" `+attrs+`></button>`)
+			if form := web.SubmittedBy(s.byID("go")); !reader {
+				s.eval(`go.click()`)
+			} else if form != nil {
+				s.press("go")
+			}
+
+			want := map[bool]string{true: "submit", false: "button"}[sends]
+			if got := s.eval(`go.type`); got != want || (len(s.posted) == 1) != sends {
+				t.Errorf("a button with %q is of type %s and sent %q, by its reader: %v", attrs, got, s.posted, reader)
+			}
 		}
 	}
 }

@@ -24,6 +24,18 @@ const preActivated = (input) => {
     else if (!was) input.checked = false;
   };
 };
+// A button whose type says nothing sends its form, unless it has a
+// command to give.
+const buttonType = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "type");
+Object.defineProperty(HTMLButtonElement.prototype, "type", {
+  ...buttonType,
+  get() {
+    const type = buttonType.get.call(this);
+    const commands = this.hasAttribute("command") || this.hasAttribute("commandfor");
+    const says = String(this.getAttribute("type")).toLowerCase() === type;
+    return type === "submit" && commands && !says ? "button" : type;
+  },
+});
 const buttonActs = (button, type) => {
   const form = formOwner(button);
   if (!form || !button.isConnected || button.disabled) return;
@@ -40,6 +52,13 @@ const activated = (node) => {
 };
 // light runs no javascript: address, and goes to none.
 const scripted = /^[\t\n\f\r ]*j[\t\n\r]*a[\t\n\r]*v[\t\n\r]*a[\t\n\r]*s[\t\n\r]*c[\t\n\r]*r[\t\n\r]*i[\t\n\r]*p[\t\n\r]*t[\t\n\r]*:/i;
+// endReaderClick ends what a reader's click held back: light sends the form right
+// after the click, unless a listener prevented it.
+const endReaderClick = (held, stands) => {
+  held.told = true;
+  if (stands) setTimeout(releaseSends, 0, held);
+  else releaseSends(held);
+};
 // activation is asked by dispatch of each event before it is sent: for
 // a click a script made it gives what to run once the listeners have,
 // told whether the click stands.
@@ -47,13 +66,19 @@ activation = (event, path) => {
   const state = eventStates.get(event);
   if (state.type === "click" && event instanceof MouseEvent) noteImageClick(event, path[0]);
   if (state.trusted && activating(state.type, event)) [activatedAt, everActivated] = [now(), true];
-  if (state.trusted || state.type !== "click" || !(event instanceof MouseEvent)) return null;
+  if (state.type !== "click" || !(event instanceof MouseEvent)) return null;
   const node = activatable(path[0]) ? path[0] : state.bubbles ? path.slice(1).find(activatable) : undefined;
   if (!node) return null;
+
+  const held = holdSends(node);
+  if (state.trusted) return held && ((stands) => endReaderClick(held, stands));
+
   const back = preActivated(node);
   return (stands) => {
+    if (held) held.told = true;
     if (stands) activated(node);
     else if (back) back();
+    releaseSends(held);
   };
 };
 
