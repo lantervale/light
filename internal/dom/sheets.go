@@ -546,8 +546,8 @@ func (r *Runtime) computed(n *ui.Node, a arguments) (any, error) {
 	if !ok {
 		return nothing()
 	}
-	if name == "width" || name == "height" {
-		if used, laid := r.used(n, name); laid {
+	if side := r.sideOf(n, name); side != "" {
+		if used, laid := r.used(n, side); laid {
 			return used, nil
 		}
 	}
@@ -683,6 +683,33 @@ func (r *Runtime) layout() {
 	r.doc.Measure(size)
 }
 
+// The names of the two sides of a box.
+const (
+	widthName  = "width"
+	heightName = "height"
+)
+
+// sideOf is the side of n's box that the property name sizes, "" for
+// none: an inline size is the width of a box whose text is horizontal,
+// and the height of one whose text is vertical.
+func (r *Runtime) sideOf(n *ui.Node, name string) string {
+	switch name {
+	case widthName, heightName:
+		return name
+	case "inline-size", "block-size":
+	default:
+		return ""
+	}
+
+	mode, _ := css.ComputedValue(r.doc, n, "writing-mode")
+	horizontal := mode == "" || mode == "horizontal-tb"
+	if horizontal == (name == "inline-size") {
+		return widthName
+	}
+
+	return heightName
+}
+
 // used is the width or the height of an element as it is laid out, in
 // px: its content's, or its border box's when that is what it sizes.
 func (r *Runtime) used(n *ui.Node, name string) (string, bool) {
@@ -695,7 +722,7 @@ func (r *Runtime) used(n *ui.Node, name string) (string, bool) {
 		of = boxes.Border
 	}
 	size := of.W
-	if name == "height" {
+	if name == heightName {
 		size = of.H
 	}
 	return strconv.FormatFloat(float64(size/r.doc.Zoom()), 'f', -1, 32) + "px", true
