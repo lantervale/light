@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/internal/web"
 )
 
 const signup = `<form id="form" method="post" action="/join"><input id="who" name="who" value="Ada">
@@ -134,6 +135,31 @@ func TestAFormDataHoldsWhatAFormSends(t *testing.T) {
 	} {
 		if got := s.eval(script); got != want {
 			t.Errorf("%s is %q, want %q", script, got, want)
+		}
+	}
+}
+
+func TestAButtonWithACommandSendsNoFormUnlessItsTypeSaysSo(t *testing.T) {
+	for attrs, sends := range map[string]bool{
+		``:                               true,
+		`type="nope"`:                    true,
+		`command="show-popover"`:         false,
+		`type="nope" commandfor="x"`:     false,
+		`type="Submit" command="--mine"`: true,
+		`type="button"`:                  false,
+	} {
+		for _, reader := range []bool{true, false} {
+			s := run(t, `<form id="form" method="post" action="/join"></form><button id="go" form="form" `+attrs+`></button>`)
+			if form := web.SubmittedBy(s.byID("go")); !reader {
+				s.eval(`go.click()`)
+			} else if form != nil {
+				s.press("go")
+			}
+
+			want := map[bool]string{true: "submit", false: "button"}[sends]
+			if got := s.eval(`go.type`); got != want || (len(s.posted) == 1) != sends {
+				t.Errorf("a button with %q is of type %s and sent %q, by its reader: %v", attrs, got, s.posted, reader)
+			}
 		}
 	}
 }

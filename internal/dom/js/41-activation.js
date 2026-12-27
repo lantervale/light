@@ -24,6 +24,18 @@ const preActivated = (input) => {
     else if (!was) input.checked = false;
   };
 };
+// A button whose type says nothing sends its form, unless it has a
+// command to give.
+const buttonType = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "type");
+Object.defineProperty(HTMLButtonElement.prototype, "type", {
+  ...buttonType,
+  get() {
+    const type = buttonType.get.call(this);
+    const commands = this.hasAttribute("command") || this.hasAttribute("commandfor");
+    const says = String(this.getAttribute("type")).toLowerCase() === type;
+    return type === "submit" && commands && !says ? "button" : type;
+  },
+});
 const buttonActs = (button, type) => {
   const form = formOwner(button);
   if (!form || !button.isConnected || button.disabled) return;
