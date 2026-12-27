@@ -211,7 +211,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "attributes left out",
-		what: "on… handlers, autofocus and tabindex aren't copied, nor an href on anything but an a.",
+		what: "on… handlers and autofocus aren't copied, nor an href on anything but an a.",
 	},
 	{
 		name: "refresh",
@@ -324,10 +324,10 @@ func (b *builder) link(a *ui.Node, n *html.Node) {
 }
 
 // skipped reports whether an attribute stays off the element built: a
-// script's handler, what would move light's focus, and href, which link
-// sets on an a alone.
+// script's handler, autofocus, which would take the focus from light's own
+// window, and href, which link sets on an a alone.
 func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "tabindex" || key == "href"
+	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "href"
 }
 
 // cut is text up to what is read of a page or a sheet.

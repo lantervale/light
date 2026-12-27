@@ -170,8 +170,8 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 	if handler, _ := shown.Attr("onclick"); handler != "tap()" {
 		t.Errorf("onclick is %q", handler)
 	}
-	if _, has := shown.Attr("tabindex"); has {
-		t.Error("tabindex is kept")
+	if stop, _ := shown.Attr("tabindex"); stop != "2" {
+		t.Errorf("tabindex is %q", stop)
 	}
 	if handler, _ := doc.Body().Attr("onload"); handler != "start()" {
 		t.Errorf("the body's onload is %q", handler)
