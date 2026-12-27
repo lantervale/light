@@ -599,6 +599,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			user := live.acting
 			later(func() { s.postFrom(f, live, sent, user) })
 		},
+		Aimed: s.formAimed(f, live, later),
 		Moved: func(how, address string) {
 			live.at = address
 			if f.run == live {
@@ -724,6 +725,21 @@ func (set *framed) scriptsIn(session *session, in *frame) *running {
 		return in.run
 	}
 	return session.scripts
+}
+
+// formAimed takes a form the scripts of f's document sent when its target
+// asks for another place than f.
+func (s *Screen) formAimed(f *frame, live *running, later func(func())) func(web.Submission) bool {
+	return func(sent web.Submission) bool {
+		if !asksWindow(sent.Target) {
+			return false
+		}
+
+		user := live.acting
+		later(func() { s.postFrom(f, live, sent, user) })
+
+		return true
+	}
 }
 
 // postFrom sends a form the scripts of f's document sent, where its
