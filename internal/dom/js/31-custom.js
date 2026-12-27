@@ -111,7 +111,8 @@ const attributeChanged = (element, local, was, is, space = null) => {
 // upgradeIn has the elements of name in the page's document built by the
 // class just defined for it, in tree order.
 const upgradeIn = (name) => {
-  for (const ref of host("query", 0, CSS.escape(name), true)) upgrade(wrap(ref));
+  const elements = withShadows(host("query", 0, tagsAsked([CSS.escape(name)]), true)).map(wrap);
+  for (const element of elements) if (element[TAG] === name) upgrade(element);
 };
 
 // built is build for an element a script asked for by its name, which
@@ -153,17 +154,36 @@ const takeBuilt = (target) => {
   return entry.element;
 };
 
+// hostTags are the names of the elements that were given a shadow root,
+// as a selector has them: with the names defined, they find the shadow
+// trees under a node.
+const hostTags = new Set();
+const tagsAsked = (names) => [...new Set([...names, ...hostTags])].join(",");
+
 // customUnder are the numbers of the elements of the names defined
-// under node, in tree order.
+// under node, in tree order, with those of the shadow trees under it: a
+// host's before its children. The hosts are among them, of any name.
 const customUnder = (node) => {
   const names = [...definitions.values()].filter((d) => d.local === d.name).map((d) => CSS.escape(d.name));
-  return names.length === 0 ? [] : host("query", node[PAGE] ? 0 : node[REF], names.join(","), true);
+  if (names.length === 0) return [];
+  return withShadows(host("query", node[PAGE] ? 0 : node[REF], tagsAsked(names), true));
 };
 
-// customRefs is customUnder, node first when it is one of them.
+// withShadows are refs, each followed by those of its shadow tree.
+const withShadows = (refs) => {
+  if (!shadowsMade) return refs;
+  return refs.flatMap((ref) => {
+    const element = met(ref);
+    const root = element && shadows.get(element);
+    return root ? [ref, ...customUnder(root)] : [ref];
+  });
+};
+
+// customRefs is customUnder, node first when it is one of them or a host.
 const customRefs = (node) => {
   const found = customUnder(node);
-  return node instanceof Element && definitionOf(node[TAG], node[NS]) ? [node[REF], ...found] : found;
+  const counts = node instanceof Element && (definitionOf(node[TAG], node[NS]) || shadows.has(node));
+  return counts ? [...withShadows([node[REF]]), ...found] : found;
 };
 
 // met is the object a script has for the node of ref, undefined while

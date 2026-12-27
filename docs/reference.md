@@ -142,8 +142,8 @@ What does not, in short:
   the host shows its own children, where Chrome shows the shadow tree instead, the children only where a `<slot>`
   takes them. Scripts see the tree as in Chrome where slots and events go: `assignedNodes`, `assignedSlot` and
   `assign`, and an event that leaves by its host, its targets seen from outside. `slotchange` tells of a script's
-  changes, not of children the page's markup adds to a host. Its content is in no document: not connected, its styles
-  applying nowhere, its custom elements told of no place.
+  changes, not of children the page's markup adds to a host. Its nodes are connected while their host is, and its
+  custom elements are built and told of it. Its styles apply nowhere, and a dialog or a popover in it does not open.
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.

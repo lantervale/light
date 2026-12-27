@@ -123,7 +123,7 @@ define(HTMLDialogElement.prototype, {
       if (state.modal) return;
       throw dialogInvalid("The dialog is open, not modal.");
     }
-    if (!this.isConnected) throw dialogInvalid("The dialog is not in a document.");
+    if (!inPage(this)) throw dialogInvalid("The dialog is not in a document.");
     if (this.matches(":popover-open")) throw dialogInvalid("The dialog is an open popover.");
     popoversBeforeModal(this);
     this.setAttribute("open", "");

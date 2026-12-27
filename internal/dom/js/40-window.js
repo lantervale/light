@@ -671,6 +671,7 @@ class ShadowRoot extends DocumentFragment {
     if (key !== token) illegal();
     super(token, ref);
   }
+  get isConnected() { return this.host.isConnected; }
   get mode() { return shadowStates.get(this).mode; }
   get host() { return shadowStates.get(this).host; }
   get delegatesFocus() { return shadowStates.get(this).delegatesFocus; }
@@ -685,6 +686,7 @@ class ShadowRoot extends DocumentFragment {
   set innerHTML(markup) {
     for (const child of kidsOf(this)) child.remove();
     host("setHTML", this[REF], markup === null ? "" : String(markup));
+    customWrittenIn(this);
     childrenMoved(this);
   }
   getHTML() { return this.innerHTML; }
@@ -715,6 +717,7 @@ const attachShadow = (element, init) => {
   });
   shadows.set(element, root);
   shadowsMade = true;
+  hostTags.add(CSS.escape(local));
   return root;
 };
 
