@@ -220,13 +220,26 @@ func signature(tag string, attributes []html.Attribute) string {
 	return tag + "\x01" + strings.Join(parts, "\x01")
 }
 
+// sorted reports whether attributes are written by name, as the parser
+// leaves them.
+func sorted(attributes []html.Attribute) bool {
+	for i := 1; i < len(attributes); i++ {
+		if attributes[i-1].Key >= attributes[i].Key {
+			return false
+		}
+	}
+
+	return true
+}
+
 // writtenIn reads the start tags of markup for the order of their
-// attributes.
+// attributes, where it is not the one the parser gives them.
 func writtenIn(markup string) attributeOrder {
 	if !strings.Contains(markup, "<") {
 		return nil
 	}
 	order := attributeOrder{}
+	token := html.Token{}
 	for z := html.NewTokenizer(strings.NewReader(markup)); ; {
 		kind := z.Next()
 		if kind == html.ErrorToken {
@@ -239,17 +252,17 @@ func writtenIn(markup string) attributeOrder {
 		if !more || !formatting[atom.Lookup(name)] {
 			continue
 		}
-		token := html.Token{Data: string(name)}
+		token.Data, token.Attr = string(name), token.Attr[:0]
 		for more {
 			var key, value []byte
 			key, value, more = z.TagAttr()
 			token.Attr = append(token.Attr, html.Attribute{Key: string(key), Val: string(value)})
 		}
-		if len(token.Attr) < 2 {
+		if sorted(token.Attr) {
 			continue
 		}
 		if at := signature(token.Data, token.Attr); order[at] == nil {
-			order[at] = token.Attr
+			order[at] = slices.Clone(token.Attr)
 		}
 	}
 }

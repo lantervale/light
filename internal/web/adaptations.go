@@ -346,7 +346,11 @@ func cut(text string) string {
 // "" for none: what a noscript holds is the page's only when its scripts
 // do not run.
 func metaRefresh(page string, scripts bool) string {
-	root, err := html.ParseWithOptions(strings.NewReader(cut(page)), html.ParseOptionEnableScripting(scripts))
+	text := cut(page)
+	if !namesRefresh(text) {
+		return ""
+	}
+	root, err := html.ParseWithOptions(strings.NewReader(text), html.ParseOptionEnableScripting(scripts))
 	if err != nil {
 		return ""
 	}
@@ -363,4 +367,43 @@ func metaRefresh(page string, scripts bool) string {
 		return ""
 	}
 	return find(root)
+}
+
+// namesRefresh reports whether the text of a page gives some http-equiv the
+// value refresh, in a meta or anywhere else: most pages do not, and need no
+// parse to know it.
+func namesRefresh(text string) bool {
+	const before, after = "http", "-equiv"
+	for {
+		dash := strings.IndexByte(text, '-')
+		if dash < 0 {
+			return false
+		}
+		start, end := dash-len(before), dash+len(after)
+		named := start >= 0 && end <= len(text) && strings.EqualFold(text[start:end], before+after)
+		if named && strings.EqualFold(html.UnescapeString(valueAt(text[end:])), "refresh") {
+			return true
+		}
+		text = text[dash+1:]
+	}
+}
+
+// valueAt is the value written after the name of an attribute, "" for none.
+func valueAt(text string) string {
+	const spaces = " \t\n\f\r"
+	rest, given := strings.CutPrefix(strings.TrimLeft(text, spaces), "=")
+	if !given {
+		return ""
+	}
+
+	rest = strings.TrimLeft(rest, spaces)
+	ends := spaces + ">"
+	if rest != "" && (rest[0] == '"' || rest[0] == '\'') {
+		rest, ends = rest[1:], rest[:1]
+	}
+	if end := strings.IndexAny(rest, ends); end >= 0 {
+		return rest[:end]
+	}
+
+	return rest
 }

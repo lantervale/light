@@ -118,9 +118,11 @@ func (l *Loader) scan(ctx context.Context, b *builder) *scanner {
 			}
 			switch kind {
 			case html.StartTagToken, html.SelfClosingTagToken:
-				s.token(z.Token())
+				if n := scanned(z); n != nil {
+					s.met(n)
+				}
 			case html.EndTagToken:
-				if z.Token().DataAtom == atom.Template {
+				if name, _ := z.TagName(); atom.Lookup(name) == atom.Template {
 					s.templates = max(s.templates-1, 0)
 				}
 			case html.ErrorToken, html.TextToken, html.CommentToken, html.DoctypeToken:
@@ -138,11 +140,30 @@ func (s *scanner) close() {
 	<-s.finished
 }
 
-// token asks for what the start tag t links to.
-func (s *scanner) token(t html.Token) {
-	n := &html.Node{Type: html.ElementNode, DataAtom: t.DataAtom, Data: t.Data, Attr: t.Attr}
+// scanned is the element whose start tag z is at, nil for one the scan makes
+// nothing of: most are, and their attributes are not read.
+func scanned(z *html.Tokenizer) *html.Node {
+	name, more := z.TagName()
+	tag := atom.Lookup(name)
+	leads := tag == atom.Base || tag == atom.Link || tag == atom.Script
+	if !leads && tag != atom.Template {
+		return nil
+	}
+
+	n := &html.Node{Type: html.ElementNode, DataAtom: tag, Data: tag.String()}
+	for more {
+		var key, value []byte
+		key, value, more = z.TagAttr()
+		n.Attr = append(n.Attr, html.Attribute{Key: string(key), Val: string(value)})
+	}
+
+	return n
+}
+
+// met asks for what the element n links to.
+func (s *scanner) met(n *html.Node) {
 	switch {
-	case t.DataAtom == atom.Template:
+	case n.DataAtom == atom.Template:
 		s.templates++
 	case isBaseWithHref(n) && !s.based && s.templates == 0:
 		s.based = true
@@ -157,7 +178,7 @@ func (s *scanner) token(t html.Token) {
 				got.answer, got.err = s.b.fetchSheet(ctx, address)
 			})
 		}
-	case t.DataAtom == atom.Script && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
+	case n.DataAtom == atom.Script && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
 		if address := s.b.resolveFrom(s.from, attr(n, "src")); address != "" {
 			s.scripts++
 			s.ask(s.p.scripts, address, func(got *preload) {
