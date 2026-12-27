@@ -4,6 +4,8 @@ package dom_test
 
 import (
 	"testing"
+
+	"github.com/lantervale/light/internal/dom"
 )
 
 // watching is a page whose scripts write down what their observers are
@@ -280,5 +282,38 @@ func TestAStillPageIsLookedAtForNothing(t *testing.T) {
 	const looks, most = 20, 10
 	if made := testing.AllocsPerRun(looks, func() { s.rt.ViewMoved() }); made > most {
 		t.Errorf("a look at a still page allocates %.0f times, want %d at most", made, most)
+	}
+}
+
+// TestAFrameNeverAsksForTheWindow holds what a frame may read: the
+// window's place comes from the system, which takes its time to answer.
+func TestAFrameNeverAsksForTheWindow(t *testing.T) {
+	asked, ratio := 0, float32(1)
+	s := &scripted{t: t, answers: map[string]dom.Response{}}
+	s.start(watching+`<script>
+		size(box);
+		const sharp = matchMedia("(min-resolution: 2dppx)");
+		sharp.onchange = (e) => told.push("sharp " + e.matches);
+		new ResizeObserver(([e]) => told.push("pixels " + e.devicePixelContentBoxSize[0].inlineSize))
+			.observe(box, { box: "device-pixel-content-box" });
+	</script>`, dom.Host{
+		Window: func() dom.Window {
+			asked++
+			return dom.Window{Width: 900, Height: 700}
+		},
+		Ratio: func() float32 { return ratio },
+	})
+	s.tells(``)
+
+	ratio = 2
+	if !s.rt.ViewMoved() {
+		t.Error("a sharper window is no move of the view")
+	}
+	if got := s.tells(``); got != "sharp true, pixels 200" {
+		t.Errorf("a sharper window tells %q", got)
+	}
+
+	if asked != 0 {
+		t.Errorf("the frames asked for the window %d times", asked)
 	}
 }

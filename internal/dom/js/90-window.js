@@ -192,7 +192,7 @@ accessors(window, {
   innerHeight: { get() { return host("viewport")[1]; } },
   outerWidth: { get() { return host("around")[0]; } },
   outerHeight: { get() { return host("around")[1]; } },
-  devicePixelRatio: { get() { return host("around")[4]; } },
+  devicePixelRatio: { get() { return host("pixelRatio"); } },
   scrollX: { get() { return host("viewAt")[0]; } },
   scrollY: { get() { return host("viewAt")[1]; } },
   pageXOffset: { get() { return host("viewAt")[0]; } },

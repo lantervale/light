@@ -139,6 +139,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"address":      func(arguments) (any, error) { return r.page.Address, nil },
 		"navigator":    r.navigator,
 		"around":       r.around,
+		"pixelRatio":   func(arguments) (any, error) { return r.pixelRatio(), nil },
 		"navigate":     r.navigate,
 		"reload":       r.reload,
 		"history":      r.history,
