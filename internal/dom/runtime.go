@@ -304,6 +304,7 @@ type Runtime struct {
 	// scripts are found and proceeding while those in turn run.
 	state                int
 	starting, proceeding bool
+	importing            importing
 	// landed is what ended off the frame, for the next one to run.
 	landed struct {
 		sync.Mutex
@@ -476,9 +477,13 @@ func (r *Runtime) call(args []any) (any, error) {
 }
 
 // Start runs the page's scripts in their order, then tells the page it
-// is ready and loaded: at once, unless a module waits for what it
-// imports, which the frames to come bring.
-func (r *Runtime) Start() { r.whenFree(r.start) }
+// is ready and loaded: at once, unless the sheets wait for those they
+// import or a module for what it does, which the frames to come bring.
+func (r *Runtime) Start() {
+	if !r.waitForImports() {
+		r.whenFree(r.start)
+	}
+}
 
 func (r *Runtime) start() {
 	r.starting = true
@@ -618,6 +623,9 @@ func (r *Runtime) frame() bool {
 	if r.closed {
 		return false
 	}
+	if r.importing.waits && !r.importsCame() {
+		return true
+	}
 	r.activation = activation{}
 	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
@@ -687,7 +695,7 @@ func (r *Runtime) Next() (bool, time.Time) {
 	}
 
 	var look time.Time
-	if r.showing && r.state == interactive {
+	if r.importing.waits || (r.showing && r.state == interactive) {
 		look = time.Now().Add(showingEvery)
 	}
 	if r.nextTimer < 0 {
