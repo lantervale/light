@@ -46,7 +46,9 @@ func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 		`xd.compatMode + xd.characterSet`:                              "CSS1CompatUTF-8",
 		`new xw.XMLSerializer().serializeToString(xd.documentElement)`: feedXML[len(`<?xml version="1.0"?>`):],
 		`ad.contentType + ad.firstChild.nodeName`:                      "application/atom+xmlfeed",
-		`String(text.contentDocument) + String(far.contentDocument)`:   "nullnull",
+		`text.contentDocument.contentType`:                             "text/plain",
+		`text.contentDocument.body.textContent`:                        "notes",
+		`String(far.contentDocument)`:                                  "null",
 		`String(boxed.contentDocument)`:                                "null",
 		`far.contentWindow.document`:                                   "throws SecurityError",
 	})
@@ -63,7 +65,7 @@ func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 	if got := s.framedText("broken"); !strings.Contains(got, "<feed><entry></feed>") {
 		t.Errorf("the frame of XML that is not well-formed shows %q", got)
 	}
-	if s.frameNamed("broken").run != nil || s.frameNamed("text").run != nil || s.frameNamed("boxed").run != nil {
+	if s.frameNamed("broken").run != nil || s.frameNamed("boxed").run != nil {
 		t.Error("a frame with no document for scripts got an engine")
 	}
 }

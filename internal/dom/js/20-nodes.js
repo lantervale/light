@@ -191,6 +191,19 @@ let watching = false;
 // hushed counts the changes under way that tell observers once, of the
 // whole, and not node by node.
 let hushed = 0;
+
+// movedWithin is set while a node is moved without leaving the page
+// (moveBefore), and emptyFrames are the iframes with no document of
+// their own just put in it, told they loaded once the whole insertion is
+// done, before the script goes on.
+let movedWithin = false;
+const emptyFrames = [];
+const loadEmptyFrames = () => {
+  for (const ref of emptyFrames.splice(0)) {
+    const frame = wrap(ref);
+    if (frame.isConnected) dispatch(frame, trusted(new Event("load")));
+  }
+};
 const hushing = (run) => {
   hushed++;
   try {
@@ -198,6 +211,7 @@ const hushing = (run) => {
   } finally {
     hushed--;
   }
+  if (!hushed) loadEmptyFrames();
 };
 
 // ownerRef is the number of the document a node is of, 0 for the page's.
@@ -492,7 +506,7 @@ const insert = (parent, child, before, replaced = null) => {
   if (placed) detach(child);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
-  host("insert", into, ref, before ? before[REF] : 0);
+  const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
   if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
   customEntered([child]);
@@ -502,6 +516,8 @@ const insert = (parent, child, before, replaced = null) => {
       previousSibling: child.previousSibling, nextSibling: child.nextSibling,
     });
   }
+  if (frames) emptyFrames.push(...frames);
+  if (!hushed) loadEmptyFrames();
   return child;
 };
 const detach = (child) => {
@@ -747,9 +763,11 @@ const parentMethods = {
     if (this instanceof Document) admit(this, node, before, node.parentNode === this ? node : null);
     if (before === node) before = node.nextSibling;
     host("batch", 1);
+    movedWithin = true;
     try {
       insert(this, node, before);
     } finally {
+      movedWithin = false;
       host("batch", -1);
     }
   },

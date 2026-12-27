@@ -339,6 +339,9 @@ type Runtime struct {
 	modals map[*html.Node]bool
 	// images are the imgs not yet told of their picture (images.go).
 	images []*html.Node
+	// loadedEmpty are the iframes told they loaded as they were put in
+	// the page (emptyframes.go).
+	loadedEmpty map[*ui.Node]bool
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time

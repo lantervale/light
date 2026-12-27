@@ -704,7 +704,8 @@ of different origins share no object: what one knows of the other goes through l
   focus by Tab or the arrows, presses by Enter or Space, or closes a dialog by Esc, and one it prevents does none of
   that), `load` and `error` on an `iframe` told to the
   document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
-  frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame.
+  frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
+  puts in the page with no address loads before the script goes on.
 - **A document's identity** is set by light when it is shown and never read from its scripts: its origin (that
   of the address its answer came from, the parent's for a `srcdoc`, `null` in a sandbox without
   `allow-same-origin`), `window.origin`, the `Origin`, `Referer` and `Sec-Fetch-Site` of its requests, the origin
@@ -722,7 +723,7 @@ of different origins share no object: what one knows of the other goes through l
   for a frame that never left its first document, one sent elsewhere within the origin, a `srcdoc`, an
   `about:blank` and an `iframe` a script made. A frame holds an empty `about:blank` document of its parent's
   origin until what it asks for has come, as in a browser; light makes it when a script first reaches for it. A
-  document with no script of its own gets an engine when its kin first reach for it. Each document keeps its own
+  document with no script of its own, a text or an empty answer too, gets an engine when its kin first reach for it. Each document keeps its own
   globals and prototypes: `iframe.contentWindow.Element !== Element`.
 - **Who is kin** is decided in Go, from the origins light holds, by one function (`frames.Kin`), and asked again
   at every use of a window: two documents of the same tab's page, of the same origin (scheme, host and port),

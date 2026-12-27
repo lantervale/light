@@ -151,7 +151,15 @@ func Notice(text string) *ui.Document {
 
 // Text is a text of the web as a frame shows it, as it was sent.
 func Text(source string) *ui.Document {
-	return said(`<body><pre style="margin:0;white-space:pre-wrap">` + html.EscapeString(source))
+	return said(quotation(source))
+}
+
+func quotation(source string) string {
+	if source == "" {
+		return "<body>"
+	}
+
+	return `<body><pre style="margin:0;white-space:pre-wrap">` + html.EscapeString(source) + `</pre>`
 }
 
 func said(markup string) *ui.Document {

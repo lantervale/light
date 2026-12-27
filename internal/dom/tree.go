@@ -374,7 +374,10 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 	}
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
-	return nothing()
+	if moved := a.flag(3); moved {
+		return nothing()
+	}
+	return r.emptyFrames(child), nil
 }
 
 // settle prepares the scripts among what entered the page.

@@ -84,6 +84,30 @@ func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links 
 	return page
 }
 
+// Quote gives page, a text sent as it is or an answer with nothing in
+// it, the document a frame shows it in, for the scripts around it to
+// read.
+func (l *Loader) Quote(page *Page, links Links) {
+	at, err := url.Parse(page.Address)
+	if err != nil {
+		page.Err = err
+		return
+	}
+
+	quoted := &Page{Address: page.Address, Space: page.Space}
+	answer := &fetch.Answer{
+		Address: page.Address,
+		URL:     at,
+		Header:  http.Header{"Content-Type": {"text/html; charset=utf-8"}},
+		Body:    []byte(quotation(page.Source)),
+		Space:   page.Space,
+	}
+	l.build(context.Background(), quoted, answer, links)
+
+	page.Doc, page.Tree, page.Frames, page.Base = quoted.Doc, quoted.Tree, quoted.Frames, quoted.Base
+	page.pictures, page.references, page.Err = quoted.pictures, quoted.references, quoted.Err
+}
+
 // by is who asks for what the documents the Loader loads need.
 func (l *Loader) by() string { return l.named(byDocument) }
 
