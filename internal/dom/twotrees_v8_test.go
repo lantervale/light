@@ -293,7 +293,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				t.append(document.createElement("tr"));
 				t.insertBefore(document.createElement("tr"), t.firstChild)
 			`,
-			known: []string{"added under table: tbody", "elsewhere under table: tr", "order"},
+			known: []string{"added under table: tbody", "elsewhere under table: tr"},
 		},
 		{
 			name: "a caption before a table's row",
@@ -303,7 +303,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				t.append(document.createElement("tr"));
 				t.insertBefore(document.createElement("caption"), t.firstChild)
 			`,
-			known: []string{"added under table: tbody", "elsewhere under table: tr", "order"},
+			known: []string{"added under table: tbody", "elsewhere under table: tr"},
 		},
 		{
 			name: "a row taken out of its table",
@@ -335,7 +335,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 		{
 			name:  "another body",
 			act:   `const b = document.createElement("body"); b.innerHTML = "<p>new</p>"; document.body.replaceWith(b)`,
-			known: []string{"left out: body"},
+			known: nil,
 		},
 		{
 			name: "another html",
@@ -344,7 +344,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				h.innerHTML = "<head></head><body>new</body>";
 				document.documentElement.replaceWith(h)
 			`,
-			known: []string{"left out: html"},
+			known: nil,
 		},
 		{
 			name:  "a body in the body",
