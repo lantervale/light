@@ -15,7 +15,7 @@ func TestAScriptReadsAnAtFunctionRule(t *testing.T) {
 				result: var(--x, "a;b");
 			}
 			@function --g\9 h() { }
-			#target { --used: --f(5px); }
+			#target { --used: --f(5px, 1, red); }
 		</style></head><body><p id="target">x</p></body>
 		<script>
 			const rule = own.sheet.cssRules[0];
