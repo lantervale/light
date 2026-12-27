@@ -1041,7 +1041,8 @@ over all of these.
   fonts and collections are not read. A font
   of another site is used whatever its `Access-Control-Allow-Origin`, where a browser refuses it without one.
   A sheet an `@import` names is fetched as the page shows, asked by the sheet that imports it, and taken when it
-  is served as `text/css` or as no type; the page shows without it until it lands. light keeps its own
+  is served as `text/css` or as no type; the page shows without it until it lands, and its
+  scripts wait for it, 30 s at most. light keeps its own
   `User-Agent`, which names no other browser: Google Fonts answers it with TrueType files of whole families, where it gives browsers WOFF2 cut
   by `unicode-range`.
 - It sends a form with a GET or a POST, as `application/x-www-form-urlencoded` or `text/plain`, in the page's

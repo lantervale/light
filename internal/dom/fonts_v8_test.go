@@ -166,8 +166,11 @@ func TestReadyWaitsForAnImportedSheetAndTheFontItBrings(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	base = srv.URL
-	s := run(t, `<style>@import "`+srv.URL+`/later.css"; p { font-family: Heavy; }</style><p>text</p><script>
+	s := run(t, `<p>text</p><script>
 		window.told = "none";
+		const style = document.createElement("style");
+		style.textContent = '@import "`+srv.URL+`/later.css"; p { font-family: Heavy; }';
+		document.head.append(style);
 		document.fonts.ready.then(() => { told = String(document.fonts.check("16px Heavy")); });
 	</script>`)
 	s.layout()
