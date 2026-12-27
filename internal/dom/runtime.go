@@ -654,7 +654,9 @@ func (r *Runtime) frame() bool {
 		r.swept = time.Now()
 		r.enter("sweep")
 	}
-	r.syncSheets()
+	if r.repaged() {
+		r.syncSheets()
+	}
 	r.watchFonts()
 	r.watchPermission()
 	r.tree.Redraw()

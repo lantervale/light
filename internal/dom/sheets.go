@@ -19,8 +19,8 @@ import (
 // sheets are the page's stylesheets as scripts change them: one for
 // each style element and each link to a stylesheet in the page, in the
 // page's order, then those scripts made themselves (new CSSStyleSheet).
-// The tree is read again for them once a frame, and before a script
-// reads what a change it made may have moved (stale).
+// The tree is read again for them at the frame after a change (repaged),
+// and before a script reads what a change it made may have moved (stale).
 type sheets struct {
 	by  map[*html.Node]*sheet
 	ids map[int]*sheet
@@ -28,11 +28,22 @@ type sheets struct {
 	made  []*sheet
 	last  int
 	stale bool
+	// edited is set by an operation of restyles, and read is what the
+	// sheets were last read from.
+	edited bool
+	read   readFrom
 	// loading counts the links whose sheets are on their way.
 	loading int
 	// changes counts what may have changed a computed style: each
 	// operation of restyles and each frame.
 	changes int
+}
+
+// readFrom is the page the sheets were read from: how many times its tree
+// had changed, and the address its references are read from.
+type readFrom struct {
+	changes    int
+	references string
 }
 
 // sheet is one stylesheet: of the element owner, or a script's own.
@@ -109,13 +120,29 @@ func (r *Runtime) seedSheets() {
 	r.sheets.stale = true
 }
 
+// repaged reports whether the page changed since the sheets followed it. A
+// page at rest is not walked again for them.
+func (r *Runtime) repaged() bool {
+	s := &r.sheets
+
+	return s.stale || s.edited || s.read != r.readNow()
+}
+
+func (r *Runtime) readNow() readFrom {
+	return readFrom{
+		changes:    r.tree.Changes(),
+		references: r.references(),
+	}
+}
+
 // syncSheets reads the page's style elements and links again, and has
 // the Document's sheets follow them: one added for an element that
 // entered the page, removed for one that left, read again for a text
 // that changed, fetched for an address, all in the page's order.
 func (r *Runtime) syncSheets() {
 	s := &r.sheets
-	s.stale = false
+	s.stale, s.edited = false, false
+	s.read = r.readNow()
 	var found []*html.Node
 	walk(r.tree.Root(), func(n *html.Node) bool {
 		if styles(n) || links(n) {
@@ -340,6 +367,7 @@ var restyles = map[string]bool{
 func (s *sheets) asked(name string) {
 	changes := mutates[name]
 	s.stale = s.stale || changes
+	s.edited = s.edited || restyles[name]
 	if changes || restyles[name] {
 		s.changes++
 	}
