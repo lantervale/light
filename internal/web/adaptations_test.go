@@ -44,6 +44,7 @@ var tested = map[string]func(t *testing.T){
 	"forms":               aFormIsSentWithAGet,
 	"attributes left out": handlersAndTheLikeAreNotCopied,
 	"refresh":             anImmediateRefreshIsFollowed,
+	"quirks mode":         TestThePicturesOfACellStayOnOneLineInQuirksMode,
 	"limits":              aLongPageIsCut,
 }
 

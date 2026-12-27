@@ -463,6 +463,7 @@ func (t *Tree) Forget(n *html.Node) {
 		delete(t.shown, n)
 	}
 	delete(t.contents, n)
+	delete(t.b.held, n)
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of
@@ -584,6 +585,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 			place(holder, u, before)
 		}
 	}
+	t.rehold(parent)
 	t.retext(parent)
 	if !t.Connected(parent) {
 		return nil
@@ -659,6 +661,7 @@ func (t *Tree) Remove(child *html.Node) {
 	t.changes++
 	t.settleBase()
 	t.redraw(parent)
+	t.rehold(parent)
 	t.retext(parent)
 }
 
@@ -671,6 +674,7 @@ func (t *Tree) SetData(n *html.Node, data string) {
 		u.SetText(data)
 	}
 	if n.Parent != nil {
+		t.rehold(n.Parent)
 		t.retext(n.Parent)
 	}
 }
@@ -710,6 +714,7 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 	if u := t.shown[n]; u != nil {
 		t.b.attribute(n, u, name, value)
 	}
+	t.rehold(n)
 }
 
 // RemoveAttr takes an attribute off n, and off what ui has of it.
@@ -720,6 +725,7 @@ func (t *Tree) RemoveAttr(n *html.Node, name string) {
 	t.renamed(n, before)
 	t.redraw(n)
 	t.unset(n, name)
+	t.rehold(n)
 }
 
 // unset takes an attribute n lost off what ui has of it.

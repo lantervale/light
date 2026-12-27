@@ -72,13 +72,16 @@ type Loader struct {
 	Fonts *httpcache.Cache
 }
 
+// inlineAddress is the address of a frame's srcdoc.
+const inlineAddress = "about:srcdoc"
+
 // Inline is the document of a frame's srcdoc, built as a page of the
 // web is: it is at the address of holder, the document that holds the
 // frame, whose space it shares, and what it links to is read from where
 // that of holder is.
 func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links Links) *Page {
 	space := holder.Space
-	page := &Page{Address: "about:srcdoc", Status: http.StatusOK, Kind: content.Page, Media: "text/html",
+	page := &Page{Address: inlineAddress, Status: http.StatusOK, Kind: content.Page, Media: "text/html",
 		Space: space, references: &references{holder: holder.Rebased()}}
 	l.build(ctx, page, &fetch.Answer{Address: page.Address, URL: holder.Base, Body: []byte(source), Space: space}, links)
 	return page
@@ -355,6 +358,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 		b.references = page.references
 	}
 	b.xml = IsXML(page.Media)
+	b.quirks = !b.xml && page.Address != inlineAddress && Quirks(root)
 	if b.tree != nil {
 		b.tree.xml, b.tree.prefixes = b.xml, prefixes
 	}

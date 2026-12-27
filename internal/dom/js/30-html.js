@@ -596,7 +596,7 @@ class Document extends Node {
     if (current) current.replaceWith(given);
     else top.append(given);
   }
-  get scrollingElement() { return this[PAGE] ? this.documentElement : null; }
+  get scrollingElement() { return this[PAGE] ? viewRoot() : null; }
   get defaultView() { return this[PAGE] ? kinView() : null; }
   get location() { return this[PAGE] ? window.location : null; }
   set location(address) { if (this[PAGE]) window.location.href = address; }
@@ -619,7 +619,7 @@ class Document extends Node {
   get characterSet() { return infoOf(this)[3] || "UTF-8"; }
   get charset() { return this.characterSet; }
   get inputEncoding() { return this.characterSet; }
-  get compatMode() { return this[PAGE] || infoOf(this)[1] || this.doctype ? "CSS1Compat" : "BackCompat"; }
+  get compatMode() { return infoOf(this)[4] ? "BackCompat" : "CSS1Compat"; }
   get contentType() { return infoOf(this)[0]; }
   get doctype() { return kidsOf(this).find((n) => n instanceof DocumentType) || null; }
   get hidden() { return !this[PAGE]; }
