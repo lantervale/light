@@ -106,6 +106,7 @@ func (l *Loader) Quote(page *Page, links Links) {
 
 	page.Doc, page.Tree, page.Frames, page.Base = quoted.Doc, quoted.Tree, quoted.Frames, quoted.Base
 	page.pictures, page.references, page.Err = quoted.pictures, quoted.references, quoted.Err
+	page.extent = quoted.extent
 }
 
 // by is who asks for what the documents the Loader loads need.
@@ -388,7 +389,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures, page.references = b.watch, b.references
+	page.pictures, page.references, page.extent = b.watch, b.references, b.extent
 	if err = ctx.Err(); err != nil {
 		page.Err = err
 	}
