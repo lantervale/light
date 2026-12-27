@@ -832,9 +832,7 @@ func (set *framed) loading(parent *frame) bool {
 			if rooted(f.node, f.in.Doc) {
 				return true
 			}
-		case f.load != nil:
-			return true
-		case f.loads:
+		case f.load != nil, f.loads, f.telling:
 			return true
 		}
 	}

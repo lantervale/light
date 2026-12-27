@@ -165,12 +165,20 @@ func SubmittedBy(control *ui.Node) *ui.Node {
 	kind := kindOf(control)
 	_, disabled := control.Attr("disabled")
 	switch tag := control.Tag().String(); {
-	case disabled:
+	case disabled, tag == tagButton && kind != typeSubmit && commands(control):
 	case tag == tagButton && kind != tagButton && kind != "reset",
 		tag == tagInput && (kind == typeSubmit || kind == "image"):
 		return FormOf(control)
 	}
 	return nil
+}
+
+// commands reports whether button has a command to give, so that it
+// sends its form only when its type says so.
+func commands(button *ui.Node) bool {
+	_, command := button.Attr("command")
+	_, target := button.Attr("commandfor")
+	return command || target
 }
 
 // submitsImplicitly reports whether Enter in field submits its form, as

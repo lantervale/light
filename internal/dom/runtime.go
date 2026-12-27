@@ -342,6 +342,8 @@ type Runtime struct {
 	// loadedEmpty are the iframes told they loaded as they were put in
 	// the page (emptyframes.go).
 	loadedEmpty map[*ui.Node]bool
+	// heldForms are the forms scripts sent as their button was clicked.
+	heldForms map[*ui.Node]web.Submission
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time
