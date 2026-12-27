@@ -313,7 +313,7 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 		if !quiet {
 			log.Printf("bench: %s did not go quiet within %s of its load", tg.Name, tailAtMost)
 		}
-		return measures{MeasureTail: ms(max(busy, 0))}, nil
+		return measures{MeasureTail: ms(tailAfterLoad(busy))}, nil
 	})
 	if err != nil {
 		return samples, fmt.Errorf("%s: %w", ScenarioTail, err)
@@ -357,20 +357,47 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 // reached: a connection the replay dropped, not the page.
 const loadAttempts = 3
 
-// loadRecorded loads address within a recording, and measures it with
-// the time to the page shown.
+// loadWindow is how long a load's recording stays open once the page is
+// complete. Work a timer brings then lands inside it on a fast light and
+// on a slow one alike (light#448).
+const loadWindow = 1500 * time.Millisecond
+
+// loadRecorded loads address within a recording that stays open for
+// loadWindow, and measures it with the time to the page shown.
 func loadRecorded(ctx context.Context, s *session, address string) (measures, error) {
 	return recorded(ctx, s, func() (measures, error) {
-		began := time.Now()
-		if navErr := s.Navigate(ctx, address); navErr != nil {
-			return nil, navErr
-		}
-		shown := ms(time.Since(began))
-		if waitErr := s.WaitComplete(ctx); waitErr != nil {
-			return nil, waitErr
-		}
-		return measures{MeasureShown: shown}, nil
+		return loadAndHold(ctx, s, address, loadWindow)
 	})
+}
+
+// loadAndHold loads address, waits until the page is complete, then for
+// window more. The time to the page shown leaves both waits out.
+func loadAndHold(ctx context.Context, s *session, address string, window time.Duration) (measures, error) {
+	began := time.Now()
+	if err := s.Navigate(ctx, address); err != nil {
+		return nil, err
+	}
+	shown := ms(time.Since(began))
+
+	if err := s.WaitComplete(ctx); err != nil {
+		return nil, err
+	}
+	if err := pause(ctx, window); err != nil {
+		return nil, err
+	}
+
+	return measures{MeasureShown: shown}, nil
+}
+
+// tailAfterLoad is how long after the page was complete its last busy
+// frame began, busy being that frame's place in the tail's recording,
+// which starts as the load's ends: 0 when none came after the load's.
+func tailAfterLoad(busy time.Duration) time.Duration {
+	if busy < 0 {
+		return 0
+	}
+
+	return loadWindow + busy
 }
 
 // isNotReached reports whether err is light saying a page was not
