@@ -163,5 +163,5 @@ func TestAFormAKeyMaySendIsSentOnlyWhenItsClickStands(t *testing.T) {
 
 	s.does("", `stopped = false`)
 	presses()
-	s.at("site.test/sent?name=Ann")
+	s.until("the form was sent", func() bool { return s.doc.Value(s.address) == "site.test/sent?name=Ann" })
 }
