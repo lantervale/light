@@ -20,9 +20,10 @@ func lines(n int) string {
 func longPages(t *testing.T) (*shown, string) {
 	t.Helper()
 	srv, _ := answers(t, map[string]answer{
-		"/long":  typed("text/html", lines(10_000)),
-		"/cut":   typed("text/html", lines(web.Elements+1)),
-		"/short": typed("text/html", lines(2)),
+		"/long":     typed("text/html", lines(10_000)),
+		"/cut":      typed("text/html", lines(web.Elements+1)),
+		"/scripted": typed("text/html", "<script>made = 1</script>"+lines(web.Elements+1)),
+		"/short":    typed("text/html", lines(2)),
 	})
 	s := showWith(t, Options{Downloads: t.TempDir()})
 
@@ -67,6 +68,14 @@ func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {
 
 	s.click("cut-close")
 	s.frame()
-
 	assert.Nil(t, s.doc.ByID("cut"))
+
+	s.visit(at + "/cut?other")
+	s.frame()
+	require.NotNil(t, s.doc.ByID("cut"), "another page says it again")
+	s.click("cut-close")
+	s.click("back")
+	s.frame()
+
+	assert.Nil(t, s.doc.ByID("cut"), "the first one stays closed")
 }

@@ -526,9 +526,6 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 	}
 }
 
-// extent is how much of a page is built.
-type extent struct{ cut bool }
-
 // afresh has as many elements built again as a page is built up to, for
 // what a script adds.
 func (b *builder) afresh() { b.count, b.full = 0, false }
@@ -548,7 +545,8 @@ func (b *builder) builds(n *html.Node) bool {
 func (b *builder) children(n *html.Node, into *ui.Node) {
 	for c := n.FirstChild; c != nil && !b.full; c = c.NextSibling {
 		if b.count >= maxElements && b.builds(c) {
-			b.full, b.extent.cut = true, true
+			b.full = true
+			b.extent.stopped(n, b.tree)
 			return
 		}
 

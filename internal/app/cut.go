@@ -20,15 +20,13 @@ type cutBar struct {
 	styled bool
 	page   *web.Page
 	node   *ui.Node
-	// read is the page whose bar was closed last.
-	read *web.Page
 }
 
 // tellCut shows the bar while the shown page is one that was cut, until it
 // is closed.
 func (s *Screen) tellCut() {
 	bar, page := &s.cut, s.shownPage()
-	if page != nil && (!page.Cut() || page == bar.read) {
+	if page != nil && !page.Cut() {
 		page = nil
 	}
 
@@ -59,7 +57,7 @@ func (s *Screen) openCut(page *web.Page) {
 		ui.ID("cut-close"),
 		ui.Text("Close"),
 		ui.OnClick(func() {
-			bar.read = page
+			page.ToldOfCut()
 			s.closeCut()
 		}),
 	)
