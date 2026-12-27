@@ -1123,6 +1123,21 @@ const datasetOf = (element) => {
 
 // ---- elements
 
+// writeMarkup puts what markup says in element, in the place of what it
+// holds, with the shadow roots it declares when declares says so.
+const writeMarkup = (element, markup, { declares = false } = {}) => {
+  const removed = watching ? kidsOf(element) : null;
+  const leaving = customEmptying(element);
+  emptied(element);
+  host("setHTML", element[REF], markup);
+  if (declares) declareShadows(element instanceof HTMLTemplateElement ? element.content : element);
+  customLeft(leaving);
+  customWrittenIn(element);
+  childrenMoved(element);
+
+  if (!watching) return;
+  observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
+};
 class Element extends Node {
   constructor(key, ref, tag, namespace = "") {
     super(key, ref);
@@ -1182,16 +1197,9 @@ class Element extends Node {
   set className(value) { this.setAttribute("class", value); }
 
   get innerHTML() { return host("html", this[REF], false); }
-  set innerHTML(markup) {
-    const removed = watching ? kidsOf(this) : null;
-    const leaving = customEmptying(this);
-    emptied(this);
-    host("setHTML", this[REF], markup === null ? "" : String(markup));
-    customLeft(leaving);
-    customWrittenIn(this);
-    childrenMoved(this);
-    if (watching) observed({ type: "childList", target: this, removedNodes: removed, addedNodes: kidsOf(this) });
-  }
+  set innerHTML(markup) { writeMarkup(this, markup === null ? "" : String(markup)); }
+  setHTMLUnsafe(markup) { writeMarkup(this, String(markup), { declares: true }); }
+  getHTML() { return this.innerHTML; }
   get outerHTML() { return host("html", this[REF], true); }
   set outerHTML(markup) {
     const parent = this.parentNode;
