@@ -12,15 +12,24 @@ import (
 // told at once, when the page hears the keys, of a key that types
 // nothing, as keydown then keyup. The keys that type are told with
 // their text by the screen, a field's by its own handlers (Tree.Heard).
+// Enter and Space on what they click are told at once too, with the click.
 // Esc on a dialog shown modal is the page's: its script closes the
 // dialog or not, ui nothing.
 func (r *Runtime) pressed(e ui.Event) bool {
-	name, silent := named(e.Key)
-	if !silent || r.closed || !r.hears() || inField(e.Node) {
+	if r.closed || !r.hears() {
 		return false
 	}
 	held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
-	prevented := false
+	told, prevented := false, false
+	r.whenFree(func() { told, prevented = r.clickedByKey(e, held) })
+	if told {
+		return prevented
+	}
+
+	name, silent := named(e.Key)
+	if !silent || inField(e.Node) {
+		return false
+	}
 	r.whenFree(func() { prevented = r.keyed(name, name, held) })
 
 	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0

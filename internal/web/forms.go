@@ -195,9 +195,12 @@ func submitsImplicitly(field *ui.Node) bool {
 	return false
 }
 
+// Kind is the kind of control a type names.
+func Kind(of string) string { return strings.ToLower(strings.TrimSpace(of)) }
+
 func kindOf(control *ui.Node) string {
 	kind, _ := control.Attr("type")
-	return strings.ToLower(strings.TrimSpace(kind))
+	return Kind(kind)
 }
 
 // FormOf is the form control is of, nil for none: the one its form

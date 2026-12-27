@@ -349,6 +349,9 @@ type Runtime struct {
 	swept   time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
+	// byKey is what a key clicked last, until ui acts on that key
+	// (keyclicks.go).
+	byKey *ui.Node
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them, and broke the
 	// keys held with it (events.go).

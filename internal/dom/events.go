@@ -99,6 +99,10 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 		r.send(form, submitter)
 		return
 	}
+	if r.takeKeyClick(submitter) {
+		r.send(form, submitter)
+		return
+	}
 	if clicked := r.activation; clicked.target != nil && inside(submitter, clicked.target) {
 		if !clicked.prevented && !clicked.held {
 			r.send(form, submitter)
@@ -178,9 +182,16 @@ func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
 // insertLineBreak is the inputType of a line Enter breaks.
 const insertLineBreak = "insertLineBreak"
 
+// keyField and codeField name a key, and where it is on the keyboard, in
+// what a key event carries.
+const (
+	keyField  = "key"
+	codeField = "code"
+)
+
 // enter is what the events of Enter carry, with the keys held.
 func enter(held Keys) map[string]any {
-	return with(held, map[string]any{"key": enterKey, "code": enterKey})
+	return with(held, map[string]any{keyField: enterKey, codeField: enterKey})
 }
 
 // with is init with the keys held.
@@ -193,6 +204,9 @@ func with(held Keys, init map[string]any) map[string]any {
 // with the keys held while the page had the keyboard: it goes to the
 // element that has the focus, the body with none.
 func (r *Runtime) Key(key, code string, held Keys) {
+	if key == spaceKey && r.clicksAt(r.holder(), held) {
+		return
+	}
 	r.waiting = append(r.waiting, func() { r.keyed(key, code, held) })
 }
 
@@ -204,7 +218,7 @@ func (r *Runtime) keyed(key, code string, held Keys) bool {
 	if target == nil {
 		target = r.doc.Body()
 	}
-	init := with(held, map[string]any{"key": key, "code": code})
+	init := with(held, map[string]any{keyField: key, codeField: code})
 	prevented := r.Fire(target, "keydown", init)
 	r.Fire(target, "keyup", init)
 	return prevented
@@ -220,6 +234,10 @@ func (r *Runtime) activate(a *ui.Node, follow func()) {
 		return
 	}
 	if r.closed {
+		follow()
+		return
+	}
+	if r.takeKeyClick(a) {
 		follow()
 		return
 	}

@@ -273,7 +273,13 @@ const calls = {
   // says whether its default was prevented.
   event(ref, type, init) {
     const target = targetOf(ref);
-    return target ? !dispatch(target, eventOf(type, init || {})) : false;
+    if (!target) return false;
+    checking = Boolean(init && init.checks);
+    try {
+      return !dispatch(target, eventOf(type, init || {}));
+    } finally {
+      checking = false;
+    }
   },
   // sendForm sends a form as its reader asked.
   sendForm(form, submitter) { sendForm(wrap(form), submitter ? wrap(submitter) : null, true); },

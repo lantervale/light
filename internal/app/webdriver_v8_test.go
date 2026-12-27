@@ -338,7 +338,7 @@ func TestAClickAndKeysChangeThePage(t *testing.T) {
 		{"type":"keyDown","value":"k"},{"type":"keyUp","value":"k"},
 		{"type":"keyDown","value":""},{"type":"keyUp","value":""}]}]}`)
 	if got := d.run(`return [document.getElementById("count").textContent, window.keys]`); got !=
-		`["clicked 3",["k","Enter"]]` {
+		`["clicked 4",["k","Enter"]]` {
 		t.Fatalf("after the actions the page has %s", got)
 	}
 	d.ok("DELETE", "/{s}/actions", "")
