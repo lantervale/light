@@ -1694,6 +1694,8 @@ The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does on
 
 - `.wpt/wpt`: a shallow clone of `github.com/web-platform-tests/wpt` at the commit `wpt.lock` pins, with only the
   folders `tools/wpt/sparse.txt` names. A test of another folder needs its folder there first, and what it loads.
+  The clone is partial: `git show`, `git grep` or `git cat-file` on a file it lacks downloads that file. Set
+  `GIT_NO_LAZY_FETCH=1` before reading in it; `git ls-tree -r --name-only HEAD` lists every upstream file without one.
 - `.wpt/wpt/_venv3`: the virtualenv `wpt` makes for itself with `python3`, with the requirements it installs from
   PyPI and light's product for its runner (`tools/wpt`, a small package registered as the `wptrunner.products`
   entry point `light`). Nothing is installed outside that folder, no browser is downloaded, and the clone is left
