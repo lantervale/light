@@ -66,6 +66,9 @@ type frame struct {
 	// loads is whether its element is still to hear load: once the
 	// window of the document it shows did.
 	loads bool
+	// telling is whether its element is about to hear that it loaded with
+	// no document in it.
+	telling bool
 	// at is the address the tab's history has it at, "" for what its
 	// element asks, and asked the src it last followed. home is the
 	// address its document came as, first the one it came from, and
@@ -589,7 +592,9 @@ func (s *Screen) tellEmpty(f *frame) {
 	if live == nil || live.rt.ToldEmpty(f.node) {
 		return
 	}
+	f.telling = true
 	s.later = append(s.later, func() {
+		f.telling = false
 		if f.load == nil && f.page == nil && !live.rt.Closed() {
 			live.rt.Fire(f.node, "load", nil)
 		}

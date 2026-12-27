@@ -235,6 +235,22 @@ const checkSubmitter = (form, submitter) => {
   }
 };
 
+// clicked is the form whose button is being clicked. What a script sends
+// of it meanwhile is held: the click sends the form itself once it has
+// been told, in place of that, which goes only if the click does not.
+let clicked = null;
+const holdSends = (button) => {
+  const form = submitting(button) ? formOwner(button) : null;
+  if (!form || clicked) return null;
+  clicked = { form, told: false };
+  return clicked;
+};
+const releaseSends = (held) => {
+  if (!held) return;
+  if (clicked === held) clicked = null;
+  host("sendHeld", held.form[REF]);
+};
+
 // sendForm sends form. The files go beside the rest: their bytes one
 // after the other, each entry with how many are its own.
 const sendForm = (form, submitter, pressed) => {
@@ -250,5 +266,7 @@ const sendForm = (form, submitter, pressed) => {
     return { name, file: { name: value.name, type: value.type, size: value._bytes.length } };
   });
   const bytes = chunks.length ? shared(joined(chunks)) : null;
-  host("submit", form[REF], submitter ? refOf(submitter, "the submitter") : 0, JSON.stringify(rows), bytes, pressed);
+  const by = submitter ? refOf(submitter, "the submitter") : 0;
+  const holds = clicked !== null && clicked.form === form && !clicked.told;
+  host("submit", form[REF], by, JSON.stringify(rows), bytes, pressed, holds);
 };

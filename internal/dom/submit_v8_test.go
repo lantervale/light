@@ -38,6 +38,21 @@ func TestAPageHasItsSayInWhatItsFormSends(t *testing.T) {
 			func(*scripted) {}, nil},
 		{"with one, unchecked", `form.who.required = form.noValidate = true; form.who.value = ""; form.requestSubmit()`,
 			func(*scripted) {}, []string{"script " + to + "who="}},
+		{"by a script as its button is clicked", `go.onclick = () => { form.who.value = "first"; form.submit();
+			form.who.value = "last"; }; go.click()`, func(*scripted) {}, []string{"script " + to + "who=last&by=go"}},
+		{"by a script as a click it prevents is told", `go.onclick = () => { form.submit(); form.action = "/late";
+			return false; }; go.click()`, func(*scripted) {}, []string{"script " + to + "who=Ada"}},
+		{"by a script as its reader clicks its button", `go.onclick = () => form.submit()`, func(s *scripted) {
+			s.press("go")
+			s.rt.Frame()
+		}, []string{to + "who=Ada&by=go"}},
+		{"by a script as its reader's click is prevented", `go.onclick = () => { form.submit(); return false; }`,
+			func(s *scripted) {
+				s.press("go")
+				s.rt.Frame()
+			}, []string{"script " + to + "who=Ada"}},
+		{"by a script, twice", `form.submit(); form.submit()`, func(*scripted) {},
+			[]string{"script " + to + "who=Ada", "script " + to + "who=Ada"}},
 		{"by a click on its image", `map.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`,
 			func(*scripted) {}, []string{"script " + to + "who=Ada&at.x=0&at.y=0"}},
 	} {

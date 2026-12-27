@@ -77,6 +77,14 @@ func TestAnEmptyFrameTellsItsLoadBeforeWhatFollowsIt(t *testing.T) {
 				second.onload = () => { document.title = where(second); };
 			};
 		</script>`, "/answer"},
+		{"before the page that has it written", `<iframe id="written"></iframe><script>
+			const heard = [];
+			written.onload = () => heard.push("frame");
+			onload = () => {
+				heard.push("page");
+				setTimeout(() => { document.title = heard.join(); }, 100);
+			};
+		</script>`, "frame,page"},
 		{"not again as it is moved", `<div id="there"></div><script>
 			const heard = [];
 			const frame = document.createElement("iframe");

@@ -1054,7 +1054,8 @@ over all of these.
   to another site, and is a row of the Network panel. A redirect that answers it is followed with a GET after a
   301, a 302 or a 303 and with the form again after a 307 or a 308, of the origin `null` to another origin. A form
   is sent once: Reload, Back and Forward fetch the page a POST gave with a GET, and never send the form again. A
-  form with `target="_blank"` is sent in a new tab. A form is sent in the encoding its `accept-charset` names, else its
+  form with `target="_blank"` is sent in a new tab. A form a script sends while its button is clicked goes once: as the
+  click sends it, or as the script did when the click is prevented. A form is sent in the encoding its `accept-charset` names, else its
   page's. On a page with scripts, its `formdata` listeners change what it sends, a script gives a file field its files
   through a `DataTransfer`, and `dirname`, a `_charset_` field and the place an `<input type="image">` was clicked at
   are sent. No one can choose a file by hand yet. A form of a dialog (`method="dialog"`) is not sent, which is a

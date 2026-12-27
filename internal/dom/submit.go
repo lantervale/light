@@ -71,7 +71,8 @@ func entriesOf(rows string, files []byte) ([]web.Entry, error) {
 // submitForm sends a form with what its page's scripts say it sends. One
 // its reader sent goes as Send has it. One a script sent has the tab
 // open where it leads, or sent there with what a POST carries, unless
-// its target opens it in a window of its own.
+// its target opens it in a window of its own. What was held of the form
+// is dropped for it, and it is held itself while its button is clicked.
 func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	var submitter *ui.Node
 	if pressed := r.nodes[int(a.number(1))]; pressed != nil {
@@ -84,6 +85,7 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 		return nil, err
 	}
 
+	delete(r.heldForms, form)
 	if byReader := a.flag(4); byReader {
 		if unsent := r.tree.SendEntries(form, submitter, entries); unsent != nil {
 			r.unsent(unsent)
@@ -92,9 +94,37 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	}
 
 	sent, err := r.tree.Submission(form, submitter, entries)
-	switch {
-	case err != nil:
+	if err != nil {
 		r.unsent(err)
+		return nothing()
+	}
+
+	if holds := a.flag(5); !holds {
+		r.depart(sent)
+		return nothing()
+	}
+	if r.heldForms == nil {
+		r.heldForms = map[*ui.Node]web.Submission{}
+	}
+	r.heldForms[form] = sent
+	return nothing()
+}
+
+// sendHeld sends what was held of form, if anything still is.
+func (r *Runtime) sendHeld(form *ui.Node, _ arguments) (any, error) {
+	sent, held := r.heldForms[form]
+	delete(r.heldForms, form)
+
+	if held {
+		r.depart(sent)
+	}
+	return nothing()
+}
+
+// depart has the tab, or the window the form aims at, go where sent
+// leads.
+func (r *Runtime) depart(sent web.Submission) {
+	switch {
 	case !r.sends(sent.Address, true):
 	case r.host.Aimed != nil && r.host.Aimed(sent):
 	case sent.Form != nil && r.host.Post != nil:
@@ -102,7 +132,6 @@ func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
 	case sent.Form == nil && r.host.Navigate != nil:
 		r.host.Navigate(sent.Address, false)
 	}
-	return nothing()
 }
 
 // formCharset is the encoding form is sent in.
