@@ -92,7 +92,7 @@ func TestAFormIsSentUnlessAScriptHoldsIt(t *testing.T) {
 		{"a script's requestSubmit of a POST", `login.requestSubmit(enter)`, func(*scripted) {}, nil, nil},
 		{"a script's requestSubmit a script holds", `login.onsubmit = () => false; login.requestSubmit()`,
 			func(*scripted) {}, nil, nil},
-		{"a form with a file's type", `login.setAttribute("enctype", "multipart/form-data"); login.submit()`,
+		{"a form of a dialog", `login.setAttribute("method", "dialog"); login.submit()`,
 			func(*scripted) {}, nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -114,8 +114,8 @@ func TestAFormIsSentUnlessAScriptHoldsIt(t *testing.T) {
 				t.Errorf("the page was told %q, want %q", got, told)
 			}
 			warned := strings.Contains(s.said(),
-				"A form was not sent: light sends no form as multipart/form-data, and so no file.")
-			if unsent := c.name == "a form with a file's type"; warned != unsent {
+				"A form was not sent: its method is dialog, and light closes no dialog with a form.")
+			if unsent := c.name == "a form of a dialog"; warned != unsent {
 				t.Errorf("the console says %s", s.said())
 			}
 		})

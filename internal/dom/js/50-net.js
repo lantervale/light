@@ -57,22 +57,15 @@ class File extends Blob {
   }
 }
 class FormData {
-  constructor(form) {
-    this._list = [];
-    if (form instanceof HTMLFormElement) {
-      for (const field of form.elements) {
-        if (!field.name || field.disabled || field instanceof HTMLButtonElement) continue;
-        if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type) && !field.checked) continue;
-        this._list.push([field.name, field.value]);
-      }
-    }
+  constructor(form, submitter) {
+    this._list = form === undefined ? [] : formEntries(form, submitter);
   }
   append(name, value, filename) {
-    if (!(value instanceof Blob)) value = String(value);
+    if (!(value instanceof Blob)) value = String(value).toWellFormed();
     else if (filename !== undefined || !(value instanceof File)) {
       value = new File([value], filename === undefined ? "blob" : filename, { type: value.type });
     }
-    this._list.push([String(name), value]);
+    this._list.push([String(name).toWellFormed(), value]);
   }
   set(name, value, filename) { this.delete(name); this.append(name, value, filename); }
   delete(name) { this._list = this._list.filter(([n]) => n !== String(name)); }

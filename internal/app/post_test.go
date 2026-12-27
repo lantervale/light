@@ -86,8 +86,8 @@ func consenting(t *testing.T, redirect int) (*hosts, *saved) {
 		case "consent.site.test/form":
 			_, _ = io.WriteString(w, `<title>`+r.Method+` form</title><style>body { margin: 0 }</style>
 				<form method="post"><input name="a" value="1"><input type="submit" id="again" value="Again"></form>
-				<form method="post" action="/echo" enctype="multipart/form-data"><input name="a" value="1">
-				<input type="submit" id="file" value="File"></form>
+				<form method="dialog" action="/echo"><input name="a" value="1">
+				<input type="submit" id="closes" value="Close"></form>
 				<form method="post" action="/echo"><input name="b" value="2"><input type="submit" id="echo"
 				value="Echo"></form>`)
 		case "consent.site.test/scripted":
@@ -229,12 +229,12 @@ func TestAFormLightDoesNotSendIsSaidInTheConsole(t *testing.T) {
 	s := showWith(t, Options{Downloads: t.TempDir(), Transport: n.transport})
 	const form = "http://consent.site.test/form"
 	s.visit(form)
-	s.clickAt(s.inPage("file"))
+	s.clickAt(s.inPage("closes"))
 	s.frame()
 	s.at(form)
 	lines := s.session().said.Lines()
 	if len(lines) != 1 || lines[0].Level != console.Warn ||
-		lines[0].Text != "A form was not sent: light sends no form as multipart/form-data, and so no file." {
+		lines[0].Text != "A form was not sent: its method is dialog, and light closes no dialog with a form." {
 		t.Errorf("the console says %v", lines)
 	}
 	if posts := got.lines(); len(posts) != 0 {

@@ -112,43 +112,6 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 	})
 }
 
-// send sends form as the user asked, and tells the console of one
-// light does not send.
-func (r *Runtime) send(form, submitter *ui.Node) {
-	if !r.sends("", true) {
-		return
-	}
-	if err := r.tree.Send(form, submitter); err != nil {
-		r.unsent(err)
-	}
-}
-
-func (r *Runtime) unsent(err error) {
-	r.say("warn", "A form was not sent: "+err.Error()+".", "")
-}
-
-// submitForm is a form sent by a script: the tab opens where it leads,
-// or is sent there with what a POST carries, unless its target opens it
-// in a window of its own.
-func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
-	var submitter *ui.Node
-	if pressed := r.nodes[int(a.number(1))]; pressed != nil {
-		submitter = r.tree.Make(pressed)
-	}
-	sent, err := r.tree.Submission(form, submitter)
-	switch {
-	case err != nil:
-		r.unsent(err)
-	case !r.sends(sent.Address, true):
-	case r.host.Aimed != nil && r.host.Aimed(sent):
-	case sent.Form != nil && r.host.Post != nil:
-		r.host.Post(sent)
-	case sent.Form == nil && r.host.Navigate != nil:
-		r.host.Navigate(sent.Address, false)
-	}
-	return nothing()
-}
-
 // heard is what ui told a field's handlers, told to scripts at the
 // next frame. A submit is Enter pressed in the field: scripts hear the
 // key, then, unless they prevented it, the submit of the field's form

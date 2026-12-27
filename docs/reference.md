@@ -146,7 +146,7 @@ What does not, in short:
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.
 - **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
-- **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
+- **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
   `X-Frame-Options` are honoured.
 - **No `window.open`**, no `beforeunload`, no `document.write`.
@@ -1054,10 +1054,11 @@ over all of these.
   to another site, and is a row of the Network panel. A redirect that answers it is followed with a GET after a
   301, a 302 or a 303 and with the form again after a 307 or a 308, of the origin `null` to another origin. A form
   is sent once: Reload, Back and Forward fetch the page a POST gave with a GET, and never send the form again. A
-  form with `target="_blank"` is sent in a new tab. What is not sent is a warning in the Console: a `multipart/form-data`
-  form, and so a file (a file field sends an empty name otherwise), and a form of a dialog (`method="dialog"`). An
-  `accept-charset`, a `_charset_` field and the place an `<input type="image">` was clicked at are not read, and
-  the Network panel does not show what a POST carried: a HAR file saved from it does.
+  form with `target="_blank"` is sent in a new tab. A form is sent in the encoding its `accept-charset` names, else its
+  page's. On a page with scripts, its `formdata` listeners change what it sends, a script gives a file field its files
+  through a `DataTransfer`, and `dirname`, a `_charset_` field and the place an `<input type="image">` was clicked at
+  are sent. No one can choose a file by hand yet. A form of a dialog (`method="dialog"`) is not sent, which is a
+  warning in the Console. The Network panel does not show what a POST carried: a HAR file saved from it does.
 - It sends no credentials: a page that asks to sign in (401, 407) says so and stops.
 - Its cookies follow the rules of RFC 6265bis, with these limits: no partitioned cookies (CHIPS), no Cookie Store
   API, no `Set-Cookie` from a `<meta http-equiv>`, no cookie without a name. A cookie holds 4,096 bytes, a site

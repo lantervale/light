@@ -358,7 +358,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	if b.tree != nil {
 		b.tree.xml, b.tree.prefixes = b.xml, prefixes
 	}
-	b.encode = encoderOf(answer.Body, answer.Header.Get("Content-Type"))
+	b.charset = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	if !b.xml {
 		page.Encoding = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	}

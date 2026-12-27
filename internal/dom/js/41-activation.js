@@ -25,7 +25,7 @@ const preActivated = (input) => {
   };
 };
 const buttonActs = (button, type) => {
-  const form = button.closest("form");
+  const form = formOwner(button);
   if (!form || !button.isConnected || button.disabled) return;
   if (type === "submit" || type === "image") form.requestSubmit(button);
   else if (type === "reset") form.reset();
@@ -45,6 +45,7 @@ const scripted = /^[\t\n\f\r ]*j[\t\n\r]*a[\t\n\r]*v[\t\n\r]*a[\t\n\r]*s[\t\n\r]
 // told whether the click stands.
 activation = (event, path) => {
   const state = eventStates.get(event);
+  if (state.type === "click" && event instanceof MouseEvent) noteImageClick(event, path[0]);
   if (state.trusted && activating(state.type, event)) [activatedAt, everActivated] = [now(), true];
   if (state.trusted || state.type !== "click" || !(event instanceof MouseEvent)) return null;
   const node = activatable(path[0]) ? path[0] : state.bubbles ? path.slice(1).find(activatable) : undefined;

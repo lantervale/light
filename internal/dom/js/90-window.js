@@ -148,7 +148,7 @@ define(window, {
   IntersectionObserverEntry, ResizeObserver, ResizeObserverEntry, ResizeObserverSize, PerformanceObserver, MediaQueryList, MediaQueryListEvent,
   VisualViewport,
   Window, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent, KeyboardEvent, InputEvent, FocusEvent,
-  SubmitEvent, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
+  SubmitEvent, FormDataEvent, FileList, DataTransfer, DataTransferItem, DataTransferItemList, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
   MessageEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
   Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
@@ -275,6 +275,8 @@ const calls = {
     const target = targetOf(ref);
     return target ? !dispatch(target, eventOf(type, init || {})) : false;
   },
+  // sendForm sends a form as its reader asked.
+  sendForm(form, submitter) { sendForm(wrap(form), submitter ? wrap(submitter) : null, true); },
   // selectionMoved says the reader may have selected something else.
   selectionMoved() { selectedNow(); },
   // viewResized tells the page that its view was.
