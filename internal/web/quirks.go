@@ -173,6 +173,10 @@ func (b *builder) hold(cell *html.Node, shown *ui.Node) {
 	}
 	delete(b.held, cell)
 	ui.SetStyled(shown, wrapping(style.WhiteSpace(style.RevertLayer)))
+	if own, styled := lookup(cell, "style"); styled {
+		// Written after it, the cell's own style wins over the revert.
+		shown.SetAttr("style", own)
+	}
 }
 
 // wrapping is what a white space says of lines that wrap, and nothing of
