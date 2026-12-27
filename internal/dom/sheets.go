@@ -650,12 +650,27 @@ func (r *Runtime) reflow(n *ui.Node) {
 	}
 }
 
+// layOutAround lays out the documents of the page's origin it is shown in,
+// from the outermost: a script may have just resized its iframe, and so its
+// viewport. What a document of another origin did shows at the next frame.
+func (r *Runtime) layOutAround() {
+	outer := r.host.Kin.around(r)
+	if outer == nil {
+		return
+	}
+
+	outer.fresh()
+	outer.layout()
+}
+
 // layout has ui style and lay the page out in its viewport, in the px
 // of the page as ui does before it draws: its zoom is in neither. The
 // fonts and the pictures are the last frame's, so a script measures the
 // page as it shows; a sheet an @import names is taken once it came, since
 // a browser runs no script before it.
 func (r *Runtime) layout() {
+	r.layOutAround()
+
 	var size geom.Vec2
 	if r.host.Viewport != nil {
 		size.X, size.Y = r.host.Viewport()
