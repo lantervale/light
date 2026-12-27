@@ -39,6 +39,10 @@ func TestEnterInAFieldSendsAsTheFirstSubmitButtonHasIt(t *testing.T) {
 			holds: `<input type="checkbox">`,
 			want:  "submit none",
 		},
+		"no button and a field of a type HTML does not know": {
+			holds: `<input type="phone" name="other">`,
+			want:  "",
+		},
 		"no button and two fields": {
 			holds: `<input name="other">`,
 			want:  "",
