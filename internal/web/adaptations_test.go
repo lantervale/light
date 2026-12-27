@@ -657,13 +657,22 @@ func aLongPageIsCut(t *testing.T) {
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(make([]byte, maxPicture+1))
 			return
+		case "/whole":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
+			return
 		}
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements+50)))
 	}))
 	t.Cleanup(srv.Close)
-	if n := len(load(t, srv.URL).Doc.Body().Children()); n != maxElements {
-		t.Errorf("%d elements built, want %d", n, maxElements)
+	long := load(t, srv.URL)
+	if n := len(long.Doc.Body().Children()); n != maxElements || !long.Cut() {
+		t.Errorf("%d elements built, want %d; told as cut: %v", n, maxElements, long.Cut())
+	}
+	whole := load(t, srv.URL+"/whole")
+	if last := whole.Doc.ByID("last"); last == nil || last.Text() != "the end" || whole.Cut() {
+		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", maxElements, last != nil, whole.Cut())
 	}
 	if n := len(load(t, srv.URL+"/big").Doc.Body().Text()); n != maxBytes {
 		t.Errorf("%d bytes read, want %d", n, maxBytes)

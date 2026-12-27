@@ -1,0 +1,81 @@
+package app //nolint:testpackage // the bar is checked with the screen that shows it
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/config"
+)
+
+// lines is a page of n paragraphs, the last one named.
+func lines(n int) string {
+	return "<title>Lines</title>" + strings.Repeat("<p>line", n-1) + `<p id="last">the end`
+}
+
+// longPages is a screen, and where the pages of a few lengths are.
+func longPages(t *testing.T) (*shown, string) {
+	t.Helper()
+	srv, _ := answers(t, map[string]answer{
+		"/long":     typed("text/html", lines(10_000)),
+		"/cut":      typed("text/html", lines(web.Elements+1)),
+		"/scripted": typed("text/html", "<script>made = 1</script>"+lines(web.Elements+1)),
+		"/short":    typed("text/html", lines(2)),
+	})
+	s := showWith(t, Options{Downloads: t.TempDir()})
+
+	return s, srv.URL
+}
+
+func TestALongPageIsShownToItsEnd(t *testing.T) {
+	s, at := longPages(t)
+
+	s.visit(at + "/long")
+	s.frame()
+
+	last := s.shownPage().Doc.ByID("last")
+	require.NotNil(t, last)
+	assert.Equal(t, "the end", last.Text())
+	assert.Positive(t, last.Box().H)
+	assert.Nil(t, s.doc.ByID("cut"))
+}
+
+func TestAPageThatIsCutSaysSo(t *testing.T) {
+	s, at := longPages(t)
+	s.visit(at + "/cut")
+	s.frame()
+
+	require.NotNil(t, s.doc.ByID("cut"))
+	assert.Nil(t, s.shownPage().Doc.ByID("last"))
+	assert.Contains(t, s.doc.ByID("cut-says").Text(), "first 32,000 elements")
+	s.clean()
+
+	s.visit(at + "/short")
+	s.frame()
+	assert.Nil(t, s.doc.ByID("cut"), "the next page is whole")
+}
+
+func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {
+	s, at := longPages(t)
+	s.configure(func(c *config.Config) { c.Appearance = config.AppearanceDark })
+	s.visit(at + "/cut")
+	s.frame()
+	require.NotNil(t, s.doc.ByID("cut"))
+	assert.True(t, s.doc.ByID("cut").HasClass("dark"))
+
+	s.click("cut-close")
+	s.frame()
+	assert.Nil(t, s.doc.ByID("cut"))
+
+	s.visit(at + "/cut?other")
+	s.frame()
+	require.NotNil(t, s.doc.ByID("cut"), "another page says it again")
+	s.click("cut-close")
+	s.click("back")
+	s.frame()
+
+	assert.Nil(t, s.doc.ByID("cut"), "the first one stays closed")
+}

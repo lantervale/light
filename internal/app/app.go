@@ -128,6 +128,8 @@ type Screen struct {
 	fields     []func()
 	relist     func()
 	visitsSeen uint64
+	// cut is the bar of a page whose end is not shown.
+	cut cutBar
 	// shutSeen is how many times the tabs closed had changed when the
 	// start page last listed them.
 	shutSeen uint64
@@ -478,6 +480,7 @@ func (s *Screen) tick() {
 	s.followPicked()
 	s.followFind()
 	s.runScripts()
+	s.tellCut()
 	if s.host != nil {
 		page := s.session().pages[s.browser.Tab().Current()]
 		s.broken(page)

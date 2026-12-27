@@ -335,7 +335,7 @@ func (t *Tree) settleTop() {
 	t.become(t.doc.HTML(), top)
 	t.become(t.head, head)
 	if t.become(t.doc.Body(), body) && body != nil {
-		t.b.count = 0
+		t.b.afresh()
 		t.b.children(body, t.doc.Body())
 	}
 }
@@ -439,7 +439,7 @@ func (t *Tree) holds(n *html.Node) bool {
 // Make is what ui has of n, made with what n holds the first time: nil
 // for a node ui has nothing for.
 func (t *Tree) Make(n *html.Node) *ui.Node {
-	t.b.count = 0
+	t.b.afresh()
 	return t.made(n)
 }
 

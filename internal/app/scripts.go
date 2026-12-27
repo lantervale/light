@@ -535,7 +535,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
-		Window:    func() dom.Window { return s.around(live.page.Doc.Zoom()) },
+		Window:    s.around,
+		Ratio:     func() float32 { return s.ratio(live.page.Doc.Zoom()) },
 		Budget:    s.opts.ScriptBudget,
 	}
 	s.pageModel(&host)

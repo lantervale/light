@@ -126,17 +126,23 @@ func (r *Runtime) selectedEnds(arguments) (any, error) {
 		return []int{}, nil
 	}
 
-	return []int{anchor, selected.Anchor.Offset, focus, selected.Focus.Offset}, nil
+	from := r.doc.WrittenOffset(selected.Anchor.Node, selected.Anchor.Offset)
+	to := r.doc.WrittenOffset(selected.Focus.Node, selected.Focus.Offset)
+
+	return []int{anchor, from, focus, to}, nil
 }
 
 // selectText selects from a place in the text of a node to one in the
-// text of another, each told in UTF-16 units.
+// text of another, each told in UTF-16 units. Its styles say how the text
+// shows, and so where that is.
 func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
 	last, err := r.node(a, 2)
 	if err != nil {
 		return nil, err
 	}
 
+	r.fresh()
+	r.layout()
 	r.doc.Select(r.place(n, a.number(1)), r.place(last, a.number(3)))
 
 	return nothing()
@@ -150,7 +156,7 @@ func (r *Runtime) place(n *html.Node, units float64) ui.Position {
 
 	return ui.Position{
 		Node:   shown,
-		Offset: charactersIn(shown.Text(), int(units)),
+		Offset: r.shownAt(shown, units),
 	}
 }
 
@@ -286,9 +292,8 @@ func (r *Runtime) boxes(n *ui.Node, _ arguments) (any, error) {
 func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	text := n.Text()
-	from := charactersIn(text, int(a.number(1)))
-	to := charactersIn(text, int(a.number(2)))
+	from := r.shownAt(n, a.number(1))
+	to := r.shownAt(n, a.number(2))
 
 	out := []any{}
 	for _, rect := range r.doc.TextRects(n, from, to) {
@@ -296,6 +301,14 @@ func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
 	}
 
 	return out, nil
+}
+
+// shownAt is the place, in what the text node n shows, of the character
+// after units UTF-16 units of what it holds.
+func (r *Runtime) shownAt(n *ui.Node, units float64) int {
+	written := charactersIn(n.Text(), int(units))
+
+	return r.doc.ShownOffset(n, written)
 }
 
 // charactersIn is how many characters of text its first units UTF-16

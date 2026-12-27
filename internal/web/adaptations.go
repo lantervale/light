@@ -23,7 +23,7 @@ const (
 	maxPicture  = 8 << 20
 	maxSheets   = 64
 	maxScripts  = 64
-	maxElements = 8000
+	maxElements = 32000
 	// maxIcons is how many of a site's icons are tried.
 	maxIcons = 3
 )
@@ -227,7 +227,8 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "limits",
-		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, and "+
+		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, "+
+			"which a bar under the header then says, and "+
 			"a picture drawn up to %d MB.", maxBytes>>20, maxElements, maxPicture>>20),
 	},
 }

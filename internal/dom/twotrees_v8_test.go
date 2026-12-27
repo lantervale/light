@@ -14,6 +14,8 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/web"
 )
 
 // trees compares a page as its scripts read it with what ui has of it.
@@ -429,10 +431,10 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 }
 
 func TestTheTwoTreesOfALongPage(t *testing.T) {
-	s := run(t, "<!DOCTYPE html><body>"+strings.Repeat("<i>x</i>", 9000))
+	s := run(t, "<!DOCTYPE html><body>"+strings.Repeat("<i>x</i>", web.Elements+1))
 	c := &trees{s: s, apart: map[string]string{}}
 
 	c.compare("the load")
 
-	c.check(t, []string{"elsewhere under html: div", "left out: i", "tag name", "text left out of i"})
+	c.check(t, []string{"elsewhere under html: div", "left out: i", "tag name"})
 }

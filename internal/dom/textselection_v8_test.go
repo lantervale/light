@@ -50,6 +50,46 @@ func TestAScriptSelectsTextAndReadsItBack(t *testing.T) {
 	}
 }
 
+// sharp is a page whose "ß" shows as "SS": what its texts hold and what
+// they show are of two lengths.
+const sharp = `<p id="p" style="text-transform: uppercase; font: 20px monospace">aßbc</p>
+	<script>
+		const chosen = getSelection(), text = p.firstChild;
+		const width = (from, to) => {
+			const range = document.createRange();
+			range.setStart(text, from);
+			range.setEnd(text, to);
+			return Math.round(range.getBoundingClientRect().width / 12);
+		};
+	</script>`
+
+func TestAnOffsetCountsTheTextAsItIsWritten(t *testing.T) {
+	for _, c := range []struct{ name, script, want string }{
+		{"the ß alone", `chosen.setBaseAndExtent(text, 1, text, 2); String(chosen)`, "SS"},
+		{"past the ß", `chosen.setBaseAndExtent(text, 2, text, 3); String(chosen)`, "B"},
+		{"read back", `chosen.setBaseAndExtent(text, 3, text, 1); [chosen.anchorOffset, chosen.focusOffset].join()`, "3,1"},
+		{"its rectangles", `[width(0, 1), width(1, 2), width(2, 4)].join()`, "1,2,2"},
+	} {
+		s := run(t, sharp)
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+		s.quiet()
+	}
+}
+
+func TestAScriptReadsTheReadersOffsetsInTheTextAsWritten(t *testing.T) {
+	s := run(t, sharp)
+	s.layout()
+
+	doc := s.page.Doc
+	text := s.page.Tree.Node(s.page.Tree.ByID("p").FirstChild)
+	doc.Select(ui.Position{Node: text, Offset: 1}, ui.Position{Node: text, Offset: 4})
+	if got := s.eval(`[chosen.anchorOffset, chosen.focusOffset, chosen].join()`); got != "1,3,SSB" {
+		t.Errorf("the script reads %q of what the reader selected", got)
+	}
+}
+
 func TestAScriptReadsWhatTheReaderSelected(t *testing.T) {
 	s := run(t, selectionPage)
 	s.eval(`chosen.selectAllChildren(second)`)
