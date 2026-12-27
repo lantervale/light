@@ -15,6 +15,8 @@ const (
 	tagForm, tagInput, tagButton = "form", "input", "button"
 	tagSelect, tagTextarea       = "select", "textarea"
 	typeSubmit                   = "submit"
+	typeReset                    = "reset"
+	typeImage                    = "image"
 )
 
 // Why a form goes nowhere.
@@ -184,9 +186,9 @@ func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
 	switch control.Tag().String() {
 	case tagButton:
-		return kind == typeSubmit || kind != tagButton && kind != "reset" && !commands(control)
+		return kind == typeSubmit || kind != tagButton && kind != typeReset && !commands(control)
 	case tagInput:
-		return kind == typeSubmit || kind == "image"
+		return kind == typeSubmit || kind == typeImage
 	}
 
 	return false
@@ -229,17 +231,19 @@ func commands(button *ui.Node) bool {
 }
 
 // submitsImplicitly reports whether Enter in field submits its form, as
-// HTML's implicit submission has a one-line text field do.
+// HTML's implicit submission has a one-line text field do: an input is one
+// under any type but those of the other controls, one HTML does not know
+// included.
 func submitsImplicitly(field *ui.Node) bool {
 	if field.Tag().String() != tagInput {
 		return false
 	}
 	switch kindOf(field) {
-	case "", "text", "search", "url", "tel", "email", "password", "date", "month", "week", "time",
-		"datetime-local", "number":
-		return true
+	case tagButton, "checkbox", "color", "file", "hidden", typeImage, "radio", "range", typeReset, typeSubmit:
+		return false
 	}
-	return false
+
+	return true
 }
 
 // Kind is the kind of control a type names.
@@ -382,11 +386,11 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 			out = append(out, Entry{Name: name, Value: doc.Value(n)})
 		case tag == tagInput:
 			switch kindOf(n) {
-			case typeSubmit, "image":
+			case typeSubmit, typeImage:
 				if n == submitter {
 					out = append(out, Entry{Name: name, Value: value})
 				}
-			case tagButton, "reset":
+			case tagButton, typeReset:
 			case "file":
 				out = append(out, Entry{Name: name, File: &File{}})
 			case "hidden":

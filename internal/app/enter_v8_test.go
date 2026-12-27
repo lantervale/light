@@ -69,6 +69,7 @@ func TestEnterInASearchFieldSendsItsForm(t *testing.T) {
 	const submits = `if (e.key === "Enter" && e.keyCode === 13 && !e.shiftKey) { e.preventDefault(); form.submit(); }`
 	for _, c := range []struct{ name, field, script string }{
 		{"an input alone in its form", `<input id="q" name="q">`, ""},
+		{"an input of a type HTML does not know", `<input type="phone" id="q" name="q">`, ""},
 		{"an input beside its button", `<input id="q" name="q"><button>Search</button>`, ""},
 		{"a textarea whose keydown submits", `<textarea id="q" name="q"></textarea>`,
 			`q.addEventListener("keydown", (e) => { ` + submits + ` });`},
