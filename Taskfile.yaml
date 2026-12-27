@@ -190,7 +190,7 @@ tasks:
       - go run ./tools/wpttriage -report "{{.WPT_OUT}}/wptreport.json" -json "{{.WPT_OUT}}/triage.json" -md "{{.WPT_OUT}}/triage.md"
 
   wpt:table:
-    desc: Rebuild the README's web-platform-tests table from light's latest dated result (tools/wpt/results, or RESULTS=), its runs of whole areas (tools/wpt/results/whole, <area>-<date>.txt) and the other engines' latest wpt.fyi runs, fetched into .wpt/fyi (FETCH=1 fetches them again)
+    desc: Rebuild the README's web-platform-tests table from light's latest dated result (tools/wpt/results, or RESULTS=), its runs of whole areas (tools/wpt/results/whole, <area>-<date>.txt) and the other engines' latest wpt.fyi runs, stable ones for the browsers that have releases, fetched into .wpt/fyi (FETCH=1 fetches them again)
     vars:
       LATEST:
         sh: ls tools/wpt/results/*.txt | tail -1

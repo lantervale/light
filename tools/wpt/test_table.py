@@ -72,7 +72,7 @@ SECTION = """\
 
 Runs: Chrome 158.0.1 and Servo 0.8.0-461f99fc5 on wpt `67903cd5`, 28 November 2026
 ([wpt.fyi](https://wpt.fyi/results/?run_id=11&run_id=12)); light v0.2.7 on wpt `d6179d36`, 30 November 2026, its `css`
-row from all of `css`, 1 December 2026.
+row from all of `css`, 1 December 2026. Servo has no releases: nightly builds.
 
 Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of these
 runs counts, a test without subtests counting as one), so what light does not run counts as failed; light's runs cover
@@ -119,6 +119,55 @@ class TableTest(unittest.TestCase):
         table.write_readme(readme, SECTION)
         with open(readme) as f:
             self.assertEqual(f.read(), f"# light\n\n{table.BEGIN}\n{SECTION}\n{table.END}\n\nAfter.\n")
+
+
+def run_of(browser, labels, revision="378208ebc46feee4"):
+    return {"browser_name": browser, "labels": ["master", *labels], "full_revision_hash": revision}
+
+
+class Site:
+    """wpt.fyi's answer to a query: the newest run of each product that has every label."""
+
+    def __init__(self, runs):
+        self.runs = runs
+
+    def ask(self, query):
+        labels = [value for key, value in query if key == "label"]
+        shas = [value for key, value in query if key == "sha"]
+        found = []
+        for product in [value for key, value in query if key == "product"]:
+            fits = [
+                run
+                for run in self.runs
+                if run["browser_name"] == product
+                and set(labels) <= set(run["labels"])
+                and all(run["full_revision_hash"].startswith(sha) for sha in shas)
+            ]
+            found += fits[:1]
+        return found
+
+
+class LatestRuns(unittest.TestCase):
+    def test_a_browser_with_releases_is_its_stable_run(self):
+        chrome, safari = run_of("chrome", ["stable"]), run_of("safari", ["stable"])
+        beta, firefox = run_of("firefox", ["beta"]), run_of("firefox", ["stable"])
+        newer, ladybird = run_of("ladybird", ["nightly"], "4ad746aa"), run_of("ladybird", ["nightly"])
+        servo = run_of("servo", ["nightly"])
+        site = Site([beta, chrome, newer, firefox, run_of("safari", ["preview"]), safari, ladybird, servo])
+
+        self.assertEqual(table.latest(site.ask), [chrome, firefox, safari, ladybird, servo])
+
+    def test_a_nightly_build_without_a_run_beside_them_is_its_latest(self):
+        released = [run_of(browser, ["stable"]) for browser in table.RELEASED]
+        ladybird, servo = run_of("ladybird", ["nightly"]), run_of("servo", ["nightly"], "b4f5c741")
+
+        self.assertEqual(table.latest(Site([*released, ladybird, servo]).ask), [*released, ladybird, servo])
+
+    def test_a_beta_never_stands_in_for_a_release(self):
+        site = Site([run_of("chrome", ["stable"]), run_of("firefox", ["beta"]), run_of("safari", ["stable"])])
+
+        with self.assertRaises(SystemExit):
+            table.latest(site.ask)
 
 
 if __name__ == "__main__":
