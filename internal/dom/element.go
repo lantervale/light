@@ -175,11 +175,38 @@ func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) focus(n *ui.Node, _ arguments) (any, error) {
-	if r.connected(n) {
+func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
+	if !r.connected(n) {
+		return nothing()
+	}
+	if a.flag(1) {
+		r.focusStill(n)
+	} else {
 		r.doc.Focus(n)
 	}
+
 	return nothing()
+}
+
+// focusStill gives n the focus with everything around it scrolled as it
+// was: ui brings what takes the focus into view, and each scroller it
+// moved goes back. One not laid out yet takes the focus later, and is
+// brought into view then.
+func (r *Runtime) focusStill(n *ui.Node) {
+	var around []*ui.Node
+	var were []geom.Vec2
+	for scroller := n.Parent(); scroller != nil; scroller = scroller.Parent() {
+		around = append(around, scroller)
+		were = append(were, r.doc.Scroll(scroller))
+	}
+
+	r.doc.Focus(n)
+
+	for i, scroller := range around {
+		if r.doc.Scroll(scroller) != were[i] || r.doc.ScrollUnderWay(scroller) {
+			r.doc.SetScroll(scroller, were[i])
+		}
+	}
 }
 
 // blur takes the focus off n when n has it, to no element.
