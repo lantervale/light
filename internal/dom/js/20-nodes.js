@@ -101,6 +101,9 @@ const wrapAll = (refs) => nodeList(refs.map(wrap));
 // a selector matches: arrays, for light's own code.
 const kidsOf = (node) => host("children", node[REF], false).map(wrap);
 const foundIn = (node, selector) => host("query", node[PAGE] ? 0 : node[REF], selector, true).map(wrap);
+// inPage reports whether node is in a document's own tree, which light
+// draws, and not in a shadow tree.
+const inPage = (node) => node[REF] !== undefined && host("connected", node[REF]);
 const refOf = (node, what = "a node") => {
   if (!(node instanceof Node) || node[REF] === undefined) throw new TypeError(`${what} is not a Node`);
   return node[REF];
@@ -280,7 +283,7 @@ class Node extends EventTarget {
   get nodeValue() { return null; }
   set nodeValue(_) { /* an element has none */ }
   get ownerDocument() { return ((strangers || bag.mixed) && wrap(ownerRef(this))) || document; }
-  get isConnected() { return host("connected", this[REF]); }
+  get isConnected() { return inPage(this) || (shadowsMade && inShadowTree(this) && this.getRootNode().isConnected); }
   get parentNode() {
     const parent = parentRef(this);
     return parent === "document" ? document : wrap(parent);
@@ -324,7 +327,7 @@ class Node extends EventTarget {
   }
   contains(other) {
     if (other === null || other === undefined) return false;
-    if (this === document) return other === document || other.isConnected;
+    if (this === document) return other === document || inPage(other);
     return other instanceof Node && other[REF] !== undefined && isAbove(this, other);
   }
   appendChild(child) { return insert(this, aNode(child), null); }

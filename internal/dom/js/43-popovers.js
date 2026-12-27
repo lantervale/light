@@ -68,7 +68,7 @@ const checkPopover = (element, showing, throws, home = null) => {
     return false;
   }
   let problem = null;
-  if (!element.isConnected) {
+  if (!inPage(element)) {
     problem = "The popover is not in a document.";
   } else if (home !== null && element.ownerDocument !== home) {
     problem = "The popover moved to another document.";

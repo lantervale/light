@@ -95,12 +95,16 @@ const absolute = (reference) => {
   const parsed = host("url", String(reference), document.baseURI);
   return parsed ? parsed.href : String(reference);
 };
+// treeOf is the document or the shadow root a connected node is in, where
+// the ids that name it are looked up.
+const treeOf = (node) => (shadowsMade ? node.getRootNode() : node.ownerDocument);
+
 // formOwner is the form a listed control belongs to: the one its form
 // attribute names while it is in a document, else the form it is in.
 const formOwner = (control) => {
   const id = ownAttr(control, "form");
   if (id !== null && control.isConnected) {
-    const named = id === "" ? null : control.ownerDocument.getElementById(id);
+    const named = id === "" ? null : treeOf(control).getElementById(id);
     return named instanceof HTMLFormElement ? named : null;
   }
   const parent = control.parentElement;
@@ -300,8 +304,9 @@ accessors(HTMLOptionElement.prototype, {
 // when images says so.
 const owned = (form, images = false) => {
   const id = ownAttr(form, "id");
-  const far = id && form.isConnected && foundIn(form.ownerDocument, `[form="${CSS.escape(id)}"]`).length > 0;
-  return foundIn(far ? form.ownerDocument : form, listedControls)
+  const tree = id && form.isConnected ? treeOf(form) : null;
+  const far = tree && foundIn(tree, `[form="${CSS.escape(id)}"]`).length > 0;
+  return foundIn(far ? tree : form, listedControls)
     .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
 };
 
