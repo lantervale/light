@@ -61,6 +61,16 @@ const objectOf = (ref, tag) => {
   return new Class(token, ref, local, namespace);
 };
 
+// nodeNamed is the object of the node of a number as light names it: a name
+// after a space is that of a node another document has, any other but a
+// kin's that of a node of the page (ownerRef).
+const nodeNamed = (ref, name) => {
+  if (name[0] === " ") return objectOf(ref, name.slice(1));
+  const node = objectOf(ref, name);
+  if (name[0] !== "@") ownedByThePage(node);
+  return node;
+};
+
 const wrap = (ref) => {
   if (!ref) return null;
   let node = wrappers.get(ref);
@@ -72,7 +82,7 @@ const wrap = (ref) => {
       return node;
     }
   }
-  node = ref < 0 && !bag.mixed ? new Text(token, ref) : objectOf(ref, host("tag", ref));
+  node = ref < 0 && !bag.mixed ? new Text(token, ref) : nodeNamed(ref, host("tag", ref));
   wrappers.set(ref, node);
   if (node instanceof HTMLElement) upgrade(node);
   return node;
@@ -199,6 +209,10 @@ let leftPage = 1, leftOther = 1;
 const ownerLeft = (owner) => {
   if (owner === 0) leftPage++;
   else leftOther++;
+};
+const ownedByThePage = (node) => {
+  node[OWNER] = 0;
+  node[OWNER_AS_OF] = leftPage;
 };
 const ownerRef = (node) => {
   if (bag.mixed) return host("document", "owner", node[REF]);

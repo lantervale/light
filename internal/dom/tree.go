@@ -157,7 +157,16 @@ func (r *Runtime) document(arguments) (any, error) {
 // element and the comments around them.
 func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.Root(), false)), nil }
 
-func (r *Runtime) tag(n *html.Node, _ arguments) (any, error) { return r.nameOf(n), nil }
+// tag is the name scripts make the object of n by, after a space when n
+// is of a document a script made.
+func (r *Runtime) tag(n *html.Node, _ arguments) (any, error) {
+	name := r.nameOf(n)
+	if r.owners[n] != nil {
+		return " " + name, nil
+	}
+
+	return name, nil
+}
 
 // parent is the number of n's parent, 0 for none, and "document" for a
 // child of the document.
