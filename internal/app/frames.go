@@ -197,7 +197,7 @@ func (set *framed) of(n *ui.Node) *frame {
 // named is the frame whose element has that name, nil for none.
 func (set *framed) named(name string) *frame {
 	for _, f := range set.all {
-		if has, _ := f.node.Attr("name"); f.live && has == name {
+		if has, _ := f.node.Attr("name"); f.live && f.placed() && has == name {
 			return f
 		}
 	}
@@ -428,7 +428,7 @@ func (s *Screen) navigate(f *frame, q wanted) {
 	f.admitted = true
 	if kind == frames.Blank {
 		f.blank()
-		s.tellFrame(f, "load")
+		s.tellEmpty(f)
 		return
 	}
 	address := ""
@@ -569,14 +569,37 @@ func (s *Screen) leftEmpty(f *frame, why error) {
 	s.tellFrame(f, "error")
 }
 
-// tellFrame tells the scripts of the document f's element is in what
-// became of f: its load or its error event.
-func (s *Screen) tellFrame(f *frame, event string) {
+// listener is the scripts of the document f's element is in, nil for
+// none.
+func (f *frame) listener() *running {
 	live := f.set.session.scripts
 	if f.parent != nil {
 		live = f.parent.run
 	}
-	if live != nil && live.page == f.in && !f.gone {
+	if live == nil || live.page != f.in || f.gone {
+		return nil
+	}
+	return live
+}
+
+// tellEmpty tells that f loaded with no document in it, unless it was
+// told as a script made it, or f is sent elsewhere meanwhile.
+func (s *Screen) tellEmpty(f *frame) {
+	live := f.listener()
+	if live == nil || live.rt.ToldEmpty(f.node) {
+		return
+	}
+	s.later = append(s.later, func() {
+		if f.load == nil && f.page == nil && !live.rt.Closed() {
+			live.rt.Fire(f.node, "load", nil)
+		}
+	})
+}
+
+// tellFrame tells the scripts of the document f's element is in what
+// became of f: its load or its error event.
+func (s *Screen) tellFrame(f *frame, event string) {
+	if live := f.listener(); live != nil {
 		s.later = append(s.later, func() {
 			if !live.rt.Closed() {
 				live.rt.Fire(f.node, event, nil)
@@ -617,7 +640,7 @@ func (s *Screen) landFrame(f *frame, l *load, page *web.Page, row int) {
 	case page.Err != nil:
 		session.said.Add(console.Line{Level: console.Warn, Text: "A frame was not loaded: " + page.Err.Error() + "."})
 		s.unshown(f, page, page.Err.Error())
-	case page.Empty:
+	case page.Empty && (page.Status == http.StatusNoContent || page.Status == http.StatusResetContent):
 	case page.Kind == content.Page:
 		s.showIn(f, page)
 		f.origin = f.originOf(page)
@@ -629,9 +652,10 @@ func (s *Screen) landFrame(f *frame, l *load, page *web.Page, row int) {
 		s.showIn(f, page)
 		f.origin = f.originOf(page)
 		s.tellFrame(f, "load")
-	case page.Kind == content.Text:
-		page.Doc, page.Base = web.Text(page.Source), f.in.Base
+	case page.Empty, page.Kind == content.Text:
+		s.frameLoader(f).Quote(page, s.frameLinks(f))
 		s.showIn(f, page)
+		f.origin = f.originOf(page)
 		s.tellFrame(f, "load")
 	default:
 		session.said.Add(console.Line{Level: console.Warn, Text: "A frame was not loaded: light shows only pages " +
