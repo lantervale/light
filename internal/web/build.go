@@ -244,10 +244,10 @@ type builder struct {
 	scripts []*Script
 	// xml is set for a page read by XML's rules.
 	xml bool
-	// doc is the Document built, and encode writes text in the page's
-	// encoding, which its forms are sent in.
-	doc    *ui.Document
-	encode func(text string) string
+	// doc is the Document built, and charset the encoding the page came
+	// in, which its forms are sent in.
+	doc     *ui.Document
+	charset string
 	// frames are the iframe elements built.
 	frames *Frames
 	// pressed is the submitter last clicked, until ui submits its form.

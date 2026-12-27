@@ -584,7 +584,7 @@ const forgetHandler = (target, type) => {
   if (set) delete set[type];
 };
 const handled = ["abort", "blur", "change", "click", "close", "contextmenu", "dblclick", "error", "focus",
-  "focusin", "focusout", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
+  "focusin", "focusout", "formdata", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
   "pointerover", "pointerenter", "pointerout", "pointerleave", "reset", "resize", "scroll", "scrollend", "select", "selectionchange", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
   "transitionend", "animationend", "DOMContentLoaded", "readystatechange", "hashchange", "popstate", "message",

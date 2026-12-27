@@ -261,7 +261,7 @@ func TestASandboxedFrameOpensNoWindowItsSandboxWouldNotFollowInto(t *testing.T) 
 func TestASandboxedFrameAllowedToEscapeOpensAnUnsandboxedTab(t *testing.T) {
 	f, s := escaping(t, "", "")
 	for id, address := range map[string]string{"new": "https://other.test/next", "named": "https://other.test/next",
-		"find": "https://other.test/found", "send": "https://other.test/sent"} {
+		"find": "https://other.test/found?", "send": "https://other.test/sent"} {
 		s.session().said.Clear()
 		s.clickAt(s.inFrame(s.frameAt("free"), id))
 		if got, want := s.opened(), "https://site.test/ ["+address+"]"; got != want {

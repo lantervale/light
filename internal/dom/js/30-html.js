@@ -177,8 +177,17 @@ const typedIn = new Set(["", "text", "search", "tel", "url", "email", "password"
 // which ui keeps apart from its attributes.
 const valued = {
   value: {
-    get() { return host("value", this[REF]); },
+    get() {
+      if (!isFileField(this)) return host("value", this[REF]);
+      const first = filesOf(this)[0];
+      return first ? "C:\\fakepath\\" + first.name : "";
+    },
     set(value) {
+      if (isFileField(this)) {
+        if (String(value) !== "") throw new DOMException("A script can only empty a file field.", "InvalidStateError");
+        forgetFiles(this);
+        return;
+      }
       const text = value === null ? "" : String(value);
       if (this.localName === "input" && !typedIn.has(String(this.getAttribute("type") || "").toLowerCase())) {
         this.setAttribute("value", text);
@@ -201,7 +210,6 @@ class HTMLInputElement extends HTMLElement {
   set checked(on) { host("setChecked", this[REF], Boolean(on)); }
   get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
   set valueAsNumber(value) { this.value = String(value); }
-  get files() { return null; }
   get list() { return null; }
   get indeterminate() { return false; }
   set indeterminate(_) {}
@@ -288,28 +296,43 @@ accessors(HTMLOptionElement.prototype, {
 
 // owned are the controls whose form owner form is, in the order of its
 // tree: those it holds, and those a form attribute gives it from
-// elsewhere in its document.
-const owned = (form) => {
+// elsewhere in its document. An image button is one of them only
+// when images says so.
+const owned = (form, images = false) => {
   const id = ownAttr(form, "id");
   const far = id && form.isConnected && foundIn(form.ownerDocument, `[form="${CSS.escape(id)}"]`).length > 0;
   return foundIn(far ? form.ownerDocument : form, listedControls)
-    .filter((n) => formOwner(n) === form && !(n[TAG] === "input" && ownAttr(n, "type") === "image"));
+    .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
 };
 
+// asking are the forms being checked, or whose submit listeners are
+// being told.
+const asking = new WeakSet();
 class HTMLFormElement extends HTMLElement {
   get elements() {
     return keptList(this, "elements", () => liveList(HTMLFormControlsCollection, () => owned(this)));
   }
   get length() { return this.elements.length; }
-  submit() { host("submit", this[REF], 0); }
-  requestSubmit(submitter) {
-    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: submitter || null });
-    if (dispatch(this, event)) host("submit", this[REF], submitter ? refOf(submitter, "the submitter") : 0);
+  submit() { sendForm(this, null, false); }
+  requestSubmit(submitter = null) {
+    if (submitter !== null) checkSubmitter(this, submitter);
+    if (asking.has(this) || !this.isConnected) return;
+    asking.add(this);
+    try {
+      const unchecked = this.noValidate || (submitter && submitter.formNoValidate);
+      if (!unchecked && !this.reportValidity()) return;
+      const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
+      if (!dispatch(this, trusted(event))) return;
+    } finally {
+      asking.delete(this);
+    }
+    sendForm(this, submitter, false);
   }
   reset() {
     if (!dispatch(this, new Event("reset", { bubbles: true, cancelable: true }))) return;
     for (const field of this.elements) {
       if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
+      else if (isFileField(field)) forgetFiles(field);
       else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
     }
   }
