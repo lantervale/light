@@ -1,6 +1,7 @@
 package devtools_test
 
 import (
+	"encoding/hex"
 	"math"
 	"strconv"
 	"strings"
@@ -18,12 +19,18 @@ func colourOf(t *testing.T, computed string) rgba {
 	switch {
 	case computed == "transparent":
 		return rgba{}
-	case strings.HasPrefix(computed, "#") && len(computed) == 7:
-		v, err := strconv.ParseUint(computed[1:], 16, 32)
+	case strings.HasPrefix(computed, "#") && (len(computed) == 7 || len(computed) == 9):
+		channels, err := hex.DecodeString(computed[1:])
 		if err != nil {
 			t.Fatalf("a colour that does not read: %q", computed)
 		}
-		return rgba{float64(v>>16) / 255, float64(v>>8&0xff) / 255, float64(v&0xff) / 255, 1}
+
+		share := func(i int) float64 { return float64(channels[i]) / 255 }
+		read := rgba{share(0), share(1), share(2), 1}
+		if len(channels) == 4 {
+			read.a = share(3)
+		}
+		return read
 	case !strings.Contains(computed, "("):
 		t.Fatalf("a colour that does not read: %q", computed)
 	}
