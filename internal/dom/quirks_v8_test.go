@@ -81,3 +81,16 @@ func TestACellFollowsWhatAScriptMakesOfIt(t *testing.T) {
 	assert.Equal(t, "nowrap,nowrap,collapse", s.eval(`(style =>
 		[style.whiteSpace, style.textWrapMode, style.whiteSpaceCollapse].join())(getComputedStyle(cell))`))
 }
+
+func TestACellLetGoWrapsAsItsStyleSays(t *testing.T) {
+	const box = `<img style="width:50px;height:20px">`
+	s := run(t, oldPage+`<table style="width:120px"><tr>
+		<td id="cell" style="white-space: nowrap">`+box+box+box+`</td></tr></table>
+		<script>const cell = document.getElementById("cell");</script>`)
+	s.layout()
+
+	s.eval(`cell.append("a few words that would wrap")`)
+	s.layout()
+
+	assert.Equal(t, "nowrap", s.eval(`getComputedStyle(cell).textWrapMode`))
+}
