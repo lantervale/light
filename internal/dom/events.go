@@ -17,9 +17,10 @@ import (
 
 // activation is the last click scripts were told of: what was clicked,
 // whether a script prevented what the click does, and whether one
-// held the form it submits.
+// held the form it submits. focus is the element scripts left the focus
+// on.
 type activation struct {
-	target          *ui.Node
+	target, focus   *ui.Node
 	prevented, held bool
 }
 
@@ -104,9 +105,11 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 		return
 	}
 	if clicked := r.activation; clicked.target != nil && inside(submitter, clicked.target) {
-		if !clicked.prevented && !clicked.held {
-			r.send(form, submitter)
+		if clicked.prevented || clicked.held {
+			r.refocus(clicked.focus)
+			return
 		}
+		r.send(form, submitter)
 		return
 	}
 	r.waiting = append(r.waiting, func() {
@@ -114,6 +117,17 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 			r.send(form, submitter)
 		}
 	})
+}
+
+// refocus gives the focus back to n, nil for none: ui checks a form too, and
+// gives it to the first field that is wrong, where scripts have the last word.
+func (r *Runtime) refocus(n *ui.Node) {
+	if n == nil {
+		r.doc.Blur()
+		return
+	}
+
+	r.doc.Focus(n)
 }
 
 // heard is what ui told a field's handlers, told to scripts at the
@@ -146,6 +160,9 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 			return
 		}
 		pressed := web.Submitter(form)
+		if pressed != nil && r.Fire(pressed, "click", keyboard()) {
+			return
+		}
 		if !r.Fire(form, submit, r.by(pressed)) {
 			r.send(form, pressed)
 		}

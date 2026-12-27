@@ -324,8 +324,7 @@ class HTMLFormElement extends HTMLElement {
     if (asking.has(this) || !this.isConnected) return;
     asking.add(this);
     try {
-      const unchecked = this.noValidate || (submitter && submitter.formNoValidate);
-      if (!unchecked && !this.reportValidity()) return;
+      if (!sendable(this, submitter)) return;
       const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
       if (!dispatch(this, trusted(event))) return;
     } finally {

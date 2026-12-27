@@ -203,13 +203,29 @@ const validityMessages = {
   patternMismatch: "Please match the format asked for.", rangeUnderflow: "The value is below the least allowed.",
   rangeOverflow: "The value is above the most allowed.", stepMismatch: "The value is between two allowed ones.",
 };
-// checked reports whether a control's value satisfies it, and tells
-// the control when it does not.
-const checkedValid = (control) => {
-  if (!validated(control) || validityOf(control).valid) return true;
-  dispatch(control, new Event("invalid", { cancelable: true }));
-  return false;
+// unsatisfied are those of the controls whose value does not satisfy them.
+const unsatisfied = (controls) => controls.filter((control) => validated(control) && !validityOf(control).valid);
+// toldInvalid tells a control its value does not satisfy it, and reports
+// whether a script takes on to say so to the reader.
+const toldInvalid = (control) => !dispatch(control, trusted(new Event("invalid", { cancelable: true })));
+const checkedValid = (controls) => {
+  const wrong = unsatisfied(controls);
+  wrong.forEach(toldInvalid);
+  return wrong.length === 0;
 };
+// reportedValid is checkedValid that shows the reader what is wrong: the
+// first control no script took on has the focus.
+const reportedValid = (controls) => {
+  const wrong = unsatisfied(controls);
+  const unhandled = wrong.filter((control) => !toldInvalid(control));
+  const first = unhandled.find((control) => control.isConnected);
+  if (first) host("focus", first[REF], false);
+  return wrong.length === 0;
+};
+// sendable reports whether a form may be sent, by the button submitter or
+// by none: its controls are satisfied, or one of the two asks for no check.
+const sendable = (form, submitter) =>
+  form.noValidate || Boolean(submitter && submitter.formNoValidate) || reportedValid(itemsOf(form.elements));
 const validating = {
   validity: {
     get() {
@@ -230,8 +246,8 @@ const validating = {
   },
 };
 const validatingMethods = {
-  checkValidity() { return checkedValid(this); },
-  reportValidity() { return checkedValid(this); },
+  checkValidity() { return checkedValid([this]); },
+  reportValidity() { return reportedValid([this]); },
   setCustomValidity(message) {
     if (!arguments.length) throw new TypeError("setCustomValidity takes a message.");
     customMessages.set(this, String(message));
@@ -242,10 +258,9 @@ for (const Class of [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement, H
   accessors(Class.prototype, validating);
   define(Class.prototype, validatingMethods);
 }
-const formValid = (form) => itemsOf(form.elements).map(checkedValid).every(Boolean);
 define(HTMLFormElement.prototype, {
-  checkValidity() { return formValid(this); },
-  reportValidity() { return formValid(this); },
+  checkValidity() { return checkedValid(itemsOf(this.elements)); },
+  reportValidity() { return reportedValid(itemsOf(this.elements)); },
 });
 define(window, { ValidityState });
 

@@ -174,6 +174,8 @@ func (r *Runtime) clicked(n *ui.Node, at Point, held Keys) bool {
 	if form, pressed := r.submitted(n); form != nil && !prevented {
 		r.activation.held = r.Fire(form, submit, r.by(pressed))
 	}
+	r.activation.focus = r.doc.FocusedElement()
+
 	return prevented
 }
 

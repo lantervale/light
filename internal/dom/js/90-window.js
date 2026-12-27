@@ -228,6 +228,17 @@ const eventOf = (type, init) => {
   else event = new Event(type, full);
   return trusted(event);
 };
+// readerSends tells of a form its reader sends, once its controls are
+// satisfied, and reports whether it goes.
+const readerSends = (form, init) => {
+  if (asking.has(form)) return false;
+  asking.add(form);
+  try {
+    return sendable(form, wrap(init.submitter || 0)) && dispatch(form, eventOf("submit", init));
+  } finally {
+    asking.delete(form);
+  }
+};
 const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? document : wrap(ref));
 
 // sweep lets go of the objects of nodes that left the page: one that no
@@ -274,6 +285,7 @@ const calls = {
   event(ref, type, init) {
     const target = targetOf(ref);
     if (!target) return false;
+    if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
     checking = Boolean(init && init.checks);
     try {
       return !dispatch(target, eventOf(type, init || {}));

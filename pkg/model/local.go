@@ -713,15 +713,23 @@ func (l *Local) step() bool {
 
 // halt stops the helper and ends, with err, the job that runs and
 // those queued before epoch.
-func (l *Local) halt(err error, epoch int) {
+func (l *Local) halt(err error, epoch int) { l.stop(err, epoch, func() {}) }
+
+// fail is halt for a model that failed, which its status says whatever
+// the settings and the files make of it.
+func (l *Local) fail(err error, epoch int) {
+	l.stop(err, epoch, func() { l.state, l.reason = Failed, err.Error() })
+}
+
+// stop is halt, where stands sets the last of the status, with the lock
+// held. An answer ends once the status says what became of the model:
+// who waits for one may read the other at once.
+func (l *Local) stop(err error, epoch int, stands func()) {
 	if l.proc != nil {
 		l.proc.stop(l.opts.Grace)
 		l.proc, l.phase = nil, phaseNone
 	}
 	l.deadline = time.Time{}
-	if l.job != nil {
-		l.end(Result{}, err)
-	}
 	l.mu.Lock()
 	var ended []*job
 	old := func(j *job) bool {
@@ -735,14 +743,19 @@ func (l *Local) halt(err error, epoch int) {
 	l.loaded, l.memory, l.detail, l.warm, l.live = false, 0, "", false, [2]string{}
 	l.state = Off
 	l.refresh()
+	stands()
 	l.mu.Unlock()
+
+	if l.job != nil {
+		l.end(Result{}, err)
+	}
 	for _, j := range ended {
 		j.stream.finish(Result{}, err)
 		j.unhook()
 	}
 }
 
-// end ends the job that runs.
+// end ends the job that runs, once the status is right (stop).
 func (l *Local) end(result Result, err error) {
 	l.job.stream.finish(result, err)
 	l.job.unhook()
@@ -862,19 +875,19 @@ func (l *Local) crashed(cause error, kill bool) {
 	starting := l.phase != phaseReady
 	l.proc, l.phase = nil, phaseNone
 	err := fmt.Errorf("%w: %w", ErrHelper, cause)
-	if l.job != nil {
-		l.end(Result{}, err)
-	}
 	l.failures++
 	wait := min(l.opts.Backoff<<min(l.failures-1, 16), l.opts.MaxBackoff)
 	l.retryAt, l.deadline = time.Now().Add(wait), time.Time{}
-	l.set(func() { l.state, l.reason, l.detail, l.loaded, l.memory = Failed, err.Error(), "", false, 0 })
 	if starting {
 		// Those that wait asked for this start: they are told it failed,
 		// and the next request tries again.
-		l.halt(err, l.procEpoch+1)
-		l.retryAt = time.Now().Add(wait)
-		l.set(func() { l.state, l.reason = Failed, err.Error() })
+		l.fail(err, l.procEpoch+1)
+		return
+	}
+
+	l.set(func() { l.state, l.reason, l.detail, l.loaded, l.memory = Failed, err.Error(), "", false, 0 })
+	if l.job != nil {
+		l.end(Result{}, err)
 	}
 }
 
@@ -883,8 +896,7 @@ func (l *Local) crashed(cause error, kill bool) {
 func (l *Local) refuse(err error) {
 	err = fmt.Errorf("%w: %w", ErrHelper, err)
 	l.set(func() { l.broken = err })
-	l.halt(err, l.procEpoch+1)
-	l.set(func() { l.state, l.reason = Failed, err.Error() })
+	l.fail(err, l.procEpoch+1)
 }
 
 // expired is the deadline passed.
@@ -993,7 +1005,7 @@ func (l *Local) done(ev Event) {
 
 // finished ends the job that runs: the helper answered, so it works.
 func (l *Local) finished(result Result, err error) {
-	l.end(result, err)
 	l.failures = 0
 	l.set(func() { l.state = Ready })
+	l.end(result, err)
 }
