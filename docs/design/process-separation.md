@@ -15,7 +15,7 @@ Read on `main` of 27 December 2026 (0209f5f, ember 2ddad453). What was measured,
 - **Script and the page cannot be apart.** Loading one Wikipedia article makes 24,264 calls from script into light. As
   messages between two processes, waiting for them alone would take about 170 ms.
 - **The page and the window can be apart.** What one gives the other is small: the page's drawing one way, the input
-  the other. All three shapes below cut there, or do not cut the page at all.
+  the other. All three shapes below cut there.
 - **Speed and safety are two different things to buy.** A thread for each page buys the speed. Only processes buy
   safety: a page that crashes light, or takes it over, gets everything today.
 
