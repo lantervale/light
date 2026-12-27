@@ -1,6 +1,6 @@
 """light's web-platform-tests score beside other engines', area by area, as a Markdown table.
 
-  table.py fetch DIR                       the latest aligned master runs of the other engines, from wpt.fyi, into DIR
+  table.py fetch DIR                       the latest runs of the other engines, from wpt.fyi, into DIR
   table.py render DIR README RESULTS...    the table from the runs in DIR and light's results (each a summary.py
                                            output with its .json beside it), written between the README's markers,
                                            or printed when README is -
@@ -8,7 +8,8 @@
 light's first result is its dated run of the subset; each one after it is a run of one whole area, whose tests stand
 in for the subset's. Every engine is scored against the whole suite: an area's total is the subtests the suite has
 there, the most any of the runs counts for each test, and a test without subtests counts as one, passed when its
-status is PASS. The Total leaves out the areas of OUT_OF_TOTAL, as Blitz's page does.
+status is PASS. A browser that has releases is the latest stable run of it, never a beta or a preview; the others are
+nightly builds, on the same web-platform-tests when wpt.fyi has them. The Total leaves out the areas of OUT_OF_TOTAL, as Blitz's page does.
 """
 
 import datetime
@@ -22,6 +23,7 @@ import urllib.request
 from collections import defaultdict
 
 ENGINES = [("chrome", "Chrome"), ("firefox", "Firefox"), ("safari", "Safari"), ("ladybird", "Ladybird"), ("servo", "Servo")]
+RELEASED = ("chrome", "firefox", "safari")
 RUNS_API = "https://wpt.fyi/api/runs"
 BEGIN = "<!-- wpt table: task wpt:table -->"
 END = "<!-- end of wpt table -->"
@@ -29,11 +31,32 @@ OUT_OF_TOTAL = ("encoding",)
 LINE = re.compile(r"^(\S+)\s+(\d+)/(\d+)\s+(/\S+)")
 
 
-def fetch(out):
-    query = [("label", "master"), ("aligned", "true"), ("max-count", "1")]
-    query += [("product", browser) for browser, _ in ENGINES]
+def ask(query):
     with urllib.request.urlopen(RUNS_API + "?" + urllib.parse.urlencode(query)) as response:
-        runs = json.load(response)
+        return json.load(response)
+
+
+def products(browsers):
+    return [("product", browser) for browser in browsers]
+
+
+def latest(ask):
+    master = [("label", "master"), ("max-count", "1")]
+    released = ask([*master, ("label", "stable"), ("aligned", "true"), *products(RELEASED)])
+    if {run["browser_name"] for run in released} != set(RELEASED):
+        raise SystemExit("wpt.fyi has no stable runs of " + listed(RELEASED) + " on the same web-platform-tests")
+
+    nightly = [browser for browser, _ in ENGINES if browser not in RELEASED]
+    beside = ask([*master, ("sha", released[0]["full_revision_hash"][:10]), *products(nightly)])
+    found = {run["browser_name"] for run in beside}
+    missing = [browser for browser in nightly if browser not in found]
+    alone = ask([*master, *products(missing)]) if missing else []
+
+    return released + beside + alone
+
+
+def fetch(out):
+    runs = latest(ask)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "runs.json"), "w") as f:
         json.dump(runs, f, indent=1)
@@ -140,6 +163,9 @@ def section(runs_path, light_paths):
         f"Runs: {others} ([wpt.fyi](https://wpt.fyi/results/{'?' + ids if ids else ''})); light {meta['version']} on "
         f"wpt `{meta['wpt'][:8]}`, {day(meta['date'])}{wholes}."
     )
+    nightly = [name for browser, name in engines if browser not in RELEASED]
+    if nightly:
+        runs_line += f" {listed(nightly)} {'has' if len(nightly) == 1 else 'have'} no releases: nightly builds."
     scoring = (
         f"Scored as [Blitz](https://blitz.is/wpt) is: a row's total is the whole suite's subtests there (the most any of "
         f"these runs counts, a test without subtests counting as one), so what light does not run counts as failed; "
