@@ -25,7 +25,7 @@ func longPages(t *testing.T) (*shown, string) {
 		"/scripted": typed("text/html", "<script>made = 1</script>"+lines(web.Elements+1)),
 		"/short":    typed("text/html", lines(2)),
 	})
-	s := showWith(t, Options{Downloads: t.TempDir()})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
 
 	return s, srv.URL
 }
