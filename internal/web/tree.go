@@ -55,6 +55,8 @@ type Tree struct {
 	of    map[*ui.Node]*html.Node
 	// stale are the svg elements to draw again (Redraw).
 	stale []*html.Node
+	// changes counts what changed the tree (Changes).
+	changes int
 	// head holds, out of the Document, an element for each of those the
 	// developer tools list and ui shows nothing of: the page's title,
 	// metas, links, styles and scripts.
@@ -132,6 +134,10 @@ func (t *Tree) Document() *ui.Document { return t.doc }
 // Unshown reports whether the tree is of a document light shows as
 // the text it was sent, of which ui has no element.
 func (t *Tree) Unshown() bool { return t.unshown }
+
+// Changes is how many times the tree's nodes, their text or their
+// attributes changed.
+func (t *Tree) Changes() int { return t.changes }
 
 // Head is the element holding what is listed out of sight.
 func (t *Tree) Head() *ui.Node { return t.head }
@@ -503,6 +509,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 	}
 	t.Remove(child)
 	parent.InsertBefore(child, before)
+	t.changes++
 	t.redraw(parent)
 	if into := t.shown[parent]; into != nil && t.holds(parent) {
 		if u := t.Make(child); u != nil {
@@ -556,6 +563,7 @@ func (t *Tree) Remove(child *html.Node) {
 		t.left(child)
 	}
 	parent.RemoveChild(child)
+	t.changes++
 	t.settleBase()
 	t.redraw(parent)
 	t.retext(parent)
@@ -564,6 +572,7 @@ func (t *Tree) Remove(child *html.Node) {
 // SetData gives a text node or a comment its text.
 func (t *Tree) SetData(n *html.Node, data string) {
 	n.Data = data
+	t.changes++
 	t.redraw(n.Parent)
 	if u := t.shown[n]; u != nil && n.Type == html.TextNode {
 		u.SetText(data)
@@ -595,6 +604,7 @@ func (t *Tree) Attr(n *html.Node, name string) (string, bool) {
 
 // SetAttr sets an attribute of n, and of what ui has of it.
 func (t *Tree) SetAttr(n *html.Node, name, value string) {
+	t.changes++
 	before := t.keysOf(n)
 	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
 	if at < 0 {
@@ -611,6 +621,7 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 
 // RemoveAttr takes an attribute off n, and off what ui has of it.
 func (t *Tree) RemoveAttr(n *html.Node, name string) {
+	t.changes++
 	before := t.keysOf(n)
 	n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
 	t.renamed(n, before)
