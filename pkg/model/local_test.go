@@ -384,18 +384,23 @@ func stopsAnswering(
 	t *testing.T, mode, text string, limit func(o *model.Options) *time.Duration,
 ) (*bench, []note) {
 	t.Helper()
-	for lasts := 150 * time.Millisecond; lasts < 20*time.Second; lasts *= 4 {
+	const others = 20 * time.Second
+	for lasts := 150 * time.Millisecond; lasts < others; lasts *= 4 {
 		b := started(t, mode, func(o *model.Options) {
-			o.Handshake, o.Start, o.Silence = 20*time.Second, 20*time.Second, 20*time.Second
+			o.Handshake, o.Start, o.Silence = others, others, others
 			o.Backoff, o.MaxBackoff = time.Hour, time.Hour
 			*limit(o) = lasts
 		})
+		asked := time.Now()
 		stream, err := b.Generate(context.Background(), say(text))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err = stream.Wait(); !errors.Is(err, model.ErrHelper) {
 			t.Fatalf("a helper that stopped answering ended the request with %v", err)
+		}
+		if took := time.Since(asked); took >= others {
+			t.Fatalf("the request ended after %v, by another limit than the one of %v", took, lasts)
 		}
 		helpers := b.helpers()
 		if len(helpers) > 1 {
