@@ -13,23 +13,34 @@ const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "
   "checked", "selection", "active", "validity", "box", "laid", "at", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
+// placeless are the operations that change the tree and leave every node
+// where it is: what is above a node, its parent, the parts of a document
+// stand after them.
+const placeless = new Set(["setAttr", "removeAttr", "attribute", "createNamed"]);
 // windowReads are the questions about windows that change nothing.
 const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
   "element", "aims"]);
+const treeChanged = (op) => {
+  bag.version++;
+  if (!placeless.has(op)) bag.places++;
+};
 // What light refuses under a DOM name ("SyntaxError: …") is thrown as
 // the DOMException of that name.
 const host = (...args) => {
   const op = args[0];
   if ((op === "query" || op === "matches" || op === "closest") && validityAsked.test(args[2])) tellValidity(args[1]);
-  const reads = treeReads.has(op) || (op === "window" && windowReads.has(args[1]));
-  if (!reads || (op === "document" && !treeReads.has(args[1])) ||
-    (op === "attribute" && !treeReads.has(args[2]))) bag.version++;
+  const reads = (treeReads.has(op) || (op === "window" && windowReads.has(args[1]))) &&
+    (op !== "document" || treeReads.has(args[1])) && (op !== "attribute" || treeReads.has(args[2]));
+  if (!reads) treeChanged(op);
   try {
     return light(...args);
   } catch (error) {
     const named = /^(SyntaxError|QuotaExceededError|HierarchyRequestError|NotFoundError|SecurityError|DataCloneError|NotSupportedError|InvalidCharacterError|InvalidModificationError): (.*)$/s.exec(error.message);
     if (named) throw new DOMException(named[2], named[1]);
     throw error;
+  } finally {
+    // What a script read while light was at it is read again.
+    if (!reads) treeChanged(op);
   }
 };
 

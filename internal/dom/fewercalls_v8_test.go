@@ -68,3 +68,43 @@ func TestWhatHoldsANodeIsAskedAgainOnceThePageChanged(t *testing.T) {
 	}
 	s.quiet()
 }
+
+//nolint:lll // a script is one line of its table
+func TestParentsAndTheDocumentsPartsFollowTheNodesThatMove(t *testing.T) {
+	s := run(t, `<div id="a"><i id="under">x</i></div><div id="b"></div>
+		<script>
+			const deep = document.getElementById("under");
+			const parent = () => deep.parentNode ? deep.parentNode.id || deep.parentNode.nodeName : "none";
+			const parts = () => [document.documentElement, document.head, document.body].map((part) => part ? part.tagName : "none").join();
+		</script>`)
+	for _, c := range []struct{ name, script, want string }{
+		{"where it is", `parent() + parent()`, "aa"},
+		{"moved", `parent(); b.append(deep); parent()`, "b"},
+		{"an attribute set between", `parent(); deep.title = "x"; parent()`, "b"},
+		{"taken out", `parent(); deep.remove(); parent()`, "none"},
+		{"in a fragment", `parent(); document.createDocumentFragment().append(deep); parent()`, "#document-fragment"},
+		{"dropped with what held it", `a.append(deep); parent(); a.innerHTML = ""; parent()`, "none"},
+		{"in a parent put elsewhere", `b.append(deep); parent(); a.append(b); parent()`, "b"},
+		{"the parts", `parts() + parts()`, "HTML,HEAD,BODYHTML,HEAD,BODY"},
+		{"no head", `(() => { const head = document.head; parts(); head.remove(); const without = parts(); document.documentElement.prepend(head); return without + " " + parts(); })()`, "HTML,none,BODY HTML,HEAD,BODY"},
+	} {
+		if got := s.eval(c.script); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
+		}
+	}
+	s.quiet()
+}
+
+func TestAParentIsReadAgainByTheNextTask(t *testing.T) {
+	s := run(t, `<div id="a"><i id="under">x</i></div><div id="b"></div>
+		<script>
+			const deep = document.getElementById("under");
+			deep.parentNode;
+		</script>`)
+
+	deep, b := s.page.Tree.ByID("under"), s.page.Tree.ByID("b")
+	s.page.Tree.Insert(b, deep, nil)
+	if got := s.eval(`deep.parentNode.id`); got != "b" {
+		t.Errorf("the parent light gave it between two tasks is %q, want b", got)
+	}
+}

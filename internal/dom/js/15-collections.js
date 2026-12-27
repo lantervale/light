@@ -19,6 +19,7 @@ const treeRead = () => {
   afterTask(() => {
     treeWatched = false;
     bag.version++;
+    bag.places++;
   });
 };
 

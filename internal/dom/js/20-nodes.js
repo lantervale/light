@@ -191,34 +191,52 @@ const hushing = (run) => {
 };
 
 // ownerRef is the number of the document a node is of, 0 for the page's.
-// The answer stands until a node goes from one document to another
-// (ownersMoved): a page may ask for it at every element it touches.
+// A page may ask for it at every element it touches. The answer that a
+// node is the page's stands until a node leaves the page's document for
+// another, and that it is another's until one leaves such a document.
 const OWNER = Symbol("owner"), OWNER_AS_OF = Symbol("owner as of");
-let ownerMoves = 1;
-const ownersMoved = () => { ownerMoves++; };
+let leftPage = 1, leftOther = 1;
+const ownerLeft = (owner) => {
+  if (owner === 0) leftPage++;
+  else leftOther++;
+};
 const ownerRef = (node) => {
   if (bag.mixed) return host("document", "owner", node[REF]);
-  if (node[OWNER_AS_OF] !== ownerMoves) {
-    node[OWNER] = host("document", "owner", node[REF]);
-    node[OWNER_AS_OF] = ownerMoves;
+  if (node[OWNER_AS_OF] !== (node[OWNER] === 0 ? leftPage : leftOther)) {
+    const owner = host("document", "owner", node[REF]);
+    node[OWNER] = owner;
+    node[OWNER_AS_OF] = owner === 0 ? leftPage : leftOther;
   }
   return node[OWNER];
 };
 
 // isAbove reports whether node is other or above it. Asked again of the
-// same other in a page that has not changed, as each observer does of the
+// same other while no node changed its place, as each observer does of the
 // place of one change, it is answered from what lies above other.
-let lineage = { ref: 0, version: -1, refs: null };
+let lineage = { ref: 0, places: -1, refs: null };
 const isAbove = (node, other) => {
   const ref = other[REF];
   if (bag.mixed) return host("contains", node[REF], ref);
-  if (lineage.ref !== ref || lineage.version !== bag.version) {
-    lineage = { ref, version: bag.version, refs: null };
+  if (lineage.ref !== ref || lineage.places !== bag.places) {
+    lineage = { ref, places: bag.places, refs: null };
     treeRead();
     return host("contains", node[REF], ref);
   }
   if (lineage.refs === null) lineage.refs = new Set(host("above", ref));
   return lineage.refs.has(node[REF]);
+};
+
+// parentRef is what light answers of the parent of node, asked again once
+// a node changed its place.
+const PARENT = Symbol("parent"), PARENT_AS_OF = Symbol("parent as of");
+const parentRef = (node) => {
+  if (bag.mixed) return host("parent", node[REF]);
+  if (node[PARENT_AS_OF] !== bag.places) {
+    node[PARENT] = host("parent", node[REF]);
+    node[PARENT_AS_OF] = bag.places;
+    treeRead();
+  }
+  return node[PARENT];
 };
 
 class Node extends EventTarget {
@@ -234,7 +252,7 @@ class Node extends EventTarget {
   get ownerDocument() { return ((strangers || bag.mixed) && wrap(ownerRef(this))) || document; }
   get isConnected() { return host("connected", this[REF]); }
   get parentNode() {
-    const parent = host("parent", this[REF]);
+    const parent = parentRef(this);
     return parent === "document" ? document : wrap(parent);
   }
   get parentElement() {
@@ -458,9 +476,10 @@ const insert = (parent, child, before, replaced = null) => {
     return child;
   }
   if (placed) detach(child);
-  const moves = strangers && (parent instanceof Document || ownerRef(child) !== ownerRef(parent));
+  const owner = strangers ? ownerRef(child) : 0;
+  const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
   host("insert", into, ref, before ? before[REF] : 0);
-  if (moves) ownersMoved();
+  if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
   customEntered([child]);
   if (watching && !hushed) {

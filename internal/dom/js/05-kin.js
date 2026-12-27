@@ -22,7 +22,7 @@ const bag = handed || (() => {
     return undefined;
   };
   return Object.assign(all, {
-    REF: Symbol("ref"), wrappers: new Map(), listeners: new WeakMap(), handlers: new WeakMap(), version: 0,
+    REF: Symbol("ref"), wrappers: new Map(), listeners: new WeakMap(), handlers: new WeakMap(), version: 0, places: 0,
     mixed: false,
   });
 })();
