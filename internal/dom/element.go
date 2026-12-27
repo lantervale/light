@@ -106,7 +106,58 @@ func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) selectedText(arguments) (any, error) { return r.doc.Selection().Text, nil }
+// selectedText is the text selected, as the page shows it once it is laid
+// out.
+func (r *Runtime) selectedText(arguments) (any, error) {
+	r.fresh()
+	r.layout()
+
+	return r.doc.Selection().Text, nil
+}
+
+// selectedEnds are where the selection of the page's text begins and
+// where it was led: each a text node's number and the characters of it
+// before that place. They are none while nothing is selected.
+func (r *Runtime) selectedEnds(arguments) (any, error) {
+	selected := r.doc.Selection()
+	anchor := r.refOf(selected.Anchor.Node)
+	focus := r.refOf(selected.Focus.Node)
+	if selected.Empty() || anchor == 0 || focus == 0 {
+		return []int{}, nil
+	}
+
+	return []int{anchor, selected.Anchor.Offset, focus, selected.Focus.Offset}, nil
+}
+
+// selectText selects from a place in the text of a node to one in the
+// text of another, each told in UTF-16 units.
+func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
+	last, err := r.node(a, 2)
+	if err != nil {
+		return nil, err
+	}
+
+	r.doc.Select(r.place(n, a.number(1)), r.place(last, a.number(3)))
+
+	return nothing()
+}
+
+func (r *Runtime) place(n *html.Node, units float64) ui.Position {
+	shown := r.tree.Node(n)
+	if shown == nil {
+		return ui.Position{}
+	}
+
+	return ui.Position{
+		Node:   shown,
+		Offset: charactersIn(shown.Text(), int(units)),
+	}
+}
+
+func (r *Runtime) selectNoText(arguments) (any, error) {
+	r.doc.ClearSelection()
+	return nothing()
+}
 
 func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	from, to := r.doc.SelectionRange(n)

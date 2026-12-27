@@ -46,7 +46,7 @@ const definitionOf = (local, namespace) => {
 };
 
 // ofThePage reports whether node is the page's document's.
-const ofThePage = (node) => !(strangers || bag.mixed) || host("document", "owner", node[REF]) === pageRef;
+const ofThePage = (node) => !(strangers || bag.mixed) || ownerRef(node) === 0;
 
 // build has element built by the class of definition, and gives what its
 // constructor made of it.

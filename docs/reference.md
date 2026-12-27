@@ -1041,7 +1041,8 @@ over all of these.
   fonts and collections are not read. A font
   of another site is used whatever its `Access-Control-Allow-Origin`, where a browser refuses it without one.
   A sheet an `@import` names is fetched as the page shows, asked by the sheet that imports it, and taken when it
-  is served as `text/css` or as no type; the page shows without it until it lands. light keeps its own
+  is served as `text/css` or as no type; the page shows without it until it lands, and its
+  scripts wait for it, 30 s at most. light keeps its own
   `User-Agent`, which names no other browser: Google Fonts answers it with TrueType files of whole families, where it gives browsers WOFF2 cut
   by `unicode-range`.
 - It sends a form with a GET or a POST, as `application/x-www-form-urlencoded` or `text/plain`, in the page's
@@ -1280,9 +1281,10 @@ What does not:
   `deleteContents`, `extractContents`, `cloneContents`, `insertNode`, `surroundContents`, `isPointInRange`,
   `comparePoint`, `intersectsNode`, its text) and live: its ends follow every change a script makes to the tree
   and to text (`splitText`, `normalize`, `replaceData`…). `StaticRange`, `TreeWalker` and `NodeIterator` (moved
-  off a node that leaves, as the DOM says) with any `NodeFilter`. What is missing: a range's rectangles
-  (`getClientRects`, `getBoundingClientRect`) and the selection's ranges (`getRangeAt`, `addRange`): the
-  selection is ember's and is not a script's to set.
+  off a node that leaves, as the DOM says) with any `NodeFilter`. A range gives the
+  rectangles of its text (`getClientRects`, `getBoundingClientRect`).
+- **The selection** (`getSelection()`) has its one range, its ends and its text: what a script selects is painted and
+  copied, and what the reader selects is read back. Missing: `modify`, and the events `selectionchange` and `selectstart`.
 - **Events** go down to their target and back as the DOM orders it (the capturing listeners of the target first),
   with `composedPath`, `cancelBubble`, `returnValue`, `srcElement`, `window.event`, `once`, `passive`, a `signal`
   that takes a listener away, `createEvent` with the names the DOM keeps, and `initEvent` and its kin. A click a
