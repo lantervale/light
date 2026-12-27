@@ -684,6 +684,7 @@ class Document extends Node {
     const ref = refOf(node);
     detach(node);
     host("document", "adopt", this[REF], ref);
+    ownersMoved();
     return node;
   }
   cloneNode(deep) { return wrap(host("document", "clone", this[REF], Boolean(deep))); }
@@ -707,7 +708,7 @@ class Document extends Node {
     else if (items.length) insert(this, nodesOf(items), null);
   }
   contains(other) {
-    return other === this || (other instanceof Node && other[REF] !== undefined && host("contains", this[REF], other[REF]));
+    return other === this || (other instanceof Node && other[REF] !== undefined && isAbove(this, other));
   }
 }
 withHandlers(Document.prototype);

@@ -74,7 +74,7 @@ const wrap = (ref) => {
   }
   node = ref < 0 && !bag.mixed ? new Text(token, ref) : objectOf(ref, host("tag", ref));
   wrappers.set(ref, node);
-  if (node instanceof HTMLElement && ofThePage(node)) upgrade(node);
+  if (node instanceof HTMLElement) upgrade(node);
   return node;
 };
 // madeElement wraps an element light just made, from its number and its name
@@ -190,6 +190,37 @@ const hushing = (run) => {
   }
 };
 
+// ownerRef is the number of the document a node is of, 0 for the page's.
+// The answer stands until a node goes from one document to another
+// (ownersMoved): a page may ask for it at every element it touches.
+const OWNER = Symbol("owner"), OWNER_AS_OF = Symbol("owner as of");
+let ownerMoves = 1;
+const ownersMoved = () => { ownerMoves++; };
+const ownerRef = (node) => {
+  if (bag.mixed) return host("document", "owner", node[REF]);
+  if (node[OWNER_AS_OF] !== ownerMoves) {
+    node[OWNER] = host("document", "owner", node[REF]);
+    node[OWNER_AS_OF] = ownerMoves;
+  }
+  return node[OWNER];
+};
+
+// isAbove reports whether node is other or above it. Asked again of the
+// same other in a page that has not changed, as each observer does of the
+// place of one change, it is answered from what lies above other.
+let lineage = { ref: 0, version: -1, refs: null };
+const isAbove = (node, other) => {
+  const ref = other[REF];
+  if (bag.mixed) return host("contains", node[REF], ref);
+  if (lineage.ref !== ref || lineage.version !== bag.version) {
+    lineage = { ref, version: bag.version, refs: null };
+    treeRead();
+    return host("contains", node[REF], ref);
+  }
+  if (lineage.refs === null) lineage.refs = new Set(host("above", ref));
+  return lineage.refs.has(node[REF]);
+};
+
 class Node extends EventTarget {
   constructor(key, ref) {
     super();
@@ -200,7 +231,7 @@ class Node extends EventTarget {
   get nodeName() { return ""; }
   get nodeValue() { return null; }
   set nodeValue(_) { /* an element has none */ }
-  get ownerDocument() { return ((strangers || bag.mixed) && wrap(host("document", "owner", this[REF]))) || document; }
+  get ownerDocument() { return ((strangers || bag.mixed) && wrap(ownerRef(this))) || document; }
   get isConnected() { return host("connected", this[REF]); }
   get parentNode() {
     const parent = host("parent", this[REF]);
@@ -241,7 +272,7 @@ class Node extends EventTarget {
   contains(other) {
     if (other === null || other === undefined) return false;
     if (this === document) return other === document || other.isConnected;
-    return other instanceof Node && other[REF] !== undefined && host("contains", this[REF], other[REF]);
+    return other instanceof Node && other[REF] !== undefined && isAbove(this, other);
   }
   appendChild(child) { return insert(this, aNode(child), null); }
   insertBefore(child, before) {
@@ -427,7 +458,9 @@ const insert = (parent, child, before, replaced = null) => {
     return child;
   }
   if (placed) detach(child);
+  const moves = strangers && (parent instanceof Document || ownerRef(child) !== ownerRef(parent));
   host("insert", into, ref, before ? before[REF] : 0);
+  if (moves) ownersMoved();
   nodeEntered(parent, child);
   customEntered([child]);
   if (watching && !hushed) {

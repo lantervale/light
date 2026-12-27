@@ -214,6 +214,18 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 	return within(n, other), nil
 }
 
+// above are the numbers scripts know n and the nodes above it by.
+func (r *Runtime) above(n *html.Node, _ arguments) (any, error) {
+	var known []int
+	for ; n != nil; n = n.Parent {
+		if id := r.ids[n]; id != 0 {
+			known = append(known, id)
+		}
+	}
+
+	return known, nil
+}
+
 // placing is, for a node a script is to put in another, whether it
 // holds that other and whether it has a parent: what an insertion asks
 // before it moves anything, in one call.
