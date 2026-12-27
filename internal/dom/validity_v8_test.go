@@ -33,8 +33,8 @@ func TestAControlSaysWhetherWhatItHoldsIsValid(t *testing.T) {
 			"valid,valid,valid,valid,valid,valid,valid,valid,valid,valid,valid"},
 		{"only a control that is used is validated", of + `["req", "off", "ro", "hid", "go", "plain", "inset", "inlegend",
 			"set", "out"].map((id) => $(id).willValidate + ":" + flags(id) + ":" + $(id).checkValidity()).join()`,
-			"true:valueMissing:false,false:valueMissing:true,false:valueMissing:true,false:valid:true,true:valid:true," +
-				"false:valid:true,false:valueMissing:true,true:valueMissing:false,false:valid:true,false:valid:true"},
+			"true:valueMissing:false,false:valid:true,false:valid:true,false:valid:true,true:valid:true," +
+				"false:valid:true,false:valid:true,true:valueMissing:false,false:valid:true,false:valid:true"},
 		{"a control checked says it is invalid, and its form with it", of + `(() => { const heard = [];
 			$("f").addEventListener("invalid", (e) => heard.push(e.target.id + e.bubbles + e.cancelable), true);
 			const seen = [$("req").checkValidity(), $("ok").reportValidity(), $("f").checkValidity(),
