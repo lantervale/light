@@ -98,9 +98,7 @@ type context struct {
 	answered *v8.Value
 	// errors makes an Error of a message, of the kind named.
 	errors *v8.Function
-	// packer makes a bound function of its two ways in (packSource),
-	// and yes and no are true and false, made once.
-	packer  *v8.Function
+	// yes and no are true and false, made once.
 	yes, no *v8.Value
 	modules
 }
@@ -239,7 +237,7 @@ func (c *context) Bind(name string, fn Func) error {
 	if c.ctx == nil {
 		return ErrClosed
 	}
-	general := v8.NewFunctionTemplateWithError(c.iso, func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
+	general := func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
 		defer info.Release()
 		c.forget()
 		args := make([]any, len(info.Args()))
@@ -262,25 +260,44 @@ func (c *context) Bind(name string, fn Func) error {
 			}
 		}
 		return c.answer(fn(args))
-	})
-	packed := v8.NewFunctionTemplateWithError(c.iso, func(info *v8.FunctionCallbackInfo) (*v8.Value, error) {
-		defer info.Release()
+	}
+	plain := func(_ *v8.Context, args []any) (any, error) {
 		c.forget()
-		args, err := unpacked(info.Args()[0].String())
+		answer, err := fn(args)
 		if err != nil {
 			return nil, c.exception(err)
 		}
-		return c.answer(fn(args))
-	})
-	both, err := c.packing(general.GetFunction(c.ctx), packed.GetFunction(c.ctx))
-	if err != nil {
-		return err
+
+		return c.plainAnswer(answer)
 	}
-	bound, err := c.fenced(both)
+	made := v8.NewPlainFunctionTemplate(c.iso, plain, general).GetFunction(c.ctx)
+	bound, err := c.fenced(made)
 	if err != nil {
 		return err
 	}
 	return c.ctx.Global().Set(name, bound)
+}
+
+// plainAnswer is what a bound function gave back, as the engine takes it
+// without a call into it: what is neither a plain value nor a function
+// goes as JSON.
+func (c *context) plainAnswer(answer any) (any, error) {
+	switch a := answer.(type) {
+	case nil, bool, string, float64, int:
+		return a, nil
+	case int32, int64, uint32, uint64:
+		return c.answer(a, nil)
+	case float32:
+		return float64(a), nil
+	case *function:
+		return a.fn.Value, nil
+	}
+	text, err := json.Marshal(answer)
+	if err != nil {
+		return nil, err
+	}
+
+	return v8.JSON(text), nil
 }
 
 // answer is what a bound function gave back, as the engine's.
