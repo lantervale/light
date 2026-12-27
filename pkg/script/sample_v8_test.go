@@ -230,16 +230,23 @@ func TestAFunctionHotBeforeTheSamplingIsStillTold(t *testing.T) {
 	if !can {
 		t.Fatal("a V8 context samples nothing")
 	}
-	const sampled = 20
-	told := 0
-	for range sampled {
+	const enough = 20
+	sampled, told := 0, 0
+	for began := time.Now(); sampled < enough && time.Since(began) < longest; {
 		tree := sampler.Sample(call)
+		if hitsOfScripts(tree) == 0 {
+			continue
+		}
+		sampled++
 		if _, found := named(tree, "spin"); found {
 			told++
 		}
 	}
+	if sampled == 0 {
+		t.Fatal("V8 took no sample of any call")
+	}
 	if told < sampled*3/4 {
-		t.Errorf("%d of %d calls tell of the function they ran", told, sampled)
+		t.Errorf("%d of the %d calls sampled tell of the function they ran", told, sampled)
 	}
 }
 

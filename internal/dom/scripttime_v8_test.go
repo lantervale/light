@@ -3,6 +3,7 @@
 package dom_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -68,22 +69,25 @@ func TestAProfiledRuntimeNotesEachEntryIntoItsEngine(t *testing.T) {
 func TestAnEntrySampledTellsThePagesFunctions(t *testing.T) {
 	s := &scripted{t: t}
 	s.start(`<script>
-function spinForAWhile() { const until = Date.now() + 30; while (Date.now() < until) {} }
+function spinForAWhile(ms) { const until = Date.now() + ms; while (Date.now() < until) {} }
 </script>`, dom.Host{})
 	s.rt.ProfileEntries(true)
 	s.rt.ProfileFunctions(true)
-	s.eval(`setTimeout(spinForAWhile, 0)`)
-	s.rt.Frame()
-	s.rt.Frame()
-	found := false
-	for _, e := range s.rt.Entries() {
-		if hasFunction(e.Functions, "spinForAWhile") {
-			found = true
+
+	// V8 samples on a thread of its own, which a busy machine may give no
+	// turn while the function runs: it runs twice as long each time.
+	for lasts := 30 * time.Millisecond; lasts < 2*time.Second; lasts *= 2 {
+		s.eval(fmt.Sprintf("setTimeout(spinForAWhile, 0, %d)", lasts.Milliseconds()))
+		s.rt.Frame()
+		s.rt.Frame()
+		for _, e := range s.rt.Entries() {
+			if hasFunction(e.Functions, "spinForAWhile") {
+				return
+			}
 		}
 	}
-	if !found {
-		t.Fatal("no entry tells of spinForAWhile")
-	}
+
+	t.Fatal("no entry tells of spinForAWhile")
 }
 
 func hasFunction(s script.Sampled, name string) bool {

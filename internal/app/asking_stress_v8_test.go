@@ -241,14 +241,30 @@ func (g *group) asks(of *shown, what string) {
 func (g *group) goesOn(what string, kin bool) {
 	g.t.Helper()
 	before := g.seen()
-	g.until(what+": everything went on", func() bool {
+	still := func() []string {
+		names := []string{"ticks", "fetched", "pings", "stored", "modules", "reached", "kin"}
+		var stuck []string
 		for k, count := range g.seen() {
-			if count <= before[k]+1 && (kin || k != 2 && k < 5) {
-				return false
+			ofKin := k == 2 || k >= 5
+			if count <= before[k]+1 && (kin || !ofKin) {
+				stuck = append(stuck, names[k])
 			}
 		}
-		return true
-	})
+		return stuck
+	}
+
+	// Each wait is for one more thing to go on: a busy machine has the
+	// whole of it again for the next.
+	for stuck := still(); len(stuck) > 0; {
+		left := len(stuck)
+		moved := g.framesUntil(func() bool {
+			stuck = still()
+			return len(stuck) < left
+		})
+		if !moved {
+			g.t.Fatalf("%s: %v never went on", what, stuck)
+		}
+	}
 }
 
 // visits shows the page, and waits for its frame to ask.
@@ -345,7 +361,11 @@ func TestAFrameThatAsksWhileItsKinAreUnderWayGoesOnOrEndsWhole(t *testing.T) {
 		"/":       typed("text/html", groupPage),
 		"/data":   typed("text/plain", "data"),
 		"/mod.js": typed("text/javascript", `export const made = 1;`),
-		"/asker": typed("text/html", `<script>setTimeout(() => {
+		"/asker": typed("text/html", `<script>setTimeout(function ask() {
+			if (!parent.seen?.reached) {
+				setTimeout(ask, 1);
+				return;
+			}
 			const out = parent.document.getElementById("out");
 			out.textContent = "asking";
 			out.textContent = "answered " + confirm("busy?") + " " + parent.seen.ticks;
@@ -358,7 +378,7 @@ func TestAFrameThatAsksWhileItsKinAreUnderWayGoesOnOrEndsWhole(t *testing.T) {
 			addEventListener("message", () => parent.postMessage("ping", "*"));</script>`),
 		"/other": typed("text/html", `<title>Other</title><p>other</p>`),
 	})
-	s := showWith(t, Options{Downloads: t.TempDir()})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
 	s.visit(srv.URL + "/other")
 	for range 5 {
 		s.frame()
