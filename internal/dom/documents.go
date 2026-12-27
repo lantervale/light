@@ -28,6 +28,8 @@ type made struct {
 	// xml is one read and written by XML's rules, and created one that
 	// createDocument made.
 	xml, created bool
+	// quirks is one in quirks mode.
+	quirks bool
 }
 
 const (
@@ -152,9 +154,9 @@ func (r *Runtime) answers(what string, n *html.Node, a arguments) (any, error) {
 		return r.prefixOf(n), nil
 	case "info":
 		if d := r.docs[n]; d != nil {
-			return []any{d.media, d.xml, d.address}, nil
+			return []any{d.media, d.xml, d.address, "", d.quirks}, nil
 		}
-		return []any{r.page.Media, r.tree.XML(), r.page.Address, r.page.Encoding}, nil
+		return []any{r.page.Media, r.tree.XML(), r.page.Address, r.page.Encoding, r.tree.Quirks()}, nil
 	case "parts":
 		top := element(n, 0)
 		return []int{r.ref(firstElement(n)), r.ref(element(top, atom.Head)), r.ref(element(top, atom.Body))}, nil
@@ -239,14 +241,21 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 		maps.Copy(r.prefixes, prefixes)
 		root = func(string) *html.Node { return read }
 	}
-	ref, err := r.register(root(source), made{media: media, address: address, xml: web.IsXML(media)})
+	parsed := root(source)
+	what := made{
+		media:   media,
+		address: address,
+		xml:     web.IsXML(media),
+	}
+	what.quirks = !what.xml && web.Quirks(parsed)
+	ref, err := r.register(parsed, what)
 	return []any{ref, ""}, err
 }
 
 // cloned is a copy of the document n, of what it holds too when deep:
 // a document a script made, of the kind n is.
 func (r *Runtime) cloned(n *html.Node, deep bool) (any, error) {
-	what := made{media: r.page.Media, xml: r.tree.XML()}
+	what := made{media: r.page.Media, xml: r.tree.XML(), quirks: r.tree.Quirks()}
 	if d := r.docs[n]; d != nil {
 		what = *d
 	}

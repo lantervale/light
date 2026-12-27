@@ -220,6 +220,12 @@ var adaptations = []adaptation{
 			"in a noscript when the page's scripts run.",
 	},
 	{
+		name: "quirks mode",
+		what: "A page with no doctype, or an old one, is in quirks mode: its body answers for the size and the " +
+			"scroll of the window, and the pictures of a table cell that holds nothing else, and has no width of " +
+			"its own, stay on one line. The other rules of quirks mode aren't followed.",
+	},
+	{
 		name: "limits",
 		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, "+
 			"which a bar under the header then says, and "+

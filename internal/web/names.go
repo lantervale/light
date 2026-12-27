@@ -105,6 +105,7 @@ func (t *Tree) SetAttrNS(n *html.Node, space, prefix, local, value string) {
 	if u := t.shown[n]; u != nil && space == "" {
 		t.b.attribute(n, u, local, value)
 	}
+	t.rehold(n)
 }
 
 // ReplaceAttrNS puts an attribute in the place of the one n has of its
@@ -134,6 +135,7 @@ func (t *Tree) RemoveAttrNS(n *html.Node, space, local string) {
 	if space == "" {
 		t.unset(n, local)
 	}
+	t.rehold(n)
 }
 
 // Prefixes are the prefixes the page's elements were written with,

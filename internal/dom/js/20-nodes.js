@@ -23,7 +23,8 @@ const namespaceOf = (uri) => Object.keys(namespaces).find((name) => namespaces[n
 const spaceOf = (uri) => (uri === null || uri === undefined || uri === "" ? NO_NS
   : uri === HTML_NS ? "" : namespaceOf(String(uri)) || String(uri));
 // The page's document is a node as any other: pageRef is its number,
-// and pageInfo its type and whether it was read by XML's rules.
+// and pageInfo what the page is: its type, whether it was read by XML's
+// rules, its address, its encoding and whether it is in quirks mode.
 // strangers is whether a script made a document of its own, and
 // xmlAbout whether any document is of XML: until then every node is
 // the page's, and every name is HTML's.
@@ -1254,32 +1255,34 @@ class Element extends Node {
 
     return rectList(rects);
   }
-  get clientWidth() { return this === document.documentElement ? window.innerWidth : clientPart(this, 2); }
-  get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
+  get clientWidth() { return this === viewRoot() ? window.innerWidth : clientPart(this, 2); }
+  get clientHeight() { return this === viewRoot() ? window.innerHeight : clientPart(this, 3); }
   get clientLeft() { return clientPart(this, 0); }
   get clientTop() { return clientPart(this, 1); }
-  get scrollWidth() { return this === document.documentElement ? Math.round(host("viewExtent")[0]) : clientPart(this, 4); }
-  get scrollHeight() { return this === document.documentElement ? Math.round(host("viewExtent")[1]) : clientPart(this, 5); }
-  get scrollTop() { return this === document.documentElement ? window.scrollY : host("scrolled", this[REF])[1]; }
+  get scrollWidth() { return this === viewRoot() ? Math.round(host("viewExtent")[0]) : clientPart(this, 4); }
+  get scrollHeight() { return this === viewRoot() ? Math.round(host("viewExtent")[1]) : clientPart(this, 5); }
+  get scrollTop() { return scrolledBy(this)[1]; }
   set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
-  get scrollLeft() { return this === document.documentElement ? window.scrollX : host("scrolled", this[REF])[0]; }
+  get scrollLeft() { return scrolledBy(this)[0]; }
   set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
   scrollTo(...args) {
-    if (this === document.documentElement) {
+    if (this === viewRoot()) {
       window.scrollTo(...args);
       return;
     }
+    if (this === document.documentElement) return;
     const [x, y] = scrollOffset(args, this.scrollLeft, this.scrollTop);
     host("scrollTo", this[REF], x, y);
   }
   scroll(...args) { this.scrollTo(...args); }
   scrollBy(...args) {
-    if (this === document.documentElement) {
+    if (this === viewRoot()) {
       window.scrollBy(...args);
       return;
     }
+    if (this === document.documentElement) return;
     const [x, y] = scrollOffset(args, 0, 0);
     host("scrollBy", this[REF], x, y);
   }
@@ -1292,6 +1295,15 @@ class Element extends Node {
   hasPointerCapture() { return false; }
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
+// viewRoot is the element that answers for the window's view, its size and
+// its scroll: the body in quirks mode, where the html element scrolls
+// nothing.
+const viewRoot = () => (pageInfo[4] ? document.body : document.documentElement);
+const scrolledBy = (element) => {
+  if (element === viewRoot()) return [window.scrollX, window.scrollY];
+  if (element === document.documentElement) return [0, 0];
+  return host("scrolled", element[REF]);
+};
 const scrolls = (element) => element === document.documentElement || element === document.body;
 // scrollOffset is where a script's scrollTo or scrollBy arguments
 // take an element, as two numbers or a ScrollToOptions: what they leave
