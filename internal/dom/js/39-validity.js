@@ -77,17 +77,22 @@ const radioGroup = (radio) => {
   const form = radio.closest("form");
   let root = form || radio;
   while (!form && root.parentNode) root = root.parentNode;
+  if (root === radio) return [radio];
   return foundIn(root, "input").filter((other) => other.type === "radio" && ownAttr(other, "name") === name &&
     other.closest("form") === form);
 };
+// unchangeable reports whether no one can type in control: it asks for
+// no value then.
+const unchangeable = (control) => ownAttr(control, "readonly") !== null || control.matches(":disabled");
 const missing = (control, value) => {
   const tag = control[TAG];
   if (tag === "input" && control.type === "radio") {
+    if (!ownAttr(control, "name")) return false;
     const group = radioGroup(control);
     return group.some((radio) => ownAttr(radio, "required") !== null) && !group.some((radio) => radio.checked);
   }
   if (ownAttr(control, "required") === null) return false;
-  if (tag === "textarea") return value === "";
+  if (tag === "textarea") return value === "" && !unchangeable(control);
   if (tag === "select") {
     const options = itemsOf(control.options);
     const chosen = options[control.selectedIndex];
@@ -99,20 +104,23 @@ const missing = (control, value) => {
   const type = control.type;
   if (type === "checkbox") return !control.checked;
   if (type === "file") return true;
-  return (textTypes.has(type) || type in numberOf) && value === "";
+  if (type in numberOf) return Number.isNaN(numberOf[type](value)) && !unchangeable(control);
+  return textTypes.has(type) && value === "" && !unchangeable(control);
 };
 const mistyped = (control, type, value) => {
   if (value === "") return false;
   if (type === "url") return !URL.canParse(value.trim());
   if (type !== "email") return false;
-  const parts = ownAttr(control, "multiple") === null ? [value] : value.split(",").map((part) => part.trim());
+  const parts = ownAttr(control, "multiple") === null ? [value.trim()] : value.split(",").map((part) => part.trim());
   return !parts.every((part) => EMAIL.test(part));
 };
 const unpatterned = (control, type, value) => {
   const pattern = ownAttr(control, "pattern");
   if (pattern === null || value === "" || !textTypes.has(type)) return false;
+  // The pattern must read on its own: "a)(b" would read once in a group.
   let wanted;
   try {
+    new RegExp(pattern, "v");
     wanted = new RegExp(`^(?:${pattern})$`, "v");
   } catch {
     return false;
@@ -159,8 +167,9 @@ const validityOf = (control) => {
         const [least, most, read] = ranged(control, type);
         const at = read(value);
         if (!Number.isNaN(at)) {
-          flags.rangeUnderflow = at < least;
-          flags.rangeOverflow = at > most && !(type === "time" && most < least);
+          const overnight = type === "time" && most < least;
+          flags.rangeUnderflow = at < least && (!overnight || at > most);
+          flags.rangeOverflow = at > most && (!overnight || at < least);
           flags.stepMismatch = offStep(control, type, at, least);
         }
       }
@@ -177,6 +186,7 @@ class ValidityState {
     validityOwners.set(this, control);
   }
 }
+Object.defineProperty(ValidityState.prototype, Symbol.toStringTag, { value: "ValidityState", configurable: true });
 for (const name of [...VALIDITY, "valid"]) {
   Object.defineProperty(ValidityState.prototype, name, {
     get() {
