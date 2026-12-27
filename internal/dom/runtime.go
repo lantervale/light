@@ -472,6 +472,8 @@ func (r *Runtime) call(args []any) (any, error) {
 	}
 	r.sheets.asked(name)
 	r.asked = name
+	begun := time.Now()
+	defer func() { countCall(name, time.Since(begun)) }()
 	return do(arguments(args[1:]))
 }
 
