@@ -74,7 +74,17 @@ type Page struct {
 	pictures *pictureWatch
 	// references is where the page's references are read from.
 	references *references
+	// extent is how much of it was built, nil for a page that is no
+	// Document.
+	extent *extent
 }
+
+// Elements is how many elements a page is built up to.
+const Elements = maxElements
+
+// Cut reports whether the page has more elements than it is built up to:
+// its end is then not shown. It is asked on the frame.
+func (p *Page) Cut() bool { return p.extent != nil && p.extent.cut }
 
 // PicturesLoading reports whether a picture the page's Document asked
 // for is on its way, or came and has yet to show, as a browser holds

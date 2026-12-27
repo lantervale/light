@@ -238,6 +238,11 @@ type builder struct {
 	// styled is what the Document has of each, for a page with a tree.
 	styled map[*html.Node]Styled
 	count  int
+	// full is set once an element was left out for being past those a page
+	// is built up to: nothing after it is built either.
+	full bool
+	// extent tells whoever shows the page whether it was cut there.
+	extent *extent
 	// tree is the page as scripts read it, nil for a page loaded
 	// without them, and scripts the page's.
 	tree    *Tree
@@ -264,6 +269,7 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		links:      links,
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
+		extent:     &extent{},
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
@@ -520,8 +526,32 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 	}
 }
 
+// extent is how much of a page is built.
+type extent struct{ cut bool }
+
+// afresh has as many elements built again as a page is built up to, for
+// what a script adds.
+func (b *builder) afresh() { b.count, b.full = 0, false }
+
+// builds reports whether an element is built for n.
+func (b *builder) builds(n *html.Node) bool {
+	if n.Type != html.ElementNode {
+		return false
+	}
+	if b.tree != nil {
+		return b.tree.drawn(n)
+	}
+
+	return !dropped[n.DataAtom] && n.DataAtom != atom.Noscript
+}
+
 func (b *builder) children(n *html.Node, into *ui.Node) {
-	for c := n.FirstChild; c != nil && b.count < maxElements; c = c.NextSibling {
+	for c := n.FirstChild; c != nil && !b.full; c = c.NextSibling {
+		if b.count >= maxElements && b.builds(c) {
+			b.full, b.extent.cut = true, true
+			return
+		}
+
 		switch {
 		case b.tree != nil:
 			if u := b.tree.made(c); u != nil {
