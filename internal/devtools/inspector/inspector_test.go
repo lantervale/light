@@ -15,6 +15,7 @@ import (
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/align"
+	"github.com/lantervale/ember/ui/style"
 	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
@@ -578,6 +579,24 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 	})
 	s.click(link)
 	same(t, s.sources, []string{"https://crypt.test/site.css:3"})
+}
+
+func TestAControlsBaseStyleIsNamedAmongTheRules(t *testing.T) {
+	s := show(t, false)
+	base := style.New(style.Width(style.Px(40)))
+	ui.BaseStyle(base).Apply(s.deep)
+	s.in.Select(s.deep)
+	s.frames(2)
+
+	var named []string
+	selectors := s.texts("dt-insp-rules", "dt-insp-selector")
+	for i, from := range s.texts("dt-insp-rules", "dt-insp-from") {
+		if from == "base style" {
+			named = append(named, selectors[i])
+		}
+	}
+
+	same(t, named, []string{"base style {"})
 }
 
 func TestTheComputedPaneShowsTheBoxAndTheDeclaredProperties(t *testing.T) {
