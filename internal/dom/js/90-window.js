@@ -336,6 +336,8 @@ const calls = {
   },
   // script names the script element that runs, null between two.
   script(ref) { document.currentScript = wrap(ref); },
+  // declareShadows gives the page the shadow roots its markup declares.
+  declareShadows() { declareShadows(document); },
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;

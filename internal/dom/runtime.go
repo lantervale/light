@@ -500,6 +500,8 @@ func (r *Runtime) start() {
 			r.ran[s.Node] = true
 		}
 	}
+	r.enter("declareShadows")
+
 	for _, s := range r.page.Scripts {
 		switch {
 		case s.Node != nil && !prepared[s.Node]:

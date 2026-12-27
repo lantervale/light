@@ -63,11 +63,15 @@ const build = (definition, element) => {
   }
 };
 
+// heldBack keeps the elements of markup just read from being built until
+// they have the shadow roots it gives them, which their classes look for.
+let heldBack = false;
+
 // upgrade has element built by its class, unless it was built, or
 // tried, and tells it of the attributes it observes and of its place in
 // the page, as the spec's upgrade does; it reports whether it did.
 const upgrade = (element) => {
-  const definition = element[CUSTOM] ? undefined : definitionOf(element[TAG], element[NS]);
+  const definition = element[CUSTOM] || heldBack ? undefined : definitionOf(element[TAG], element[NS]);
   if (!definition || !ofThePage(element)) return false;
   builtQuietly(definition, element);
   for (const [, value, space, , local] of attrRows(element)) {
