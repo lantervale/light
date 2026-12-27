@@ -104,11 +104,27 @@ model and site
 isolation](https://chromium.googlesource.com/chromium/src/+/main/docs/process_model_and_site_isolation.md), [Site
 Isolation, USENIX Security 2019](https://www.usenix.org/conference/usenixsecurity19/presentation/reis).
 
+## The calls of scripts into light
+
+| Page, load | Calls | Inside them | A call | Called most |
+|---|---|---|---|---|
+| The article, before | 24,171 | 96 to 118 ms (M1 Max, busy) | 4 to 5 µs | whose document a node is of (half of all) |
+| The article, with [#433](https://github.com/lantervale/light/pull/433) | 13,152 | to measure | to measure | a node's name, `matches`, a node's parent |
+| GitHub, before | 38,679 | 69 ms (M4) | 1.8 µs | `contains` (13,204) |
+| GitHub, with #433 | being counted | – | – | – |
+
+- At rest, GitHub makes no call. 20 steps of the wheel make 3,528 on GitHub and about 3,700 on the article.
+- [#426](https://github.com/lantervale/light/pull/426) makes each call cross from script to light once, not about six
+  times: 11.4 µs before and 3.3 µs after for reading one attribute (M1 Max, busy), and 41 ms less script on the French
+  article's language panel (M4).
+
+Fewer calls make the first cut below cheaper, but they do not change its nature: a script still waits for each answer.
+
 ## What each cut would cost and buy
 
 **Script from the page (DOM).** Buys a frame that never waits for script, but the page still stops for layout. Costs a
 message for each call: 24,264 while the article loads, 187 for each step of the wheel. At 7 µs a message, that is 170
-ms of waiting on load and 1.3 ms a step. The calls answer something, so they cannot be sent without waiting. Chrome
+ms of waiting on load and 1.3 ms a step; 92 ms on load with #433. The calls answer something, so they cannot be sent without waiting. Chrome
 does not do it.
 
 **The page (script, DOM, style, layout) from the window.** Buys a window that always answers: scroll, tabs and stop
@@ -177,7 +193,6 @@ Shape 1 does not have to lead further, and shapes 2 and 3 do not have to be deci
 
 ## What is not known
 
-- How often scripts call light on GitHub: being counted.
 - What a drawing weighs today, in bytes a frame, with ember's kept pieces.
 - How much memory a page's process would share with the others. The 77 MB is the whole of an empty light.
 - What a sandbox would let V8 and ember's page side do on each system. A page side that makes no GPU call helps.
@@ -197,6 +212,8 @@ Shape 1 does not have to lead further, and shapes 2 and 3 do not have to be deci
 |---|---|---|
 | Time of a frame | light b63129d on ember cf1b69b6, recorded pages, 3 runs, hidden window at 54 frames a second | M4 |
 | Calls of scripts | The article "World War II", recorded; 2 runs, 24,264 and 24,293 calls; 96 to 118 ms inside light. Branch `light-dev/measure-host-calls` | M1 Max |
+| Calls, with #433 | The same page; 1 run, 13,152 calls. Branch `light-dev/measure-fewer-calls` | M1 Max |
+| Calls on GitHub | The repository page, recorded; 3 runs, 38,667 to 38,679 calls; 92.2, 69.0 and 69.0 ms | M4 |
 | Messages | Two Go programs over a Unix socket, 20,000 round trips of 64 bytes: median 7 µs, fastest 3 µs, 99th of 100 56 µs | M1 Max |
 | An empty light | `about:blank`, hidden, 2 runs: 77 MB of its own (151 MB with what it shares), answers after 0.11 and 0.27 s | M1 Max |
 | The article in light | 540 and 623 MB, what it shares included, after 20 scrolls | M1 Max |
