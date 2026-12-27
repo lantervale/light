@@ -192,17 +192,12 @@ func (r *Runtime) blur(n *ui.Node, _ arguments) (any, error) {
 
 // holder is the element of the page that has the focus, nil for none.
 func (r *Runtime) holder() *ui.Node {
-	if r.focused != nil && r.doc.Focused(r.focused) {
-		return r.focused
+	n := r.doc.FocusedElement()
+	if n == nil || !inside(r.doc.Body(), n) {
+		return nil
 	}
-	var found *ui.Node
-	r.doc.Body().Walk(func(n *ui.Node) bool {
-		if found == nil && !n.IsText() && r.doc.Focused(n) {
-			found = n
-		}
-		return found == nil
-	})
-	return found
+
+	return n
 }
 
 func (r *Runtime) active(arguments) (any, error) { return r.refOf(r.holder()), nil }
