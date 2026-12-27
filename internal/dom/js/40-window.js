@@ -713,6 +713,7 @@ const attachShadow = (element, init) => {
     adopted: [],
   });
   shadows.set(element, root);
+  shadowsMade = true;
   return root;
 };
 
