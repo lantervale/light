@@ -160,7 +160,7 @@ define(window, {
   CSSMathMin, CSSMathMax, CSSMathClamp, CSSMathNegate, CSSMathInvert, CSSNumericArray, CSSUnparsedValue,
   CSSVariableReferenceValue, CSSTransformValue, CSSTransformComponent, CSSTranslate, CSSRotate, CSSScale, CSSSkew,
   CSSSkewX, CSSSkewY, CSSPerspective, CSSMatrixComponent, CSSImageValue, StylePropertyMapReadOnly, StylePropertyMap,
-  Range, AbstractRange, NodeRange, StaticRange, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
+  Range, AbstractRange, NodeRange, StaticRange, Selection, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
   HTMLAnchorElement, HTMLImageElement, HTMLInputElement, HTMLTextAreaElement, HTMLButtonElement, HTMLSelectElement,
   HTMLOptionElement, HTMLFormElement, HTMLLabelElement, HTMLTemplateElement, HTMLScriptElement, HTMLStyleElement,
   HTMLLinkElement, HTMLMetaElement, HTMLTitleElement, HTMLBaseElement, HTMLDetailsElement, HTMLDialogElement,
