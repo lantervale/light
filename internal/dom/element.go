@@ -5,7 +5,6 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
@@ -13,10 +12,11 @@ import (
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // put sets an attribute of n, and what of n's state it stands for.
-func (r *Runtime) put(n *html.Node, name, value string) {
+func (r *Runtime) put(n *webdom.Node, name, value string) {
 	_, had := attribute(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
@@ -26,19 +26,19 @@ func (r *Runtime) put(n *html.Node, name, value string) {
 	r.scriptAttr(n, name, had)
 }
 
-func (r *Runtime) attr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) attr(n *webdom.Node, a arguments) (any, error) {
 	if value, ok := r.tree.Attr(n, a.text(1)); ok {
 		return value, nil
 	}
 	return nothing()
 }
 
-func (r *Runtime) setAttr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) setAttr(n *webdom.Node, a arguments) (any, error) {
 	r.put(n, a.text(1), a.text(2))
 	return nothing()
 }
 
-func (r *Runtime) removeAttr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	name := a.text(1)
 	if u := r.tree.Node(n); u != nil && name == checked {
 		r.doc.SetChecked(u, false)
@@ -48,10 +48,10 @@ func (r *Runtime) removeAttr(n *html.Node, a arguments) (any, error) {
 }
 
 // attrs are the attributes of n in the order its markup wrote them.
-func (r *Runtime) attrs(n *html.Node, _ arguments) (any, error) {
-	out := make([][2]string, len(n.Attr))
-	for i, a := range n.Attr {
-		out[i] = [2]string{web.QualifiedAttr(a), a.Val}
+func (r *Runtime) attrs(n *webdom.Node, _ arguments) (any, error) {
+	out := [][2]string{}
+	for a := range webdom.AttributesOf(n) {
+		out = append(out, [2]string{a.Name, a.Value})
 	}
 	return out, nil
 }
@@ -134,14 +134,14 @@ func (r *Runtime) selectedEnds(arguments) (any, error) {
 
 // drawn reports whether light has something to draw n with, which it has
 // not for what a script or a style holds.
-func (r *Runtime) drawn(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) drawn(n *webdom.Node, _ arguments) (any, error) {
 	return r.tree.Node(n) != nil, nil
 }
 
 // selectText selects from a place in the text of a node to one in the
 // text of another, each told in UTF-16 units. Its styles say how the text
 // shows, and so where that is.
-func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) selectText(n *webdom.Node, a arguments) (any, error) {
 	last, err := r.node(a, 2)
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) place(n *html.Node, units float64) ui.Position {
+func (r *Runtime) place(n *webdom.Node, units float64) ui.Position {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return ui.Position{}
@@ -384,7 +384,7 @@ var replaced = map[atom.Atom]bool{
 // overflow and at least that padding box. A table's are its border box,
 // with no border, as browsers read it. All are 0 for an inline box that
 // is not a replaced element's, or one not laid out.
-func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
+func (r *Runtime) clientBox(element *webdom.Node, _ arguments) (any, error) {
 	n := r.shown(element)
 	r.fresh()
 	r.reflow(n)
@@ -395,7 +395,7 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 		return none, nil
 	}
 	display, _ := css.ComputedValue(r.doc, n, "display")
-	if display == inlined && !replaced[element.DataAtom] {
+	if display == inlined && !replaced[webdom.AtomOf(element)] {
 		return none, nil
 	}
 
@@ -491,7 +491,7 @@ var raw = map[string]bool{
 
 // html is the markup of what n holds, of n too when asked for its
 // outer markup, as a browser writes it.
-func (r *Runtime) html(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) html(n *webdom.Node, a arguments) (any, error) {
 	if r.xmlOf(n) {
 		return web.MarkupXML(n, a.flag(1), r.prefixOf), nil
 	}
@@ -504,42 +504,40 @@ func (r *Runtime) html(n *html.Node, a arguments) (any, error) {
 	return out.String(), nil
 }
 
-func (r *Runtime) inner(out *strings.Builder, n *html.Node) {
+func (r *Runtime) inner(out *strings.Builder, n *webdom.Node) {
 	holder := n
 	if content := r.tree.Content(n); content != nil {
 		holder = content
 	}
-	for c := holder.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(holder); c != nil; c = webdom.NextSibling(c) {
 		r.write(out, c)
 	}
 }
 
-func (r *Runtime) write(out *strings.Builder, n *html.Node) {
-	switch n.Type { //nolint:exhaustive // the tree has no other
-	case html.TextNode:
-		if p := n.Parent; p != nil && p.Type == html.ElementNode && p.Namespace == "" && raw[p.Data] {
-			out.WriteString(n.Data)
+func (r *Runtime) write(out *strings.Builder, n *webdom.Node) {
+	switch webdom.KindOf(n) { //nolint:exhaustive // the tree has no other
+	case webdom.KindText, webdom.KindCDATA:
+		if p := webdom.Parent(n); p != nil && ofHTML(p) && raw[webdom.TagName(p)] {
+			out.WriteString(webdom.Text(n))
 		} else {
-			out.WriteString(textEscaper.Replace(n.Data))
+			out.WriteString(textEscaper.Replace(webdom.Text(n)))
 		}
-	case html.CommentNode:
-		if n.Namespace == web.Instruction {
-			out.WriteString("<?" + web.InstructionTarget(n) + " " + n.Data + ">")
-			return
-		}
-		out.WriteString("<!--" + n.Data + "-->")
-	case html.DoctypeNode:
-		out.WriteString("<!DOCTYPE " + n.Data + ">")
-	case html.DocumentNode:
+	case webdom.KindInstruction:
+		out.WriteString("<?" + webdom.TagName(n) + " " + webdom.Text(n) + ">")
+	case webdom.KindComment:
+		out.WriteString("<!--" + webdom.Text(n) + "-->")
+	case webdom.KindDoctype:
+		out.WriteString("<!DOCTYPE " + webdom.TagName(n) + ">")
+	case webdom.KindDocument:
 		r.inner(out, n)
-	case html.ElementNode:
+	case webdom.KindElement:
 		name := r.written(n)
 		out.WriteString("<" + name)
-		for _, attribute := range n.Attr {
-			out.WriteString(" " + web.QualifiedAttr(attribute) + `="` + valueEscaper.Replace(attribute.Val) + `"`)
+		for a := range webdom.AttributesOf(n) {
+			out.WriteString(" " + a.Name + `="` + valueEscaper.Replace(a.Value) + `"`)
 		}
 		out.WriteString(">")
-		if n.Namespace == "" && void[n.Data] {
+		if ofHTML(n) && void[webdom.TagName(n)] {
 			return
 		}
 		r.inner(out, n)
