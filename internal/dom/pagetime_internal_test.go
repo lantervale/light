@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -21,4 +22,12 @@ func TestAPageReadsATimersTimeInTheFrameAskedForIt(t *testing.T) {
 			assert.LessOrEqual(t, run, time.Duration(due*float64(time.Millisecond))+2*step)
 		}
 	}
+}
+
+func TestATimeThatNeverComesIsFarAway(t *testing.T) {
+	const year = 365 * 24 * time.Hour
+	for _, at := range []float64{math.Inf(1), math.MaxFloat64, 1e18} {
+		assert.Greater(t, readAt(at), year, "%v ms", at)
+	}
+	assert.LessOrEqual(t, readAt(math.Inf(-1)), time.Duration(0))
 }
