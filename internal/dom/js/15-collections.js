@@ -51,18 +51,22 @@ const listIndex = (key) => {
 };
 // itemNames are the names an HTMLCollection gives its elements, each
 // with the first element of it: an id, then a name where the element
-// is HTML's.
+// is HTML's. state.shared are those that several elements have.
 const itemNames = (state) => {
   if (state.names && !state.read) return state.names;
   const nodes = itemsOf(state.list);
   if (state.names) return state.names;
   const names = new Map();
+  const shared = new Set();
   for (const node of nodes) {
     for (const name of state.kind.names(node)) {
-      if (name && !names.has(name)) names.set(name, node);
+      if (!name) continue;
+      if (!names.has(name)) names.set(name, node);
+      else if (names.get(name) !== node) shared.add(name);
     }
   }
   state.names = names;
+  state.shared = shared;
   return names;
 };
 const plainNames = (node) => [ownAttr(node, "id"), node instanceof HTMLElement ? ownAttr(node, "name") : null];
@@ -156,7 +160,7 @@ const staticTarget = (Class, nodes) => {
 const listOfKind = (Class, nodes, read = null, more = null) => {
   const target = read ? Object.create(Class.prototype) : staticTarget(Class, nodes);
   const list = new Proxy(target, read ? listHandler : staticHandler);
-  const state = { list, kind: Class.kind, nodes, read, seen: -1, names: null, ...more };
+  const state = { list, kind: Class.kind, nodes, read, seen: -1, names: null, shared: null, ...more };
   nodeLists.set(target, state);
   nodeLists.set(list, state);
   return list;
@@ -231,15 +235,19 @@ class RadioNodeList extends NodeList {
 }
 RadioNodeList.kind = {};
 // A form's controls of one name are a list of them, live as the form
-// is.
+// is, and the same one each time.
 class HTMLFormControlsCollection extends HTMLCollection {}
 HTMLFormControlsCollection.kind = {
   names: (node) => [ownAttr(node, "id"), ownAttr(node, "name")],
   named(state, key) {
+    const first = itemNames(state).get(key);
+    if (!state.shared.has(key)) return first;
     const called = (n) => ownAttr(n, "id") === key || ownAttr(n, "name") === key;
-    const all = itemsOf(state.list).filter(called);
-    if (all.length < 2) return all[0];
-    return liveList(RadioNodeList, () => itemsOf(state.list).filter(called));
+    if (!state.lists) state.lists = new Map();
+    if (!state.lists.has(key)) {
+      state.lists.set(key, liveList(RadioNodeList, () => itemsOf(state.list).filter(called)));
+    }
+    return state.lists.get(key);
   },
 };
 

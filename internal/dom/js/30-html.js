@@ -310,41 +310,130 @@ const owned = (form, images = false) => {
     .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
 };
 
+const controlsOf = (form) =>
+  keptList(form, "elements", () => liveList(HTMLFormControlsCollection, () => owned(form)));
+const picturesOf = (form) => {
+  const own = () => foundIn(form, "img").filter((picture) => formOwner(picture) === form);
+  return keptList(form, "pictures", () => liveList(HTMLFormControlsCollection, own));
+};
+
+// A form answers by the number, the id and the name of its controls and of
+// its pictures, before what it has itself, and by the names it was asked for
+// one under, as long as that one is its own.
+//
+// ofAnyNode are the names no field hides, though a browser lets it: light
+// itself reads them of any node.
+const ofAnyNode = (name) => name !== "id" && name in Element.prototype;
+const askedNames = new WeakMap();
+const heldNow = (form, name) => {
+  const controls = listState(controlsOf(form));
+  if (itemNames(controls).has(name)) return itemNamed(controls, name);
+  return itemNamed(listState(picturesOf(form)), name);
+};
+const fieldNamed = (form, name) => {
+  const found = heldNow(form, name);
+  const asked = askedNames.get(form) || new Map();
+  if (!found) {
+    const once = asked.get(name);
+    return once && formOwner(once) === form ? once : undefined;
+  }
+
+  if (found instanceof Element) {
+    asked.set(name, found);
+    askedNames.set(form, asked);
+  }
+  return found;
+};
+const fieldNames = (form) => {
+  const names = [controlsOf(form), picturesOf(form)].flatMap((list) => [...itemNames(listState(list)).keys()]);
+  return [...new Set(names)].filter((name) => listIndex(name) < 0 && !ofAnyNode(name));
+};
+
+// formOfTarget is the form a page has for the object its proxy stands before.
+const formOfTarget = new WeakMap();
+const shownField = (target, key) => {
+  if (typeof key !== "string" || key === "" || Object.hasOwn(target, key) || ofAnyNode(key)) return undefined;
+  return fieldNamed(formOfTarget.get(target), key);
+};
+const fieldsOf = (target) => itemsOf(controlsOf(formOfTarget.get(target)));
+const formHandler = {
+  get(target, key, receiver) {
+    const i = listIndex(key);
+    if (i >= 0) return fieldsOf(target)[i];
+    const field = shownField(target, key);
+    return field === undefined ? Reflect.get(target, key, receiver) : field;
+  },
+  has(target, key) {
+    const i = listIndex(key);
+    if (i >= 0) return i < fieldsOf(target).length;
+    return key in target || shownField(target, key) !== undefined;
+  },
+  ownKeys(target) {
+    const numbers = fieldsOf(target).map((_, i) => String(i));
+    const names = fieldNames(formOfTarget.get(target)).filter((name) => !Object.hasOwn(target, name));
+    return [...numbers, ...names, ...Reflect.ownKeys(target)];
+  },
+  getOwnPropertyDescriptor(target, key) {
+    const i = listIndex(key);
+    const value = i >= 0 ? fieldsOf(target)[i] : shownField(target, key);
+    if (value !== undefined) return { value, writable: false, enumerable: i >= 0, configurable: true };
+    return i >= 0 ? undefined : Reflect.getOwnPropertyDescriptor(target, key);
+  },
+  set(target, key, value, receiver) {
+    if (listIndex(key) >= 0 || shownField(target, key) !== undefined) return false;
+    return Reflect.set(target, key, value, receiver);
+  },
+  defineProperty(target, key, descriptor) {
+    if (listIndex(key) >= 0 || shownField(target, key) !== undefined) return false;
+    return Reflect.defineProperty(target, key, descriptor);
+  },
+  deleteProperty(target, key) {
+    const i = listIndex(key);
+    if (i >= 0) return i >= fieldsOf(target).length;
+    if (shownField(target, key) !== undefined) return false;
+    return Reflect.deleteProperty(target, key);
+  },
+};
+
 // asking are the forms being checked, or whose submit listeners are
 // being told.
 const asking = new WeakSet();
-class HTMLFormElement extends HTMLElement {
-  get elements() {
-    return keptList(this, "elements", () => liveList(HTMLFormControlsCollection, () => owned(this)));
+const requestSubmit = (form, submitter) => {
+  if (asking.has(form) || !form.isConnected) return;
+  asking.add(form);
+  try {
+    if (!sendable(form, submitter)) return;
+    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
+    if (!dispatch(form, trusted(event))) return;
+  } finally {
+    asking.delete(form);
   }
-  get length() { return this.elements.length; }
+  sendForm(form, submitter, false);
+};
+const resetForm = (form) => {
+  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  for (const field of itemsOf(controlsOf(form))) {
+    if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
+    else if (isFileField(field)) forgetFiles(field);
+    else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
+  }
+};
+class HTMLFormElement extends HTMLElement {
+  constructor(...made) {
+    super(...made);
+    const form = new Proxy(this, formHandler);
+    formOfTarget.set(this, form);
+    return form;
+  }
+  get elements() { return controlsOf(this); }
+  get length() { return itemsOf(controlsOf(this)).length; }
   submit() { sendForm(this, null, false); }
   requestSubmit(submitter = null) {
     if (submitter !== null) checkSubmitter(this, submitter);
-    if (asking.has(this) || !this.isConnected) return;
-    asking.add(this);
-    try {
-      if (!sendable(this, submitter)) return;
-      const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
-      if (!dispatch(this, trusted(event))) return;
-    } finally {
-      asking.delete(this);
-    }
-    sendForm(this, submitter, false);
+    requestSubmit(this, submitter);
   }
-  reset() {
-    if (!dispatch(this, new Event("reset", { bubbles: true, cancelable: true }))) return;
-    for (const field of this.elements) {
-      if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
-      else if (isFileField(field)) forgetFiles(field);
-      else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
-    }
-  }
+  reset() { resetForm(this); }
 }
-byName(HTMLFormElement.prototype, (form, name) => {
-  const control = form.elements.namedItem(name);
-  return control || form.querySelector(`img[name="${CSS.escape(name)}"], img[id="${CSS.escape(name)}"]`);
-});
 
 class HTMLLabelElement extends HTMLElement {
   get control() {

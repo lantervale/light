@@ -225,7 +225,8 @@ const reportedValid = (controls) => {
 // sendable reports whether a form may be sent, by the button submitter or
 // by none: its controls are satisfied, or one of the two asks for no check.
 const sendable = (form, submitter) =>
-  form.noValidate || Boolean(submitter && submitter.formNoValidate) || reportedValid(itemsOf(form.elements));
+  ownAttr(form, "novalidate") !== null || Boolean(submitter && submitter.formNoValidate) ||
+  reportedValid(itemsOf(controlsOf(form)));
 const validating = {
   validity: {
     get() {
@@ -259,8 +260,8 @@ for (const Class of [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement, H
   define(Class.prototype, validatingMethods);
 }
 define(HTMLFormElement.prototype, {
-  checkValidity() { return checkedValid(itemsOf(this.elements)); },
-  reportValidity() { return reportedValid(itemsOf(this.elements)); },
+  checkValidity() { return checkedValid(itemsOf(controlsOf(this))); },
+  reportValidity() { return reportedValid(itemsOf(controlsOf(this))); },
 });
 define(window, { ValidityState });
 
