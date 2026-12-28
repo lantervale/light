@@ -792,7 +792,11 @@ func (r *Runtime) fontSizes(n *ui.Node, name string) fontSizes {
 	if name == "font-size" {
 		of = n.Parent()
 	}
-	return fontSizes{em: px(of), rem: px(r.doc.HTML())}
+
+	return fontSizes{
+		em:  func() float64 { return px(of) },
+		rem: func() float64 { return px(r.doc.HTML()) },
+	}
 }
 
 var hexToken = regexp.MustCompile(`#[0-9a-fA-F]+`)
