@@ -2,7 +2,11 @@
 
 package dom_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 //nolint:lll // a script is one line of its table
 func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
@@ -56,4 +60,38 @@ func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
 		}
 	}
+}
+
+// Typed OM has auto alone for a grid line: a number is no value of its own.
+func TestTypedOMHasNoNumberForAGridLine(t *testing.T) {
+	s := run(t, `<p id="i">text</p><script>
+		const map = document.getElementById("i").attributeStyleMap;
+		const kind = (property, text) => {
+			map.set(property, text);
+			const value = map.get(property);
+			return value.constructor.name + " " + value;
+		};
+		const refused = (property, value) => {
+			try { map.set(property, value); return "taken"; } catch (error) { return error.constructor.name; }
+		};
+		const again = (property, text) => {
+			map.set(property, CSSStyleValue.parse(property, text));
+			return String(map.get(property));
+		};
+	</script>`)
+
+	for _, property := range []string{"grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end"} {
+		for expression, want := range map[string]string{
+			`kind("` + property + `", "3")`:                            "CSSStyleValue 3",
+			`kind("` + property + `", "span 2")`:                       "CSSStyleValue span 2",
+			`kind("` + property + `", "auto")`:                         "CSSKeywordValue auto",
+			`refused("` + property + `", CSS.number(3))`:               "TypeError",
+			`refused("` + property + `", new CSSMathSum(1, 2))`:        "TypeError",
+			`refused("` + property + `", new CSSKeywordValue("auto"))`: "taken",
+			`again("` + property + `", "3")`:                           "3",
+		} {
+			assert.Equal(t, want, s.eval(expression), expression)
+		}
+	}
+	assert.Equal(t, "CSSUnitValue 3", s.eval(`kind("order", "3")`), "another property's number")
 }
