@@ -32,8 +32,8 @@ func or(d, otherwise time.Duration) time.Duration {
 	return otherwise
 }
 
-// sliceOf is how long of a frame a late script's operations are given.
-const sliceOf = 8 * time.Millisecond
+// slice is how long of each frame the page's scripts are given.
+func (h *Host) slice() time.Duration { return or(h.Slice, 8*time.Millisecond) }
 
 // lateness is a script that outlasted the browser's patience and runs
 // on while the frames do: the two then run at once, which nothing else
@@ -165,7 +165,7 @@ func (r *Runtime) slice() {
 		r.host.Slow(ran)
 	}
 	<-p.token
-	timer := time.NewTimer(sliceOf)
+	timer := time.NewTimer(r.host.slice())
 	defer timer.Stop()
 	for given := true; given; {
 		select {

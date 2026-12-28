@@ -538,6 +538,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Window:    s.around,
 		Ratio:     func() float32 { return s.ratio(live.page.Doc.Zoom()) },
 		Budget:    s.opts.ScriptBudget,
+		Slice:     s.config.ScriptSlice(),
+		Memory:    uint64(s.config.ScriptMemory) << 20, //nolint:gosec // one of config.ScriptMemories
 	}
 	s.pageModel(&host)
 	return host

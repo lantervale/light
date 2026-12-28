@@ -33,9 +33,6 @@ var sources embed.FS
 const origin = "light:dom"
 
 const (
-	// frameBudget is how long a frame's timers may run before the rest
-	// wait for the next.
-	frameBudget = 8 * time.Millisecond
 	// sweepEvery is how often the nodes scripts let go of are forgotten.
 	sweepEvery = 2 * time.Second
 	// maxNodes is how many nodes a page's scripts may make.
@@ -143,6 +140,13 @@ type Host struct {
 	// takes a Host with an Ask, whose scripts run beside the frame.
 	Slow     func(ran time.Duration)
 	Patience Patience
+	// Slice is how long of each frame the page's scripts are given
+	// before the rest waits for the next: its timers, its databases'
+	// tasks, and what a late script asks. Eight milliseconds when zero.
+	Slice time.Duration
+	// Memory is how many bytes the page's scripts may use before they
+	// are stopped, script.DefaultMemory when zero.
+	Memory uint64
 	// Cleared is told the console was cleared by a script.
 	Cleared func()
 	// Navigate opens address in the page's tab, in place of the page in
@@ -403,8 +407,15 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.imageOps()
 	r.notificationOps()
 	r.seedSheets()
-	ctx, err := r.engine(r.patient(script.Options{Budget: host.Budget, Rejected: r.rejected, Import: r.imported,
-		Resolve: r.specified, Kin: host.Kin.name(), Beside: host.Kin.beside()}))
+	ctx, err := r.engine(r.patient(script.Options{
+		Budget:   host.Budget,
+		Memory:   host.Memory,
+		Rejected: r.rejected,
+		Import:   r.imported,
+		Resolve:  r.specified,
+		Kin:      host.Kin.name(),
+		Beside:   host.Kin.beside(),
+	}))
 	if err != nil {
 		return nil, err
 	}
@@ -666,7 +677,7 @@ func (r *Runtime) frame() bool {
 	}
 	r.tellView()
 	r.tellMedia()
-	next, ticked := r.enter("tick", r.now(), float64(frameBudget.Milliseconds())).(float64)
+	next, ticked := r.enter("tick", r.now(), float64(r.host.slice().Milliseconds())).(float64)
 	if !ticked {
 		next = -1
 	}

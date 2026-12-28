@@ -19,6 +19,9 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
 		MeasuredText: 16,
 		FontCache:    32,
+		Preset:       config.PresetBalanced,
+		RenderScale:  100,
+		ScriptMemory: 512,
 	}
 	if c != want {
 		t.Fatalf("the defaults are %+v, want %+v", c, want)

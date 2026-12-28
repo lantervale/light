@@ -584,6 +584,20 @@ The page also has the model's section, how long a page keeps its category (`cate
 with what it does and what a higher and a lower value do. Like the settings, a change applies at once and is kept
 in `config.json`, and a value out of its bounds falls back to its default.
 
+It opens on three presets, kept as `preset`: `quality`, `balanced` (the default) or `speed`. A click on one sets the
+values it rules, and leaves the caches as they are. The page names the values moved since; a second click on the
+preset sets them back. Quality and Balanced are the same until a value tells them apart.
+
+| Value | Quality and Balanced | Speed | Moved by hand |
+|-------|----------------------|-------|---------------|
+| Scrolling (`instant_scrolls`): how the wheel and the keys move a page, light's own too | Smooth | Instant | Smooth or Instant, at once |
+| Render scale (`render_scale`, in percent): the size light draws its windows at, bars included, before it stretches them to the display | 1 | 0.75 | 1, 0.75 or 0.5, at once |
+| Script memory (`script_memory_mb`): what the scripts of one page may use; pages past it are stopped | 512 MB | 512 MB | 256 MB, 512 MB or 1 GB, for the pages loaded from now on |
+| Script time a frame: what the page's timers and database events, and the calls of a [slow script](#a-page-that-is-slow), get before the rest waits for the next frame | 8 ms | 4 ms | No, the pages loaded from now on follow the preset |
+| Slow script: when light asks whether to stop it | After 5 s | After 3 s | No, as above |
+
+The other values are limits of memory, which no preset moves:
+
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
@@ -910,7 +924,7 @@ or null. The time a dialog stays open is not counted as the script's ([a page th
 
 A script that runs long is not stopped behind your back. After one second the window goes on without it: the
 header, the other tabs and the other windows answer, the page is drawn as the script leaves it, and the Console
-says so once ("A script of this page has run for 1s and still runs"). After five seconds a bar under the header
+says so once ("A script of this page has run for 1s and still runs"). After five seconds (three on the Speed preset of the [Tuning page](#tuning)) a bar under the header
 says which document is slow ("site.test is slow", "An embedded page at site.test is slow" for a frame's script)
 with two buttons, and the tab's name goes italic:
 
@@ -927,7 +941,7 @@ While the script runs:
   complete wait, and run after it in their order. A click or a key for the page waits too, and is heard once the
   script ended or was stopped. An expression typed in the Console is refused ("a script of the page is still
   running").
-- The script's own calls of the browser and of the page are served for 8 ms of each frame. A script that only
+- The script's own calls of the browser and of the page are served for 8 ms of each frame (4 ms on the Speed preset). A script that only
   computes runs at full speed; one that writes to the page all the while runs at about half speed once the window
   goes on (measured: 104,000 operations in 4 s against 170,000 with the window waiting).
 - A question it asks (`alert`…) shows as any other, and the time the dialog is open is not counted.
@@ -1391,7 +1405,7 @@ What does not:
     `QuotaExceededError`, which aborts its transaction. `navigator.storage.estimate()` tells the bytes the
     site's databases hold (not its `localStorage` or cookies) and that quota; `persisted()` and `persist()`
     answer false, since "Clear databases" in the settings forgets every site's, and nothing else evicts them.
-  - The events are tasks run after the frame's timers, each with its own microtasks, for 8 ms a frame at most.
+  - The events are tasks run after the frame's timers, each with its own microtasks, for 8 ms a frame at most (4 ms on the Speed preset).
     A tab that is not shown runs nothing, so it answers a `versionchange` only once shown or closed, and the
     upgrade it blocks waits (`blocked` is told as the standard says).
   - Not there: IndexedDB in workers (light has none), `IDBObjectStore.getAllRecords()` and the options form of
@@ -1420,7 +1434,7 @@ What does not:
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
-  page's timers get 8 ms a frame; what is left waits for the next. A page holds 500,000 nodes at most.
+  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
 - Content security policies are not read: a page's scripts run whatever its policy says.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
