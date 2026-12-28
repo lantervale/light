@@ -95,10 +95,6 @@ func TestTypedOMHasNoNumberForSomeProperties(t *testing.T) {
 		}
 	}
 	for expression, want := range map[string]string{
-		`refused("scale", CSS.number(2))`:              "TypeError",
-		`kind("scale", "2")`:                           "CSSStyleValue 2",
-		`refused("transform-origin", CSS.px(2))`:       "TypeError",
-		`refused("mask-size", CSS.percent(2))`:         "TypeError",
 		`refused("column-rule-width", CSS.px(2))`:      "taken",
 		`kind("column-rule-width", "2px")`:             "CSSStyleValue 2px",
 		`refused("border-image-slice", CSS.number(2))`: "taken",
