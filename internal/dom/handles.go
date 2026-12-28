@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 
-	"golang.org/x/net/html"
-
 	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // The names of elements, attributes and events light treats apart.
@@ -21,61 +21,55 @@ const (
 	opened  = "open"
 )
 
-// numbers are the numbers scripts know nodes by: a text node's is
-// negative, any other's positive, a CDATA section's among them. The
-// documents of a kin share theirs, so a node has one number for all of
-// them, and keeps says which of them keeps each numbered node: the one
-// whose tree, or whose nodes out of any tree, it is among.
+// numbers are the numbers scripts know nodes by, and the records of nodes.
+// The documents of a kin share theirs, so a node has one number for all of
+// them.
 type numbers struct {
-	nodes map[int]*html.Node
-	ids   map[*html.Node]int
-	last  int
-	keeps map[*html.Node]*Runtime
+	records nodeRecords
+	nodes   map[int]*webdom.Node
+	last    int
 }
 
 func newNumbers() *numbers {
-	return &numbers{nodes: map[int]*html.Node{}, ids: map[*html.Node]int{}, keeps: map[*html.Node]*Runtime{}}
+	return &numbers{records: nodeRecords{}, nodes: map[int]*webdom.Node{}}
 }
 
 // handles are the nodes of a page as its scripts know them.
 type handles struct {
 	*numbers
-	made int
-	// docs are the documents the page's scripts made, and owners the
-	// document of each node that is not the page's (documents.go).
-	docs   map[*html.Node]*made
-	owners map[*html.Node]*html.Node
-	// prefixes are the prefixes scripts gave the elements they made.
-	prefixes map[*html.Node]string
+	// lingering are the documents scripts made and let go of that stay for a
+	// node of theirs a script holds (forgetLingering).
+	lingering map[*webdom.Node]bool
+	made      int
 }
 
 func newHandles(shared *numbers) handles {
 	if shared == nil {
 		shared = newNumbers()
 	}
-	return handles{numbers: shared, docs: map[*html.Node]*made{}, owners: map[*html.Node]*html.Node{},
-		prefixes: map[*html.Node]string{}}
+	return handles{numbers: shared, lingering: map[*webdom.Node]bool{}}
 }
 
 // ref is the number of n, 0 for none: a new one the first time, of a
 // node r then keeps.
-func (r *Runtime) ref(n *html.Node) int {
+func (r *Runtime) ref(n *webdom.Node) int {
 	if n == nil {
 		return 0
 	}
-	if id, known := r.ids[n]; known {
+	if id := r.number(n); id != 0 {
 		return id
 	}
 	r.last++
 	id := r.last
-	if n.Type == html.TextNode && n.Namespace == "" {
+	if webdom.KindOf(n) == webdom.KindText {
 		id = -id
 	}
-	r.nodes[id], r.ids[n], r.keeps[n] = n, id, r
+	r.nodes[id] = n
+	r.note(n, func(k *nodeRecord) { k.number, k.keeper = id, r })
 	return id
 }
 
-func (r *Runtime) refs(nodes []*html.Node) []int {
+func (r *Runtime) refs(nodes []*webdom.Node) []int {
 	out := make([]int, len(nodes))
 	for i, n := range nodes {
 		out[i] = r.ref(n)
@@ -83,12 +77,19 @@ func (r *Runtime) refs(nodes []*html.Node) []int {
 	return out
 }
 
+// number is the number of n, 0 for a node no script holds.
+func (h *handles) number(n *webdom.Node) int {
+	if known := h.records[n]; known != nil {
+		return known.number
+	}
+	return 0
+}
+
 // release forgets the number of a node no script holds any more.
-func (h *handles) release(id int) {
-	if n, known := h.nodes[id]; known {
-		delete(h.nodes, id)
-		delete(h.ids, n)
-		delete(h.keeps, n)
+func (r *Runtime) release(id int) {
+	if n, known := r.nodes[id]; known {
+		delete(r.nodes, id)
+		r.note(n, func(k *nodeRecord) { k.number = 0 })
 	}
 }
 
@@ -128,7 +129,7 @@ func (a arguments) flag(i int) bool {
 }
 
 // node is the node a script named by its number.
-func (r *Runtime) node(a arguments, i int) (*html.Node, error) {
+func (r *Runtime) node(a arguments, i int) (*webdom.Node, error) {
 	n := r.nodes[int(a.number(i))]
 	if n == nil {
 		return nil, errNoNode
@@ -140,7 +141,7 @@ func (r *Runtime) node(a arguments, i int) (*html.Node, error) {
 type op func(a arguments) (any, error)
 
 // of is an operation on the node of the tree its first argument names.
-func (r *Runtime) of(do func(n *html.Node, a arguments) (any, error)) op {
+func (r *Runtime) of(do func(n *webdom.Node, a arguments) (any, error)) op {
 	return func(a arguments) (any, error) {
 		n, err := r.node(a, 0)
 		if err != nil {
@@ -157,13 +158,13 @@ func (r *Runtime) of(do func(n *html.Node, a arguments) (any, error)) op {
 // names: its element, and for a node ui shows nothing of one that is
 // nowhere, which has no box, no value and no state.
 func (r *Runtime) on(do func(n *ui.Node, a arguments) (any, error)) op {
-	return r.of(func(n *html.Node, a arguments) (any, error) { return do(r.shown(n), a) })
+	return r.of(func(n *webdom.Node, a arguments) (any, error) { return do(r.shown(n), a) })
 }
 
 // shown is what ui has of n, an element that is nowhere for none, as
 // for every node of a document a script made: ui makes nothing of
 // those, so nothing of them is fetched.
-func (r *Runtime) shown(n *html.Node) *ui.Node {
+func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	if r.home(n) != nil {
 		return emberhtml.Div()
 	}
@@ -178,7 +179,7 @@ func (r *Runtime) shown(n *html.Node) *ui.Node {
 
 // nodeOf is the node of the tree u shows, its nearest ancestor's that
 // shows one for an element ui made itself, nil for none.
-func (r *Runtime) nodeOf(u *ui.Node) *html.Node {
+func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
 		if n := r.tree.Of(u); n != nil {
 			return n

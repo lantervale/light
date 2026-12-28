@@ -15,13 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/instant"
 	"github.com/lantervale/light/pkg/script"
@@ -315,8 +314,6 @@ type Runtime struct {
 	// here is the address the page moved to without leaving, "" while
 	// it is where it was read from.
 	here string
-	// ran are the script elements that ran or are about to.
-	ran map[*html.Node]bool
 	// waiting are the scripts to run at the next frame.
 	waiting []func()
 	// loaded are the page's modules, later the scripts that wait their
@@ -362,16 +359,13 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
-	// loose are the tops of the trees that are nowhere and that a template's
-	// document made (images.go).
-	loose map[*html.Node]bool
 	// savedBy is the act of the reader by which a script last saved a file
 	// (events.go).
 	savedBy float64
 	// modals are the dialogs shown modal, the last opened last (dialogs.go).
-	modals []*html.Node
+	modals []*webdom.Node
 	// images are the imgs not yet told of their picture (images.go).
-	images []*html.Node
+	images []*webdom.Node
 	// loadedEmpty are the iframes told they loaded as they were put in
 	// the page (emptyframes.go).
 	loadedEmpty map[*ui.Node]bool
@@ -418,8 +412,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r := &Runtime{
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
-		ran: map[*html.Node]bool{}, requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
-		scripts: scriptsOf{forced: map[*html.Node]bool{}},
+		requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
@@ -543,7 +536,7 @@ func (r *Runtime) start() {
 	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
 		if s.Node != nil && prepared[s.Node] {
-			r.ran[s.Node] = true
+			r.neverRuns(s.Node)
 		}
 	}
 	r.enter("declareShadows")
@@ -572,13 +565,13 @@ func (r *Runtime) start() {
 
 // ranFrom runs a script the page names, then tells its element it
 // loaded when its text came from elsewhere.
-func (r *Runtime) ranFrom(source, address string, element *html.Node) {
+func (r *Runtime) ranFrom(source, address string, element *webdom.Node) {
 	r.run(source, address, element)
 	r.arrived(element, "load")
 }
 
 // arrived fires load or error at the element of a script that has a src.
-func (r *Runtime) arrived(element *html.Node, kind string) {
+func (r *Runtime) arrived(element *webdom.Node, kind string) {
 	if element == nil || r.closed {
 		return
 	}
@@ -588,7 +581,7 @@ func (r *Runtime) arrived(element *html.Node, kind string) {
 }
 
 // run runs one script as its element's.
-func (r *Runtime) run(source, address string, element *html.Node) {
+func (r *Runtime) run(source, address string, element *webdom.Node) {
 	if r.closed {
 		return
 	}
@@ -857,7 +850,7 @@ func (r *Runtime) Close() {
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)
-	r.ran, r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, nil, moduleMap{}
+	r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, moduleMap{}
 }
 
 // Closed reports whether the Runtime was closed: at once for the

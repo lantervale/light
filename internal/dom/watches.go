@@ -4,29 +4,29 @@ import (
 	"math"
 	"slices"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // watch is an element an observer of the page's scripts watches: what
 // comes in view of it, or its size (sizes).
 type watch struct {
 	id   int
-	node *html.Node
+	node *webdom.Node
 	// told is whether the observer was told of it, once at least.
 	told bool
 	// hosts are the elements whose shadow trees it is in, from the inside
 	// out: light keeps those trees apart from the page's.
-	hosts []*html.Node
+	hosts []*webdom.Node
 
 	// root is the element it is seen in, nil for the view, rooted and
 	// scrolled its margins, and reached how many of its thresholds what
 	// shows of it reached when its observer was last told.
 
-	root             *html.Node
+	root             *webdom.Node
 	rooted, scrolled margins
 	thresholds       []float64
 	reached          int
@@ -203,7 +203,7 @@ func (r *Runtime) layWatched() {
 func (r *Runtime) letWatchesGo() {
 	gone := []any{}
 	r.watches.all = slices.DeleteFunc(r.watches.all, func(w *watch) bool {
-		_, held := r.ids[w.node]
+		held := r.number(w.node) != 0
 		if !held {
 			gone = append(gone, float64(w.id))
 		}
@@ -264,9 +264,9 @@ func (w *watch) depth() int {
 	return depth
 }
 
-func depthOf(n *html.Node) int {
+func depthOf(n *webdom.Node) int {
 	depth := 0
-	for ; n.Parent != nil; n = n.Parent {
+	for ; webdom.Parent(n) != nil; n = webdom.Parent(n) {
 		depth++
 	}
 
@@ -314,8 +314,8 @@ func (r *Runtime) sizeOf(w *watch) (extent, bool) {
 }
 
 // hasNoSize reports whether an element is inline and not replaced.
-func (r *Runtime) hasNoSize(doc *ui.Document, element *html.Node, n *ui.Node) bool {
-	if element.Namespace != "" || replaced[element.DataAtom] {
+func (r *Runtime) hasNoSize(doc *ui.Document, element *webdom.Node, n *ui.Node) bool {
+	if !ofHTML(element) || replaced[webdom.AtomOf(element)] {
 		return false
 	}
 

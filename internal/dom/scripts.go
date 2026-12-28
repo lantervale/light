@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // A script element a script puts in the page, or fills, or gives a src,
@@ -21,31 +21,32 @@ import (
 type scriptsOf struct {
 	inOrder []*turn
 	waited  int
-	// forced are the script elements whose async is true while their
-	// attribute says nothing: those a script made, until async is set.
-	forced map[*html.Node]bool
 	// running is the script element whose script runs.
-	running *html.Node
+	running *webdom.Node
 	// batches counts the insertions under way of more than one node, a
 	// fragment's or a move, and pending the script elements to prepare
 	// once the outermost ends: a script runs after the whole of what is
 	// put in the page with it.
 	batches int
-	pending []*html.Node
+	pending []*webdom.Node
 }
 
 // isScript reports whether n is a script element, of HTML or of SVG.
-func isScript(n *html.Node) bool {
-	return n != nil && n.Type == html.ElementNode && (n.DataAtom == atom.Script && n.Namespace == "" ||
-		n.Data == "script" && n.Namespace == svgSpace)
+func isScript(n *webdom.Node) bool {
+	return n != nil && webdom.KindOf(n) == webdom.KindElement &&
+		(webdom.AtomOf(n) == atom.Script && ofHTML(n) || webdom.TagName(n) == "script" && ofSVG(n))
 }
 
-const svgSpace = "svg"
+// ofHTML reports whether n is an element of HTML.
+func ofHTML(n *webdom.Node) bool { return webdom.NamespaceOf(n) == webdom.NamespaceHTML }
+
+// ofSVG reports whether n is an element of SVG.
+func ofSVG(n *webdom.Node) bool { return webdom.NamespaceOf(n) == webdom.NamespaceSVG }
 
 // srcOf is the address a script element names: an HTML one's src, an
 // SVG one's href.
-func srcOf(n *html.Node) (string, bool) {
-	if n.Namespace == svgSpace {
+func srcOf(n *webdom.Node) (string, bool) {
+	if ofSVG(n) {
 		return attribute(n, "href")
 	}
 	return attribute(n, "src")
@@ -53,11 +54,11 @@ func srcOf(n *html.Node) (string, bool) {
 
 // childText is the text of the text nodes n holds, those of its
 // children only.
-func childText(n *html.Node) string {
+func childText(n *webdom.Node) string {
 	var text strings.Builder
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.TextNode {
-			text.WriteString(c.Data)
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.IsText(c) {
+			text.WriteString(webdom.Text(c))
 		}
 	}
 	return text.String()
@@ -66,8 +67,8 @@ func childText(n *html.Node) string {
 // prepare prepares the script element n: nothing for one that ran or
 // was about to, one out of the page, one with nothing to run or of a
 // type that is no script's.
-func (r *Runtime) prepare(n *html.Node) {
-	if r.closed || !isScript(n) || r.ran[n] {
+func (r *Runtime) prepare(n *webdom.Node) {
+	if r.closed || !isScript(n) || r.records.about(n).ran {
 		return
 	}
 	if r.scripts.batches > 0 {
@@ -85,13 +86,13 @@ func (r *Runtime) prepare(n *html.Node) {
 	if kind == "" {
 		return
 	}
-	r.ran[n] = true
+	r.neverRuns(n)
 	_, fallback := attribute(n, "nomodule")
 	if kind == web.ClassicScript && fallback {
 		return
 	}
 	_, async := attribute(n, "async")
-	ordered := !async && !r.scripts.forced[n]
+	ordered := !async && !r.records.about(n).forced
 	address := ""
 	if external {
 		if address = r.resolve(src); strings.Trim(src, " \t\n\f\r") == "" || address == "" {
@@ -136,11 +137,19 @@ func (r *Runtime) prepare(n *html.Node) {
 	}
 }
 
+// neverRuns notes that the script element n ran, or is not to run at all: it
+// does not from then on, wherever it is put.
+func (r *Runtime) neverRuns(n *webdom.Node) { r.note(n, func(k *nodeRecord) { k.ran = true }) }
+
+// force has the async of the script element n be true while its attribute says
+// nothing, as for one a script made, until async is set.
+func (r *Runtime) force(n *webdom.Node, on bool) { r.note(n, func(k *nodeRecord) { k.forced = on }) }
+
 // ours reports whether the script element n is still of the page's
 // document: one moved to another document once prepared runs in
 // neither, nor here once that document closed.
-func (r *Runtime) ours(n *html.Node) bool {
-	kept := r.keeps[n]
+func (r *Runtime) ours(n *webdom.Node) bool {
+	kept := r.records.about(n).keeper
 	return (kept == nil || kept == r) && r.home(n) == nil
 }
 
@@ -184,20 +193,20 @@ func (r *Runtime) ranDynamic(t *turn) {
 
 // async answers a script element's async, or, set, forgets that it
 // was forced.
-func (r *Runtime) async(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) async(n *webdom.Node, a arguments) (any, error) {
 	if a.flag(1) {
-		delete(r.scripts.forced, n)
+		r.force(n, false)
 		return nothing()
 	}
 	_, set := attribute(n, "async")
-	return set || r.scripts.forced[n], nil
+	return set || r.records.about(n).forced, nil
 }
 
 // parsedScripts are the script elements the parser prepared: those that are
 // scripts and have something to run. The others are as a script made
 // them: async, and run once they have something and are scripts.
-func (r *Runtime) parsedScripts() map[*html.Node]bool {
-	prepared := map[*html.Node]bool{}
+func (r *Runtime) parsedScripts() map[*webdom.Node]bool {
+	prepared := map[*webdom.Node]bool{}
 	for _, s := range r.page.Scripts {
 		if s.Node == nil {
 			continue
@@ -206,10 +215,10 @@ func (r *Runtime) parsedScripts() map[*html.Node]bool {
 			prepared[s.Node] = true
 		}
 	}
-	walk(r.tree.Root(), func(n *html.Node) bool {
+	walk(r.tree.Root(), func(n *webdom.Node) bool {
 		if isScript(n) && !prepared[n] {
 			if _, async := attribute(n, "async"); !async {
-				r.scripts.forced[n] = true
+				r.force(n, true)
 			}
 		}
 		return true
@@ -219,12 +228,12 @@ func (r *Runtime) parsedScripts() map[*html.Node]bool {
 
 // scriptAttr follows an attribute set on a script element: async is no
 // longer forced, and a src it had none of has it prepared.
-func (r *Runtime) scriptAttr(n *html.Node, name string, had bool) {
+func (r *Runtime) scriptAttr(n *webdom.Node, name string, had bool) {
 	switch {
 	case !isScript(n):
 	case name == "async":
-		delete(r.scripts.forced, n)
-	case !had && (name == "src" && n.Namespace == "" || name == "href" && n.Namespace == svgSpace):
+		r.force(n, false)
+	case !had && (name == "src" && ofHTML(n) || name == "href" && ofSVG(n)):
 		r.prepare(n)
 	}
 }

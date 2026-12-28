@@ -3,7 +3,7 @@ package dom
 import (
 	"strings"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // validity is what the page's own rules said of the controls of a
@@ -11,13 +11,13 @@ import (
 // :valid, :invalid, :in-range and :out-of-range from it, since a
 // control's pattern is the page's engine's to read.
 type validity struct {
-	invalid, valid, outOfRange, inRange map[*html.Node]bool
+	invalid, valid, outOfRange, inRange map[*webdom.Node]bool
 }
 
 // validityTold takes the controls of each state, by their numbers.
 func (r *Runtime) validityTold(a arguments) (any, error) {
-	set := func(i int) map[*html.Node]bool {
-		out := map[*html.Node]bool{}
+	set := func(i int) map[*webdom.Node]bool {
+		out := map[*webdom.Node]bool{}
 		refs, _ := a[i].([]any)
 		for _, ref := range refs {
 			if number, ok := ref.(float64); ok {
@@ -36,25 +36,25 @@ func (r *Runtime) validityTold(a arguments) (any, error) {
 }
 
 // holds reports whether an element of a set is under n.
-func holds(n *html.Node, set map[*html.Node]bool) bool {
+func holds(n *webdom.Node, set map[*webdom.Node]bool) bool {
 	found := false
-	walk(n, func(c *html.Node) bool {
+	walk(n, func(c *webdom.Node) bool {
 		found = found || set[c]
 		return !found
 	})
 	return found
 }
 
-func has(n *html.Node, name string) bool {
+func has(n *webdom.Node, name string) bool {
 	_, on := attribute(n, name)
 	return on
 }
 
 // textInput reports whether n is an input a line of text is typed in:
 // the ones readonly and placeholder are for.
-func textInput(n *html.Node) bool {
+func textInput(n *webdom.Node) bool {
 	kind, _ := attribute(n, "type")
-	return n.Data == input && !untyped[strings.ToLower(kind)]
+	return webdom.TagName(n) == input && !untyped[strings.ToLower(kind)]
 }
 
 const (
@@ -77,12 +77,14 @@ var untyped = map[string]bool{
 // disabled reports whether n is a control that is off: by its own
 // attribute, by a fieldset round it that is, unless it is in that
 // fieldset's first legend, or by its group for an option.
-func disabled(n *html.Node, _ matcher) bool {
-	switch n.Data {
+func disabled(n *webdom.Node, _ matcher) bool {
+	switch webdom.TagName(n) {
 	case optgroup:
 		return has(n, "disabled")
 	case option:
-		return has(n, "disabled") || n.Parent != nil && n.Parent.Data == optgroup && has(n.Parent, "disabled")
+		group := webdom.Parent(n)
+		grouped := group != nil && webdom.TagName(group) == optgroup
+		return has(n, "disabled") || grouped && has(group, "disabled")
 	case input, button, selects, textarea, fieldset:
 	default:
 		return false
@@ -90,8 +92,8 @@ func disabled(n *html.Node, _ matcher) bool {
 	if has(n, "disabled") {
 		return true
 	}
-	for in, at := n, n.Parent; at != nil; in, at = at, at.Parent {
-		if at.Data != fieldset || !has(at, "disabled") {
+	for in, at := n, webdom.Parent(n); at != nil; in, at = at, webdom.Parent(at) {
+		if webdom.TagName(at) != fieldset || !has(at, "disabled") {
 			continue
 		}
 		if legend := firstNamed(at, "legend"); legend == nil || legend != in {
@@ -102,17 +104,17 @@ func disabled(n *html.Node, _ matcher) bool {
 }
 
 // firstNamed is the first child of n of a tag.
-func firstNamed(n *html.Node, tag string) *html.Node {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode && c.Data == tag {
+func firstNamed(n *webdom.Node, tag string) *webdom.Node {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement && webdom.TagName(c) == tag {
 			return c
 		}
 	}
 	return nil
 }
 
-func enabled(n *html.Node, m matcher) bool {
-	switch n.Data {
+func enabled(n *webdom.Node, m matcher) bool {
+	switch webdom.TagName(n) {
 	case input, button, selects, textarea, fieldset, optgroup, option:
 		return !disabled(n, m)
 	}
@@ -121,8 +123,8 @@ func enabled(n *html.Node, m matcher) bool {
 
 // editable reports whether n is in what contenteditable makes
 // editable.
-func editable(n *html.Node) bool {
-	for at := n; at != nil && at.Type == html.ElementNode; at = at.Parent {
+func editable(n *webdom.Node) bool {
+	for at := n; at != nil && webdom.KindOf(at) == webdom.KindElement; at = webdom.Parent(at) {
 		if said, on := attribute(at, "contenteditable"); on {
 			switch strings.ToLower(said) {
 			case "", "true", "plaintext-only":
@@ -135,17 +137,17 @@ func editable(n *html.Node) bool {
 	return false
 }
 
-func readWrite(n *html.Node, m matcher) bool {
-	if textInput(n) || n.Data == textarea {
+func readWrite(n *webdom.Node, m matcher) bool {
+	if textInput(n) || webdom.TagName(n) == textarea {
 		return !has(n, "readonly") && !disabled(n, m)
 	}
 	return editable(n)
 }
 
 // formOf is the form n is in, nil for none.
-func formOf(n *html.Node) *html.Node {
-	for at := n.Parent; at != nil; at = at.Parent {
-		if at.Type == html.ElementNode && at.Data == "form" {
+func formOf(n *webdom.Node) *webdom.Node {
+	for at := webdom.Parent(n); at != nil; at = webdom.Parent(at) {
+		if webdom.KindOf(at) == webdom.KindElement && webdom.TagName(at) == "form" {
 			return at
 		}
 	}
@@ -153,23 +155,23 @@ func formOf(n *html.Node) *html.Node {
 }
 
 // submits reports whether n is a button that sends its form.
-func submits(n *html.Node) bool {
+func submits(n *webdom.Node) bool {
 	kind, _ := attribute(n, "type")
 	kind = strings.ToLower(kind)
-	if n.Data == button {
+	if webdom.TagName(n) == button {
 		return kind != reset && kind != button
 	}
-	return n.Data == input && (kind == "submit" || kind == image)
+	return webdom.TagName(n) == input && (kind == "submit" || kind == image)
 }
 
 // byDefault reports whether n is what its form takes when nothing
 // says otherwise: its first button that sends it, a box or an option
 // written as chosen.
-func byDefault(n *html.Node, _ matcher) bool {
+func byDefault(n *webdom.Node, _ matcher) bool {
 	switch {
-	case n.Data == option:
+	case webdom.TagName(n) == option:
 		return has(n, "selected")
-	case n.Data == input && boxed(n):
+	case webdom.TagName(n) == input && boxed(n):
 		return has(n, checked)
 	case !submits(n):
 		return false
@@ -178,9 +180,9 @@ func byDefault(n *html.Node, _ matcher) bool {
 	if form == nil {
 		return false
 	}
-	var first *html.Node
-	walk(form, func(c *html.Node) bool {
-		if first == nil && c.Type == html.ElementNode && submits(c) {
+	var first *webdom.Node
+	walk(form, func(c *webdom.Node) bool {
+		if first == nil && webdom.KindOf(c) == webdom.KindElement && submits(c) {
 			first = c
 		}
 		return first == nil
@@ -190,21 +192,21 @@ func byDefault(n *html.Node, _ matcher) bool {
 
 // boxed reports whether n is a checkbox or a radio button, and radio
 // whether it is the second.
-func boxed(n *html.Node) bool {
+func boxed(n *webdom.Node) bool {
 	kind, _ := attribute(n, "type")
 	kind = strings.ToLower(kind)
-	return n.Data == input && (kind == checkbox || kind == radios)
+	return webdom.TagName(n) == input && (kind == checkbox || kind == radios)
 }
 
-func radio(n *html.Node) bool {
+func radio(n *webdom.Node) bool {
 	kind, _ := attribute(n, "type")
-	return n.Data == input && strings.EqualFold(kind, radios)
+	return webdom.TagName(n) == input && strings.EqualFold(kind, radios)
 }
 
 // undecided reports whether n shows neither state: a radio button of a
 // group none of which is chosen, a progress bar that has no value.
-func undecided(n *html.Node, m matcher) bool {
-	if n.Data == "progress" {
+func undecided(n *webdom.Node, m matcher) bool {
+	if webdom.TagName(n) == "progress" {
 		return !has(n, "value")
 	}
 	if !radio(n) || m.checked == nil {
@@ -215,15 +217,18 @@ func undecided(n *html.Node, m matcher) bool {
 		return !m.checked(n)
 	}
 	form, top := formOf(n), n
-	for top.Parent != nil {
-		top = top.Parent
+	for webdom.Parent(top) != nil {
+		top = webdom.Parent(top)
 	}
 	if form != nil {
 		top = form
 	}
 	chosen := false
-	walk(top, func(c *html.Node) bool {
-		if other, _ := attribute(c, "name"); c.Type == html.ElementNode && radio(c) && other == name && formOf(c) == form {
+	walk(top, func(c *webdom.Node) bool {
+		if webdom.KindOf(c) != webdom.KindElement || !radio(c) {
+			return !chosen
+		}
+		if other, _ := attribute(c, "name"); other == name && formOf(c) == form {
 			chosen = chosen || m.checked(c)
 		}
 		return !chosen
@@ -233,50 +238,61 @@ func undecided(n *html.Node, m matcher) bool {
 
 // controlStates are the pseudo-classes of form controls and of what
 // can be edited.
-func controlStates() map[string]func(*html.Node, matcher) bool {
-	field := func(n *html.Node) bool { return n.Data == input || n.Data == selects || n.Data == textarea }
-	grouped := func(n *html.Node) bool { return n.Data == "form" || n.Data == fieldset }
-	link := func(n *html.Node, _ matcher) bool { return (n.Data == "a" || n.Data == "area") && has(n, "href") }
-	return map[string]func(*html.Node, matcher) bool{
+func controlStates() map[string]func(*webdom.Node, matcher) bool {
+	field := func(n *webdom.Node) bool {
+		tag := webdom.TagName(n)
+		return tag == input || tag == selects || tag == textarea
+	}
+	grouped := func(n *webdom.Node) bool {
+		tag := webdom.TagName(n)
+		return tag == "form" || tag == fieldset
+	}
+	link := func(n *webdom.Node, _ matcher) bool {
+		tag := webdom.TagName(n)
+		return (tag == "a" || tag == "area") && has(n, "href")
+	}
+	return map[string]func(*webdom.Node, matcher) bool{
 		"disabled": disabled, "enabled": enabled,
-		"required":   func(n *html.Node, _ matcher) bool { return field(n) && has(n, "required") },
-		"optional":   func(n *html.Node, _ matcher) bool { return field(n) && !has(n, "required") },
+		"required":   func(n *webdom.Node, _ matcher) bool { return field(n) && has(n, "required") },
+		"optional":   func(n *webdom.Node, _ matcher) bool { return field(n) && !has(n, "required") },
 		"read-write": readWrite,
-		"read-only":  func(n *html.Node, m matcher) bool { return !readWrite(n, m) },
-		"placeholder-shown": func(n *html.Node, m matcher) bool {
-			return (textInput(n) || n.Data == textarea) && has(n, "placeholder") && m.value != nil && m.value(n) == ""
+		"read-only":  func(n *webdom.Node, m matcher) bool { return !readWrite(n, m) },
+		"placeholder-shown": func(n *webdom.Node, m matcher) bool {
+			return (textInput(n) || webdom.TagName(n) == textarea) && has(n, "placeholder") && m.value != nil && m.value(n) == ""
 		},
 		"default": byDefault, "indeterminate": undecided,
-		checked: func(n *html.Node, m matcher) bool {
-			if n.Data == option {
+		checked: func(n *webdom.Node, m matcher) bool {
+			if webdom.TagName(n) == option {
 				return has(n, "selected")
 			}
 			return m.checked != nil && m.checked(n)
 		},
-		"valid": func(n *html.Node, m matcher) bool {
+		"valid": func(n *webdom.Node, m matcher) bool {
 			return m.said.valid[n] || grouped(n) && !holds(n, m.said.invalid)
 		},
-		"invalid": func(n *html.Node, m matcher) bool {
+		"invalid": func(n *webdom.Node, m matcher) bool {
 			return m.said.invalid[n] || grouped(n) && holds(n, m.said.invalid)
 		},
-		"in-range":     func(n *html.Node, m matcher) bool { return m.said.inRange[n] },
-		"out-of-range": func(n *html.Node, m matcher) bool { return m.said.outOfRange[n] },
-		"defined":      func(n *html.Node, _ matcher) bool { return n.Namespace != "" || !strings.Contains(n.Data, "-") },
-		"link":         link, "any-link": link,
-		opened: func(n *html.Node, m matcher) bool {
-			if n.Data == "details" || n.Data == "dialog" {
+		"in-range":     func(n *webdom.Node, m matcher) bool { return m.said.inRange[n] },
+		"out-of-range": func(n *webdom.Node, m matcher) bool { return m.said.outOfRange[n] },
+		"defined": func(n *webdom.Node, _ matcher) bool {
+			return !ofHTML(n) || !strings.Contains(webdom.TagName(n), "-")
+		},
+		"link": link, "any-link": link,
+		opened: func(n *webdom.Node, m matcher) bool {
+			if webdom.TagName(n) == "details" || webdom.TagName(n) == "dialog" {
 				return has(n, opened)
 			}
 			return m.shown != nil && m.shown(n, opened)
 		},
-		"user-valid":   func(n *html.Node, m matcher) bool { return interacted(n, m) && m.said.valid[n] },
-		"user-invalid": func(n *html.Node, m matcher) bool { return interacted(n, m) && m.said.invalid[n] },
+		"user-valid":   func(n *webdom.Node, m matcher) bool { return interacted(n, m) && m.said.valid[n] },
+		"user-invalid": func(n *webdom.Node, m matcher) bool { return interacted(n, m) && m.said.invalid[n] },
 	}
 }
 
 // interacted reports whether a person changed the control n, or sent
 // its form, since it was made or last reset: then :user-valid and
 // :user-invalid say what :valid and :invalid do.
-func interacted(n *html.Node, m matcher) bool {
+func interacted(n *webdom.Node, m matcher) bool {
 	return m.shown != nil && (m.shown(n, "user-valid") || m.shown(n, "user-invalid"))
 }
