@@ -677,7 +677,8 @@ are in its HAR file.
   `data:` one runs and shows nothing, and the Console says so). A `blob:` address, made by a script with
   `URL.createObjectURL`, shows what the script gave it, by its type, as a document of the origin that made it: only
   to a page of that origin, and until it is revoked or the document that made it goes. A tab keeps 256 MB of them. A
-  script's `fetch` and `XMLHttpRequest` read one by the same rule, by GET; a picture and a download do not yet. A page is shown with its sheets, pictures and
+  script's `fetch` and `XMLHttpRequest` read one by the same rule, by GET; so do the pictures of an `img` and of a style. A
+  download does not yet. A page is shown with its sheets, pictures and
   fonts, a text as it was sent; a picture alone, a file to download and the other kinds are not, and nothing is
   saved from a frame's address. A script that sets `src` or `srcdoc`, or adds or removes the element, is followed.
 - **Scripts** of a frame's document run, in a JavaScript engine it shares only with the documents of its
@@ -971,6 +972,9 @@ long" line.
   attachment, and what "Save link as…" and "Save image as…" name.
 - A file goes to the downloads folder under a free name: light never writes over a file. It is written as
   `<name>.lightdownload` and takes its name once whole; a cancelled or failed download leaves nothing behind.
+- Every file saved is marked for the system as downloaded, by light and when: `com.apple.quarantine` on macOS, the
+  `Zone.Identifier` stream on Windows, nothing on Linux, as in Chrome. The address it came from is not kept there. A
+  disk that keeps no such mark has the file without it, and light's log says so.
 - "Save page as…" (Cmd+S) asks where through the system's Save dialog, which offers the page's title as the name
   and the downloads folder as the place. The page is written there, over a file of that name once the dialog has
   asked about it, and is listed with the downloads. A cancel saves nothing, and so does a run with no dialog to show

@@ -26,6 +26,10 @@ type Blob struct {
 	Data []byte
 }
 
+// Picture is what opens a blob for a page's pictures, in the place of a
+// frame: a page asks for each address once, whatever shows it.
+type Picture struct{}
+
 // Party is a document that makes or asks for a blob: the document itself,
 // and its origin.
 type Party struct {
