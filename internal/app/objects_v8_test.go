@@ -161,6 +161,26 @@ func TestAFrameShowsABlobRevokedRightAfter(t *testing.T) {
 	assert.Equal(t, `""`, s.scriptGives(`document.getElementById("again").contentDocument.body.textContent`))
 }
 
+func TestARevokedBlobIsNotKeptOnceItsFrameHasCome(t *testing.T) {
+	for name, script := range map[string]string{
+		"revoked as it loads": "const url = made(`<p>made</p>`); " +
+			"shows('made', url).addEventListener('load', () => URL.revokeObjectURL(url)); 0",
+		"sent elsewhere at once": "const first = made(`<p>first</p>`), second = made(`<p>made</p>`); " +
+			"const frame = shows('made', first); URL.revokeObjectURL(first); " +
+			"frame.src = second; URL.revokeObjectURL(second); 0",
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := making(t)
+
+			s.scriptGives(script)
+			s.until("the frame loaded", s.heardOf("made"))
+
+			assert.Equal(t, "made", s.framedText("made"))
+			s.until("nothing is kept", func() bool { return s.session().objects.Size() == 0 })
+		})
+	}
+}
+
 func TestADocumentWithNoOriginShowsItsOwnBlobs(t *testing.T) {
 	s := making(t)
 

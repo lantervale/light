@@ -15,8 +15,10 @@ const objectScheme = "blob"
 type Objects interface {
 	// Keep gives data, of that type, an address.
 	Keep(media string, data []byte) string
+	// Frames reports whether an iframe may be on its way to address.
+	Frames(address string) bool
 	// Revoke has address stand for nothing but in frames, the iframes of
-	// the page that name it already.
+	// the page that name it, for those still on their way.
 	Revoke(address string, frames []any)
 	// Forget drops all the page gave, as it goes.
 	Forget()
@@ -43,6 +45,10 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 		return nothing()
 	}
 	address := a.text(0)
+	if !r.host.Objects.Frames(address) {
+		r.host.Objects.Revoke(address, nil)
+		return nothing()
+	}
 
 	// A script gives a frame the address and revokes it in one go: the
 	// browser looks at the frame a little later.

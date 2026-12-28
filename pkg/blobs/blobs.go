@@ -44,6 +44,8 @@ type entry struct {
 	blob    Blob
 	owner   Party
 	revoked bool
+	// served are the frames that came for the address while it stood.
+	served []any
 	// promised are the frames that named the address before it was revoked,
 	// and have not come for it yet.
 	promised []any
@@ -89,23 +91,59 @@ func (s *Store) Open(by Party, address string, frame any) (Blob, bool) {
 		return Blob{}, false
 	}
 	if !e.revoked {
+		if !slices.Contains(e.served, frame) {
+			e.served = append(e.served, frame)
+		}
 		return e.blob, true
 	}
-
-	at := slices.Index(e.promised, frame)
-	if at < 0 {
+	if !slices.Contains(e.promised, frame) {
 		return Blob{}, false
 	}
-	e.promised = slices.Delete(e.promised, at, at+1)
-	if len(e.promised) == 0 {
-		s.drop(address)
-	}
+	s.keepPromise(address, frame)
 
 	return e.blob, true
 }
 
-// Revoke has address stand for nothing, but for the frames that named it
-// already and are still to show it.
+// Settled drops what is still promised to frame, which has gone where its
+// element asked.
+func (s *Store) Settled(frame any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for address, e := range s.held {
+		if slices.Contains(e.promised, frame) {
+			s.keepPromise(address, frame)
+		}
+	}
+}
+
+// keepPromise takes frame from those address is promised to, and drops the
+// blob after the last.
+func (s *Store) keepPromise(address string, frame any) {
+	e := s.held[address]
+	e.promised = slices.DeleteFunc(e.promised, func(promised any) bool { return promised == frame })
+	if len(e.promised) == 0 {
+		s.drop(address)
+	}
+}
+
+// Frames reports whether a frame may be on its way to address: it stands
+// for something, of a type a frame shows.
+func (s *Store) Frames(address string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e := s.held[address]
+	if e == nil || e.revoked {
+		return false
+	}
+	kind, _, _ := strings.Cut(e.blob.Type, "/")
+
+	return !slices.Contains([]string{"image", "audio", "video", "font"}, kind)
+}
+
+// Revoke has address stand for nothing, but for those of frames, which name
+// it, that have not come for it yet.
 func (s *Store) Revoke(by Party, address string, frames []any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -114,11 +152,13 @@ func (s *Store) Revoke(by Party, address string, frames []any) {
 	if e == nil || e.revoked || !e.owner.lets(by) {
 		return
 	}
-	if len(frames) == 0 {
+
+	toCome := slices.DeleteFunc(frames, func(frame any) bool { return slices.Contains(e.served, frame) })
+	if len(toCome) == 0 {
 		s.drop(address)
 		return
 	}
-	e.revoked, e.promised = true, frames
+	e.revoked, e.promised, e.served = true, toCome, nil
 }
 
 // Forget drops what document made, as it goes.
@@ -131,6 +171,14 @@ func (s *Store) Forget(document any) {
 			s.drop(address)
 		}
 	}
+}
+
+// Size is how many bytes the tab keeps.
+func (s *Store) Size() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.size
 }
 
 func (s *Store) drop(address string) {

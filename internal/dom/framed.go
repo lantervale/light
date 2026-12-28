@@ -118,6 +118,11 @@ func (f framedObjects) Keep(media string, data []byte) string {
 	f.r.onFrame(func() { address = f.o.Keep(media, data) })
 	return address
 }
+func (f framedObjects) Frames(address string) bool {
+	var may bool
+	f.r.onFrame(func() { may = f.o.Frames(address) })
+	return may
+}
 func (f framedObjects) Revoke(address string, frames []any) {
 	f.r.onFrame(func() { f.o.Revoke(address, frames) })
 }

@@ -18,6 +18,8 @@ func (o objects) Keep(media string, data []byte) string {
 	return o.store.Keep(o.by, blobs.Blob{Type: media, Data: data})
 }
 
+func (o objects) Frames(address string) bool { return o.store.Frames(address) }
+
 func (o objects) Revoke(address string, shown []any) { o.store.Revoke(o.by, address, shown) }
 
 func (o objects) Forget() { o.store.Forget(o.by.Document) }

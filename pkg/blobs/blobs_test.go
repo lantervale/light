@@ -74,6 +74,43 @@ func TestARevokedAddressServesOnlyTheFramesThatNamedIt(t *testing.T) {
 	assert.False(t, opened, "the same frame, again")
 }
 
+func TestAFrameThatCameIsPromisedNothing(t *testing.T) {
+	var s blobs.Store
+	maker := party("a", site)
+	address := s.Keep(maker, page())
+	_, _ = s.Open(maker, address, "came")
+
+	s.Revoke(maker, address, []any{"came"})
+
+	_, opened := s.Open(maker, address, "came")
+	assert.False(t, opened)
+	assert.Zero(t, s.Size())
+}
+
+func TestAFrameThatWentElsewhereIsPromisedNothing(t *testing.T) {
+	var s blobs.Store
+	maker := party("a", site)
+	address := s.Keep(maker, page())
+	s.Revoke(maker, address, []any{"one", "two"})
+
+	s.Settled("one")
+
+	_, opened := s.Open(maker, address, "one")
+	assert.False(t, opened)
+	s.Settled("two")
+	assert.Zero(t, s.Size())
+}
+
+func TestAPictureIsForNoFrame(t *testing.T) {
+	var s blobs.Store
+	maker := party("a", site)
+
+	assert.True(t, s.Frames(s.Keep(maker, page())))
+	assert.True(t, s.Frames(s.Keep(maker, blobs.Blob{})), "of no type")
+	assert.False(t, s.Frames(s.Keep(maker, blobs.Blob{Type: "image/png"})))
+	assert.False(t, s.Frames("blob:"+site+"/unknown"))
+}
+
 func TestABlobGoesWithTheDocumentThatMadeIt(t *testing.T) {
 	var s blobs.Store
 	gone, stays := s.Keep(party("a", site), page()), s.Keep(party("b", site), page())

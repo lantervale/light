@@ -407,6 +407,7 @@ func (e *MixedError) Error() string {
 func (s *Screen) navigate(f *frame, q wanted) {
 	set := f.set
 	f.stop()
+	defer set.session.objects.Settled(f.node)
 	box, sandboxed := f.node.Attr("sandbox")
 	f.sandbox = frames.ParseSandbox(box, sandboxed)
 	if f.parent != nil {
