@@ -58,6 +58,9 @@ func TestTheProposalOffersTheEmbeddingModelAndDownloadsItOnlyWhenTicked(t *testi
 		if on, _ := also.Attr("aria-checked"); on != "true" {
 			t.Fatal("the embedding model is not ticked in the proposal")
 		}
+		if line, below := s.doc.BorderBox(also), s.doc.BorderBox(s.node("model-total")); line.W != below.W {
+			t.Fatalf("its line is %v wide, want that of the card, %v", line.W, below.W)
+		}
 		whole := proposed.Size + library.Size
 		if got := s.node("model-total").Text(); got != "To download: "+sized(whole+embeds.Size) {
 			t.Fatalf("ticked, the total reads %q", got)
