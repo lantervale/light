@@ -50,6 +50,12 @@ func openingBy(system string, in *input.State, middle bool) opening {
 	return inTab
 }
 
+// linksElsewhere reports whether the keys held open a link clicked now
+// in another tab or window.
+func (s *Screen) linksElsewhere() bool {
+	return openingBy(s.system, s.win.Input(), false) != inTab
+}
+
 // activate opens the address of a link of light's that was clicked,
 // where the keys held say.
 func (s *Screen) activate(address string) {

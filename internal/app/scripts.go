@@ -533,6 +533,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			return s.pageSize(live.page)
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Elsewhere: s.linksElsewhere,
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
 		Window:    s.around,

@@ -253,8 +253,12 @@ func (r *Runtime) keyed(key, code string, held Keys) bool {
 // anything else (the keyboard) is told to them first, at the next
 // frame.
 func (r *Runtime) activate(a *ui.Node, follow func()) {
+	r.follows(a, r.following(a, follow))
+}
+
+func (r *Runtime) follows(a *ui.Node, follow func()) {
 	if !r.asking.script && r.withheld() {
-		r.asking.queued = append(r.asking.queued, func() { r.activate(a, follow) })
+		r.asking.queued = append(r.asking.queued, func() { r.follows(a, follow) })
 		return
 	}
 	if r.closed {
@@ -281,12 +285,24 @@ func (r *Runtime) activate(a *ui.Node, follow func()) {
 	})
 }
 
-// activated is what a click made by a script does: a link is followed.
+// activated is what a click made by a script does: a link is followed,
+// or its code run.
 func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
-	if r.tagOf(n) != "a" || r.host.Navigate == nil {
+	if r.tagOf(n) != "a" {
 		return nothing()
 	}
+
 	href, _ := n.Attr("href")
+	if code, holds := web.CodeIn(href); holds {
+		if r.sends("", false) {
+			r.runLink(n, code)
+		}
+		return nothing()
+	}
+
+	if r.host.Navigate == nil {
+		return nothing()
+	}
 	to := r.resolve(href)
 	if to != "" && strings.HasSuffix(strings.TrimSpace(href), "#") {
 		to += "#"
