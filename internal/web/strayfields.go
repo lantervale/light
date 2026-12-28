@@ -2,6 +2,8 @@ package web
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,10 +38,11 @@ var owned = map[atom.Atom]bool{
 }
 
 // tags are what a pass over the tags of a page tells of its forms: whether
-// it is between the two of one, and how many forms and fields in them it met.
+// it is between the two of one, and how many fields each form it met has.
 type tags struct {
-	open                     bool
-	forms, fields, templates int
+	open      bool
+	fields    []int
+	templates int
 }
 
 // met tells of a tag, and answers the mark of a form or of a field of one,
@@ -55,10 +58,10 @@ func (t *tags) met(name atom.Atom, ends bool) string {
 		t.open = false
 	case name == atom.Form && !t.open:
 		t.open = true
-		t.forms++
+		t.fields = append(t.fields, 0)
 		return formMark
 	case t.open && !ends && owned[name]:
-		t.fields++
+		t.fields[len(t.fields)-1]++
 		return fieldMark
 	}
 	return ""
@@ -74,14 +77,14 @@ func parsePage(text string, scripts bool) (*html.Node, strayFields, error) {
 		return nil, strayFields{}, err
 	}
 	order, strays := attributeOrder(nil), strayFields{}
-	written := 0
+	var written []int
 	if scripts {
 		order, written = writtenIn(text)
 	} else if formed(root) {
 		_, written = writtenIn(text)
 	}
 
-	if written != within(root) {
+	if !slices.Equal(written, within(root)) {
 		if marked, failed := parse(markFields(text)); failed == nil {
 			root, strays = marked, unmark(marked)
 		}
@@ -95,23 +98,26 @@ func formed(n *html.Node) bool {
 	return firstUnder(n, func(n *html.Node) bool { return n.DataAtom == atom.Form }) != nil
 }
 
-// within counts the fields under n that are in a form.
-func within(n *html.Node) int {
-	count := 0
-	var walk func(n *html.Node, in bool)
-	walk = func(n *html.Node, in bool) {
-		if n.DataAtom == atom.Template {
+// within counts the fields that are in each form under n.
+func within(n *html.Node) []int {
+	var counts []int
+	var walk func(n *html.Node, form int)
+	walk = func(n *html.Node, form int) {
+		switch {
+		case n.DataAtom == atom.Template:
 			return
-		}
-		if in && owned[n.DataAtom] {
-			count++
+		case n.DataAtom == atom.Form:
+			form = len(counts)
+			counts = append(counts, 0)
+		case form >= 0 && owned[n.DataAtom]:
+			counts[form]++
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c, in || n.DataAtom == atom.Form)
+			walk(c, form)
 		}
 	}
-	walk(n, false)
-	return count
+	walk(n, -1)
+	return counts
 }
 
 // markFields is markup with each form numbered, and each field written in
@@ -139,7 +145,7 @@ func markFields(markup string) string {
 		}
 		end := len("<") + len(name)
 		_, _ = out.Write(raw[:end])
-		_, _ = out.WriteString(" " + mark + "=" + strconv.Itoa(met.forms) + " ")
+		_, _ = out.WriteString(" " + mark + "=" + strconv.Itoa(len(met.fields)) + " ")
 		_, _ = out.Write(raw[end:])
 	}
 }
@@ -192,7 +198,12 @@ func (s strayFields) named(form *html.Node) string {
 	if id := attr(form, "id"); id != "" {
 		return id
 	}
-	return formMark + "-" + strconv.Itoa(len(s.ids)+1)
+	taken := slices.Collect(maps.Values(s.ids))
+	for number := 1; ; number++ {
+		if name := formMark + "-" + strconv.Itoa(number); !slices.Contains(taken, name) {
+			return name
+		}
+	}
 }
 
 // of is the form n was written in, nil for a field that is in its form, was

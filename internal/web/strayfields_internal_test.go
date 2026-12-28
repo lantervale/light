@@ -21,6 +21,10 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 			`<div><form id=f><input id=a></div><input id=b></form><input id=c>`,
 			[]string{"b of f"},
 		},
+		"beside a field in a form it is not written in": {
+			`<div><form id=f><div></form><input id=in></div></div><table><form id=g><tr><td><input id=a></table>`,
+			[]string{"a of g"},
+		},
 		"two in a table": {
 			`<table><form id=f><tr><td><input id=a></tr></form><form id=g><tr><td><input id=b></tr></form></table>`,
 			[]string{"a of f", "b of g"},
@@ -49,6 +53,25 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEachFormWithoutAnIDIsNamedApart(t *testing.T) {
+	page := `<table><form id=f><tr><td><input></form><form id=g><tr><td><input></form></table>`
+	root, strays, err := parsePage(page, true)
+	require.NoError(t, err)
+
+	var names []string
+	firstUnder(root, func(n *html.Node) bool {
+		if strays.ids[n] != "" {
+			n.Attr = nil
+			strays.ids[n] = strays.named(n)
+			names = append(names, strays.ids[n])
+		}
+		return false
+	})
+
+	require.Len(t, names, 2)
+	assert.NotEqual(t, names[0], names[1])
 }
 
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {

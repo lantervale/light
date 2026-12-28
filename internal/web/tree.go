@@ -234,10 +234,10 @@ func sorted(attributes []html.Attribute) bool {
 
 // writtenIn reads the start tags of markup for the order of their
 // attributes, where it is not the one the parser gives them, and for how
-// many fields are written in a form.
-func writtenIn(markup string) (attributeOrder, int) {
+// many fields are written in each form.
+func writtenIn(markup string) (attributeOrder, []int) {
 	if !strings.Contains(markup, "<") {
-		return nil, 0
+		return nil, nil
 	}
 	order, met := attributeOrder{}, tags{}
 	token := html.Token{}
