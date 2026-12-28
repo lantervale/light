@@ -23,19 +23,21 @@ does not settle a page of text.
 
 **That Chrome fails a page does not say that light draws it right.** So light's own difference stands beside Chrome's:
 a row where light is off by far more is to be looked at. light's figures are of 28 December 2026, on ember
-f020bc75, and were the same on 0669974e. They are taken again when the pin moves.
+e4359c46, and all but the first were the same on f020bc75. They are taken again when the pin moves.
 
 The two in bold were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since. Both reset their text by
 `all: initial`, and grew for the reason of `all-prop-initial-color` above: in a light built with the exact text on every
 element, both are 66 pixels off again, by 64, and `all-prop-initial-color` passes.
 
 `inherited-animation-opacity` passed by luck: the child did not inherit its parent's moving opacity, and now does, as
-it should. What is left is a fault of its own: `mix-blend-mode: plus-lighter` is not applied to a popover inside a
-translucent parent, moving or still (row 19 of lantervale/ember#1766).
+it should. Since lantervale/ember#1977 it blends with the page too, and is 3 pixels off, by one level.
+
+`text-overflow-027` was won against Chrome: the page wants `123456 FE…`, and Chrome draws `123456 F…`. light draws it
+as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
-| `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 10,000, by 17 to 29 |
+| `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 3, by 1 |
 | `css/css-align/self-alignment/block-justify-self.html` | lantervale/ember#1780 | 11, by 38 | 1, by 21 |
 | `css/css-contain/contain-layout-018.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
 | `css/css-contain/contain-paint-025.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
@@ -47,6 +49,7 @@ translucent parent, moving or still (row 19 of lantervale/ember#1766).
 | `css/css-display/display-contents-td-001.html` | lantervale/ember#1780 | 68, by 79 | 66, by 64 |
 | `css/css-fonts/font-face-unicode-range-nbsp.html` | lantervale/ember#1780 | 59, by 67 | 71, by 64 |
 | `css/css-lists/content-property/marker-text-matches-lower-greek.html` | lantervale/ember#1780 | 28, by 62 | 36, by 64 |
+| `css/css-overflow/text-overflow-027.html` | lantervale/ember#1935 | not counted: draws `123456 F…` | 67, by 255 |
 | `css/css-pseudo/active-selection-016.html` | lantervale/ember#1793 | 169, by 88 | 181, by 65 |
 | `css/css-pseudo/first-letter-before-dynamic-punctuation.html` | lantervale/ember#1793 | 79, by 76 | 81, by 64 |
 | `css/css-pseudo/first-line-insert-text-node-dynamic.html` | lantervale/ember#1780 | 38, by 81 | 49, by 64 |
