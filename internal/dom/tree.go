@@ -802,13 +802,35 @@ func (r *Runtime) let(a arguments) (any, error) {
 			tops[top] = kept
 		}
 	}
-	for top, kept := range tops {
+	for top, kept := range outsideTemplates(tops) {
 		kept.forget(top)
 	}
 	for _, kept := range tops {
 		kept.forgetLingering()
 	}
 	return nothing()
+}
+
+// outsideTemplates are the trees of tops that are out of the page, by the
+// document that keeps them: what a template holds is of the tree the template is
+// in, and stays with it.
+func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime {
+	outside := map[*webdom.Node]*Runtime{}
+	templates := map[*Runtime]map[*webdom.Node]*webdom.Node{}
+	for top, kept := range tops {
+		if webdom.KindOf(top) == webdom.KindDocument && templates[kept] == nil {
+			templates[kept] = kept.tree.Templates()
+		}
+
+		for template := templates[kept][top]; template != nil; template = templates[kept][top] {
+			top = lineage(template)[0]
+		}
+		if top != kept.tree.Root() {
+			outside[top] = kept
+		}
+	}
+
+	return outside
 }
 
 // forget lets go of a tree that is out of the page, unless a script
