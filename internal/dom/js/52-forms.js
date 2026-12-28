@@ -122,7 +122,7 @@ class DataTransfer {
 class FormDataEvent extends Event {
   constructor(type, init) {
     if (arguments.length < 2) throw new TypeError("A FormDataEvent takes a type and a dictionary.");
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     if (!(init.formData instanceof FormData)) throw new TypeError("The formData of a FormDataEvent is a FormData.");
     define(this, { _formData: init.formData });
   }
