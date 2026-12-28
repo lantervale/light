@@ -50,7 +50,7 @@ func (r *Runtime) imageState(n *html.Node) string {
 		return imageUnseen
 	}
 	if address == "" {
-		return imageLoading
+		return r.unchosen(n)
 	}
 
 	state := r.doc.ImageState(address)
@@ -68,6 +68,33 @@ func (r *Runtime) imageState(n *html.Node) string {
 		return imageLoading
 	}
 	return imageLoading
+}
+
+// unchosen is how far the img n of the page is, that has pictures to choose
+// from and shows none: loading until ui has chosen, then what an img of no
+// picture is, broken when it has a src.
+func (r *Runtime) unchosen(n *html.Node) string {
+	shown := r.tree.Node(n)
+	if shown == nil || lazy(n) {
+		return imageLoading
+	}
+	_, src := attribute(n, "src")
+	// Until it chooses, ui names the src itself.
+	if _, waits := ui.PictureOf(shown); waits || !src && !r.laidOut(n) {
+		return imageLoading
+	}
+
+	// What it chose from may have changed since.
+	r.fresh()
+	r.reflow(shown)
+	if address, _ := ui.PictureOf(shown); address != "" {
+		return imageLoading
+	}
+	if src {
+		return imageBroken
+	}
+
+	return imageNone
 }
 
 // pictureOf is the address of the picture the img n shows, or loads out of
@@ -207,7 +234,7 @@ func namesNothing(n *html.Node) bool {
 // choosesAPicture reports whether the img n has pictures to choose from, in
 // its srcset or in a source of the picture element it is in.
 func choosesAPicture(n *html.Node) bool {
-	if _, srcset := attribute(n, "srcset"); srcset {
+	if offersPictures(n) {
 		return true
 	}
 	parent := n.Parent
@@ -215,11 +242,19 @@ func choosesAPicture(n *html.Node) bool {
 		return false
 	}
 	for c := parent.FirstChild; c != nil && c != n; c = c.NextSibling {
-		if _, set := attribute(c, "srcset"); c.DataAtom == atom.Source && set {
+		if c.DataAtom == atom.Source && offersPictures(c) {
 			return true
 		}
 	}
 	return false
+}
+
+// offersPictures reports whether the srcset of n, an img or a source, lists
+// an address.
+func offersPictures(n *html.Node) bool {
+	set, _ := attribute(n, "srcset")
+
+	return strings.Trim(set, htmlSpaces+",") != ""
 }
 
 // watchImage has the img n told of its picture by load or error once

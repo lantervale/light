@@ -98,6 +98,61 @@ func TestAnImageOfAnEmptyAddressIsBroken(t *testing.T) {
 	}
 }
 
+// An img may have pictures to choose from and none that it can show.
+func TestAnImageThatChoosesNothingIsNotLoading(t *testing.T) {
+	address := strings.ReplaceAll(wide, " ", "%20")
+	const (
+		broken = `src="" onerror="seen.push('error')" onload="seen.push('load')"`
+		unsaid = `onerror="seen.push('error')" onload="seen.push('load')"`
+	)
+	in := func(source, img string) string {
+		return `<picture><source ` + source + `><img id="i" ` + img + `></picture>`
+	}
+	for name, c := range map[string]struct{ page, script, want string }{
+		"an empty srcset":            {page: `<img id="i" srcset="" ` + broken + `>`, want: "error true"},
+		"a srcset of commas":         {page: `<img id="i" srcset=" , " ` + broken + `>`, want: "error true"},
+		"a source of an empty one":   {page: in(`srcset=""`, broken), want: "error true"},
+		"a source of an unread type": {page: in(`type="image/none" srcset="`+address+`"`, broken), want: "error true"},
+		"a source for wider screens": {
+			page: in(`media="(min-width: 9000px)" srcset="`+address+`"`, broken),
+			want: "error true",
+		},
+		"an empty srcset, no src": {page: `<img id="i" srcset="" ` + unsaid + `>`, want: " true"},
+		"such a source, no src": {
+			page: in(`media="(min-width: 9000px)" srcset="`+address+`"`, unsaid),
+			want: " true",
+		},
+		"one given a picture since": {
+			page:   in(`media="(min-width: 9000px)" srcset="`+address+`"`, broken),
+			script: `i.srcset = "` + address + `"`,
+			want:   "error,load true",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<script>var seen = [];</script>`+c.page)
+			const told = `[seen.join(), i.complete].join(" ")`
+			settled := func(want string) {
+				s.frames("it settled", func() bool {
+					s.layout()
+					return s.eval(told) == want
+				})
+			}
+
+			if c.script != "" {
+				settled("error true")
+				s.eval(c.script + `; 0`)
+			}
+			settled(c.want)
+
+			for range 5 {
+				s.rt.Frame()
+				s.layout()
+			}
+			assert.Equal(t, c.want, s.eval(told), "told once")
+		})
+	}
+}
+
 func TestALazyImageOutOfThePageDoesNotLoad(t *testing.T) {
 	s := run(t, `<script>var seen = [];
 		const img = new Image();
