@@ -204,7 +204,7 @@ func TestScriptsNavigateFetchAndStore(t *testing.T) {
 	}
 }
 
-func TestARunawayScriptLeavesLightResponsive(t *testing.T) {
+func TestARunawayScriptIsStoppedAndTheRestRuns(t *testing.T) {
 	srv, _ := scripted(t)
 	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: time.Second})
 	s.visit(srv.URL + "/forever")

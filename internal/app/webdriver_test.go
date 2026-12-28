@@ -366,7 +366,7 @@ func TestAPageThatFailsOrNeverEndsIsAnErrorAndLightGoesOn(t *testing.T) {
 	d.ok("POST", "/{s}/timeouts", `{"pageLoad":150}`)
 	began := time.Now()
 	a := d.fails(webdriver.Timeout, "POST", "/{s}/url", `{"url":"`+srv.URL+`/never"}`)
-	if took := time.Since(began); took < 150*time.Millisecond || took > 5*time.Second {
+	if took := time.Since(began); took < 150*time.Millisecond || took > waitAtMost {
 		t.Fatalf("the page load timeout fired after %s: %s", took, a.message)
 	}
 	if got := d.text("/{s}/url"); got != blankAddress {
@@ -400,7 +400,7 @@ func TestAPageThatFailsOrNeverEndsIsAnErrorAndLightGoesOn(t *testing.T) {
 	d.begin(`{"alwaysMatch":{"pageLoadStrategy":"none"}}`)
 	began = time.Now()
 	d.open(srv.URL + "/never")
-	if took := time.Since(began); took > 2*time.Second {
+	if took := time.Since(began); took > waitAtMost {
 		t.Fatalf("with the strategy none a navigation waited %s", took)
 	}
 }
