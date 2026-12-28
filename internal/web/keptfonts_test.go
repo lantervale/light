@@ -23,7 +23,7 @@ func fontFor(t *testing.T, loader *Loader, page, address string) string {
 	if held, ok := loader.HeldFont(ctx, address); ok {
 		return string(held)
 	}
-	body, err := loader.Font(ctx, address, page)
+	body, err := loader.Font(ctx, address, page, "")
 	if err != nil {
 		return ""
 	}

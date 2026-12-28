@@ -480,23 +480,39 @@ func refresh(answer *fetch.Answer, scripts bool) (string, bool) {
 // Picture gets the picture at address for a page to draw or the player
 // to save.
 func (l *Loader) Picture(ctx context.Context, address string) ([]byte, error) {
-	answer, err := l.Client.Get(asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image), address,
-		identity.Accept(identity.Image))
+	return l.picture(l.askingPicture(ctx, ""), address)
+}
+
+func (l *Loader) picture(asked context.Context, address string) ([]byte, error) {
+	answer, err := l.Client.Get(asked, address, identity.Accept(identity.Image))
 	if err != nil {
 		return nil, err
 	}
 	return pictureIn(answer)
 }
 
+// askingPicture is ctx for the request of a picture, which says by policy
+// what page it comes from.
+func (l *Loader) askingPicture(ctx context.Context, policy ui.ReferrerPolicy) context.Context {
+	recorded := netlog.As(ctx, l.named(byPicture), netlog.Image)
+
+	return fetch.Asking(recorded, identity.Request{
+		Destination: identity.Image,
+		Policy:      identity.ReferrerPolicy(policy),
+	})
+}
+
 // PictureAs gets the picture at address for the page ctx is by, requested as a
 // url()'s modifiers ask: another origin's answer is an error where cross-origin()
 // asks for one it does not share (a *fetch.BlockedError), and so is one that has
 // none of the hashes of integrity(), or whose content integrity() may not read.
-// referrer-policy() is not heeded.
+// referrer-policy() is how much the request says of the page, which stands for the
+// sheet too: ember does not tell which sheet asks.
 func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.RequestModifiers) ([]byte, error) {
+	asked := l.askingPicture(ctx, modifiers.ReferrerPolicy)
 	if modifiers.CrossOrigin == ui.CrossOriginNone {
 		if modifiers.Integrity == "" {
-			return l.Picture(ctx, address)
+			return l.picture(asked, address)
 		}
 		page := fetch.Policy{Origin: l.originOf(fetch.PageOf(ctx))}
 		if at, err := url.Parse(address); err != nil || !page.Same(at) {
@@ -504,7 +520,6 @@ func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.Req
 		}
 	}
 
-	asked := asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image)
 	answer, err := l.shared(asked, address, identity.Accept(identity.Image), modifiers.CrossOrigin)
 	if err != nil {
 		return nil, err
