@@ -319,7 +319,7 @@ func storedLine(kept devtools.Stored) string {
 	return strings.Join(counts, " and ") + " · Developer tools › Storage"
 }
 
-func counted(n int, one, many string) string {
+func counted[N int | uint64](n N, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}

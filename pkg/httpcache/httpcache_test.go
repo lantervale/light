@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/caches"
+
 	"github.com/lantervale/light/pkg/httpcache"
 )
 
@@ -116,11 +118,11 @@ func TestANewAnswerTakesThePlaceOfTheOneBefore(t *testing.T) {
 	}
 }
 
-func TestAClearedCacheHoldsNothing(t *testing.T) {
+func TestAnEmptiedCacheHoldsNothing(t *testing.T) {
 	cache := httpcache.New(10, noon)
 	key := httpcache.Key{Address: "font"}
 	cache.Put(key, said("Cache-Control", "max-age=60"), make([]byte, 6))
-	cache.Clear()
+	cache.Empty()
 	if _, ok := cache.Get(key); ok {
 		t.Error("it still holds an answer")
 	}
@@ -150,5 +152,46 @@ func TestALowerLimitHoldsForWhatIsKept(t *testing.T) {
 	cache.Put(recent, hour, make([]byte, 4))
 	if _, ok := cache.Get(recent); ok {
 		t.Error("a limit of 0 keeps an answer")
+	}
+}
+
+func TestACacheTellsWhatItHoldsAndDid(t *testing.T) {
+	now := noon()
+	cache := httpcache.New(10, func() time.Time { return now })
+	first := httpcache.Key{Address: "first"}
+	second := httpcache.Key{Address: "second"}
+	third := httpcache.Key{Address: "third"}
+	fresh := said("Cache-Control", "max-age=60")
+
+	cache.Put(first, fresh, make([]byte, 4))
+	cache.Put(second, fresh, make([]byte, 5))
+	cache.Get(first)
+	cache.Get(third)
+	cache.Put(third, fresh, make([]byte, 3))
+
+	want := caches.Stats{
+		Name:       "answers",
+		Entries:    2,
+		Bytes:      7,
+		Limit:      10,
+		LimitBytes: true,
+		Hits:       1,
+		Misses:     1,
+		Drops:      1,
+	}
+	if got := cache.Stats(); got != want {
+		t.Errorf("one hit, one miss and one left for want of room: %+v", got)
+	}
+
+	now = now.Add(time.Hour)
+	cache.Get(first)
+	if got := cache.Stats(); got.Misses != 2 || got.Drops != 2 || got.Entries != 1 {
+		t.Errorf("one gone stale is a miss and a drop: %+v", got)
+	}
+
+	cache.Empty()
+	want = caches.Stats{Name: "answers", Limit: 10, LimitBytes: true}
+	if got := cache.Stats(); got != want {
+		t.Errorf("emptied, it tells %+v", got)
 	}
 }
