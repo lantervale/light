@@ -248,8 +248,11 @@ class URL {
   }
   static canParse(reference, base) { return host("url", String(reference), base === undefined ? "" : String(base)) !== null; }
   static parse(reference, base) { return URL.canParse(reference, base) ? new URL(reference, base) : null; }
-  static createObjectURL() { return "blob:light/" + Math.random().toString(36).slice(2); }
-  static revokeObjectURL() {}
+  static createObjectURL(blob) {
+    if (!(blob instanceof Blob)) throw new TypeError("Only a Blob is given an address.");
+    return host("keepObject", blob.type, shared(blob._bytes));
+  }
+  static revokeObjectURL(address) { host("revokeObject", String(address)); }
   _set(part, value) {
     const changed = host("urlWith", this[PARTS].href, part, String(value));
     if (changed) this[PARTS] = changed;

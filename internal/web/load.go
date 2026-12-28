@@ -87,6 +87,30 @@ func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links 
 	return page
 }
 
+// Object is the document of a frame at a blob: address: what a script of
+// holder's origin made, of that type. It is at that address, and what it
+// links to by a path leads nowhere from there, but its origin and its
+// space are those of holder, the document that holds the frame.
+func (l *Loader) Object(ctx context.Context, holder *Page, address, media string, data []byte, links Links) *Page {
+	at, err := url.Parse(address)
+	if err != nil {
+		return &Page{Address: address, Err: err}
+	}
+
+	answer := &fetch.Answer{
+		Address: address,
+		URL:     holder.Base,
+		Status:  http.StatusOK,
+		Header:  http.Header{"Content-Type": {media}},
+		Body:    data,
+		Space:   holder.Space,
+	}
+	page := l.read(ctx, answer, links, &references{holder: at})
+	page.Base = holder.Base
+
+	return page
+}
+
 // Quote gives page, a text sent as it is or an answer with nothing in
 // it, the document a frame shows it in, for the scripts around it to
 // read.
@@ -96,8 +120,11 @@ func (l *Loader) Quote(page *Page, links Links) {
 		page.Err = err
 		return
 	}
+	if page.Base != nil {
+		at = page.Base
+	}
 
-	quoted := &Page{Address: page.Address, Space: page.Space}
+	quoted := &Page{Address: page.Address, Space: page.Space, references: page.references}
 	answer := &fetch.Answer{
 		Address: page.Address,
 		URL:     at,
@@ -216,7 +243,7 @@ func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, lin
 		hops += answer.Hops
 		to, refreshed := refresh(answer, l.Scripts)
 		if !refreshed || l.NoRefresh {
-			return l.read(ctx, answer, links)
+			return l.read(ctx, answer, links, nil)
 		}
 		if hops >= l.Client.MaxRedirects() {
 			return &Page{Address: answer.Address, Err: fetch.ErrTooManyRedirects}
@@ -288,9 +315,16 @@ func saved(stream *fetch.Stream) *Page {
 		FileName: name, Title: name}
 }
 
-// read makes the page of an answer, by its status, then by its kind.
-func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links) *Page {
-	page := &Page{Address: answer.Address, Status: answer.Status, Space: answer.Space, TLS: answer.TLS}
+// read makes the page of an answer, by its status, then by its kind: what
+// it links to is read from where from says, its own address for none.
+func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links, from *references) *Page {
+	page := &Page{
+		Address:    answer.Address,
+		Status:     answer.Status,
+		Space:      answer.Space,
+		TLS:        answer.TLS,
+		references: from,
+	}
 	status := fmt.Sprintf("%d %s", answer.Status, http.StatusText(answer.Status))
 	switch {
 	case answer.Status == http.StatusUnauthorized || answer.Status == http.StatusProxyAuthRequired:

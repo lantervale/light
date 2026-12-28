@@ -98,8 +98,10 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 		fetch("/data", { signal: aborted.signal }).catch(() => {});
 		aborted.abort();
 		window.asked = confirm("sure?");
+		URL.revokeObjectURL(URL.createObjectURL(new Blob(["made"])));
 		</script>`, dom.Host{
 		Ask:      func(dom.Question) bool { where("ask"); return false },
+		Objects:  objects{where},
 		Console:  func(dom.Message) { where("console") },
 		Cleared:  func() { where("cleared") },
 		Viewport: func() (float32, float32) { where("viewport"); return 800, 600 },
@@ -119,7 +121,8 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 	_ = stop
 	for _, what := range []string{"ask", "console", "cleared", "viewport", "window", "ratio", "titled", "moved", "steps",
 		"storage", "storage get", "storage set", "storage remove", "storage clear", "storage keys", "cookies get",
-		"cookies set", "cookies enabled", "fetch", "fetch cancelled"} {
+		"cookies set", "cookies enabled", "objects keep", "objects frames",
+		"objects revoke", "fetch", "fetch cancelled"} {
 		if at, was := called[what]; !was || at != frame {
 			t.Errorf("%s is answered on goroutine %q (called: %v), the frame's being %s", what, at, was, frame)
 		}
@@ -129,9 +132,16 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 	}
 }
 
+type objects struct{ where func(string) }
+
+func (o objects) Keep(string, []byte) string { o.where("objects keep"); return "blob:made" }
+func (o objects) Frames(string) bool         { o.where("objects frames"); return true }
+func (o objects) Revoke(string, []any)       { o.where("objects revoke") }
+func (o objects) Forget()                    { o.where("objects forget") }
+
 func TestEveryKindOfCallOfTheHostIsHandedToTheFrame(t *testing.T) {
 	host := reflect.TypeFor[dom.Host]()
-	handed := map[string]bool{"Cookies": true, "Windows": true, "Notifications": true}
+	handed := map[string]bool{"Cookies": true, "Objects": true, "Windows": true, "Notifications": true}
 	plain := map[string]bool{"Navigator": true, "Sandboxed": true, "Budget": true, "Hold": true, "Kin": true,
 		"Patience": true, "Self": true, "InputQuota": true,
 		"Slice": true, "Memory": true}

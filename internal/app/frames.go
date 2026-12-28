@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/lantervale/ember/geom"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/cookies"
@@ -405,6 +407,7 @@ func (e *MixedError) Error() string {
 func (s *Screen) navigate(f *frame, q wanted) {
 	set := f.set
 	f.stop()
+	defer set.session.objects.Settled(f.node)
 	box, sandboxed := f.node.Attr("sandbox")
 	f.sandbox = frames.ParseSandbox(box, sandboxed)
 	if f.parent != nil {
@@ -434,17 +437,9 @@ func (s *Screen) navigate(f *frame, q wanted) {
 		s.tellEmpty(f)
 		return
 	}
-	address := ""
-	if kind == frames.Remote && q.form == nil {
-		to, err := frames.Resolve(q.from.References(), q.ref)
-		if err == nil && frames.Recursive(to, f.documents()) {
-			err = frames.ErrRecursive
-		}
-		if err != nil {
-			s.leftEmpty(f, err)
-			return
-		}
-		address = to.String()
+	address, made, found := s.destination(f, kind, q)
+	if !found {
+		return
 	}
 	s.stepped(f, q, address)
 	loader, links := s.frameLoader(f), s.frameLinks(f)
@@ -460,11 +455,41 @@ func (s *Screen) navigate(f *frame, q wanted) {
 			page = loader.Post(ctx, *q.form, links)
 		case kind == frames.Inline:
 			page = loader.Inline(ctx, q.from, q.inline, links)
+		case made != nil:
+			page = loader.Object(ctx, q.from, address, made.Type, made.Data, links)
 		default:
 			page = loader.Load(ctx, address, links)
 		}
 		s.landing(func() { s.landFrame(f, l, page, trail.Last()) })
 	}()
+}
+
+// destination is the address q has f show, "" for one with none, and the blob
+// it stands for, nil for another; false when f may show nothing there, and
+// was left empty.
+func (s *Screen) destination(f *frame, kind frames.Kind, q wanted) (string, *blobs.Blob, bool) {
+	if kind != frames.Remote || q.form != nil {
+		return "", nil, true
+	}
+
+	if blobs.Is(q.ref) {
+		made, opened := f.set.session.objects.Open(f.set.party(q.from), q.ref, f.node)
+		if !opened {
+			s.leftWithout(f)
+			return "", nil, false
+		}
+		return strings.TrimSpace(q.ref), &made, true
+	}
+
+	to, err := frames.Resolve(q.from.References(), q.ref)
+	if err == nil && frames.Recursive(to, f.documents()) {
+		err = frames.ErrRecursive
+	}
+	if err != nil {
+		s.leftEmpty(f, err)
+		return "", nil, false
+	}
+	return to.String(), nil, true
 }
 
 // documents are the addresses of the documents f is in, the nearest

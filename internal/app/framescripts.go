@@ -12,6 +12,7 @@ import (
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
@@ -625,6 +626,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Fetch:   func(q dom.Request, done func(dom.Response)) func() { return s.fetchInFrame(f, live, q, done) },
 		Storage: func(area string) dom.Storage { return s.frameStorage(f, origin, area) },
 		Bases:   s.frameDatabases(f, origin),
+		Objects: objects{store: &session.objects, by: blobs.Party{Document: live.page, Origin: origin}},
 		Viewport: func() (float32, float32) {
 			if f.gone || f.in.Doc == nil {
 				return 0, 0
