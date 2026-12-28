@@ -85,7 +85,8 @@ func TestAnAttributeOfNoNamespaceIsKnownByItsWholeName(t *testing.T) {
 	n := parsed(t, `<p x-own:c="1">text</p>`)
 
 	webdom.SetAttrNS(n, "", "x-own:c", "2")
-	if got := slices.Collect(webdom.AttributesOf(n)); !slices.Equal(got, []webdom.Attribute{{Name: "x-own:c", Value: "2"}}) {
+	want := []webdom.Attribute{{Name: "x-own:c", Value: "2"}}
+	if got := slices.Collect(webdom.AttributesOf(n)); !slices.Equal(got, want) {
 		t.Errorf("the attributes are %v", got)
 	}
 
