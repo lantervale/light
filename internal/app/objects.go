@@ -51,14 +51,15 @@ func (session *session) madeIn(page *web.Page, origin string) objects {
 }
 
 // saveFrom saves what address gives for page, a document of set, under
-// name: what a script of it made, or what is on the web.
-func (s *Screen) saveFrom(set *framed, page *web.Page, address, name string) {
+// name: what a script of it made, or what is on the web. follow has the page
+// go to address, for one that leads to another site.
+func (s *Screen) saveFrom(set *framed, page *web.Page, address, name string, follow func()) {
 	media, data, found := content.Data(address)
 	made := blobs.Blob{Type: media, Data: data}
 	if blobs.Is(address) {
 		made, found = set.session.objects.Read(set.party(page), address)
 	} else if !found {
-		s.download(address, name)
+		s.saveWithin(page, address, name, follow)
 		return
 	}
 	if !found {
@@ -74,12 +75,23 @@ func (s *Screen) saveFrom(set *framed, page *web.Page, address, name string) {
 
 // saveShown saves what a link of the tab's page leads to.
 func (s *Screen) saveShown(tab *tabs.Tab, address, name string) {
-	live := s.sessionOf(tab).scripts
-	if live == nil {
-		s.download(address, name)
+	shown := func() *web.Page {
+		session := s.sessionOf(tab)
+		if session.scripts != nil {
+			return session.scripts.page
+		}
+		return session.pages[shownBy(tab.Current())]
+	}
+	page := shown()
+	if page == nil {
 		return
 	}
-	s.saveFrom(s.framesOf(tab, live.page), live.page, address, name)
+
+	s.saveFrom(s.framesOf(tab, page), page, address, name, func() {
+		if s.browser.Tab() == tab && shown() == page {
+			s.linked(address)
+		}
+	})
 }
 
 // saveIn saves what a link of f's document leads to, as its sandbox lets
@@ -93,7 +105,12 @@ func (s *Screen) saveIn(f *frame, address, name string) {
 		})
 		return
 	}
-	s.saveFrom(f.set, f.page, address, name)
+	page := f.page
+	s.saveFrom(f.set, page, address, name, func() {
+		if !f.gone && f.page == page {
+			s.navigate(f, wanted{from: page, ref: address, user: true})
+		}
+	})
 }
 
 // party is page, a document of set, as one that asks for a blob.

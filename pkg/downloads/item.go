@@ -5,6 +5,7 @@
 package downloads
 
 import (
+	"context"
 	"time"
 )
 
@@ -41,6 +42,10 @@ type Item struct {
 	Speed float64 `json:"-"`
 	// suggested is the name whoever started it asked for.
 	suggested string
+	// within is the origin its answer must come from, "" for any, and left
+	// what is told when it comes from another.
+	within string
+	left   func(context.Context)
 }
 
 // Fraction is the part of an item received, from 0 to 1, false when its

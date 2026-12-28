@@ -236,6 +236,30 @@ func TestClosingCancelsWhatIsInFlightAndRemovesItsFile(t *testing.T) {
 	}
 }
 
+func TestADownloadKeptWithinItsOriginIsLeftWhenItLeadsOut(t *testing.T) {
+	srv, other := site(t), site(t)
+	away := httptest.NewServer(http.RedirectHandler(other.URL+"/paper.pdf", http.StatusFound))
+	t.Cleanup(away.Close)
+	m, dir := manager(t)
+	left := make(chan struct{}, 1)
+	leave := func(context.Context) { left <- struct{}{} }
+
+	within := m.StartWithin(t.Context(), srv.URL+"/moved", "", srv.URL, leave)
+	if item := ended(t, m, within); item.State != downloads.Done {
+		t.Errorf("a redirect of its own origin is %+v, want it done", item)
+	}
+
+	m.StartWithin(t.Context(), away.URL+"/", "mine.pdf", away.URL, leave)
+	select {
+	case <-left:
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing told that the address leads out")
+	}
+	if got := files(t, dir); got != "paper.pdf" || len(m.Items()) != 1 {
+		t.Errorf("the folder has %q and the list %d, want the first alone", got, len(m.Items()))
+	}
+}
+
 func TestBytesHeldAreSavedAsADownloadIs(t *testing.T) {
 	m, dir := manager(t)
 	id := m.Write("https://crypt.test/", "crypt.html", "text/html", []byte("<p>wet</p>"))

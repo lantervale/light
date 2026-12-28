@@ -3,6 +3,7 @@
 package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its sessions
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,8 @@ func savingPage(t *testing.T, script string) *shown {
 		"site.test/named": {body: "paper", header: map[string]string{
 			"Content-Type": "text/plain", "Content-Disposition": `attachment; filename="theirs.txt"`,
 		}},
-		"other.test/": page("<p>another site"),
+		"site.test/away": {status: http.StatusFound, header: map[string]string{"Location": "https://other.test/"}},
+		"other.test/":    page("<p>another site"),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -107,12 +109,55 @@ func TestOneClickSavesOneFile(t *testing.T) {
 }
 
 func TestALinkToAnotherSiteIsFollowedNotSaved(t *testing.T) {
-	s := savingPage(t, "saves('https://other.test/', 'theirs.txt')")
+	for _, address := range []string{"https://other.test/", "/away"} {
+		s := savingPage(t, "saves('"+address+"', 'theirs.txt')")
 
-	s.clickAt(s.inPage("do"))
+		s.clickAt(s.inPage("do"))
+		s.until("the other site came", func() bool { return s.browser.Tab().Current() == "https://other.test/" })
+
+		assert.Empty(t, s.savedFiles(), address)
+	}
+}
+
+func TestTheReadersClickFollowsALinkThatLeadsToAnotherSite(t *testing.T) {
+	s := savingPage(t, "")
+	s.within("", `document.getElementById("link").href = "/away"`)
+	s.frame()
+
+	s.clickAt(s.inPage("link"))
 	s.until("the other site came", func() bool { return s.browser.Tab().Current() == "https://other.test/" })
 
 	assert.Empty(t, s.savedFiles())
+}
+
+func TestAFrameFollowsALinkThatLeadsToAnotherSite(t *testing.T) {
+	s := savingPage(t, "")
+	s.within("", `document.body.prepend(
+		Object.assign(document.createElement("iframe"), { id: "plain", src: "/in" }))`)
+	s.running("plain")
+	s.quiet()
+	s.within("plain", `document.getElementById("link").href = "/away"`)
+	s.frame()
+
+	plain := s.frameAt("plain")
+	s.clickAt(s.inFrame(plain, "link"))
+	s.until("the other site came", func() bool { return plain.page.Address == "https://other.test/" })
+
+	assert.Empty(t, s.savedFiles())
+	assert.Equal(t, "https://site.test/", s.browser.Tab().Current())
+}
+
+func TestOnePressSavesOneFileWhateverItSends(t *testing.T) {
+	s := savingPage(t, "saves(made('click'), 'click.txt')")
+	s.within("", `["pointerdown", "mousedown", "pointerup", "mouseup"].forEach((type) =>
+		addEventListener(type, () => saves(made(type), type + ".txt")))`)
+
+	s.clickAt(s.inPage("do"))
+	for range 5 {
+		s.frame()
+	}
+
+	assert.Equal(t, map[string]string{"pointerdown.txt": "pointerdown"}, s.savedFiles())
 }
 
 func TestASandboxWithoutDownloadsIsRefusedWhereverTheLinkLeads(t *testing.T) {

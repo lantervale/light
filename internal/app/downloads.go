@@ -17,6 +17,7 @@ import (
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/downloads"
+	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/netlog"
 )
 
@@ -50,6 +51,25 @@ func (s *Screen) download(address, name string) {
 func (s *Screen) save(address, name, from string) {
 	ctx := s.saving(netlog.With(context.Background(), s.session().log, "download", netlog.Other), from)
 	s.saves.Start(ctx, address, name)
+}
+
+// saveWithin is save for what page saves of its own origin. When the address
+// leads to another, the page follows it instead.
+func (s *Screen) saveWithin(page *web.Page, address, name string, follow func()) {
+	from := shownBy(page.Address)
+	ctx := s.saving(netlog.With(context.Background(), s.session().log, "download", netlog.Other), from)
+	if !onTheWeb(from) {
+		s.saves.Start(ctx, address, name)
+		return
+	}
+
+	s.saves.StartWithin(ctx, address, name, fetch.OriginOf(page.Base), func(ctx context.Context) {
+		select {
+		case s.landed <- follow:
+			s.wake()
+		case <-ctx.Done():
+		}
+	})
 }
 
 // sourceShown is the shown tab's page when it has a text to save: an

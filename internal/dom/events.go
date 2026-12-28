@@ -331,9 +331,9 @@ func (r *Runtime) activated(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-// save saves what a link that a script clicked leads to. acted is when the
-// reader last acted on the page, below 0 when that is too long ago: each act
-// has a script save one file, until light can ask (light#536).
+// save saves what a link that a script clicked leads to. acted is which
+// act of the reader's was the last, below 0 when it is too long ago: each has
+// a script save one file, until light can ask (light#536).
 func (r *Runtime) save(address, name string, acted float64) {
 	if r.host.Save == nil {
 		return
