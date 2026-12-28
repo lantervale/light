@@ -325,7 +325,7 @@ class HTMLFormElement extends HTMLElement {
     asking.add(this);
     try {
       if (!sendable(this, submitter)) return;
-      const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, composed: true, submitter });
+      const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
       if (!dispatch(this, trusted(event))) return;
     } finally {
       asking.delete(this);

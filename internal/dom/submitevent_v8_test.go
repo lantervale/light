@@ -35,15 +35,17 @@ func TestASubmitEventsSubmitterIsAnElement(t *testing.T) {
 	}
 }
 
-func TestASubmitIsHeardOutsideItsShadowTree(t *testing.T) {
+// As in Chrome, though its event may say it is composed.
+func TestASubmitStaysInItsShadowTree(t *testing.T) {
 	s := run(t, refusing)
 
-	assert.Equal(t, "true,true", s.eval(`
+	assert.Equal(t, "root,root", s.eval(`
 		const heard = [];
 		const root = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
 		root.innerHTML = '<form><button>Go</button></form>';
-		document.addEventListener("submit", (event) => { heard.push(event.composed); event.preventDefault(); });
+		root.addEventListener("submit", (event) => { heard.push("root"); event.preventDefault(); });
+		document.addEventListener("submit", () => heard.push("document"));
 		root.querySelector("button").click();
-		document.getElementById("f").requestSubmit();
+		root.querySelector("form").requestSubmit();
 		heard.join()`))
 }
