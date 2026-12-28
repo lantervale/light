@@ -131,7 +131,7 @@ func TestANodeMovesBetweenTheDocumentsOfKin(t *testing.T) {
 
 	top.gives(t, [2]string{`window.born = d.createElement("em"); born.textContent = "born"; born.id = "born";
 		document.body.appendChild(born); window.left = document.createElement("q"); left.textContent = "left";
-		d.body.appendChild(left); window.over = d.createElement("i"); over.textContent = "over";
+		d.body.appendChild(left); window.over = document.createElement("i"); over.textContent = "over";
 		d.body.appendChild(over); born.ownerDocument === document && left.ownerDocument === d`, "true"})
 	one.rt.Close()
 	if !one.rt.Closed() {
