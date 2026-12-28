@@ -168,7 +168,7 @@ func runRun(ctx context.Context, args []string) error {
 // errOverBudget when a measure is over.
 func checkReport(report *Report, budgets *Budgets) error {
 	findings, unbudgeted := check(report, budgets)
-	if _, err := os.Stdout.WriteString("\n"); err != nil {
+	if _, err := os.Stdout.WriteString("\n" + ruleNote(report, budgets)); err != nil {
 		return err
 	}
 	if printCheck(os.Stdout, findings, unbudgeted) {

@@ -34,6 +34,7 @@ func TestSamplesAggregateByTargetScenarioAndBuildWithMedianAndSpread(t *testing.
 
 func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 	r := &Report{
+		LoadRule: loadRule,
 		Provenance: Provenance{Machine: "studio", Runs: 3, HiddenFPS: "60", Builds: map[string]Build{
 			BuildLight:   {Light: "41a5380f0d3a9999", Ember: "16d05ada", EmberFrom: "stamp"},
 			BuildAgainst: {Light: "8b56369", LightModified: true, Ember: "v0.2.3", EmberFrom: "binary"},
@@ -53,7 +54,7 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 		"### home", "| rest |", "100 → 80 (-20.0%)", "300 → 300 (+0.0%)", "| load |", "250.50 ±0%",
 		"light 41a5380f0d3a, ember 16d05ada (stamp)", "light 8b56369+changes, ember v0.2.3 (binary)",
 		"corpus differs from tools/bench/corpus.sum: github-repo", "**Failed**",
-		"- home, typing, light, run 2: the driver hung",
+		"- home, typing, light, run 2: the driver hung", "loads recorded by rule 2",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the markdown lacks %q:\n%s", want, text)

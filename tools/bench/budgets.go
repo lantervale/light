@@ -25,6 +25,8 @@ type Budgets struct {
 	Ember   string    `json:"ember"`
 	Runs    int       `json:"runs"`
 	Set     time.Time `json:"set"`
+	// LoadRule is the rule the report's loads were recorded by.
+	LoadRule int `json:"loadRule"`
 	// Measures are the budgets by "target/scenario/measure".
 	Measures map[string]Budget `json:"measures"`
 }
@@ -58,6 +60,7 @@ func budgetsFrom(r *Report) *Budgets {
 		Ember:    r.Provenance.Builds[BuildLight].Ember,
 		Runs:     r.Provenance.Runs,
 		Set:      r.Provenance.At,
+		LoadRule: r.LoadRule,
 		Measures: map[string]Budget{},
 	}
 	for _, res := range r.Results {
@@ -117,12 +120,13 @@ type Finding struct {
 
 // check holds every measure of the light build in r to its budget: the
 // findings by key, the ones over budget first, and the measures that
-// cost something and have no budget, by key.
+// cost something and have no budget, by key. The loads are left out when
+// the budgets' were recorded by another rule.
 func check(r *Report, b *Budgets) ([]Finding, []string) {
 	var findings []Finding
 	var unbudgeted []string
 	for _, res := range r.Results {
-		if res.Build != BuildLight {
+		if res.Build != BuildLight || (isLoad(res.Scenario) && r.LoadRule != b.LoadRule) {
 			continue
 		}
 		for name, value := range res.Median {
@@ -157,6 +161,21 @@ func check(r *Report, b *Budgets) ([]Finding, []string) {
 	sort.Strings(unbudgeted)
 
 	return findings, unbudgeted
+}
+
+// isLoad reports whether a scenario is recorded by the load rule.
+func isLoad(scenario string) bool {
+	return scenario == ScenarioLoad || scenario == ScenarioReload
+}
+
+// ruleNote says that the loads were not checked, "" when they were.
+func ruleNote(r *Report, b *Budgets) string {
+	if r.LoadRule == b.LoadRule {
+		return ""
+	}
+
+	return fmt.Sprintf("load and reload not checked: recorded by rule %d, their budgets by rule %d;"+
+		" set the budgets again on the gate machine\n", r.LoadRule, b.LoadRule)
 }
 
 // negligible reports whether a change of a measure is under what the

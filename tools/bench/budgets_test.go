@@ -131,3 +131,28 @@ func TestBudgetsAreWrittenAndReadBack(t *testing.T) {
 		t.Error("missing budgets are an error")
 	}
 }
+
+func TestLoadsRecordedByAnotherRuleAreNotHeldToTheirBudgetsAndTheCheckSaysSo(t *testing.T) {
+	r := reportForBudgets()
+	r.LoadRule = loadRule
+	for _, scenario := range []string{ScenarioLoad, ScenarioReload} {
+		r.Results = append(r.Results, Result{Target: "home", Scenario: scenario, Build: BuildLight,
+			Median: measures{MeasureRestyled: 24493}, Spread: measures{}})
+	}
+	same := budgetsFrom(r)
+	older := budgetsFrom(r)
+	older.LoadRule = 0
+
+	held, _ := check(r, same)
+	findings, unbudgeted := check(r, older)
+
+	if len(held) != 4 || ruleNote(r, same) != "" {
+		t.Errorf("%d measures held, note %q: loads of one rule compare", len(held), ruleNote(r, same))
+	}
+	if len(findings) != 2 || len(unbudgeted) != 0 {
+		t.Errorf("findings %+v, unbudgeted %v: want the rest's two alone", findings, unbudgeted)
+	}
+	if note := ruleNote(r, older); !strings.Contains(note, "rule 2") || !strings.Contains(note, "rule 0") {
+		t.Errorf("the note %q does not name both rules", note)
+	}
+}
