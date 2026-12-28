@@ -58,6 +58,7 @@ func (r *Runtime) treeOps() map[string]op {
 		"query":         r.query,
 		"matches":       r.of(r.matches),
 		"closest":       r.of(r.closest),
+		"drawn":         r.of(r.drawn),
 		"formOf":        r.of(r.formOf),
 		"strayFields":   r.strayFields,
 		"byId":          r.byID,

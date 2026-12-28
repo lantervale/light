@@ -132,6 +132,12 @@ func (r *Runtime) selectedEnds(arguments) (any, error) {
 	return []int{anchor, from, focus, to}, nil
 }
 
+// drawn reports whether light has something to draw n with, which it has
+// not for what a script or a style holds.
+func (r *Runtime) drawn(n *html.Node, _ arguments) (any, error) {
+	return r.tree.Node(n) != nil, nil
+}
+
 // selectText selects from a place in the text of a node to one in the
 // text of another, each told in UTF-16 units. Its styles say how the text
 // shows, and so where that is.
