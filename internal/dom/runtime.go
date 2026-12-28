@@ -359,6 +359,9 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
+	// loose are the tops of the trees that are nowhere and that a template's
+	// document made (images.go).
+	loose map[*html.Node]bool
 	// modals are the dialogs shown modal, the last opened last (dialogs.go).
 	modals []*html.Node
 	// images are the imgs not yet told of their picture (images.go).
