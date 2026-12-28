@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -142,7 +143,7 @@ func (s *scanner) close() {
 
 // scanned is the element whose start tag z is at, nil for one the scan makes
 // nothing of: most are, and their attributes are not read.
-func scanned(z *html.Tokenizer) *html.Node {
+func scanned(z *html.Tokenizer) *webdom.Node {
 	name, more := z.TagName()
 	tag := atom.Lookup(name)
 	leads := tag == atom.Base || tag == atom.Link || tag == atom.Script
@@ -150,20 +151,23 @@ func scanned(z *html.Tokenizer) *html.Node {
 		return nil
 	}
 
-	n := &html.Node{Type: html.ElementNode, DataAtom: tag, Data: tag.String()}
+	n := webdom.NewElementNS(webdom.NamespaceHTML, tag.String())
 	for more {
 		var key, value []byte
 		key, value, more = z.TagAttr()
-		n.Attr = append(n.Attr, html.Attribute{Key: string(key), Val: string(value)})
+		if _, written := webdom.Attr(n, string(key)); !written {
+			// the first of an attribute written twice is the one that counts
+			webdom.SetAttr(n, string(key), string(value))
+		}
 	}
 
 	return n
 }
 
 // met asks for what the element n links to.
-func (s *scanner) met(n *html.Node) {
+func (s *scanner) met(n *webdom.Node) {
 	switch {
-	case n.DataAtom == atom.Template:
+	case webdom.AtomOf(n) == atom.Template:
 		s.templates++
 	case isBaseWithHref(n) && !s.based && s.templates == 0:
 		s.based = true
@@ -178,7 +182,7 @@ func (s *scanner) met(n *html.Node) {
 				got.answer, got.err = s.b.fetchSheet(ctx, address)
 			})
 		}
-	case n.DataAtom == atom.Script && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
+	case webdom.AtomOf(n) == atom.Script && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
 		if address := s.b.resolveFrom(s.from, attr(n, "src")); address != "" {
 			s.scripts++
 			s.ask(s.p.scripts, address, func(got *preload) {
@@ -207,7 +211,7 @@ func (s *scanner) ask(into map[string]*preload, address string, fetch func(*prel
 // preloadable reports whether the script element n is one whose source
 // the builder asks for: a classic script with a src, not a fallback for
 // browsers without modules.
-func preloadable(n *html.Node) bool {
+func preloadable(n *webdom.Node) bool {
 	_, fallback := lookup(n, "nomodule")
 	_, external := lookup(n, "src")
 	return external && !fallback && ScriptKind(n) == ClassicScript && strings.TrimSpace(attr(n, "src")) != ""
