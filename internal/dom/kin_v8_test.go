@@ -78,7 +78,7 @@ func (f *family) joins(t *testing.T, kin *dom.Kin, hold *dom.Hold, self int, bod
 		t.Fatal(page.Err)
 	}
 	rt, err := dom.New(page, dom.Host{
-		Budget:   300 * time.Millisecond,
+		Budget:   scriptAtMost,
 		Viewport: func() (float32, float32) { return 800, 600 },
 		Console: func(said dom.Message) {
 			m.said = append(m.said, said.Text)

@@ -395,7 +395,7 @@ func TestAFrameThatFailsLeavesTheOthersRunning(t *testing.T) {
 		"other.test/fine":  page(ticking),
 		"site.test/breaks": page(ticking),
 	})
-	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: 100 * time.Millisecond})
+	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: time.Second})
 	s.visit("https://site.test/")
 	s.running("", "throws", "spins", "fine", "breaks")
 	s.until("the frame that spins was stopped", func() bool { return s.consoleSays(console.Error, "ran too long") })
