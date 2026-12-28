@@ -16,7 +16,7 @@ const shown = (value, depth = 0, seen = new Set()) => {
   }
   if (value instanceof Error) return value.stack ? own(value.stack) : `${value.name}: ${value.message}`;
   if (value instanceof Element) {
-    const classes = value.className ? "." + value.className.trim().split(/\s+/).join(".") : "";
+    const classes = [...value.classList].map((name) => "." + name).join("");
     return `<${value.localName}${value.id ? "#" + value.id : ""}${classes}>`;
   }
   if (value instanceof Text) return JSON.stringify(value.data);
