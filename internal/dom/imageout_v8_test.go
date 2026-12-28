@@ -54,6 +54,50 @@ func TestAnImageOutOfThePageLoads(t *testing.T) {
 	}
 }
 
+// A page that waits for each of its images would wait for ever otherwise.
+func TestAnImageOfAnEmptyAddressIsBroken(t *testing.T) {
+	address := strings.ReplaceAll(wide, " ", "%20")
+	for name, c := range map[string]struct{ page, script, want string }{
+		"in the page": {page: `<img id="i" src="" onerror="seen.push('error')">`, want: "error true 0"},
+		"of spaces":   {page: `<img id="i" src="  " onerror="seen.push('error')">`, want: "error true 0"},
+		"out of the page": {
+			script: `window.i = new Image(); i.onerror = () => seen.push("error"); i.src = ""`,
+			want:   "error true 0",
+		},
+		"after a picture": {
+			page:   `<img id="i" src="` + wide + `">`,
+			script: `i.onerror = () => seen.push("error"); i.src = ""`,
+			want:   "error true 0",
+		},
+		"with a srcset": {
+			page: `<img id="i" src="" srcset="` + address + `" onload="seen.push('load')">`,
+			want: "load true 24",
+		},
+		"with a source": {
+			page: `<picture><source srcset="` + address + `"><img id="i" src="" onload="seen.push('load')"></picture>`,
+			want: "load true 24",
+		},
+		"with no src": {page: `<img id="i" onerror="seen.push('error')">`, script: `seen.push("none")`, want: "none true 0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<script>var seen = [];</script>`+c.page)
+			s.eval(c.script + `; 0`)
+
+			const told = `[seen.join(), i.complete, i.naturalWidth].join(" ")`
+			s.frames("it was told", func() bool {
+				s.layout()
+				return s.eval(told) == c.want
+			})
+
+			for range 5 {
+				s.rt.Frame()
+				s.layout()
+			}
+			assert.Equal(t, c.want, s.eval(told), "told once")
+		})
+	}
+}
+
 func TestALazyImageOutOfThePageDoesNotLoad(t *testing.T) {
 	s := run(t, `<script>var seen = [];
 		const img = new Image();
