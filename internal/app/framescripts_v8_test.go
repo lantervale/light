@@ -361,7 +361,7 @@ func TestAFramesScriptsSendOtherFramesOnlyWhereTheyMay(t *testing.T) {
 		s.until(c.name+": the frames settled", func() bool {
 			one, two := s.frameNamed("one"), s.frameNamed("two")
 			return one != nil && two != nil && one.load == nil && two.load == nil && one.page != nil && two.page != nil &&
-				strings.Join(strings.Fields(one.page.Doc.Body().Text()), " ") == c.one
+				strings.Join(strings.Fields(wordsUnder(one.page.Doc.Body())), " ") == c.one
 		})
 		for range 4 {
 			s.frame()

@@ -862,7 +862,7 @@ func TestASandboxedKinSendsNothingItsSandboxKeepsItFrom(t *testing.T) {
 		case a.frame != "":
 			s.until(name+": the frame was sent", func() bool {
 				f := s.frameNamed("two")
-				return f != nil && f.load == nil && f.page != nil && strings.TrimSpace(f.page.Doc.Body().Text()) == a.frame
+				return f != nil && f.load == nil && f.page != nil && strings.TrimSpace(wordsUnder(f.page.Doc.Body())) == a.frame
 			})
 		}
 		for range 6 {

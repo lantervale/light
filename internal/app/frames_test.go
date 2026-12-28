@@ -9,6 +9,7 @@ import (
 
 	"github.com/lantervale/ember/geom"
 
+	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/frames"
@@ -135,7 +136,7 @@ func (s *shown) framedText(id string) string {
 	})
 	s.frame()
 	s.frame()
-	return strings.Join(strings.Fields(f.page.Doc.Body().Text()), " ")
+	return strings.Join(strings.Fields(wordsUnder(f.page.Doc.Body())), " ")
 }
 
 // quiet waits for every frame of the shown page to have loaded.
@@ -400,4 +401,18 @@ func TestFramesAreASetting(t *testing.T) {
 	if s.config.Frames {
 		t.Error("the box of the settings page does not turn frames off")
 	}
+}
+
+// wordsUnder is the text under n but the code of the scripts in it.
+func wordsUnder(n *ui.Node) string {
+	var words strings.Builder
+	n.Walk(func(c *ui.Node) bool {
+		if c.IsText() {
+			words.WriteString(c.Text())
+		}
+
+		return c.TagName() != "script"
+	})
+
+	return words.String()
 }

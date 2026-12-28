@@ -219,7 +219,6 @@ func knownAtLoad() []string {
 	return []string{
 		"added under head: div",
 		"elsewhere under html: div",
-		"left out: script",
 		"left out: style",
 		"left out: title",
 		"tag name",
@@ -249,6 +248,7 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 	}
 
 	c.check(t, append(knownAtLoad(),
+		"added under head: script",
 		"added under table: tbody",
 		"added under tbody: tr",
 		"attribute lost: autofocus",

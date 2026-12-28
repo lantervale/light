@@ -65,7 +65,7 @@ const (
 // ui has none for, which light's styles do not count yet (light#467).
 func TestAStyleCountsEveryElement(t *testing.T) {
 	notCounted := []string{
-		"script", "style", "link", "meta", "title", "base", "template", "noscript", "object", "embed", "video", "audio",
+		"style", "link", "meta", "title", "base", "template", "noscript", "object", "embed", "video", "audio",
 	}
 	s := run(t, siblingsPage)
 

@@ -30,7 +30,7 @@ func (m *member) gives(t *testing.T, cases ...[2]string) {
 // shows is the text ui shows of a document of the family.
 func (m *member) shows() string {
 	m.page.Doc.Layout(geom.Vec2{X: 800, Y: 600})
-	return strings.Join(strings.Fields(m.page.Doc.Body().Text()), " ")
+	return strings.Join(strings.Fields(wordsUnder(m.page.Doc.Body())), " ")
 }
 
 func TestANodeMovesBetweenTheDocumentsOfKin(t *testing.T) {

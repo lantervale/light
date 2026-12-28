@@ -22,7 +22,8 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 		if n.IsText() {
 			runs = append(runs, n)
 		}
-		return true
+
+		return n.TagName() != scriptTag
 	})
 	from, to := sel.Anchor, sel.Focus
 	first, last := -1, -1

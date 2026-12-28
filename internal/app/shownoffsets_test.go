@@ -39,3 +39,14 @@ func TestTheModelIsGivenTheWordsAsWritten(t *testing.T) {
 
 	assert.Equal(t, "straße", markdownOf(doc, doc.Selection()))
 }
+
+func TestTheModelIsGivenNoCodeOfAScriptBetweenTheWords(t *testing.T) {
+	doc := ui.NewDocument()
+	first, last := html.P(ui.Text("one")), html.P(ui.Text("two"))
+	doc.Body().Append(first, ui.Element("script", ui.Text("let a = 1")), last)
+	doc.Layout(geom.V2(600, 400))
+
+	doc.Select(ui.Position{Node: first.Children()[0]}, ui.Position{Node: last.Children()[0], Offset: 3})
+
+	assert.Equal(t, "one\n\ntwo", markdownOf(doc, doc.Selection()))
+}
