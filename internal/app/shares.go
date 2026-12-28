@@ -11,10 +11,6 @@ import (
 	"github.com/lantervale/light/pkg/script"
 )
 
-// lightsOwn is the source light's own script runs under, whose functions
-// an entry's shares pass through to the page's.
-const lightsOwn = "light:dom"
-
 // sharesOf are the page's functions in what V8 sampled of an entry that
 // took took, each with its share of the entry's samples, when it ran, and
 // the shares of what it called in its own; light's own functions and
@@ -115,7 +111,7 @@ func ranIn(root *script.Sampled, took time.Duration) map[*script.Sampled][]profi
 // pagesOwn reports whether s is a function of the page's: not light's, and
 // not one of V8's own, which name no source.
 func pagesOwn(s script.Sampled) bool {
-	return s.Source != "" && s.Source != lightsOwn
+	return s.Source != "" || s.Name == "(program)" || s.Name == "(garbage collector)"
 }
 
 // hitsUnder is the samples taken in s and what it called.

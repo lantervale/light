@@ -22,6 +22,16 @@ const mutationRecord = (fields) => {
   return record;
 };
 const observers = new Set();
+// observersNow is, for light#528: the observers, those of a whole
+// subtree, and the nodes all of them still follow.
+const observersNow = () => {
+  let wide = 0, followed = 0;
+  for (const observer of observers) {
+    if ([...observer._watched.values()].some((options) => options.subtree)) wide++;
+    followed += observer._gone.length;
+  }
+  return [observers.size, wide, followed];
+};
 let delivering = false;
 class MutationObserver {
   constructor(callback) {

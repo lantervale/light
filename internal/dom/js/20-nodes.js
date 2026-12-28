@@ -541,6 +541,7 @@ const insert = (parent, child, before, replaced = null) => {
   return child;
 };
 const detach = (child) => {
+  if (globalThis.__removals) globalThis.__removals.push([performance.now(), ...observersNow()]);
   const keeps = bag.mixed && keptBy(child);
   if (keeps) return keeps.detach(child);
   if (shownDialogs.length > 0) {
