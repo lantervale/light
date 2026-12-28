@@ -6,10 +6,10 @@ import (
 	"github.com/lantervale/light/internal/webdom"
 )
 
-// record is what light knows of a node besides what the page says of it. The
+// nodeRecord is what light knows of a node besides what the page says of it. The
 // documents of a kin share the records, as they share the nodes: a node that
 // moves from one to another takes its own along.
-type record struct {
+type nodeRecord struct {
 	// number is the one scripts know the node by, 0 for a node none holds: a
 	// text's is negative, any other's positive, a CDATA section's among them.
 	number int
@@ -32,31 +32,31 @@ type record struct {
 
 // blank reports whether a record says nothing: who keeps a node is known by
 // the rest.
-func (k record) blank() bool {
+func (k nodeRecord) blank() bool {
 	k.keeper = nil
 
-	return k == record{}
+	return k == nodeRecord{}
 }
 
-// records are what a kin knows of its nodes. This map is to go once a node has
+// nodeRecords are what a kin knows of its nodes. This map is to go once a node has
 // a place for its record (lantervale/ember#1656, piece D).
-type records map[*webdom.Node]*record
+type nodeRecords map[*webdom.Node]*nodeRecord
 
 // about is what is known of n, a blank record for nothing.
-func (s records) about(n *webdom.Node) record {
+func (s nodeRecords) about(n *webdom.Node) nodeRecord {
 	if known := s[n]; known != nil {
 		return *known
 	}
 
-	return record{}
+	return nodeRecord{}
 }
 
 // note changes what is known of n, and lets go of a record left blank. A node
 // nothing was known of is r's from then on.
-func (r *Runtime) note(n *webdom.Node, change func(k *record)) {
+func (r *Runtime) note(n *webdom.Node, change func(k *nodeRecord)) {
 	known := r.records[n]
 	if known == nil {
-		known = &record{keeper: r}
+		known = &nodeRecord{keeper: r}
 	}
 	change(known)
 
@@ -90,7 +90,7 @@ func (r *Runtime) ownerOf(n *webdom.Node) *webdom.Node {
 // prefixed notes the prefixes XML gave the elements of what it read.
 func (r *Runtime) prefixed(all iter.Seq2[*webdom.Node, string]) {
 	for n, prefix := range all {
-		r.note(n, func(k *record) { k.prefix = prefix })
+		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
 	}
 }
 

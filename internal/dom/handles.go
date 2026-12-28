@@ -25,13 +25,13 @@ const (
 // The documents of a kin share theirs, so a node has one number for all of
 // them.
 type numbers struct {
-	records records
+	records nodeRecords
 	nodes   map[int]*webdom.Node
 	last    int
 }
 
 func newNumbers() *numbers {
-	return &numbers{records: records{}, nodes: map[int]*webdom.Node{}}
+	return &numbers{records: nodeRecords{}, nodes: map[int]*webdom.Node{}}
 }
 
 // handles are the nodes of a page as its scripts know them.
@@ -62,7 +62,7 @@ func (r *Runtime) ref(n *webdom.Node) int {
 		id = -id
 	}
 	r.nodes[id] = n
-	r.note(n, func(k *record) { k.number, k.keeper = id, r })
+	r.note(n, func(k *nodeRecord) { k.number, k.keeper = id, r })
 	return id
 }
 
@@ -86,7 +86,7 @@ func (h *handles) number(n *webdom.Node) int {
 func (r *Runtime) release(id int) {
 	if n, known := r.nodes[id]; known {
 		delete(r.nodes, id)
-		r.note(n, func(k *record) { k.number = 0 })
+		r.note(n, func(k *nodeRecord) { k.number = 0 })
 	}
 }
 

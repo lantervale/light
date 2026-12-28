@@ -335,7 +335,7 @@ func (r *Runtime) create(a arguments) (any, error) {
 		r.force(n, true)
 	}
 	if prefix := a.text(3); prefix != "" {
-		r.note(n, func(k *record) { k.prefix = prefix })
+		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	return r.own(n, a, 2), nil
 }
@@ -387,7 +387,7 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
 	}
-	r.note(child, func(k *record) { k.loose = false })
+	r.note(child, func(k *nodeRecord) { k.loose = false })
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
 	if moved := a.flag(3); moved {
@@ -430,7 +430,7 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 		r.tree.GiveContent(c)
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
-		r.note(c, func(k *record) { k.prefix = prefix })
+		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	if r.records.about(n).ran {
 		r.neverRuns(c)

@@ -70,9 +70,9 @@ func (r *Runtime) each(n *webdom.Node, visit func(*webdom.Node)) {
 // made, of the page for nil. What ui had of them is let go of: a
 // document a script made shows nothing.
 func (r *Runtime) adopt(n, to *webdom.Node) {
-	r.note(n, func(k *record) { k.loose = false })
+	r.note(n, func(k *nodeRecord) { k.loose = false })
 	r.each(n, func(c *webdom.Node) {
-		r.note(c, func(k *record) { k.owner = to })
+		r.note(c, func(k *nodeRecord) { k.owner = to })
 		if to != nil {
 			r.tree.Unshow(c)
 		}
@@ -94,7 +94,7 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 	count := 0
 	r.each(root, func(c *webdom.Node) {
 		count++
-		r.note(c, func(k *record) {
+		r.note(c, func(k *nodeRecord) {
 			if c != root {
 				k.owner = root
 			}
@@ -106,7 +106,7 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 	if r.made += count; r.made > maxNodes {
 		return 0, errTooManyNodes
 	}
-	r.note(root, func(k *record) { k.document = &what })
+	r.note(root, func(k *nodeRecord) { k.document = &what })
 	return r.ref(root), nil
 }
 

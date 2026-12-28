@@ -139,11 +139,11 @@ func (r *Runtime) prepare(n *webdom.Node) {
 
 // neverRuns notes that the script element n ran, or is not to run at all: it
 // does not from then on, wherever it is put.
-func (r *Runtime) neverRuns(n *webdom.Node) { r.note(n, func(k *record) { k.ran = true }) }
+func (r *Runtime) neverRuns(n *webdom.Node) { r.note(n, func(k *nodeRecord) { k.ran = true }) }
 
 // force has the async of the script element n be true while its attribute says
 // nothing, as for one a script made, until async is set.
-func (r *Runtime) force(n *webdom.Node, on bool) { r.note(n, func(k *record) { k.forced = on }) }
+func (r *Runtime) force(n *webdom.Node, on bool) { r.note(n, func(k *nodeRecord) { k.forced = on }) }
 
 // ours reports whether the script element n is still of the page's
 // document: one moved to another document once prepared runs in

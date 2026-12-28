@@ -71,8 +71,8 @@ func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
 	})
 	r.tree.Take(from.tree, n)
 	r.each(n, func(c *webdom.Node) {
-		r.note(c, func(k *record) {
-			k.keeper, k.owner = r, nil
+		r.note(c, func(k *nodeRecord) {
+			k.keeper, k.owner, k.loose = r, nil, false
 			if prefix := prefixes[c]; prefix != "" {
 				k.prefix = prefix
 			}

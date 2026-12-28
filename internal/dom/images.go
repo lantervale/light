@@ -178,7 +178,7 @@ func (r *Runtime) takeOut(n *webdom.Node) {
 
 // loosen notes n, the top of a tree that is nowhere, as a template's.
 func (r *Runtime) loosen(n *webdom.Node) {
-	r.note(n, func(k *record) { k.loose = true })
+	r.note(n, func(k *nodeRecord) { k.loose = true })
 }
 
 // htmlSpaces are the characters HTML takes for a space.

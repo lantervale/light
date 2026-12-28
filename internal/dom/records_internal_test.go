@@ -17,7 +17,7 @@ func TestANodeNothingIsKnownOfHasNoRecord(t *testing.T) {
 	r, _ := kinOfTwo()
 	n := webdom.NewElementNS(webdom.NamespaceHTML, "script")
 
-	r.note(n, func(k *record) { k.loose = false })
+	r.note(n, func(k *nodeRecord) { k.loose = false })
 	if len(r.records) != 0 {
 		t.Error("a note that says nothing is kept")
 	}
@@ -58,8 +58,8 @@ func TestADocumentOfOnesScriptsIsNoDocumentOfItsKins(t *testing.T) {
 	document := webdom.NewOfKind(webdom.KindDocument, "", "")
 	inside := webdom.NewElementNS(webdom.NamespaceHTML, "p")
 
-	first.note(document, func(k *record) { k.document = &made{xml: true} })
-	first.note(inside, func(k *record) { k.owner = document })
+	first.note(document, func(k *nodeRecord) { k.document = &made{xml: true} })
+	first.note(inside, func(k *nodeRecord) { k.owner = document })
 
 	if first.documentOf(document) == nil || first.ownerOf(inside) != document {
 		t.Error("the one whose script made the document does not know it")
