@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/tabs"
@@ -82,12 +83,12 @@ func (s *Screen) commands() []doing {
 // field keeps the keys it edits with: on macOS, Command with Y is its
 // redo.
 func (s *Screen) shortcuts() *ui.Node {
-	menu := ui.Div(ui.ID("keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Shortcuts"))
+	menu := html.Div(ui.ID("keys"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Shortcuts"))
 	for _, c := range s.commands() {
 		if c.keys == "" {
 			continue
 		}
-		item := ui.Div(
+		item := html.Div(
 			ui.Attr("role", "menuitem"),
 			ui.Attr("aria-keyshortcuts", c.keys),
 			ui.Text(c.name),

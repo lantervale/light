@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -68,8 +70,8 @@ type version struct {
 func (s *Screen) buildTranslation() {
 	r := &s.rendered
 	r.pages = map[*web.Page]*rendition{}
-	s.doc.AddSheet(translateSheet)
-	r.label = ui.Button(ui.ID("translation-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
+	css.AddSheet(s.doc, translateSheet)
+	r.label = html.Button(ui.ID("translation-label"), ui.Attr("aria-haspopup", "dialog"), ui.OnClick(func() {
 		if s.translationOpen() {
 			s.closeTranslation(false)
 			return
@@ -79,8 +81,8 @@ func (s *Screen) buildTranslation() {
 	s.field.Remove(s.sorting.label)
 	s.field.Remove(s.star)
 	s.field.Append(r.label, s.sorting.label, s.star)
-	r.veil = ui.Div(ui.ID("translation-veil"), ui.Attr("aria-hidden", "true"))
-	r.card = ui.Div(ui.ID("translation"), ui.Class("sheet"), ui.Attr("role", "dialog"),
+	r.veil = html.Div(ui.ID("translation-veil"), ui.Attr("aria-hidden", "true"))
+	r.card = html.Div(ui.ID("translation"), ui.Class("sheet"), ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", "Translation of this page"), ui.OnBack(func(e ui.Event) {
 			s.closeTranslation(true)
 			e.StopPropagation()
@@ -297,8 +299,8 @@ func (s *Screen) showTranslation(from string, into translation, offered bool, t 
 	}
 	r.label.SetAttr("aria-label", said)
 	r.label.SetAttr("aria-pressed", strconv.FormatBool(on))
-	r.label.Append(ui.Span(ui.Class("pill"), glyph("translate"),
-		ui.Span(ui.Text(strings.ToUpper(from)+" → "+strings.ToUpper(config.Language(into.tag))))))
+	r.label.Append(html.Span(ui.Class("pill"), glyph("translate"),
+		html.Span(ui.Text(strings.ToUpper(from)+" → "+strings.ToUpper(config.Language(into.tag))))))
 }
 
 func (s *Screen) translationOpen() bool { return s.rendered.card.HasClass("shown") }
@@ -410,7 +412,7 @@ func (s *Screen) fillTranslation(t *rendition) {
 		sub = t.failed.Error()
 	}
 	s.refill(r.card, func() {
-		r.card.Append(ui.Span(ui.Class("notch")), sheetHead(s.siteTile(address, "big"), "translation", title, sub,
+		r.card.Append(html.Span(ui.Class("notch")), sheetHead(s.siteTile(address, "big"), "translation", title, sub,
 			robotToggle("translation-robot", "Translated for you on this device. A click shows the page as it was "+
 				"written.", t.on, func() { s.showTranslated(t, !t.on) })))
 		if t.on {
@@ -419,18 +421,18 @@ func (s *Screen) fillTranslation(t *rendition) {
 			if len(t.wordings) > 0 {
 				share = v.done() * 100 / len(t.wordings)
 			}
-			r.card.Append(ui.Div(ui.Class("part"),
-				ui.Div(ui.Class("track"), ui.Div(ui.Class("share"), ui.Style("width: "+strconv.Itoa(share)+"%"))),
-				ui.Span(ui.ID("translation-progress"), ui.Text(t.progress()))))
+			r.card.Append(html.Div(ui.Class("part"),
+				html.Div(ui.Class("track"), html.Div(ui.Class("share"), css.Style("width: "+strconv.Itoa(share)+"%"))),
+				html.Span(ui.ID("translation-progress"), ui.Text(t.progress()))))
 		}
 		r.card.Append(s.translationInto(t), s.translationRule(t))
-		quiet := []*ui.Node{ui.Button(ui.ID("translation-open"), ui.Text("Open in Translate"),
+		quiet := []*ui.Node{html.Button(ui.ID("translation-open"), ui.Text("Open in Translate"),
 			ui.OnClick(func() { s.openInTranslate(t) }))}
 		if t.on {
-			quiet = append([]*ui.Node{ui.Button(ui.ID("translation-original"), ui.Text("Show the original"),
+			quiet = append([]*ui.Node{html.Button(ui.ID("translation-original"), ui.Text("Show the original"),
 				ui.OnClick(func() { s.showTranslated(t, false) }))}, quiet...)
 		}
-		r.card.Append(sheetFoot(quiet, ui.Button(ui.ID("translation-end"), ui.Text(does), ui.OnClick(func() {
+		r.card.Append(sheetFoot(quiet, html.Button(ui.ID("translation-end"), ui.Text(does), ui.OnClick(func() {
 			switch does {
 			case stopLabel:
 				s.stopTranslation(t)
@@ -453,7 +455,7 @@ func (s *Screen) showTranslated(t *rendition, on bool) {
 // translationInto are the languages the page is translated into: the
 // choice is the selection's and the translation page's.
 func (s *Screen) translationInto(t *rendition) *ui.Node {
-	into := ui.Div(ui.ID("translation-into"))
+	into := html.Div(ui.ID("translation-into"))
 	for _, offered := range translations() {
 		chip := s.pill("translation-into-"+offered.tag, offered.label, "Translate into "+offered.name,
 			offered == t.into, func() {
@@ -464,13 +466,13 @@ func (s *Screen) translationInto(t *rendition) *ui.Node {
 		enable(chip, config.Language(offered.tag) != t.from)
 		into.Append(chip)
 	}
-	return ui.Div(ui.Class("part"), ui.Span(ui.Text("Into")), into)
+	return html.Div(ui.Class("part"), html.Span(ui.Text("Into")), into)
 }
 
 // translationRule is what light does with the pages of the page's
 // language: ask each time, always translate, never.
 func (s *Screen) translationRule(t *rendition) *ui.Node {
-	rules := ui.Div(ui.ID("translation-rule"))
+	rules := html.Div(ui.ID("translation-rule"))
 	held := s.config.PageRule(t.from)
 	for _, rule := range []struct {
 		id, label string
@@ -483,7 +485,7 @@ func (s *Screen) translationRule(t *rendition) *ui.Node {
 				s.rendered.changes++
 			}))
 	}
-	return ui.Div(ui.Class("part"), ui.Span(ui.Text("For pages in "+tongue(t.from))), rules)
+	return html.Div(ui.Class("part"), html.Span(ui.Text("For pages in "+tongue(t.from))), rules)
 }
 
 // openInTranslate opens the translation page in a tab of its own with
@@ -526,14 +528,14 @@ func (s *Screen) veilUntranslated(page *web.Page, t *rendition) {
 	r.veiled = placed
 	stage, _ := s.doc.BoxOf(r.veil.Parent())
 	r.veil.AddClass("shown")
-	r.veil.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
+	css.SetStyle(r.veil, fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
 		host.W, host.H))
 	empty(r.veil)
 	for _, b := range placed[1:] {
 		if b.X+b.W < 0 || b.Y+b.H < 0 || b.X > host.W || b.Y > host.H {
 			continue
 		}
-		r.veil.Append(ui.Div(ui.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", b.X, b.Y, b.W,
+		r.veil.Append(html.Div(css.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", b.X, b.Y, b.W,
 			b.H))))
 	}
 }
@@ -542,12 +544,12 @@ func (s *Screen) veilUntranslated(page *web.Page, t *rendition) {
 // place, there while the model translates: the languages whose pages
 // are translated as they show, and those whose pages never are.
 func (s *Screen) translationSettings() *ui.Node {
-	on := ui.Div(ui.H2(ui.Text("Translation")),
+	on := html.Div(html.H2(ui.Text("Translation")),
 		s.textSetting("set-translate-always", "Languages always translated", "Their pages are translated as they "+
 			"show, as fr, de.", func(c *config.Config) *string { return &c.TranslateAlways }, same),
 		s.textSetting("set-translate-never", "Languages never translated", "Their pages are offered no translation.",
 			func(c *config.Config) *string { return &c.TranslateNever }, same))
-	held := ui.Div(ui.ID("translation-settings"))
+	held := html.Div(ui.ID("translation-settings"))
 	show := func() {
 		switch helps := s.helps(translateFeature); {
 		case !helps:

@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/lantervale/ember/ui"
+	"github.com/lantervale/ember/css"
 
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/identity"
@@ -21,7 +21,7 @@ const importTimeout = 30 * time.Second
 // imports fetches the sheets the page's @import rules name as ui asks
 // for them, after the page's load. They are recorded where ctx says, as
 // asked by the sheet importing them, and outlive it.
-func (b *builder) imports(ctx context.Context) ui.SheetFetcher {
+func (b *builder) imports(ctx context.Context) css.SheetFetcher {
 	detached := context.WithoutCancel(ctx)
 	return func(ref, sheet string) ([]byte, error) {
 		address := b.resolve(ref)

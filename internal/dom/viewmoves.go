@@ -122,6 +122,11 @@ func (r *Runtime) scrollMoves() []scrollMove {
 	return moves
 }
 
+// Scrolling reports whether a scroll in the page is not over.
+func (r *Runtime) Scrolling() bool {
+	return slices.ContainsFunc(r.doc.Scrolled(), r.doc.ScrollUnderWay)
+}
+
 // hearsScroll reports whether something listens to an event of what
 // scrolls: of the page, or of an element, by a listener that can be told
 // of any or by the attribute it is written with.
@@ -227,7 +232,7 @@ func (r *Runtime) viewAt(arguments) (any, error) {
 func (r *Runtime) viewKept(arguments) (any, error) {
 	at := r.doc.Scroll(r.doc.HTML())
 
-	return []float32{at.X, at.Y}, nil
+	return exact(at.X, at.Y), nil
 }
 
 // viewExtent is the size of what the page's view scrolls over, in px:
@@ -246,7 +251,7 @@ func (r *Runtime) viewExtent(arguments) (any, error) {
 		extent.Y = max(extent.Y, page.Y, overflow.Y)
 	}
 
-	return []float32{extent.X, extent.Y}, nil
+	return exact(extent.X, extent.Y), nil
 }
 
 // viewTo scrolls the page to the offset a script gave, and viewBy by

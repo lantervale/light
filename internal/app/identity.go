@@ -69,11 +69,15 @@ func (s *Screen) navigator() dom.Navigator {
 }
 
 // around is the window around a page, for its scripts: its size and its
-// place in points, and how many pixels a pixel of the page is drawn
-// with, at its zoom.
-func (s *Screen) around(zoom float32) dom.Window {
+// place, in points.
+func (s *Screen) around() dom.Window {
 	size, at := s.win.Size(), s.win.CurrentPosition()
-	return dom.Window{Width: size.X, Height: size.Y, X: at.X, Y: at.Y, Ratio: s.win.ContentScale() * zoom}
+	return dom.Window{Width: size.X, Height: size.Y, X: at.X, Y: at.Y}
+}
+
+// ratio is how many pixels a pixel of a page is drawn with, at its zoom.
+func (s *Screen) ratio(zoom float32) float32 {
+	return s.win.ContentScale() * zoom
 }
 
 // by is how a navigation the page's scripts ask for now is begun: as

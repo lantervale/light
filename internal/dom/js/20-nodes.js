@@ -23,7 +23,8 @@ const namespaceOf = (uri) => Object.keys(namespaces).find((name) => namespaces[n
 const spaceOf = (uri) => (uri === null || uri === undefined || uri === "" ? NO_NS
   : uri === HTML_NS ? "" : namespaceOf(String(uri)) || String(uri));
 // The page's document is a node as any other: pageRef is its number,
-// and pageInfo its type and whether it was read by XML's rules.
+// and pageInfo what the page is: its type, whether it was read by XML's
+// rules, its address, its encoding and whether it is in quirks mode.
 // strangers is whether a script made a document of its own, and
 // xmlAbout whether any document is of XML: until then every node is
 // the page's, and every name is HTML's.
@@ -61,6 +62,16 @@ const objectOf = (ref, tag) => {
   return new Class(token, ref, local, namespace);
 };
 
+// nodeNamed is the object of the node of a number as light names it: a name
+// after a space is that of a node another document has, any other but a
+// kin's that of a node of the page (ownerRef).
+const nodeNamed = (ref, name) => {
+  if (name[0] === " ") return objectOf(ref, name.slice(1));
+  const node = objectOf(ref, name);
+  if (name[0] !== "@") ownedByThePage(node);
+  return node;
+};
+
 const wrap = (ref) => {
   if (!ref) return null;
   let node = wrappers.get(ref);
@@ -72,9 +83,9 @@ const wrap = (ref) => {
       return node;
     }
   }
-  node = ref < 0 && !bag.mixed ? new Text(token, ref) : objectOf(ref, host("tag", ref));
+  node = ref < 0 && !bag.mixed ? new Text(token, ref) : nodeNamed(ref, host("tag", ref));
   wrappers.set(ref, node);
-  if (node instanceof HTMLElement && ofThePage(node)) upgrade(node);
+  if (node instanceof HTMLElement) upgrade(node);
   return node;
 };
 // madeElement wraps an element light just made, from its number and its name
@@ -91,6 +102,9 @@ const wrapAll = (refs) => nodeList(refs.map(wrap));
 // a selector matches: arrays, for light's own code.
 const kidsOf = (node) => host("children", node[REF], false).map(wrap);
 const foundIn = (node, selector) => host("query", node[PAGE] ? 0 : node[REF], selector, true).map(wrap);
+// inPage reports whether node is in a document's own tree, which light
+// draws, and not in a shadow tree.
+const inPage = (node) => node[REF] !== undefined && host("connected", node[REF]);
 const refOf = (node, what = "a node") => {
   if (!(node instanceof Node) || node[REF] === undefined) throw new TypeError(`${what} is not a Node`);
   return node[REF];
@@ -181,6 +195,19 @@ let watching = false;
 // hushed counts the changes under way that tell observers once, of the
 // whole, and not node by node.
 let hushed = 0;
+
+// movedWithin is set while a node is moved without leaving the page
+// (moveBefore), and emptyFrames are the iframes with no document of
+// their own just put in it, told they loaded once the whole insertion is
+// done, before the script goes on.
+let movedWithin = false;
+const emptyFrames = [];
+const loadEmptyFrames = () => {
+  for (const ref of emptyFrames.splice(0)) {
+    const frame = wrap(ref);
+    if (frame.isConnected) dispatch(frame, trusted(new Event("load")));
+  }
+};
 const hushing = (run) => {
   hushed++;
   try {
@@ -188,6 +215,62 @@ const hushing = (run) => {
   } finally {
     hushed--;
   }
+  if (hushed) return;
+  loadEmptyFrames();
+  settleSlots();
+};
+
+// ownerRef is the number of the document a node is of, 0 for the page's.
+// A page may ask for it at every element it touches. The answer that a
+// node is the page's stands until a node leaves the page's document for
+// another, and that it is another's until one leaves such a document.
+const OWNER = Symbol("owner"), OWNER_AS_OF = Symbol("owner as of");
+let leftPage = 1, leftOther = 1;
+const ownerLeft = (owner) => {
+  if (owner === 0) leftPage++;
+  else leftOther++;
+};
+const ownedByThePage = (node) => {
+  node[OWNER] = 0;
+  node[OWNER_AS_OF] = leftPage;
+};
+const ownerRef = (node) => {
+  if (bag.mixed) return host("document", "owner", node[REF]);
+  if (node[OWNER_AS_OF] !== (node[OWNER] === 0 ? leftPage : leftOther)) {
+    const owner = host("document", "owner", node[REF]);
+    node[OWNER] = owner;
+    node[OWNER_AS_OF] = owner === 0 ? leftPage : leftOther;
+  }
+  return node[OWNER];
+};
+
+// isAbove reports whether node is other or above it. Asked again of the
+// same other while no node changed its place, as each observer does of the
+// place of one change, it is answered from what lies above other.
+let lineage = { ref: 0, places: -1, refs: null };
+const isAbove = (node, other) => {
+  const ref = other[REF];
+  if (bag.mixed) return host("contains", node[REF], ref);
+  if (lineage.ref !== ref || lineage.places !== bag.places) {
+    lineage = { ref, places: bag.places, refs: null };
+    treeRead();
+    return host("contains", node[REF], ref);
+  }
+  if (lineage.refs === null) lineage.refs = new Set(host("above", ref));
+  return lineage.refs.has(node[REF]);
+};
+
+// parentRef is what light answers of the parent of node, asked again once
+// a node changed its place.
+const PARENT = Symbol("parent"), PARENT_AS_OF = Symbol("parent as of");
+const parentRef = (node) => {
+  if (bag.mixed) return host("parent", node[REF]);
+  if (node[PARENT_AS_OF] !== bag.places) {
+    node[PARENT] = host("parent", node[REF]);
+    node[PARENT_AS_OF] = bag.places;
+    treeRead();
+  }
+  return node[PARENT];
 };
 
 class Node extends EventTarget {
@@ -200,10 +283,10 @@ class Node extends EventTarget {
   get nodeName() { return ""; }
   get nodeValue() { return null; }
   set nodeValue(_) { /* an element has none */ }
-  get ownerDocument() { return ((strangers || bag.mixed) && wrap(host("document", "owner", this[REF]))) || document; }
-  get isConnected() { return host("connected", this[REF]); }
+  get ownerDocument() { return ((strangers || bag.mixed) && wrap(ownerRef(this))) || document; }
+  get isConnected() { return inPage(this) || (shadowsMade && inShadowTree(this) && this.getRootNode().isConnected); }
   get parentNode() {
-    const parent = host("parent", this[REF]);
+    const parent = parentRef(this);
     return parent === "document" ? document : wrap(parent);
   }
   get parentElement() {
@@ -222,6 +305,7 @@ class Node extends EventTarget {
     emptied(this);
     host("setText", this[REF], text === null || text === undefined ? "" : String(text));
     customLeft(leaving);
+    childrenMoved(this);
     if (!watching) return;
     const added = kidsOf(this);
     if (removed.length || added.length) {
@@ -229,7 +313,11 @@ class Node extends EventTarget {
     }
   }
   hasChildNodes() { return host("child", this[REF], 0, false) !== 0; }
-  getRootNode() {
+  getRootNode(options) {
+    if (shadowsMade && dictionary(options).composed) {
+      const root = this.getRootNode();
+      return root instanceof ShadowRoot ? root.host.getRootNode(options) : root;
+    }
     if (!bag.mixed && this[REF] !== undefined && !(this instanceof Document)) {
       const top = host("treeTop", this[REF]);
       return top === "document" ? document : wrap(top);
@@ -240,8 +328,8 @@ class Node extends EventTarget {
   }
   contains(other) {
     if (other === null || other === undefined) return false;
-    if (this === document) return other === document || other.isConnected;
-    return other instanceof Node && other[REF] !== undefined && host("contains", this[REF], other[REF]);
+    if (this === document) return other === document || inPage(other);
+    return other instanceof Node && other[REF] !== undefined && isAbove(this, other);
   }
   appendChild(child) { return insert(this, aNode(child), null); }
   insertBefore(child, before) {
@@ -338,13 +426,15 @@ const namespaceFrom = (node, prefix) => {
   if (prefix === "xml") return XML_NAMESPACE;
   if (prefix === "xmlns") return XMLNS_NAMESPACE;
   for (let at = node; at; at = at.parentElement) {
-    if (at.namespaceURI !== null && at.prefix === prefix) return at.namespaceURI;
+    if (at.namespaceURI !== null && prefixOf(at) === prefix) return at.namespaceURI;
     const declared = declaredOn(at).find((row) => row[4] === (prefix === null ? "xmlns" : prefix) &&
       (row[3] === "") === (prefix === null));
     if (declared) return declared[1] || null;
   }
   return null;
 };
+// prefixOf is the prefix an element was written with, null for none.
+const prefixOf = (element) => ((prefixed || xmlAbout) && host("document", "prefix", element[REF])) || null;
 // prefixFrom is a prefix the elements from a node up declare for a
 // namespace, null for none.
 const prefixFrom = (node, uri) => {
@@ -353,7 +443,7 @@ const prefixFrom = (node, uri) => {
     return from ? prefixFrom(from, uri) : null;
   }
   for (let at = node; at; at = at.parentElement) {
-    if (at.namespaceURI === uri && at.prefix !== null) return at.prefix;
+    if (at.namespaceURI === uri && prefixOf(at) !== null) return prefixOf(at);
     const declared = declaredOn(at).find((row) => row[3] === "xmlns" && row[1] === uri);
     if (declared) return declared[4];
   }
@@ -427,7 +517,10 @@ const insert = (parent, child, before, replaced = null) => {
     return child;
   }
   if (placed) detach(child);
-  host("insert", into, ref, before ? before[REF] : 0);
+  const owner = strangers ? ownerRef(child) : 0;
+  const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
+  const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
+  if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
   customEntered([child]);
   if (watching && !hushed) {
@@ -436,6 +529,9 @@ const insert = (parent, child, before, replaced = null) => {
       previousSibling: child.previousSibling, nextSibling: child.nextSibling,
     });
   }
+  if (frames) emptyFrames.push(...frames);
+  if (!hushed) loadEmptyFrames();
+  childrenMoved(parent);
   return child;
 };
 const detach = (child) => {
@@ -448,9 +544,9 @@ const detach = (child) => {
     popoversLeaving(child);
   }
   const leaving = customLeaving([child]);
-  // Only an observer and a hook need the parent: light removes a node
-  // without one as nothing.
-  if (!watching && !treeHooked()) {
+  // Only an observer, a hook and a slot need the parent: light removes a
+  // node without one as nothing.
+  if (!watching && !treeHooked() && !shadowsMade) {
     host("remove", child[REF]);
     customLeft(leaving);
     return;
@@ -464,6 +560,7 @@ const detach = (child) => {
   if (watching && !hushed) {
     observed({ type: "childList", target: parent, addedNodes: [], removedNodes: [child], previousSibling, nextSibling });
   }
+  childrenMoved(parent);
 };
 // nodesOf turns what append and its kin take, nodes and strings, into
 // one node.
@@ -681,9 +778,11 @@ const parentMethods = {
     if (this instanceof Document) admit(this, node, before, node.parentNode === this ? node : null);
     if (before === node) before = node.nextSibling;
     host("batch", 1);
+    movedWithin = true;
     try {
       insert(this, node, before);
     } finally {
+      movedWithin = false;
       host("batch", -1);
     }
   },
@@ -910,6 +1009,38 @@ const styleMethods = {
   },
   item(style, i) { return declaredNames(style)[i] || ""; },
 };
+// scriptedValues are, by element, the declarations a script's typed OM set
+// past their property's range, which ember keeps beside the attribute's
+// text (decision 0309 of ember): a corner radius below zero reads back as
+// set. Each is given again after light writes the attribute, and forgotten
+// when its text goes, or when a script writes the attribute itself.
+const scriptedValues = new WeakMap();
+const rewritingStyle = new WeakSet();
+const scriptValue = (element, name, text) => {
+  host("scriptValue", element[REF], name, text);
+  let kept = scriptedValues.get(element);
+  if (!kept) {
+    kept = new Map();
+    scriptedValues.set(element, kept);
+  }
+  kept.set(name, text);
+};
+// styleWritten follows a write of the style attribute with text: light's
+// own rewrite gives the scripted declarations still in the text again, a
+// script's write forgets them, as a browser reading the text would.
+const styleWritten = (element, text) => {
+  const kept = scriptedValues.get(element);
+  if (!kept) return;
+  if (!rewritingStyle.has(element)) {
+    scriptedValues.delete(element);
+    return;
+  }
+  const written = declarations(text);
+  for (const [name, value] of kept) {
+    if (unmarked(written.get(name) || "") === value) host("scriptValue", element[REF], name, value);
+    else kept.delete(name);
+  }
+};
 // styleOf is an element's style attribute as scripts write it:
 // el.style.color, el.style.setProperty(…), el.style.cssText.
 const styles = new WeakMap();
@@ -927,8 +1058,10 @@ const styleOf = (element) => {
       checked: true,
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
+        rewritingStyle.add(element);
         if (text) element.setAttribute("style", text);
         else element.removeAttribute("style");
+        rewritingStyle.delete(element);
       },
     });
   };
@@ -993,6 +1126,21 @@ const datasetOf = (element) => {
 
 // ---- elements
 
+// writeMarkup puts what markup says in element, in the place of what it
+// holds, with the shadow roots it declares when declares says so.
+const writeMarkup = (element, markup, { declares = false } = {}) => {
+  const removed = watching ? kidsOf(element) : null;
+  const leaving = customEmptying(element);
+  emptied(element);
+  host("setHTML", element[REF], markup);
+  if (declares) declareShadows(element instanceof HTMLTemplateElement ? element.content : element);
+  customLeft(leaving);
+  customWrittenIn(element);
+  childrenMoved(element);
+
+  if (!watching) return;
+  observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
+};
 class Element extends Node {
   constructor(key, ref, tag, namespace = "") {
     super(key, ref);
@@ -1002,7 +1150,7 @@ class Element extends Node {
   get nodeType() { return ELEMENT_NODE; }
   get localName() { return this[TAG]; }
   get tagName() {
-    const prefix = this.prefix;
+    const prefix = prefixOf(this);
     const name = prefix ? prefix + ":" + this[TAG] : this[TAG];
     return this[NS] || inXML(this) ? name : name.replace(/[a-z]+/g, (run) => run.toUpperCase());
   }
@@ -1011,7 +1159,7 @@ class Element extends Node {
     const space = this[NS];
     return space === "" ? HTML_NS : space === NO_NS ? null : namespaces[space] || space;
   }
-  get prefix() { return ((prefixed || xmlAbout) && host("document", "prefix", this[REF])) || null; }
+  get prefix() { return prefixOf(this); }
 
   // _named is an attribute's name as this element keeps it: in lower
   // case in HTML, as it is written elsewhere (viewBox) and in a
@@ -1027,6 +1175,7 @@ class Element extends Node {
     const watched = observes(this, name);
     const oldValue = watching || watched ? this.getAttribute(name) : null;
     host("setAttr", this[REF], name, String(value));
+    if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
     if (name.startsWith("on")) forgetHandler(this, name.slice(2));
     if (name === "nonce") nonces.delete(this);
@@ -1034,6 +1183,7 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
+    slotAttributeChanged(this, name);
   }
   toggleAttribute(name, force) {
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
@@ -1050,15 +1200,9 @@ class Element extends Node {
   set className(value) { this.setAttribute("class", value); }
 
   get innerHTML() { return host("html", this[REF], false); }
-  set innerHTML(markup) {
-    const removed = watching ? kidsOf(this) : null;
-    const leaving = customEmptying(this);
-    emptied(this);
-    host("setHTML", this[REF], markup === null ? "" : String(markup));
-    customLeft(leaving);
-    customWrittenIn(this);
-    if (watching) observed({ type: "childList", target: this, removedNodes: removed, addedNodes: kidsOf(this) });
-  }
+  set innerHTML(markup) { writeMarkup(this, markup === null ? "" : String(markup)); }
+  setHTMLUnsafe(markup) { writeMarkup(this, String(markup), { declares: true }); }
+  getHTML() { return this.innerHTML; }
   get outerHTML() { return host("html", this[REF], true); }
   set outerHTML(markup) {
     const parent = this.parentNode;
@@ -1108,37 +1252,39 @@ class Element extends Node {
 
   getBoundingClientRect() { return new DOMRect(...host("box", this[REF])); }
   getClientRects() {
-    const rect = this.getBoundingClientRect();
-    const rects = rect.width || rect.height ? [rect] : [];
+    const boxes = host("boxes", this[REF]);
+    const rects = boxes.map((box) => new DOMRect(...box));
 
     return rectList(rects);
   }
-  get clientWidth() { return this === document.documentElement ? window.innerWidth : clientPart(this, 2); }
-  get clientHeight() { return this === document.documentElement ? window.innerHeight : clientPart(this, 3); }
+  get clientWidth() { return this === viewRoot() ? window.innerWidth : clientPart(this, 2); }
+  get clientHeight() { return this === viewRoot() ? window.innerHeight : clientPart(this, 3); }
   get clientLeft() { return clientPart(this, 0); }
   get clientTop() { return clientPart(this, 1); }
-  get scrollWidth() { return this === document.documentElement ? Math.round(host("viewExtent")[0]) : clientPart(this, 4); }
-  get scrollHeight() { return this === document.documentElement ? Math.round(host("viewExtent")[1]) : clientPart(this, 5); }
-  get scrollTop() { return this === document.documentElement ? window.scrollY : host("scrolled", this[REF])[1]; }
+  get scrollWidth() { return this === viewRoot() ? Math.round(host("viewExtent")[0]) : clientPart(this, 4); }
+  get scrollHeight() { return this === viewRoot() ? Math.round(host("viewExtent")[1]) : clientPart(this, 5); }
+  get scrollTop() { return scrolledBy(this)[1]; }
   set scrollTop(y) { this.scrollTo(this.scrollLeft, y); }
-  get scrollLeft() { return this === document.documentElement ? window.scrollX : host("scrolled", this[REF])[0]; }
+  get scrollLeft() { return scrolledBy(this)[0]; }
   set scrollLeft(x) { this.scrollTo(x, this.scrollTop); }
   scrollIntoView() { host("reveal", this[REF]); }
   scrollIntoViewIfNeeded() { host("reveal", this[REF]); }
   scrollTo(...args) {
-    if (this === document.documentElement) {
+    if (this === viewRoot()) {
       window.scrollTo(...args);
       return;
     }
+    if (this === document.documentElement) return;
     const [x, y] = scrollOffset(args, this.scrollLeft, this.scrollTop);
     host("scrollTo", this[REF], x, y);
   }
   scroll(...args) { this.scrollTo(...args); }
   scrollBy(...args) {
-    if (this === document.documentElement) {
+    if (this === viewRoot()) {
       window.scrollBy(...args);
       return;
     }
+    if (this === document.documentElement) return;
     const [x, y] = scrollOffset(args, 0, 0);
     host("scrollBy", this[REF], x, y);
   }
@@ -1148,7 +1294,7 @@ class Element extends Node {
   getAnimations() { return animationsOf(this); }
   setPointerCapture(pointerId) {
     heldPointer(arguments);
-    if (!inPage(this)) throw new DOMException("The element is not in the page.", "InvalidStateError");
+    if (!this.isConnected) throw new DOMException("The element is not in the page.", "InvalidStateError");
     host("setCapture", this[REF]);
   }
   releasePointerCapture(pointerId) {
@@ -1166,14 +1312,17 @@ const isMouse = (args) => {
   if (!args.length) throw new TypeError("A pointer is named by its pointerId.");
   return (args[0] | 0) === 1;
 };
-// inPage is whether a node is in the page, or in a shadow tree of it,
-// which isConnected leaves out.
-const inPage = (node) => {
-  const root = node.getRootNode();
-  return root instanceof ShadowRoot ? inPage(root.host) : node.isConnected;
-};
 const heldPointer = (args) => {
   if (!isMouse(args)) throw new DOMException("No active pointer has this pointerId.", "NotFoundError");
+};
+// viewRoot is the element that answers for the window's view, its size and
+// its scroll: the body in quirks mode, where the html element scrolls
+// nothing.
+const viewRoot = () => (pageInfo[4] ? document.body : document.documentElement);
+const scrolledBy = (element) => {
+  if (element === viewRoot()) return [window.scrollX, window.scrollY];
+  if (element === document.documentElement) return [0, 0];
+  return host("scrolled", element[REF]);
 };
 const scrolls = (element) => element === document.documentElement || element === document.body;
 // scrollOffset is where a script's scrollTo or scrollBy arguments

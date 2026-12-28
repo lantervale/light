@@ -2,7 +2,11 @@
 
 package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its sessions
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lantervale/ember/css"
+)
 
 func TestAScriptTogglingTheRootsClassSwitchesEveryColourItsCustomPropertiesGive(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
@@ -36,8 +40,8 @@ func TestAScriptTogglingTheRootsClassSwitchesEveryColourItsCustomPropertiesGive(
 		if got := s.pageText("said"); got != c.read {
 			t.Errorf("the script read %q at once, want %q", got, c.read)
 		}
-		body, _ := page.ComputedValue(page.Body(), "background-color")
-		card, _ := page.ComputedValue(page.ByID("card"), "background-color")
+		body, _ := css.ComputedValue(page, page.Body(), "background-color")
+		card, _ := css.ComputedValue(page, page.ByID("card"), "background-color")
 		if got := body + " " + card; got != c.drawn {
 			t.Errorf("the page is %s, want %s", got, c.drawn)
 		}

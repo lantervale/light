@@ -8,7 +8,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -56,26 +58,26 @@ func (s *Screen) findRow() *ui.Node {
 func (s *Screen) buildFind() *ui.Node {
 	f := &s.find
 	f.meaning.read = make(chan understood, 1)
-	f.query = ui.Input(ui.ID("find-query"), ui.Placeholder(findName), ui.Attr("aria-label", findName),
+	f.query = html.Input(ui.ID("find-query"), ui.Placeholder(findName), ui.Attr("aria-label", findName),
 		ui.OnInput(s.seekWords), ui.OnSubmit(func() { s.stepFind(1) }))
-	f.sub = ui.Span(ui.ID("find-sub"))
-	f.end = ui.Div(ui.ID("find-end"))
-	f.body = ui.Div(ui.ID("find-body"))
-	f.previous = ui.Button(ui.ID("find-previous"), ui.Text("Previous"), ui.OnClick(func() { s.stepFind(-1) }))
-	f.next = ui.Button(ui.ID("find-next"), ui.Class("agree"), ui.Text("Next"), ui.OnClick(func() { s.stepFind(1) }))
-	f.root = ui.Div(ui.ID("find"), ui.Class("sheet"), ui.Attr("role", "dialog"), ui.Attr("aria-label", findName),
-		ui.Div(ui.Class("head"), ui.Span(ui.Class("site", "big", "find"), glyph("find")),
-			ui.Div(ui.Class("named"), f.query, f.sub), f.end),
+	f.sub = html.Span(ui.ID("find-sub"))
+	f.end = html.Div(ui.ID("find-end"))
+	f.body = html.Div(ui.ID("find-body"))
+	f.previous = html.Button(ui.ID("find-previous"), ui.Text("Previous"), ui.OnClick(func() { s.stepFind(-1) }))
+	f.next = html.Button(ui.ID("find-next"), ui.Class("agree"), ui.Text("Next"), ui.OnClick(func() { s.stepFind(1) }))
+	f.root = html.Div(ui.ID("find"), ui.Class("sheet"), ui.Attr("role", "dialog"), ui.Attr("aria-label", findName),
+		html.Div(ui.Class("head"), html.Span(ui.Class("site", "big", "find"), glyph("find")),
+			html.Div(ui.Class("named"), f.query, f.sub), f.end),
 		f.body,
-		ui.Div(ui.Class("foot"),
-			ui.Div(ui.Class("quiet"), ui.Button(ui.ID("find-close"), ui.Text("Close"), ui.OnClick(s.closeFind))),
-			ui.Div(ui.Class("quiet"), f.previous, f.next)),
+		html.Div(ui.Class("foot"),
+			html.Div(ui.Class("quiet"), html.Button(ui.ID("find-close"), ui.Text("Close"), ui.OnClick(s.closeFind))),
+			html.Div(ui.Class("quiet"), f.previous, f.next)),
 		ui.OnBack(func(e ui.Event) {
 			s.closeFind()
 			e.StopPropagation()
 		}))
-	f.marks = ui.Div(ui.ID("find-marks"), ui.Attr("aria-hidden", "true"))
-	return ui.Div(f.marks, f.root)
+	f.marks = html.Div(ui.ID("find-marks"), ui.Attr("aria-hidden", "true"))
+	return html.Div(f.marks, f.root)
 }
 
 func (s *Screen) findOpen() bool { return s.find.root.HasClass("shown") }
@@ -232,7 +234,7 @@ func (s *Screen) markFound() {
 	f.placed, f.stale = placed, false
 	stage, _ := s.doc.BoxOf(f.marks.Parent().Parent())
 	f.marks.AddClass("shown")
-	f.marks.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
+	css.SetStyle(f.marks, fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", host.X-stage.X, host.Y-stage.Y,
 		host.W, host.H))
 	empty(f.marks)
 	zoom := doc.Zoom()
@@ -242,7 +244,7 @@ func (s *Screen) markFound() {
 			if r.X+r.W < 0 || r.Y+r.H < 0 || r.X > host.W || r.Y > host.H {
 				continue
 			}
-			m := ui.Div(ui.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", r.X, r.Y, r.W, r.H)))
+			m := html.Div(css.Style(fmt.Sprintf("left: %gpx; top: %gpx; width: %gpx; height: %gpx", r.X, r.Y, r.W, r.H)))
 			toggle(m, "current", i == f.at)
 			f.marks.Append(m)
 		}

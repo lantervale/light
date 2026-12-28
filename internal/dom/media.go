@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 )
 
 // mediaWatch is a media query the page's scripts listen to, by the
@@ -51,6 +51,8 @@ func (r *Runtime) medium() css.Media {
 
 // media reports whether a media query list holds for the page now.
 func (r *Runtime) media(a arguments) (any, error) {
+	r.layOutAround()
+
 	return css.ParseMediaQueries(a.text(0)).Hold(r.medium()), nil
 }
 

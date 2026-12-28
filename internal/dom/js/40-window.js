@@ -588,13 +588,6 @@ const computedStyle = (element, pseudo) => {
   });
 };
 
-const selection = {
-  rangeCount: 0, isCollapsed: true, type: "None", anchorNode: null, focusNode: null, anchorOffset: 0, focusOffset: 0,
-  toString() { return host("selectedText"); },
-  removeAllRanges() {}, addRange() {}, collapse() {}, empty() {}, selectAllChildren() {},
-  getRangeAt() { throw new DOMException("light gives scripts no range of the selection.", "IndexSizeError"); },
-};
-
 // Bytes cross to light and back in a buffer both see: shared is one
 // holding bytes, for light to read, and a new one is for it to fill.
 const SharedBuffer = SharedArrayBuffer;
@@ -678,6 +671,7 @@ class ShadowRoot extends DocumentFragment {
     if (key !== token) illegal();
     super(token, ref);
   }
+  get isConnected() { return this.host.isConnected; }
   get mode() { return shadowStates.get(this).mode; }
   get host() { return shadowStates.get(this).host; }
   get delegatesFocus() { return shadowStates.get(this).delegatesFocus; }
@@ -689,25 +683,44 @@ class ShadowRoot extends DocumentFragment {
   get adoptedStyleSheets() { return shadowStates.get(this).adopted; }
   set adoptedStyleSheets(sheets) { shadowStates.get(this).adopted = Array.from(sheets); }
   get innerHTML() { return host("html", this[REF], false); }
-  set innerHTML(markup) {
-    for (const child of kidsOf(this)) child.remove();
-    host("setHTML", this[REF], markup === null ? "" : String(markup));
-  }
+  set innerHTML(markup) { writeShadow(this, markup === null ? "" : String(markup)); }
   getHTML() { return this.innerHTML; }
-  setHTMLUnsafe(markup) { this.innerHTML = markup; }
+  setHTMLUnsafe(markup) { writeShadow(this, String(markup), { declares: true }); }
 }
 withHandlers(ShadowRoot.prototype, ["slotchange"]);
 
+// writeShadow is writeMarkup for a shadow root.
+const writeShadow = (root, markup, { declares = false } = {}) => {
+  for (const child of kidsOf(root)) child.remove();
+  host("setHTML", root[REF], markup);
+  if (declares) declareShadows(root);
+  customWrittenIn(root);
+  childrenMoved(root);
+};
+
+// mayHost reports whether element is of a kind that may have a shadow root.
+const mayHost = (element) => element[NS] === "" && (shadowHosts.has(element[TAG]) || validCustomName(element[TAG]));
+
 // attachShadow gives element a shadow root of init's mode, as
-// Element.attachShadow does.
+// Element.attachShadow does: the one its markup declared, emptied, the
+// first time a script asks for one of that mode.
 const attachShadow = (element, init) => {
   const mode = init && init.mode;
   if (mode !== "open" && mode !== "closed") throw new TypeError(`"${mode}" is no mode of a shadow root`);
   const local = element[TAG];
-  if (element[NS] !== "" || !(shadowHosts.has(local) || validCustomName(local))) {
+  if (!mayHost(element)) {
     throw new DOMException(`A ${local} cannot have a shadow root`, "NotSupportedError");
   }
-  if (shadows.has(element)) throw new DOMException("This element has a shadow root", "NotSupportedError");
+  const before = shadows.get(element);
+  if (before) {
+    const state = shadowStates.get(before);
+    if (!state.declared || state.mode !== mode) {
+      throw new DOMException("This element has a shadow root", "NotSupportedError");
+    }
+    state.declared = false;
+    before.innerHTML = "";
+    return before;
+  }
   const root = new ShadowRoot(token, host("create", FRAGMENT, "", element.ownerDocument[REF]));
   wrappers.set(root[REF], root);
   shadowStates.set(root, {
@@ -720,8 +733,63 @@ const attachShadow = (element, init) => {
     adopted: [],
   });
   shadows.set(element, root);
+  shadowsMade = true;
+  hostTags.add(CSS.escape(local));
   return root;
 };
+
+// Markup declares a shadow root with a template that says its mode: what
+// it holds becomes the root of the element it is in, and it goes.
+reflects(HTMLTemplateElement.prototype, {
+  shadowRootMode: keyword("shadowrootmode", ["open", "closed"]),
+  shadowRootDelegatesFocus: flag("shadowrootdelegatesfocus"),
+  shadowRootClonable: flag("shadowrootclonable"),
+  shadowRootSerializable: flag("shadowrootserializable"),
+});
+
+// declaredRoot is the root template gives the element it is in, null
+// where it is a template as any other.
+const declaredRoot = (template) => {
+  const element = template.parentElement;
+  const mode = template.shadowRootMode;
+  if (mode === "" || !element || !mayHost(element) || shadows.has(element)) return null;
+
+  const root = attachShadow(element, {
+    mode,
+    delegatesFocus: template.shadowRootDelegatesFocus,
+    clonable: template.shadowRootClonable,
+    serializable: template.shadowRootSerializable,
+  });
+  shadowStates.get(root).declared = true;
+  return root;
+};
+
+// declareShadows gives the elements under top the shadow roots their
+// markup, just read, declares, before any of them is built by a class.
+const declareIn = (top) => {
+  for (const template of foundIn(top, "template[shadowrootmode]")) {
+    const root = template.parentNode === top ? null : declaredRoot(template);
+    if (!root) continue;
+    for (const child of kidsOf(template.content)) insert(root, child, null);
+    detach(template);
+    declareIn(root);
+  }
+};
+const declareShadows = (top) => {
+  heldBack = true;
+  try {
+    hushing(() => declareIn(top));
+  } finally {
+    heldBack = false;
+  }
+};
+define(Document, {
+  parseHTMLUnsafe(markup) {
+    const made = parseDocument(String(markup), "text/html");
+    declareShadows(made);
+    return made;
+  },
+});
 
 // shadowOf is the shadow root a script sees of element: an open one.
 const shadowOf = (element) => {

@@ -4,7 +4,6 @@ package script_test
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -123,31 +122,35 @@ func TestEveryImportCallOfALargeBundleAsksTheImporter(t *testing.T) {
 		t.Fatalf("the bundle is %d KB, want over a megabyte", len(source)>>10)
 	}
 	var asked []string
-	ctx := open(t, script.Options{Import: func(_ string, what script.Import, done func(script.Module, error)) {
-		asked = append(asked, what.Specifier)
-		done(nil, &script.Error{Message: "TypeError: none"})
-	}})
-	began := time.Now()
+	var rejected []*script.Error
+	ctx := open(t, script.Options{
+		Budget:   5 * time.Minute,
+		Rejected: func(err *script.Error) { rejected = append(rejected, err) },
+		Import: func(_ string, what script.Import, done func(script.Module, error)) {
+			asked = append(asked, what.Specifier)
+			done(nil, &script.Error{Message: "TypeError: none"})
+		},
+	})
+	before := cpu()
 	texts, err := ctx.Run(source+`;loads.forEach((load) => load().catch(() => {}));
 [...new Set(texts)].join("|")`, "https://site.test/bundle.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%d KB with 250 import() ran in %s", len(source)>>10, time.Since(began))
+	t.Logf("%d KB with 250 import() took %s of CPU", len(source)>>10, cpu()-before)
 	if len(asked) != 250 || asked[0] != "./chunk0.js" || asked[249] != "./chunk249.js" {
 		t.Errorf("the importer was asked %d times, want 250", len(asked))
 	}
 	if texts != bundled {
 		t.Errorf("what only looks like an import() reads %v, want %s", texts, bundled)
 	}
-	// V8 compiles this bundle in 3 s on an M1 Max and in 12 s on a GitHub Windows runner: the bound there still
-	// tells a scan that goes once through it from one that starts over at each import().
-	limit := 10 * time.Second
-	if runtime.GOOS == "windows" {
-		limit = 30 * time.Second
+	if len(rejected) != 0 {
+		t.Errorf("telling its import() from what looks like one was given up: %v", rejected)
 	}
-	if took := time.Since(began); took > limit {
-		t.Errorf("it took %s", took)
+	// V8 compiles this bundle in 3 s of CPU on an M1 Max, and in 11 s on its slow cores.
+	const limit = 30 * time.Second
+	if spent := cpu() - before; spent > limit {
+		t.Errorf("it took %s of CPU", spent)
 	}
 }
 

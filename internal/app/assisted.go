@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -201,12 +202,12 @@ func robotToggle(id, sentence string, on bool, click func()) *ui.Node {
 	if !on {
 		said = "The model's part is off. A click brings it back."
 	}
-	toggle := ui.Button(ui.ID(id), ui.Class("robot-toggle"), ui.Attr("aria-pressed", onOff(on)),
+	toggle := html.Button(ui.ID(id), ui.Class("robot-toggle"), ui.Attr("aria-pressed", onOff(on)),
 		ui.Attr("aria-label", said), glyph("row-model"), ui.OnClick(click))
 	if on {
-		toggle.Append(ui.Span(ui.Class("tick"), ui.Attr("data-overflow-ok", ""), glyph("tick")))
+		toggle.Append(html.Span(ui.Class("tick"), ui.Attr("data-overflow-ok", ""), glyph("tick")))
 	}
-	toggle.Append(ui.Span(ui.Class("tip"), ui.Attr("role", "tooltip"), ui.Attr("data-overflow-ok", ""), ui.Text(said)))
+	toggle.Append(html.Span(ui.Class("tip"), ui.Attr("role", "tooltip"), ui.Attr("data-overflow-ok", ""), ui.Text(said)))
 	return toggle
 }
 
@@ -285,9 +286,9 @@ func (s *Screen) closeSheets(keep *ui.Node) {
 // sheetFoot is a card's last row: what is quiet on its left, the one
 // filled button on its right.
 func sheetFoot(quiet []*ui.Node, filled *ui.Node) *ui.Node {
-	left := ui.Div(ui.Class("quiet"))
+	left := html.Div(ui.Class("quiet"))
 	left.Append(quiet...)
-	foot := ui.Div(ui.Class("foot"), left)
+	foot := html.Div(ui.Class("foot"), left)
 	if filled != nil {
 		filled.AddClass("agree")
 		foot.Append(filled)

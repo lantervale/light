@@ -5,8 +5,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/look"
 )
 
 // fallenBack is how wide text is in the font of like, laid out by a
@@ -15,14 +19,14 @@ import (
 // width stays the one of a Document without the fallback.
 func fallenBack(t *testing.T, doc *ui.Document, like *ui.Node, text string) float32 {
 	t.Helper()
-	look := ""
+	font := ""
 	for _, name := range []string{"font-family", "font-size", "font-weight", "font-style"} {
-		value, _ := doc.ComputedValue(like, name)
-		look += name + ": " + value + "; "
+		value, _ := css.ComputedValue(doc, like, name)
+		font += name + ": " + value + "; "
 	}
 	width := func(opts ...ui.DocumentOption) func() float32 {
-		d := ui.NewDocument(opts...)
-		span := ui.Span(ui.Text(text), ui.Style(look))
+		d := ui.NewDocument(append(opts, look.Default())...)
+		span := html.Span(ui.Text(text), css.Style(font))
 		if lang, ok := like.Attr("lang"); ok {
 			span.SetAttr("lang", lang)
 		}
@@ -54,7 +58,7 @@ func TestATabNamedInAScriptOfNoEngineFaceDrawsItsLetters(t *testing.T) {
 				t.Fatalf("the tab is named %q, want %q", got, c.title)
 			}
 			name := s.strip[s.browser.Active].name
-			s.doc.AddSheet(".tab .name { flex: none; overflow: visible; }")
+			css.AddSheet(s.doc, ".tab .name { flex: none; overflow: visible; }")
 			want := fallenBack(t, s.doc, name, c.title)
 			var got float32
 			drawn := func() bool {

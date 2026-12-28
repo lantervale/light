@@ -23,6 +23,7 @@ import (
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/frames"
+	"github.com/lantervale/light/pkg/httpcache"
 	"github.com/lantervale/light/pkg/identity"
 	"github.com/lantervale/light/pkg/localnet"
 	"github.com/lantervale/light/pkg/netlog"
@@ -66,7 +67,13 @@ type Loader struct {
 	// darkening, unless a page says how its own is smoothed: for a light
 	// a test runner compares the pictures of.
 	Exact bool
+	// Fonts keeps the pages' fonts from one page to the next, nil to
+	// ask for them on every page.
+	Fonts *httpcache.Cache
 }
+
+// inlineAddress is the address of a frame's srcdoc.
+const inlineAddress = "about:srcdoc"
 
 // Inline is the document of a frame's srcdoc, built as a page of the
 // web is: it is at the address of holder, the document that holds the
@@ -74,10 +81,35 @@ type Loader struct {
 // that of holder is.
 func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links Links) *Page {
 	space := holder.Space
-	page := &Page{Address: "about:srcdoc", Status: http.StatusOK, Kind: content.Page, Media: "text/html",
+	page := &Page{Address: inlineAddress, Status: http.StatusOK, Kind: content.Page, Media: "text/html",
 		Space: space, references: &references{holder: holder.Rebased()}}
 	l.build(ctx, page, &fetch.Answer{Address: page.Address, URL: holder.Base, Body: []byte(source), Space: space}, links)
 	return page
+}
+
+// Quote gives page, a text sent as it is or an answer with nothing in
+// it, the document a frame shows it in, for the scripts around it to
+// read.
+func (l *Loader) Quote(page *Page, links Links) {
+	at, err := url.Parse(page.Address)
+	if err != nil {
+		page.Err = err
+		return
+	}
+
+	quoted := &Page{Address: page.Address, Space: page.Space}
+	answer := &fetch.Answer{
+		Address: page.Address,
+		URL:     at,
+		Header:  http.Header{"Content-Type": {"text/html; charset=utf-8"}},
+		Body:    []byte(quotation(page.Source)),
+		Space:   page.Space,
+	}
+	l.build(context.Background(), quoted, answer, links)
+
+	page.Doc, page.Tree, page.Frames, page.Base = quoted.Doc, quoted.Tree, quoted.Frames, quoted.Base
+	page.pictures, page.references, page.Err = quoted.pictures, quoted.references, quoted.Err
+	page.extent = quoted.extent
 }
 
 // by is who asks for what the documents the Loader loads need.
@@ -323,14 +355,17 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Parsed)
 	b := newBuilder(l, answer.URL, links)
 	b.preloads = preloadsOf(ctx)
+	b.strays = page.strays
 	if page.references != nil {
 		b.references = page.references
 	}
+	b.xml = IsXML(page.Media)
+	b.quirks = !b.xml && page.Address != inlineAddress && Quirks(root)
 	if b.tree != nil {
-		b.tree.xml, b.tree.prefixes = IsXML(page.Media), prefixes
+		b.tree.xml, b.tree.prefixes = b.xml, prefixes
 	}
-	b.encode = encoderOf(answer.Body, answer.Header.Get("Content-Type"))
-	if !IsXML(page.Media) {
+	b.charset = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
+	if !b.xml {
 		page.Encoding = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	}
 	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), answer.URL), answer.URL)
@@ -359,7 +394,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures, page.references = b.watch, b.references
+	page.pictures, page.references, page.extent = b.watch, b.references, b.extent
 	if err = ctx.Err(); err != nil {
 		page.Err = err
 	}
@@ -387,13 +422,11 @@ func (l *Loader) parse(page *Page, answer *fetch.Answer) (*html.Node, Prefixes, 
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()
-	root, err := html.ParseWithOptions(strings.NewReader(cut(page.Source)), html.ParseOptionEnableScripting(l.Scripts))
+	root, strays, err := parsePage(cut(page.Source), l.Scripts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	if l.Scripts {
-		writtenIn(cut(page.Source)).restore(root)
-	}
+	page.strays = strays
 	return root, nil, nil
 }
 

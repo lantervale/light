@@ -260,13 +260,13 @@ func TestOnlyADocumentOfThePagesOriginAsks(t *testing.T) {
 		window.go = () => { document.getElementById("got").textContent = String(confirm("from a frame")); };
 		</script>`
 	web, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><body style="margin:0">
+		"site.test/": page(`<title>Top</title><body style="margin:0">
 			<iframe id="same" src="/asks"></iframe><iframe id="other" src="https://other.test/asks"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="/asks"></iframe>
 			<iframe id="modal" sandbox="allow-scripts allow-modals" src="/asks"></iframe>
 			<script>window.ticks = 0; setInterval(() => window.ticks++, 5);</script>`),
-		"site.test/asks":  html(asks),
-		"other.test/asks": html(asks),
+		"site.test/asks":  page(asks),
+		"other.test/asks": page(asks),
 	})
 	_ = web
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})

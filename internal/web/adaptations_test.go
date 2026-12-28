@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -22,6 +23,7 @@ import (
 //
 //nolint:gochecknoglobals // the table TestEveryAdaptationIsNamedSaidAndTested walks
 var tested = map[string]func(t *testing.T){
+	"default look":        aPageIsGivenItsLook,
 	"browser sheets":      aSitesSheetIsReadAsABrowserReadsIt,
 	"sheet addresses":     aSheetsPicturesComeFromItsAddress,
 	"scrolling viewport":  theViewportScrolls,
@@ -42,6 +44,7 @@ var tested = map[string]func(t *testing.T){
 	"forms":               aFormIsSentWithAGet,
 	"attributes left out": handlersAndTheLikeAreNotCopied,
 	"refresh":             anImmediateRefreshIsFollowed,
+	"quirks mode":         TestThePicturesOfACellStayOnOneLineInQuirksMode,
 	"limits":              aLongPageIsCut,
 }
 
@@ -93,6 +96,16 @@ func built(t *testing.T, body string, sheets map[string]string) (*ui.Document, *
 		t.Fatal(page.Err)
 	}
 	return page.Doc, seen
+}
+
+// aPageIsGivenItsLook is what says that a page of light's lost its look: ui gives none to a
+// Document that asks for none, and such a page still loads without a warning.
+func aPageIsGivenItsLook(t *testing.T) {
+	doc, _ := built(t, "<h1>Vaults</h1>", nil)
+
+	if len(doc.DefaultSheets()) == 0 {
+		t.Error("the page's Document was given no default look")
+	}
 }
 
 // written is a sheet as sites write them, which light hands to ui
@@ -320,7 +333,7 @@ func aPageThatNamesNoFamilyIsInTimes(t *testing.T) {
 		{`<p id="p" style="font: 12px Arial">text</p>`, "Arial"},
 	} {
 		doc, _ := built(t, c.page, nil)
-		got, _ := doc.ComputedValue(doc.ByID("p"), "font-family")
+		got, _ := css.ComputedValue(doc, doc.ByID("p"), "font-family")
 		if got != c.family {
 			t.Errorf("in %s, the text's family is %q, want %q", c.page, got, c.family)
 		}
@@ -617,7 +630,7 @@ func handlersAndTheLikeAreNotCopied(t *testing.T) {
 		<img id="m" srcset="a.png 2x" sizes="50vw" alt="map">
 		<a id="a" href="/vaults" onmouseover="go()">vaults</a>`, nil)
 	for id, want := range map[string]map[string]bool{
-		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": false, "href": false},
+		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": true, "href": false},
 		"i": {"name": true, "autofocus": false},
 		"m": {"alt": true, "srcset": true, "sizes": true},
 		"a": {"href": true, "onmouseover": false},
@@ -644,13 +657,22 @@ func aLongPageIsCut(t *testing.T) {
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(make([]byte, maxPicture+1))
 			return
+		case "/whole":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
+			return
 		}
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements+50)))
 	}))
 	t.Cleanup(srv.Close)
-	if n := len(load(t, srv.URL).Doc.Body().Children()); n != maxElements {
-		t.Errorf("%d elements built, want %d", n, maxElements)
+	long := load(t, srv.URL)
+	if n := len(long.Doc.Body().Children()); n != maxElements || !long.Cut() {
+		t.Errorf("%d elements built, want %d; told as cut: %v", n, maxElements, long.Cut())
+	}
+	whole := load(t, srv.URL+"/whole")
+	if last := whole.Doc.ByID("last"); last == nil || last.Text() != "the end" || whole.Cut() {
+		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", maxElements, last != nil, whole.Cut())
 	}
 	if n := len(load(t, srv.URL+"/big").Doc.Body().Text()); n != maxBytes {
 		t.Errorf("%d bytes read, want %d", n, maxBytes)

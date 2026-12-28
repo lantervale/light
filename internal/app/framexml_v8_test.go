@@ -11,7 +11,7 @@ const feedXML = `<?xml version="1.0"?><feed xmlns:a="urn:a"><a:entry id="e">one<
 
 func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><iframe id="x" src="/feed.xml" onload="window.loaded = 1"></iframe>
+		"site.test/": page(`<title>Top</title><iframe id="x" src="/feed.xml" onload="window.loaded = 1"></iframe>
 			<iframe id="atom" src="/feed.atom"></iframe><iframe id="broken" src="/broken.xml"></iframe>
 			<iframe id="text" src="/notes.txt"></iframe><iframe id="far" src="https://other.test/feed.xml"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="/feed.xml"></iframe><script>window.mark = "top";</script>`),
@@ -46,7 +46,9 @@ func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 		`xd.compatMode + xd.characterSet`:                              "CSS1CompatUTF-8",
 		`new xw.XMLSerializer().serializeToString(xd.documentElement)`: feedXML[len(`<?xml version="1.0"?>`):],
 		`ad.contentType + ad.firstChild.nodeName`:                      "application/atom+xmlfeed",
-		`String(text.contentDocument) + String(far.contentDocument)`:   "nullnull",
+		`text.contentDocument.contentType`:                             "text/plain",
+		`text.contentDocument.body.textContent`:                        "notes",
+		`String(far.contentDocument)`:                                  "null",
 		`String(boxed.contentDocument)`:                                "null",
 		`far.contentWindow.document`:                                   "throws SecurityError",
 	})
@@ -63,7 +65,7 @@ func TestAFrameOfXMLIsADocumentItsKinRead(t *testing.T) {
 	if got := s.framedText("broken"); !strings.Contains(got, "<feed><entry></feed>") {
 		t.Errorf("the frame of XML that is not well-formed shows %q", got)
 	}
-	if s.frameNamed("broken").run != nil || s.frameNamed("text").run != nil || s.frameNamed("boxed").run != nil {
+	if s.frameNamed("broken").run != nil || s.frameNamed("boxed").run != nil {
 		t.Error("a frame with no document for scripts got an engine")
 	}
 }

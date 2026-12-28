@@ -4,7 +4,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -20,15 +22,15 @@ const (
 // each of its boxes, a label, and the outline of the selected one, all
 // cut to the page's area.
 func (in *Inspector) overlays() {
-	in.clip = ui.Div(ui.ID("dt-insp-clip"))
+	in.clip = html.Div(ui.ID("dt-insp-clip"))
 	for i, name := range []string{"margin", "border", "padding", "content"} {
-		in.edges[i] = ui.Div(ui.ID("dt-insp-hl-"+name), ui.Class("dt-insp-hl"))
+		in.edges[i] = html.Div(ui.ID("dt-insp-hl-"+name), ui.Class("dt-insp-hl"))
 		in.clip.Append(in.edges[i])
 	}
-	in.outline = ui.Div(ui.ID("dt-insp-outline"), ui.Class("dt-insp-hl"))
-	in.label = ui.Div(ui.ID("dt-insp-label"), ui.Class("dt-insp-hl"))
+	in.outline = html.Div(ui.ID("dt-insp-outline"), ui.Class("dt-insp-hl"))
+	in.label = html.Div(ui.ID("dt-insp-label"), ui.Class("dt-insp-hl"))
 	in.clip.Append(in.outline)
-	in.overlay = ui.Div(ui.ID("dt-insp-overlay"), ui.Attr("aria-hidden", "true"), in.clip, in.label)
+	in.overlay = html.Div(ui.ID("dt-insp-overlay"), ui.Attr("aria-hidden", "true"), in.clip, in.label)
 }
 
 // origin is where the page's own points start in the Inspector's
@@ -190,6 +192,6 @@ func px(v float32) string { return strconv.FormatFloat(float64(v), 'f', -1, 32) 
 
 func restyle(n *ui.Node, style string) {
 	if n.Style() != style {
-		n.SetStyle(style)
+		css.SetStyle(n, style)
 	}
 }

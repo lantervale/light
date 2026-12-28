@@ -66,6 +66,9 @@ type frame struct {
 	// loads is whether its element is still to hear load: once the
 	// window of the document it shows did.
 	loads bool
+	// telling is whether its element is about to hear that it loaded with
+	// no document in it.
+	telling bool
 	// at is the address the tab's history has it at, "" for what its
 	// element asks, and asked the src it last followed. home is the
 	// address its document came as, first the one it came from, and
@@ -197,7 +200,7 @@ func (set *framed) of(n *ui.Node) *frame {
 // named is the frame whose element has that name, nil for none.
 func (set *framed) named(name string) *frame {
 	for _, f := range set.all {
-		if has, _ := f.node.Attr("name"); f.live && has == name {
+		if has, _ := f.node.Attr("name"); f.live && f.placed() && has == name {
 			return f
 		}
 	}
@@ -428,7 +431,7 @@ func (s *Screen) navigate(f *frame, q wanted) {
 	f.admitted = true
 	if kind == frames.Blank {
 		f.blank()
-		s.tellFrame(f, "load")
+		s.tellEmpty(f)
 		return
 	}
 	address := ""
@@ -569,14 +572,39 @@ func (s *Screen) leftEmpty(f *frame, why error) {
 	s.tellFrame(f, "error")
 }
 
-// tellFrame tells the scripts of the document f's element is in what
-// became of f: its load or its error event.
-func (s *Screen) tellFrame(f *frame, event string) {
+// listener is the scripts of the document f's element is in, nil for
+// none.
+func (f *frame) listener() *running {
 	live := f.set.session.scripts
 	if f.parent != nil {
 		live = f.parent.run
 	}
-	if live != nil && live.page == f.in && !f.gone {
+	if live == nil || live.page != f.in || f.gone {
+		return nil
+	}
+	return live
+}
+
+// tellEmpty tells that f loaded with no document in it, unless it was
+// told as a script made it, or f is sent elsewhere meanwhile.
+func (s *Screen) tellEmpty(f *frame) {
+	live := f.listener()
+	if live == nil || live.rt.ToldEmpty(f.node) {
+		return
+	}
+	f.telling = true
+	s.later = append(s.later, func() {
+		f.telling = false
+		if f.load == nil && f.page == nil && !live.rt.Closed() {
+			live.rt.Fire(f.node, "load", nil)
+		}
+	})
+}
+
+// tellFrame tells the scripts of the document f's element is in what
+// became of f: its load or its error event.
+func (s *Screen) tellFrame(f *frame, event string) {
+	if live := f.listener(); live != nil {
 		s.later = append(s.later, func() {
 			if !live.rt.Closed() {
 				live.rt.Fire(f.node, event, nil)
@@ -617,7 +645,7 @@ func (s *Screen) landFrame(f *frame, l *load, page *web.Page, row int) {
 	case page.Err != nil:
 		session.said.Add(console.Line{Level: console.Warn, Text: "A frame was not loaded: " + page.Err.Error() + "."})
 		s.unshown(f, page, page.Err.Error())
-	case page.Empty:
+	case page.Empty && (page.Status == http.StatusNoContent || page.Status == http.StatusResetContent):
 	case page.Kind == content.Page:
 		s.showIn(f, page)
 		f.origin = f.originOf(page)
@@ -629,9 +657,10 @@ func (s *Screen) landFrame(f *frame, l *load, page *web.Page, row int) {
 		s.showIn(f, page)
 		f.origin = f.originOf(page)
 		s.tellFrame(f, "load")
-	case page.Kind == content.Text:
-		page.Doc, page.Base = web.Text(page.Source), f.in.Base
+	case page.Empty, page.Kind == content.Text:
+		s.frameLoader(f).Quote(page, s.frameLinks(f))
 		s.showIn(f, page)
+		f.origin = f.originOf(page)
 		s.tellFrame(f, "load")
 	default:
 		session.said.Add(console.Line{Level: console.Warn, Text: "A frame was not loaded: light shows only pages " +
@@ -715,10 +744,26 @@ func (s *Screen) openFrom(f *frame, address, target string) {
 // reach is the frame of that name a link or a form of f may lead to:
 // a sandboxed frame reaches only those in it.
 func (s *Screen) reach(f *frame, name string) *frame {
-	if to := f.set.named(name); to != nil && (!f.sandbox.On || to.within(f)) {
+	if to := s.frameCalled(f.set, f, name); to != nil && (!f.sandbox.On || to.within(f)) {
 		return to
 	}
 	return nil
+}
+
+// frameCalled is the frame of the tab with that name, nil for none, as
+// the document of from asks, the page's for nil. The iframes that came
+// into that document since the last frame are followed first: a script may
+// send a form to one just after it.
+func (s *Screen) frameCalled(set *framed, from *frame, name string) *frame {
+	if to := set.named(name); to != nil {
+		return to
+	}
+	if from != nil && from.page != nil {
+		set.adopt(from, from.page)
+	}
+	s.frames()
+
+	return set.named(name)
 }
 
 // target is the frame a link or a form of f with that target leads to,
@@ -769,7 +814,7 @@ func (s *Screen) aimedFromTop(tab *tabs.Tab, address, target string, form *web.S
 	if top == nil || frames.TargetOf(target) != frames.Named {
 		return false
 	}
-	to := s.framesOf(tab, top).named(target)
+	to := s.frameCalled(s.framesOf(tab, top), nil, target)
 	if to == nil {
 		return false
 	}

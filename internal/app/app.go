@@ -16,7 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -25,6 +27,7 @@ import (
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/internal/devtools/inspector"
 	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/menu"
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/internal/web"
@@ -125,6 +128,8 @@ type Screen struct {
 	fields     []func()
 	relist     func()
 	visitsSeen uint64
+	// cut is the bar of a page whose end is not shown.
+	cut cutBar
 	// shutSeen is how many times the tabs closed had changed when the
 	// start page last listed them.
 	shutSeen uint64
@@ -267,6 +272,11 @@ type Screen struct {
 	// pointerWas is where the pointer was at the last frame that told a
 	// page's scripts of it.
 	pointerWas geom.Vec2
+	// pointerAway is whether it was out of the window then.
+	pointerAway bool
+	// shifted is whether something else has come under a still pointer
+	// since.
+	shifted bool
 }
 
 // New is the screen of win, on the start page, with a Profile of its
@@ -292,8 +302,17 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 	s.features = features()
 	// The shell shows the pages' titles, addresses and text, in any script: the machine's faces draw what
 	// the engine's lack. Its sheets name only generic families, which stay the engine's faces.
-	s.doc = ui.NewDocument(ui.CSS(sheet), ui.CSS(menu.Sheet), ui.CSS(devtools.Sheet), ui.Images(icons()),
-		ui.FetchImages(s.picture), ui.RightDragSelects(), ui.WheelScroll(p.config.ScrollFactor()), ui.SystemFonts())
+	s.doc = ui.NewDocument(
+		look.Default(),
+		css.CSS(sheet),
+		css.CSS(menu.Sheet),
+		css.CSS(devtools.Sheet),
+		ui.Images(icons()),
+		ui.FetchImages(s.picture),
+		ui.RightDragSelects(),
+		ui.WheelScroll(p.config.ScrollFactor()),
+		ui.SystemFonts(),
+	)
 	s.build()
 	win.SetMenus(s.menus())
 	s.header()
@@ -320,10 +339,10 @@ func (s *Screen) Document() *ui.Document { return s.doc }
 
 // build makes the screen's elements, once.
 func (s *Screen) build() {
-	s.tabs = ui.Nav(ui.ID("tabs"))
-	s.view = ui.Main(ui.ID("view"))
-	s.status = ui.Div(ui.ID("status"), ui.Attr("aria-hidden", "true"))
-	s.list = ui.Div(ui.ID("tab-list"))
+	s.tabs = html.Nav(ui.ID("tabs"))
+	s.view = html.Main(ui.ID("view"))
+	s.status = html.Div(ui.ID("status"), ui.Attr("aria-hidden", "true"))
+	s.list = html.Div(ui.ID("tab-list"))
 	s.menu = menu.New(s.doc)
 	s.inspect = devtools.Inspect(s.doc, s.inspectorHost())
 	s.tools = devtools.New(s.doc, devtools.Host{
@@ -373,7 +392,7 @@ func (s *Screen) build() {
 	s.doc.Body().Append(
 		s.tabs,
 		s.navigation(),
-		ui.Div(ui.ID("split"), ui.Div(ui.ID("stage"), s.view, s.loadline(), s.inspect.Overlay(), s.status, s.list,
+		html.Div(ui.ID("split"), html.Div(ui.ID("stage"), s.view, s.loadline(), s.inspect.Overlay(), s.status, s.list,
 			s.recent, s.buildPanel(), s.buildSecurity(), s.choices, s.card.root, s.buildAnswer(), s.buildPicked(),
 			s.buildFind()),
 			s.tools.Node()),
@@ -461,6 +480,7 @@ func (s *Screen) tick() {
 	s.followPicked()
 	s.followFind()
 	s.runScripts()
+	s.tellCut()
 	if s.host != nil {
 		page := s.session().pages[s.browser.Tab().Current()]
 		s.broken(page)

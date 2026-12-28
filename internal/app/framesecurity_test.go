@@ -20,8 +20,8 @@ import (
 const secret = `<p>the account</p><img src="secret.png" alt="s">`
 
 func TestADocumentThatRefusesToBeFramedIsNotShown(t *testing.T) {
-	xfo := func(value string) answer { return with(html(secret), "X-Frame-Options", value) }
-	csp := func(value string) answer { return with(html(secret), "Content-Security-Policy", value) }
+	xfo := func(value string) answer { return with(page(secret), "X-Frame-Options", value) }
+	csp := func(value string) answer { return with(page(secret), "Content-Security-Policy", value) }
 	cases := []struct {
 		name, at string
 		a        answer
@@ -44,13 +44,13 @@ func TestADocumentThatRefusesToBeFramedIsNotShown(t *testing.T) {
 			with(csp("frame-ancestors https://site.test"), "X-Frame-Options", "DENY"), false},
 		{"policy-refuses-over-options", "bank.test/loses/",
 			with(csp("frame-ancestors 'none'"), "X-Frame-Options", "ALLOWALL"), true},
-		{"report-only", "bank.test/report/", with(html(secret), "Content-Security-Policy-Report-Only",
+		{"report-only", "bank.test/report/", with(page(secret), "Content-Security-Policy-Report-Only",
 			"frame-ancestors 'none'"), false},
 		{"two-policies", "bank.test/two/", csp("frame-ancestors *\nframe-ancestors 'self'"), true},
 	}
 	pages := map[string]answer{
 		"site.test/hop": moved("https://bank.test/deny/"),
-		"other.test/mid": html(`<iframe id="nested-sameorigin" src="https://site.test/so2/"></iframe>` +
+		"other.test/mid": page(`<iframe id="nested-sameorigin" src="https://site.test/so2/"></iframe>` +
 			`<iframe id="nested-one" src="https://bank.test/one/"></iframe>` +
 			`<iframe id="nested-both" src="https://bank.test/all/"></iframe>`),
 		"site.test/so2/": xfo("SAMEORIGIN"),
@@ -62,7 +62,7 @@ func TestADocumentThatRefusesToBeFramedIsNotShown(t *testing.T) {
 		pages[c.at] = c.a
 		top += `<iframe id="` + c.name + `" src="https://` + c.at + `"></iframe>`
 	}
-	pages["site.test/"] = html(top)
+	pages["site.test/"] = page(top)
 	f, transport := framingOf(t, pages)
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -120,18 +120,18 @@ func TestADocumentThatRefusesToBeFramedIsNotShown(t *testing.T) {
 }
 
 func TestTheCookiesOfAFrameAreItsTopLevelSites(t *testing.T) {
-	box := with(html(`<p>a widget</p><img src="/pixel.png" alt="p">`), "Set-Cookie",
+	box := with(page(`<p>a widget</p><img src="/pixel.png" alt="p">`), "Set-Cookie",
 		"seen=1; SameSite=None; Secure; Path=/; Max-Age=600")
 	f, transport := framingOf(t, map[string]answer{
-		"news.test/": with(html(`<iframe id="widget" src="https://widget.test/box"></iframe>`+
+		"news.test/": with(page(`<iframe id="widget" src="https://widget.test/box"></iframe>`+
 			`<iframe id="own" src="/own"></iframe>`), "Set-Cookie", "session=1; Path=/\nstrict=1; Path=/; SameSite=Strict"),
-		"news.test/own":         html(`<p>the site's own</p><img src="/own.png" alt="o">`),
+		"news.test/own":         page(`<p>the site's own</p><img src="/own.png" alt="o">`),
 		"news.test/own.png":     typed("image/png", string(picture(t, 2, 2))),
-		"shop.test/":            html(`<iframe id="widget" src="https://widget.test/box"></iframe>`),
+		"shop.test/":            page(`<iframe id="widget" src="https://widget.test/box"></iframe>`),
 		"widget.test/box":       box,
 		"widget.test/pixel.png": typed("image/png", string(picture(t, 2, 2))),
-		"widget.test/":          with(html(`<p>the widget's own page</p>`), "Set-Cookie", "home=1; Path=/"),
-		"widget.test/again":     html(`<p>again</p>`),
+		"widget.test/":          with(page(`<p>the widget's own page</p>`), "Set-Cookie", "home=1; Path=/"),
+		"widget.test/again":     page(`<p>again</p>`),
 	})
 	dir := t.TempDir()
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), Dir: dir})
@@ -197,19 +197,19 @@ func TestASandboxedFrameHasNoOriginAndDoesWhatItsTokensAllow(t *testing.T) {
 		<form action="/found"><input name="q" value="1"><button id="find">find</button></form>
 		<img src="/pixel.png" alt="p">`
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": with(html(`<body style="margin:0">
+		"site.test/": with(page(`<body style="margin:0">
 			<iframe id="closed" sandbox src="/inner" width="400"></iframe>
 			<iframe id="same" sandbox="allow-same-origin" src="/inner2" width="400"></iframe>
 			<iframe id="open" sandbox="allow-forms allow-top-navigation allow-same-origin" src="/inner3" width="400">
 			</iframe>`), "Set-Cookie", "session=1; Path=/"),
-		"site.test/inner":     with(html(inner+`<iframe id="child" src="/child"></iframe>`), "Set-Cookie", "leak=1; Path=/"),
-		"site.test/inner2":    html(inner),
-		"site.test/inner3":    html(inner),
-		"site.test/child":     html(`<p>a child</p>`),
+		"site.test/inner":     with(page(inner+`<iframe id="child" src="/child"></iframe>`), "Set-Cookie", "leak=1; Path=/"),
+		"site.test/inner2":    page(inner),
+		"site.test/inner3":    page(inner),
+		"site.test/child":     page(`<p>a child</p>`),
 		"site.test/pixel.png": typed("image/png", string(picture(t, 2, 2))),
-		"site.test/found":     html(`<p>found</p>`),
-		"site.test/away":      html(`<title>Away</title><p>away</p>`),
-		"site.test/after":     html(`<p>after</p>`),
+		"site.test/found":     page(`<p>found</p>`),
+		"site.test/away":      page(`<title>Away</title><p>away</p>`),
+		"site.test/after":     page(`<p>after</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -312,14 +312,14 @@ func TestAPageOfTheInternetFramesNothingOfTheLocalNetwork(t *testing.T) {
 
 func TestAnHTTPSPageShowsNoFrameSentInTheClear(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="plain" src="http://plain.test/x"></iframe><iframe id="hop" src="/hop"></iframe>
+		"site.test/": page(`<iframe id="plain" src="http://plain.test/x"></iframe><iframe id="hop" src="/hop"></iframe>
 			<iframe id="mid" src="https://other.test/mid"></iframe>`),
 		"site.test/hop":   moved("http://plain.test/y"),
-		"other.test/mid":  html(`<p>mid</p>`),
-		"plain.test/x":    html(`<p>in the clear</p>`),
-		"plain.test/y":    html(`<p>in the clear</p>`),
-		"plain.test/":     html(`<iframe id="plain" src="http://plain.test/x"></iframe>`),
-		"plain.test/deep": html(`<p>in the clear</p>`),
+		"other.test/mid":  page(`<p>mid</p>`),
+		"plain.test/x":    page(`<p>in the clear</p>`),
+		"plain.test/y":    page(`<p>in the clear</p>`),
+		"plain.test/":     page(`<iframe id="plain" src="http://plain.test/x"></iframe>`),
+		"plain.test/deep": page(`<p>in the clear</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -359,13 +359,13 @@ func TestATabHoldsSoManyFramesAndSoDeep(t *testing.T) {
 		many += `<iframe id="f` + strconv.Itoa(i) + `" src="/leaf?` + strconv.Itoa(i) + `" width="20" height="10"></iframe>`
 	}
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/many": html(many),
-		"site.test/leaf": html(`<p>leaf</p>`),
-		"site.test/loop": html(`<p>loop</p><iframe id="again" src="/loop#part"></iframe><iframe id="other" src="/loop?x">
+		"site.test/many": page(many),
+		"site.test/leaf": page(`<p>leaf</p>`),
+		"site.test/loop": page(`<p>loop</p><iframe id="again" src="/loop#part"></iframe><iframe id="other" src="/loop?x">
 			</iframe>`),
 	})
 	for i := range frames.MaxDepth + 3 {
-		f.pages["site.test/deep"+strconv.Itoa(i)] = html(`<p>` + strconv.Itoa(i) + `</p><iframe id="d` +
+		f.pages["site.test/deep"+strconv.Itoa(i)] = page(`<p>` + strconv.Itoa(i) + `</p><iframe id="d` +
 			strconv.Itoa(i+1) + `" src="/deep` + strconv.Itoa(i+1) + `"></iframe>`)
 	}
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
@@ -411,14 +411,14 @@ func TestATabHoldsSoManyFramesAndSoDeep(t *testing.T) {
 
 func TestFramesThatGoLetGoOfTheirDocumentsAndTheirLoads(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="one" src="/inner"></iframe><iframe id="held" src="/slow"></iframe>
+		"site.test/": page(`<iframe id="one" src="/inner"></iframe><iframe id="held" src="/slow"></iframe>
 			<iframe id="turning" src="/turn0"></iframe>`),
-		"site.test/inner": html(`<p>inner</p><iframe id="deep" src="/leaf"></iframe>`),
-		"site.test/leaf":  html(`<p>leaf</p>`),
-		"site.test/next":  html(`<p>next</p>`),
+		"site.test/inner": page(`<p>inner</p><iframe id="deep" src="/leaf"></iframe>`),
+		"site.test/leaf":  page(`<p>leaf</p>`),
+		"site.test/next":  page(`<p>next</p>`),
 	})
 	for i := range 12 {
-		f.pages["site.test/turn"+strconv.Itoa(i)] = html(`<p>turn ` + strconv.Itoa(i) + `</p>`)
+		f.pages["site.test/turn"+strconv.Itoa(i)] = page(`<p>turn ` + strconv.Itoa(i) + `</p>`)
 	}
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	doc := s.visit("https://site.test/")
@@ -489,10 +489,10 @@ func TestFramesThatGoLetGoOfTheirDocumentsAndTheirLoads(t *testing.T) {
 
 func TestWhatIsInAFrameIsReachedAsWhatIsInThePage(t *testing.T) {
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0"><iframe id="one" src="https://other.test/dir/links" width="400">
+		"site.test/": page(`<body style="margin:0"><iframe id="one" src="https://other.test/dir/links" width="400">
 			</iframe>`),
-		"other.test/dir/links": html(`<body style="margin:0"><a id="link" href="next">a link</a>`),
-		"other.test/dir/next":  html(`<title>Next</title><p>next</p>`),
+		"other.test/dir/links": page(`<body style="margin:0"><a id="link" href="next">a link</a>`),
+		"other.test/dir/next":  page(`<title>Next</title><p>next</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.system = "darwin"

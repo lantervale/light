@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -75,13 +76,13 @@ func (s *Screen) summed(v history.Visit, card *ui.Node) *ui.Node {
 	if v.Summary == "" || !s.summarising() {
 		return card
 	}
-	top := ui.Span(ui.Class("top"))
+	top := html.Span(ui.Class("top"))
 	for _, part := range slices.Clone(card.Children()) {
 		card.Remove(part)
 		top.Append(part)
 	}
 	card.AddClass("summed")
-	card.Append(top, ui.Span(ui.Class("summary"), ui.Text(v.Summary)))
+	card.Append(top, html.Span(ui.Class("summary"), ui.Text(v.Summary)))
 	return card
 }
 

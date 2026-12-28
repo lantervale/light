@@ -81,6 +81,17 @@ func TestACheckFailsOnAMeasurePastItsAllowanceAndNamesTheUnbudgeted(t *testing.T
 	}
 }
 
+func TestAFewKilobytesAFrameAreNeverOverBudget(t *testing.T) {
+	for _, name := range []string{MeasureAlloc, MeasureAllocMedian} {
+		if !negligible(name, 15) {
+			t.Errorf("%s: 15 KB more a frame is under what the bench tells apart", name)
+		}
+		if negligible(name, 16) {
+			t.Errorf("%s: 16 KB more a frame counts", name)
+		}
+	}
+}
+
 func TestATightenedBudgetFailsTheRunItWasSetFrom(t *testing.T) {
 	r := reportForBudgets()
 	b := budgetsFrom(r)

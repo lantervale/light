@@ -3,13 +3,15 @@
 // ToggleEvent tells a popover or a dialog's state before and after it
 // toggles.
 class ToggleEvent extends Event {
+  #states;
   constructor(type, init) {
-    const given = dictionary(init);
+    const given = eventInit(init, arguments);
     super(type, given);
-    this.oldState = given.oldState === undefined ? "" : String(given.oldState);
-    this.newState = given.newState === undefined ? "" : String(given.newState);
+    this.#states = [given.oldState, given.newState].map((state) => (state === undefined ? "" : String(state)));
     this.source = given.source || null;
   }
+  get oldState() { return this.#states[0]; }
+  get newState() { return this.#states[1]; }
 }
 
 // popoverKindOf is the state element's popover attribute puts it in:
@@ -68,7 +70,7 @@ const checkPopover = (element, showing, throws, home = null) => {
     return false;
   }
   let problem = null;
-  if (!element.isConnected) {
+  if (!inPage(element)) {
     problem = "The popover is not in a document.";
   } else if (home !== null && element.ownerDocument !== home) {
     problem = "The popover moved to another document.";

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
@@ -11,12 +12,12 @@ import (
 	"github.com/lantervale/light/pkg/tabs"
 )
 
-func breaking() *ui.Node { return ui.Canvas(func(*twod.Canvas) { panic("drawn wrong") }) }
+func breaking() *ui.Node { return html.Canvas(func(*twod.Canvas) { panic("drawn wrong") }) }
 
 func TestAPageThatBreaksLightLeavesItsNoticeAndTheOtherTabs(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/":      html(`<p>a page</p>`),
-		"site.test/other": html(`<p id="fine">another page</p>`),
+		"site.test/":      page(`<p>a page</p>`),
+		"site.test/other": page(`<p id="fine">another page</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/").Body().Append(breaking())
@@ -46,8 +47,8 @@ func TestAPageThatBreaksLightLeavesItsNoticeAndTheOtherTabs(t *testing.T) {
 
 func TestAFrameThatBreaksLightLeavesItsNoticeAndItsPage(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/":      html(`<p id="around">around</p><iframe id="one" src="/inner"></iframe>`),
-		"site.test/inner": html(`<p>inner</p>`),
+		"site.test/":      page(`<p id="around">around</p><iframe id="one" src="/inner"></iframe>`),
+		"site.test/inner": page(`<p>inner</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	doc := s.visit("https://site.test/")

@@ -19,7 +19,7 @@ class HTMLElement extends Element {
   get offsetTop() { return offsetFrom(this, 1); }
   get offsetParent() { return offsetParentOf(this); }
   get isContentEditable() { return false; }
-  focus() { host("focus", this[REF]); }
+  focus(options) { host("focus", this[REF], Boolean(dictionary(options).preventScroll)); }
   blur() { host("blur", this[REF]); }
   click() {
     if (this.matches(":disabled")) return;
@@ -77,7 +77,7 @@ const offsetFrom = (element, axis) => {
   const at = host("box", element[REF])[axis] + scrolledAbove(element, parent, axis);
   if (parent === null || parent === document.body) return Math.round(at + (axis ? window.scrollY : window.scrollX));
   if (computedStyle(parent).getPropertyValue("display") === "inline") {
-    const first = parent.getClientRects()[0];
+    const first = parent.getClientRects()[0] ?? parent.getBoundingClientRect();
     const edge = axis ? first.top : first.left;
 
     return Math.round(at - edge);
@@ -95,14 +95,24 @@ const absolute = (reference) => {
   const parsed = host("url", String(reference), document.baseURI);
   return parsed ? parsed.href : String(reference);
 };
+// treeOf is the document or the shadow root a connected node is in, where
+// the ids that name it are looked up.
+const treeOf = (node) => (shadowsMade ? node.getRootNode() : node.ownerDocument);
+
+// strayFields is whether the page's HTML has fields written in a form they
+// are not in, as one written straight in a table.
+const strayFields = host("strayFields");
 // formOwner is the form a listed control belongs to: the one its form
-// attribute names while it is in a document, else the form it is in.
+// attribute names while it is in a document, else the one it was written in,
+// else the form it is in.
 const formOwner = (control) => {
   const id = ownAttr(control, "form");
   if (id !== null && control.isConnected) {
-    const named = id === "" ? null : control.ownerDocument.getElementById(id);
+    const named = id === "" ? null : treeOf(control).getElementById(id);
     return named instanceof HTMLFormElement ? named : null;
   }
+  const written = strayFields && wrap(host("formOf", control[REF]));
+  if (written) return written;
   const parent = control.parentElement;
   return parent ? parent.closest("form") : null;
 };
@@ -177,8 +187,17 @@ const typedIn = new Set(["", "text", "search", "tel", "url", "email", "password"
 // which ui keeps apart from its attributes.
 const valued = {
   value: {
-    get() { return host("value", this[REF]); },
+    get() {
+      if (!isFileField(this)) return host("value", this[REF]);
+      const first = filesOf(this)[0];
+      return first ? "C:\\fakepath\\" + first.name : "";
+    },
     set(value) {
+      if (isFileField(this)) {
+        if (String(value) !== "") throw new DOMException("A script can only empty a file field.", "InvalidStateError");
+        forgetFiles(this);
+        return;
+      }
       const text = value === null ? "" : String(value);
       if (this.localName === "input" && !typedIn.has(String(this.getAttribute("type") || "").toLowerCase())) {
         this.setAttribute("value", text);
@@ -201,7 +220,6 @@ class HTMLInputElement extends HTMLElement {
   set checked(on) { host("setChecked", this[REF], Boolean(on)); }
   get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
   set valueAsNumber(value) { this.value = String(value); }
-  get files() { return null; }
   get list() { return null; }
   get indeterminate() { return false; }
   set indeterminate(_) {}
@@ -287,37 +305,146 @@ accessors(HTMLOptionElement.prototype, {
 });
 
 // owned are the controls whose form owner form is, in the order of its
-// tree: those it holds, and those a form attribute gives it from
-// elsewhere in its document.
-const owned = (form) => {
+// tree: those it holds, those a form attribute gives it from elsewhere in
+// its document, and those written in it. An image button is one of them
+// only when images says so.
+const fieldsFrom = (form) => {
+  if (strayFields) return form.getRootNode();
   const id = ownAttr(form, "id");
-  const far = id && form.isConnected && foundIn(form.ownerDocument, `[form="${CSS.escape(id)}"]`).length > 0;
-  return foundIn(far ? form.ownerDocument : form, listedControls)
-    .filter((n) => formOwner(n) === form && !(n[TAG] === "input" && ownAttr(n, "type") === "image"));
+  const tree = id && form.isConnected ? treeOf(form) : null;
+  return tree && foundIn(tree, `[form="${CSS.escape(id)}"]`).length > 0 ? tree : form;
+};
+const owned = (form, images = false) =>
+  foundIn(fieldsFrom(form), listedControls)
+    .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
+
+const controlsOf = (form) =>
+  keptList(form, "elements", () => liveList(HTMLFormControlsCollection, () => owned(form)));
+const picturesOf = (form) => {
+  const own = () => foundIn(strayFields ? form.getRootNode() : form, "img").filter((picture) => formOwner(picture) === form);
+  return keptList(form, "pictures", () => liveList(HTMLFormControlsCollection, own));
 };
 
+// A form answers by the number, the id and the name of its controls and of
+// its pictures, before what it has itself, and by the names it was asked for
+// one under, as long as that one is its own.
+//
+// ofAnyNode are the names no field hides, though a browser lets it: those
+// of every element, which light itself reads of any node, but the ones
+// it never does.
+const unread = new Set(["id", "prefix", "before", "after", "slot", "part", "children"]);
+const ofAnyNode = (name) => name in Element.prototype && !unread.has(name);
+const askedNames = new WeakMap();
+const heldNow = (form, name) => {
+  const controls = listState(controlsOf(form));
+  if (itemNames(controls).has(name)) return itemNamed(controls, name);
+  return itemNamed(listState(picturesOf(form)), name);
+};
+const fieldNamed = (form, name) => {
+  const found = heldNow(form, name);
+  const asked = askedNames.get(form) || new Map();
+  if (!found) {
+    const once = asked.get(name);
+    return once && formOwner(once) === form ? once : undefined;
+  }
+
+  if (found instanceof Element) {
+    asked.set(name, found);
+    askedNames.set(form, asked);
+  }
+  return found;
+};
+const fieldNames = (form) => {
+  const names = [controlsOf(form), picturesOf(form)].flatMap((list) => [...itemNames(listState(list)).keys()]);
+  return [...new Set(names)].filter((name) => listIndex(name) < 0 && !ofAnyNode(name));
+};
+
+// formOfTarget is the form a page has for the object its proxy stands before.
+const formOfTarget = new WeakMap();
+const shownField = (target, key) => {
+  if (typeof key !== "string" || key === "" || Object.hasOwn(target, key) || ofAnyNode(key)) return undefined;
+  return fieldNamed(formOfTarget.get(target), key);
+};
+const fieldsOf = (target) => itemsOf(controlsOf(formOfTarget.get(target)));
+const formHandler = {
+  get(target, key, receiver) {
+    const i = listIndex(key);
+    if (i >= 0) return fieldsOf(target)[i];
+    const field = shownField(target, key);
+    return field === undefined ? Reflect.get(target, key, receiver) : field;
+  },
+  has(target, key) {
+    const i = listIndex(key);
+    if (i >= 0) return i < fieldsOf(target).length;
+    return key in target || shownField(target, key) !== undefined;
+  },
+  ownKeys(target) {
+    const numbers = fieldsOf(target).map((_, i) => String(i));
+    const names = fieldNames(formOfTarget.get(target)).filter((name) => !Object.hasOwn(target, name));
+    return [...numbers, ...names, ...Reflect.ownKeys(target)];
+  },
+  getOwnPropertyDescriptor(target, key) {
+    const i = listIndex(key);
+    const value = i >= 0 ? fieldsOf(target)[i] : shownField(target, key);
+    if (value !== undefined) return { value, writable: false, enumerable: i >= 0, configurable: true };
+    return i >= 0 ? undefined : Reflect.getOwnPropertyDescriptor(target, key);
+  },
+  set(target, key, value, receiver) {
+    // A field hides a property from a read alone: writing it still does what
+    // it does, and one the form lacks is refused as it is defined.
+    return listIndex(key) < 0 && Reflect.set(target, key, value, receiver);
+  },
+  defineProperty(target, key, descriptor) {
+    if (listIndex(key) >= 0 || shownField(target, key) !== undefined) return false;
+    return Reflect.defineProperty(target, key, descriptor);
+  },
+  deleteProperty(target, key) {
+    const i = listIndex(key);
+    if (i >= 0) return i >= fieldsOf(target).length;
+    if (shownField(target, key) !== undefined) return false;
+    return Reflect.deleteProperty(target, key);
+  },
+};
+
+// asking are the forms being checked, or whose submit listeners are
+// being told.
+const asking = new WeakSet();
+const requestSubmit = (form, submitter) => {
+  if (asking.has(form) || !form.isConnected) return;
+  asking.add(form);
+  try {
+    if (!sendable(form, submitter)) return;
+    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
+    if (!dispatch(form, trusted(event))) return;
+  } finally {
+    asking.delete(form);
+  }
+  sendForm(form, submitter, false);
+};
+const resetForm = (form) => {
+  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  for (const field of itemsOf(controlsOf(form))) {
+    if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
+    else if (isFileField(field)) forgetFiles(field);
+    else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
+  }
+};
 class HTMLFormElement extends HTMLElement {
-  get elements() {
-    return keptList(this, "elements", () => liveList(HTMLFormControlsCollection, () => owned(this)));
+  constructor(...made) {
+    super(...made);
+    const form = new Proxy(this, formHandler);
+    formOfTarget.set(this, form);
+    return form;
   }
-  get length() { return this.elements.length; }
-  submit() { host("submit", this[REF], 0); }
-  requestSubmit(submitter) {
-    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: submitter || null });
-    if (dispatch(this, event)) host("submit", this[REF], submitter ? refOf(submitter, "the submitter") : 0);
+  get elements() { return controlsOf(this); }
+  get length() { return itemsOf(controlsOf(this)).length; }
+  submit() { sendForm(this, null, false); }
+  requestSubmit(submitter = null) {
+    if (submitter !== null) checkSubmitter(this, submitter);
+    requestSubmit(this, submitter);
   }
-  reset() {
-    if (!dispatch(this, new Event("reset", { bubbles: true, cancelable: true }))) return;
-    for (const field of this.elements) {
-      if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
-      else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
-    }
-  }
+  reset() { resetForm(this); }
 }
-byName(HTMLFormElement.prototype, (form, name) => {
-  const control = form.elements.namedItem(name);
-  return control || form.querySelector(`img[name="${CSS.escape(name)}"], img[id="${CSS.escape(name)}"]`);
-});
 
 class HTMLLabelElement extends HTMLElement {
   get control() {
@@ -506,6 +633,19 @@ const legacyEvents = {
 // base element searched the whole document each time (light#180).
 const basesKnown = new WeakMap();
 
+// partsOf are the numbers of a document's element, head and body, asked
+// again once a node changed its place.
+const DOC_PARTS = Symbol("parts"), DOC_PARTS_AS_OF = Symbol("parts as of");
+const partsOf = (doc) => {
+  if (bag.mixed) return host("document", "parts", doc[REF]);
+  if (doc[DOC_PARTS_AS_OF] !== bag.places) {
+    doc[DOC_PARTS] = host("document", "parts", doc[REF]);
+    doc[DOC_PARTS_AS_OF] = bag.places;
+    treeRead();
+  }
+  return doc[DOC_PARTS];
+};
+
 class Document extends Node {
   constructor(key, ref) {
     if (key !== token) {
@@ -542,11 +682,21 @@ class Document extends Node {
   get previousSibling() { return null; }
   get textContent() { return null; }
   set textContent(_) {}
-  get documentElement() { return wrap(host("document", "parts", this[REF])[0]); }
-  get head() { return wrap(host("document", "parts", this[REF])[1]); }
-  get body() { return wrap(host("document", "parts", this[REF])[2]); }
-  set body(_) {}
-  get scrollingElement() { return this[PAGE] ? this.documentElement : null; }
+  get documentElement() { return wrap(partsOf(this)[0]); }
+  get head() { return wrap(partsOf(this)[1]); }
+  get body() { return wrap(partsOf(this)[2]); }
+  set body(given) {
+    if (given !== null && !(given instanceof HTMLElement)) throw new TypeError("The value given is not an HTMLElement.");
+
+    const taken = given instanceof HTMLBodyElement || given instanceof HTMLFrameSetElement;
+    const current = this.body, top = this.documentElement;
+    if (!taken || !top) throw new DOMException("A document's body is a body or a frameset, in its html.", "HierarchyRequestError");
+    if (given === current) return;
+
+    if (current) current.replaceWith(given);
+    else top.append(given);
+  }
+  get scrollingElement() { return this[PAGE] ? viewRoot() : null; }
   get defaultView() { return this[PAGE] ? kinView() : null; }
   get location() { return this[PAGE] ? window.location : null; }
   set location(address) { if (this[PAGE]) window.location.href = address; }
@@ -569,7 +719,7 @@ class Document extends Node {
   get characterSet() { return infoOf(this)[3] || "UTF-8"; }
   get charset() { return this.characterSet; }
   get inputEncoding() { return this.characterSet; }
-  get compatMode() { return this[PAGE] || infoOf(this)[1] || this.doctype ? "CSS1Compat" : "BackCompat"; }
+  get compatMode() { return infoOf(this)[4] ? "BackCompat" : "CSS1Compat"; }
   get contentType() { return infoOf(this)[0]; }
   get doctype() { return kidsOf(this).find((n) => n instanceof DocumentType) || null; }
   get hidden() { return !this[PAGE]; }
@@ -682,8 +832,10 @@ class Document extends Node {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
     if (node instanceof Attr) return attrAdopted(this, node);
     const ref = refOf(node);
+    const owner = ownerRef(node);
     detach(node);
     host("document", "adopt", this[REF], ref);
+    ownerLeft(owner);
     return node;
   }
   cloneNode(deep) { return wrap(host("document", "clone", this[REF], Boolean(deep))); }
@@ -707,7 +859,7 @@ class Document extends Node {
     else if (items.length) insert(this, nodesOf(items), null);
   }
   contains(other) {
-    return other === this || (other instanceof Node && other[REF] !== undefined && host("contains", this[REF], other[REF]));
+    return other === this || (other instanceof Node && other[REF] !== undefined && isAbove(this, other));
   }
 }
 withHandlers(Document.prototype);

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -38,6 +39,17 @@ func tunables() []tunable {
 		high:  config.MaxSheetCache,
 		of:    func(c *config.Config) *int { return &c.SheetCache },
 	}, {
+		id:    "tune-font-cache",
+		label: "Font cache",
+		unit:  "MB",
+		does: "The fonts light keeps for the next pages of the site that brought them, as long as the site says they " +
+			"are fresh, so they are not asked for again.",
+		higher: "Higher: more sites show their next pages without asking for their fonts, for more memory.",
+		lower:  "Lower: less memory; 0 keeps none, and every page asks for its fonts.",
+		low:    config.MinFontCache,
+		high:   config.MaxFontCache,
+		of:     func(c *config.Config) *int { return &c.FontCache },
+	}, {
 		id:    "tune-measured-text",
 		label: "Measured text",
 		unit:  "MB",
@@ -58,8 +70,8 @@ func tunables() []tunable {
 func tuningBody(s *Screen) []*ui.Node {
 	s.fields = nil
 	body := []*ui.Node{
-		ui.H1(ui.Text(tuningTitle)),
-		ui.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
+		html.H1(ui.Text(tuningTitle)),
+		html.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
 			"changes, and is kept with the settings.")),
 	}
 	for _, t := range tunables() {
@@ -75,8 +87,8 @@ func (s *Screen) tuningRow(t tunable) *ui.Node {
 	row := s.numberSetting(t.id, t.label, hint, t.low, t.high, t.of)
 	row.SetAttr("id", t.id+"-row")
 	row.Append(
-		ui.Span(ui.Class("hint"), ui.Text(t.higher)),
-		ui.Span(ui.Class("hint"), ui.Text(t.lower)),
+		html.Span(ui.Class("hint"), ui.Text(t.higher)),
+		html.Span(ui.Class("hint"), ui.Text(t.lower)),
 	)
 	return row
 }

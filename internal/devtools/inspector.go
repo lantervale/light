@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
@@ -93,11 +95,11 @@ func newPanes(p *Panel, body *ui.Node) {
 		},
 	}
 	ps.apply()
-	styles := ui.Span(
+	styles := html.Span(
 		ui.ID("dt-grip-inspector-styles"),
 		ui.Class("dt-grip", "dt-grip-left"),
 	)
-	side := ui.Span(
+	side := html.Span(
 		ui.ID("dt-grip-inspector-side"),
 		ui.Class("dt-grip", "dt-grip-left"),
 	)
@@ -156,9 +158,9 @@ func (ps *panes) reset() {
 func (ps *panes) apply() {
 	for i, node := range ps.nodes {
 		if ps.widths[i] == 0 {
-			node.SetStyle("")
+			css.SetStyle(node, "")
 			continue
 		}
-		node.SetStyle("flex: none; width: " + strconv.Itoa(ps.widths[i]) + "px")
+		css.SetStyle(node, "flex: none; width: "+strconv.Itoa(ps.widths[i])+"px")
 	}
 }

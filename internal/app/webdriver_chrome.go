@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 
 	"github.com/lantervale/light/pkg/webdriver"
 )
@@ -185,7 +185,7 @@ func chromeShown(s *Screen, n *ui.Node) bool {
 	if !laid || box.W <= 0 && box.H <= 0 {
 		return false
 	}
-	visibility, _ := s.doc.ComputedValue(n, "visibility")
+	visibility, _ := css.ComputedValue(s.doc, n, "visibility")
 	return visibility != "hidden" && visibility != "collapse"
 }
 
@@ -202,7 +202,7 @@ func chromeText(s *Screen, n *ui.Node) string {
 		if !chromeShown(s, n) {
 			return
 		}
-		display, _ := s.doc.ComputedValue(n, "display")
+		display, _ := css.ComputedValue(s.doc, n, "display")
 		block := display != "" && !strings.HasPrefix(display, "inline") && display != "contents" || laidOutAsBlock(s, n)
 		if block {
 			b.WriteString("\n")
@@ -231,7 +231,7 @@ func laidOutAsBlock(s *Screen, n *ui.Node) bool {
 	if p == nil {
 		return false
 	}
-	display, _ := s.doc.ComputedValue(p, "display")
+	display, _ := css.ComputedValue(s.doc, p, "display")
 	return strings.HasSuffix(display, "flex") || strings.HasSuffix(display, "grid")
 }
 

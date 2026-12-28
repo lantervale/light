@@ -92,16 +92,21 @@ its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `to
 the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
 
 `task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
-second, its load, its tail (from the load complete until thirty frames restyle nothing and end no request, fifteen
+second, its load (recorded until a second and a half after the load is complete, so that work on a timer
+counts on a fast build and a slow one alike), its tail (from there until thirty frames restyle nothing and end no request, fifteen
 seconds at most: the scripts and sheets still landing), its reload (the page loaded a second time in the same light,
 what the light kept of the first showing in its time to shown), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
 resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, then the
 scroll again with an element selected in the Inspector. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
 measured in milliseconds a frame for style, layout, paint, the GPU and garbage collection, the median and 95th
 percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
-frame, the elements restyled, how often the window was drawn again and for which of ember's reasons (`repaint.live`,
-`repaint.changed`, `repaint.input`…), and the frames drawn; the load adds the time to the page shown, the tail how
-long after the load its last busy frame began. Every scenario runs three times (`-runs`), and the
+frame, as the mean (`alloc.kb`) and the median (`alloc.median.kb`), the elements restyled, how often the window was
+drawn again and for which of ember's reasons (`repaint.live`, `repaint.changed`, `repaint.input`…), and the frames
+drawn; the load adds the time to the page shown, the tail how long after the load was complete its last busy frame began (0 when none came
+after the load's recording). The load, tail and reload rows of a table made before 27 December 2026 do not compare
+with later ones: the load's recording ended with the load. A frame
+with a garbage collection in it can count some 5 MB, which moves the mean of a scenario at rest and not its median:
+read the two together. Every scenario runs three times (`-runs`), and the
 table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
 the median: a budget tighter than the spread measures noise. The report goes to `.bench/report.json` with where it
 ran (both commits, the machine, the load average before and after, the corpus's checksums).
@@ -182,6 +187,9 @@ is not that version's, it drafts them from the conventional commits since the la
 (`tools/release/draft-notes.sh`: `feat`, `fix` and `perf` under "What is new", the rest of the notes kept) into a
 pull request that merges itself once green; rewrite the draft there, then run the workflow again. With the notes on
 `main`, it tags `main` and runs `release.yml` on the tag with `publish`.
+
+So notes ready on `main` are the last step before a release: from then on, one run of the workflow tags and publishes.
+Until the release is decided, draft them in an issue.
 
 It needs [GoReleaser](https://goreleaser.com) v2 (the open-source one), and syft for the SBOMs:
 `brew install goreleaser syft`.

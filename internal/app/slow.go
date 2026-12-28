@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
@@ -91,7 +93,7 @@ func (s *Screen) slowness(a *modal, shown bool) bool {
 func (s *Screen) slow(a *modal) {
 	if !s.modals.styled[s.doc] {
 		s.modals.styled[s.doc] = true
-		s.doc.AddSheet(askingSheet)
+		css.AddSheet(s.doc, askingSheet)
 	}
 	t := a.slow
 	chosen := func(act func()) ui.Arg {
@@ -100,10 +102,10 @@ func (s *Screen) slow(a *modal) {
 			s.unslow(a)
 		})
 	}
-	wait := ui.Button(ui.ID("slow-wait"), ui.Text("Wait"), chosen(t.live.rt.Wait))
-	t.node = ui.Div(ui.ID("slow"), ui.Attr("role", "alert"), ui.Attr("aria-label", t.who+" is slow"),
-		ui.Span(ui.ID("slow-says"), ui.Text(t.who+" is slow: a script of it has been running for a while.")),
-		wait, ui.Button(ui.ID("slow-stop"), ui.Text("Stop it"), chosen(t.live.rt.Stop)))
+	wait := html.Button(ui.ID("slow-wait"), ui.Text("Wait"), chosen(t.live.rt.Wait))
+	t.node = html.Div(ui.ID("slow"), ui.Attr("role", "alert"), ui.Attr("aria-label", t.who+" is slow"),
+		html.Span(ui.ID("slow-says"), ui.Text(t.who+" is slow: a script of it has been running for a while.")),
+		wait, html.Button(ui.ID("slow-stop"), ui.Text("Stop it"), chosen(t.live.rt.Stop)))
 	toggle(t.node, "dark", s.dark())
 	s.status.Parent().Append(t.node)
 	if !typing(s.doc) {

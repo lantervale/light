@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -99,7 +100,7 @@ func TestWhatAPagesHeadLinksToIsAskedForWhileItsBodyStillComes(t *testing.T) {
 // takes reports whether one of page's sheets holds text.
 func takes(page *Page, text string) bool {
 	for _, s := range page.Doc.StyleSheets() {
-		if strings.Contains(s.Text(), text) {
+		if strings.Contains(css.Text(s), text) {
 			return true
 		}
 	}

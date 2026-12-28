@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -194,7 +195,7 @@ func (l *eye) held(doc *ui.Document, n *ui.Node) *held {
 // kept.
 func (h *held) read(name string, into *string) string {
 	if *into == "" {
-		*into, _ = h.doc.ComputedValue(h.node, name)
+		*into, _ = css.ComputedValue(h.doc, h.node, name)
 	}
 
 	return *into
@@ -219,7 +220,7 @@ func (h *held) scrolls() bool {
 // time.
 func (h *held) traps() bool {
 	for _, name := range []string{"transform", "filter"} {
-		if value, _ := h.doc.ComputedValue(h.node, name); value != noEffect {
+		if value, _ := css.ComputedValue(h.doc, h.node, name); value != noEffect {
 			return true
 		}
 	}

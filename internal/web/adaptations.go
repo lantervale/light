@@ -12,6 +12,8 @@ import (
 
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
+
+	"github.com/lantervale/light/internal/look"
 )
 
 const (
@@ -21,7 +23,7 @@ const (
 	maxPicture  = 8 << 20
 	maxSheets   = 64
 	maxScripts  = 64
-	maxElements = 8000
+	maxElements = 32000
 	// maxIcons is how many of a site's icons are tried.
 	maxIcons = 3
 )
@@ -88,6 +90,12 @@ func Adaptations() []Adaptation {
 var adaptations = []adaptation{
 	// The page's Document.
 	{
+		name: "default look",
+		what: "What an element looks like before any sheet, a heading large and a button with its edge, is " +
+			"given to the page (ui.Defaults): a ui Document has only the look it is given.",
+		option: look.Default(),
+	},
+	{
 		name: "browser sheets",
 		what: "The page's sheets and style attributes are read as a browser reads them (ui.BrowserSheets): " +
 			"-webkit- names Chrome reads as plain ones are, what is another browser's goes without a warning, " +
@@ -131,7 +139,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "imported sheets",
-		what: "The sheets of the page's @import rules are fetched through light's loader (ui.FetchSheets), each " +
+		what: "The sheets of the page's @import rules are fetched through light's loader (css.FetchSheets), each " +
 			"asked by the sheet importing it, those served as text/css or as no type taken; the page shows " +
 			"without one until it lands.",
 	},
@@ -203,7 +211,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "attributes left out",
-		what: "on… handlers, autofocus and tabindex aren't copied, nor an href on anything but an a.",
+		what: "on… handlers and autofocus aren't copied, nor an href on anything but an a.",
 	},
 	{
 		name: "refresh",
@@ -212,8 +220,15 @@ var adaptations = []adaptation{
 			"in a noscript when the page's scripts run.",
 	},
 	{
+		name: "quirks mode",
+		what: "A page with no doctype, or an old one, is in quirks mode: its body answers for the size and the " +
+			"scroll of the window, and the pictures of a table cell that holds nothing else, and has no width of " +
+			"its own, stay on one line. The other rules of quirks mode aren't followed.",
+	},
+	{
 		name: "limits",
-		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, and "+
+		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, "+
+			"which a bar under the header then says, and "+
 			"a picture drawn up to %d MB.", maxBytes>>20, maxElements, maxPicture>>20),
 	},
 }
@@ -316,10 +331,10 @@ func (b *builder) link(a *ui.Node, n *html.Node) {
 }
 
 // skipped reports whether an attribute stays off the element built: a
-// script's handler, what would move light's focus, and href, which link
-// sets on an a alone.
+// script's handler, autofocus, which would take the focus from light's own
+// window, and href, which link sets on an a alone.
 func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "tabindex" || key == "href"
+	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "href"
 }
 
 // cut is text up to what is read of a page or a sheet.
@@ -331,7 +346,11 @@ func cut(text string) string {
 // "" for none: what a noscript holds is the page's only when its scripts
 // do not run.
 func metaRefresh(page string, scripts bool) string {
-	root, err := html.ParseWithOptions(strings.NewReader(cut(page)), html.ParseOptionEnableScripting(scripts))
+	text := cut(page)
+	if !namesRefresh(text) {
+		return ""
+	}
+	root, err := html.ParseWithOptions(strings.NewReader(text), html.ParseOptionEnableScripting(scripts))
 	if err != nil {
 		return ""
 	}
@@ -348,4 +367,43 @@ func metaRefresh(page string, scripts bool) string {
 		return ""
 	}
 	return find(root)
+}
+
+// namesRefresh reports whether the text of a page gives some http-equiv the
+// value refresh, in a meta or anywhere else: most pages do not, and need no
+// parse to know it.
+func namesRefresh(text string) bool {
+	const before, after = "http", "-equiv"
+	for {
+		dash := strings.IndexByte(text, '-')
+		if dash < 0 {
+			return false
+		}
+		start, end := dash-len(before), dash+len(after)
+		named := start >= 0 && end <= len(text) && strings.EqualFold(text[start:end], before+after)
+		if named && strings.EqualFold(html.UnescapeString(valueAt(text[end:])), "refresh") {
+			return true
+		}
+		text = text[dash+1:]
+	}
+}
+
+// valueAt is the value written after the name of an attribute, "" for none.
+func valueAt(text string) string {
+	const spaces = " \t\n\f\r"
+	rest, given := strings.CutPrefix(strings.TrimLeft(text, spaces), "=")
+	if !given {
+		return ""
+	}
+
+	rest = strings.TrimLeft(rest, spaces)
+	ends := spaces + ">"
+	if rest != "" && (rest[0] == '"' || rest[0] == '\'') {
+		rest, ends = rest[1:], rest[:1]
+	}
+	if end := strings.IndexAny(rest, ends); end >= 0 {
+		return rest[:end]
+	}
+
+	return rest
 }

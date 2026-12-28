@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/idb"
@@ -51,12 +52,12 @@ func (s *storage) storeOf(section string) (shownStore, bool) {
 // storeItem is a store's item in the sidebar, which shows it.
 func (s *storage) storeItem(db idb.Info, st idb.StoreInfo, chosen string) *ui.Node {
 	section := storeSection(db.Name, st.Name)
-	item := ui.Div(
+	item := html.Div(
 		ui.ID("dt-storage-side-idb-"+db.Name+"-"+st.Name),
 		ui.Class("dt-storage-item", "dt-storage-store"),
 		ui.TabIndex(0),
-		ui.Span(ui.Text(cut(st.Name))),
-		ui.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(st.Count))),
+		html.Span(ui.Text(cut(st.Name))),
+		html.Span(ui.Class("dt-storage-count"), ui.Text(strconv.Itoa(st.Count))),
 		ui.OnClick(func() {
 			s.state().Section = section
 			s.list()
@@ -150,10 +151,10 @@ func (s *storage) listStore(st shownStore) {
 		s.table.Append(none("The store holds no record."))
 	}
 	if len(page.Records) < page.Total {
-		more := ui.Div(
+		more := html.Div(
 			ui.ID("dt-storage-more"),
-			ui.Span(ui.Text("Showing "+strconv.Itoa(len(page.Records))+" of "+count+" records")),
-			ui.Button(ui.ID("dt-storage-more-load"), ui.Text("Load 50 more"), ui.OnClick(func() {
+			html.Span(ui.Text("Showing "+strconv.Itoa(len(page.Records))+" of "+count+" records")),
+			html.Button(ui.ID("dt-storage-more-load"), ui.Text("Load 50 more"), ui.OnClick(func() {
 				state.Loaded[st.section] = len(page.Records) + pageRecords
 				s.list()
 			})),
@@ -181,10 +182,10 @@ func (s *storage) storeBar(st shownStore, by string) {
 		about = "keys of its own · " + strconv.Itoa(st.store.Count) + " records"
 	}
 	fill(s.store,
-		ui.Span(ui.Class("dt-storage-store-name"), ui.Text(cut(st.db.Name)+" › "+cut(st.store.Name))),
-		ui.Span(ui.Class("dt-storage-meta"), ui.Text(about)),
-		ui.Div(ui.Class("dt-space")),
-		ui.Span(ui.Class("dt-storage-meta"), ui.Text("Browse by")),
+		html.Span(ui.Class("dt-storage-store-name"), ui.Text(cut(st.db.Name)+" › "+cut(st.store.Name))),
+		html.Span(ui.Class("dt-storage-meta"), ui.Text(about)),
+		html.Div(ui.Class("dt-space")),
+		html.Span(ui.Class("dt-storage-meta"), ui.Text("Browse by")),
 		s.byButton(st, "primary", "Primary key", "", by == ""),
 	)
 	for _, x := range st.store.Indexes {
@@ -195,7 +196,7 @@ func (s *storage) storeBar(st shownStore, by string) {
 
 // byButton is a way to browse the store, by index, "" for its keys.
 func (s *storage) byButton(st shownStore, id, label, index string, chosen bool) *ui.Node {
-	button := ui.Button(
+	button := html.Button(
 		ui.ID("dt-storage-by-"+id),
 		ui.Class("dt-chip"),
 		ui.Text(label),
@@ -260,8 +261,8 @@ func (s *storage) recordRow(st shownStore, r storedRecord) Row {
 		summary = "(a value light cannot read)"
 	}
 	cells := []*ui.Node{
-		ui.Span(ui.Text(cut(r.key))),
-		ui.Span(ui.Class("dt-quiet"), ui.Text(summary)),
+		html.Span(ui.Text(cut(r.key))),
+		html.Span(ui.Class("dt-quiet"), ui.Text(summary)),
 	}
 	keys := []Key{
 		Text(r.key),
@@ -269,7 +270,7 @@ func (s *storage) recordRow(st shownStore, r storedRecord) Row {
 	}
 	for _, x := range st.store.Indexes {
 		shown := fieldText(fieldAt(r.value, keyPathOf(x.KeyPath)))
-		cells = append(cells, ui.Span(ui.Text(cut(shown))))
+		cells = append(cells, html.Span(ui.Text(cut(shown))))
 		keys = append(keys, Text(shown))
 	}
 	cells = append(cells, sizeCell(r.size))
@@ -291,40 +292,40 @@ func (s *storage) recordRow(st shownStore, r storedRecord) Row {
 func (s *storage) showRecord(st shownStore, r storedRecord) {
 	if r.key == "" {
 		fill(s.detail,
-			ui.Div(ui.Class("dt-storage-head"),
-				ui.Div(ui.Class("dt-storage-kind"), ui.Text("IndexedDB record")),
-				ui.Div(ui.Class("dt-storage-key"), ui.Text("Nothing selected"))))
+			html.Div(ui.Class("dt-storage-head"),
+				html.Div(ui.Class("dt-storage-kind"), ui.Text("IndexedDB record")),
+				html.Div(ui.Class("dt-storage-key"), ui.Text("Nothing selected"))))
 		return
 	}
 	pretty := cloneJSON(r.value, "  ")
 	place := st.db.Name + " v" + strconv.FormatUint(st.db.Version, 10) + " › " + st.store.Name
-	copyValue := ui.Button(
+	copyValue := html.Button(
 		ui.ID("dt-storage-copy"),
 		ui.Text("Copy value"),
 		ui.OnClick(func() { s.p.copy(pretty) }),
 	)
-	copyJSON := ui.Button(
+	copyJSON := html.Button(
 		ui.ID("dt-storage-copy-json"),
 		ui.Text("Copy as JSON"),
 		ui.OnClick(func() { s.p.copy(`{"key":` + quoted(r.key) + `,"value":` + cloneJSON(r.value, "") + `}`) }),
 	)
 	fill(s.detail,
-		ui.Div(
+		html.Div(
 			ui.Class("dt-storage-head"),
-			ui.Div(ui.Class("dt-storage-kind"), ui.Text("IndexedDB record")),
-			ui.Div(ui.Class("dt-storage-key"), ui.Text(cutBytes(r.key, previewBytes))),
-			ui.Div(ui.Class("dt-storage-meta"), ui.Text(sizeOf(r.size)+" · "+place)),
-			ui.Div(ui.Class("dt-storage-buttons"), copyValue, copyJSON),
+			html.Div(ui.Class("dt-storage-kind"), ui.Text("IndexedDB record")),
+			html.Div(ui.Class("dt-storage-key"), ui.Text(cutBytes(r.key, previewBytes))),
+			html.Div(ui.Class("dt-storage-meta"), ui.Text(sizeOf(r.size)+" · "+place)),
+			html.Div(ui.Class("dt-storage-buttons"), copyValue, copyJSON),
 		),
 		s.sizeAttrs(recordAttributes(st, r)),
 	)
 	shown, whole := preview(pretty)
 	s.detail.Append(
-		ui.Div(ui.Class("dt-storage-kind", "dt-storage-label-value"), ui.Text("Value")),
-		ui.Pre(ui.ID("dt-storage-preview"), ui.Text(shown)),
+		html.Div(ui.Class("dt-storage-kind", "dt-storage-label-value"), ui.Text("Value")),
+		html.Pre(ui.ID("dt-storage-preview"), ui.Text(shown)),
 	)
 	if !whole {
-		s.detail.Append(ui.Div(ui.ID("dt-storage-cut"), ui.Text("Showing the first 4 kB. Copy value takes it all.")))
+		s.detail.Append(html.Div(ui.ID("dt-storage-cut"), ui.Text("Showing the first 4 kB. Copy value takes it all.")))
 	}
 }
 
@@ -350,11 +351,11 @@ func recordAttributes(st shownStore, r storedRecord) *ui.Node {
 		path := keyPathOf(x.KeyPath)
 		pairs = append(pairs, [2]string{path, fieldText(fieldAt(r.value, path))})
 	}
-	grid := ui.Div(ui.Class("dt-storage-attrs"))
+	grid := html.Div(ui.Class("dt-storage-attrs"))
 	for _, pair := range pairs {
 		grid.Append(
-			ui.Span(ui.Class("dt-storage-attr"), ui.Text(pair[0])),
-			ui.Span(ui.Text(cut(pair[1]))),
+			html.Span(ui.Class("dt-storage-attr"), ui.Text(pair[0])),
+			html.Span(ui.Text(cut(pair[1]))),
 		)
 	}
 	return grid

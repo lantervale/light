@@ -395,7 +395,7 @@ const xpathFunctions = {
   "namespace-uri": ["string", "nodes?", (node, position, size, nodes = [node]) => firstNamed(nodes, (n) => (
     n instanceof Element || n instanceof Attr ? n.namespaceURI || "" : ""))],
   name: ["string", "nodes?", (node, position, size, nodes = [node]) => firstNamed(nodes, (n) => (n instanceof Element
-    ? (n.prefix ? n.prefix + ":" : "") + n[TAG] : n instanceof Attr ? n.name : ""))],
+    ? (prefixOf(n) ? prefixOf(n) + ":" : "") + n[TAG] : n instanceof Attr ? n.name : ""))],
   string: ["string", "any?", (node, position, size, value = [node]) => xpathString(value)],
   concat: ["string", "string string string*", (node, position, size, ...texts) => texts.join("")],
   "starts-with": ["boolean", "string string", (node, position, size, text, start) => text.startsWith(start)],

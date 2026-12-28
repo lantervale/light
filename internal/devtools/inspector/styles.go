@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 )
 
 // element is the selected node when it is an element of the page the
@@ -77,7 +78,7 @@ func (in *Inspector) unstyledFor() string {
 func (in *Inspector) style() {
 	n := in.element()
 	if n == nil {
-		fill(in.rules, ui.Div(ui.Class("dt-insp-none"), ui.Text(in.unstyledFor())))
+		fill(in.rules, html.Div(ui.Class("dt-insp-none"), ui.Text(in.unstyledFor())))
 		fill(in.box)
 		fill(in.computed)
 		return
@@ -92,7 +93,7 @@ func (in *Inspector) style() {
 func (in *Inspector) listRules(n *ui.Node) {
 	filter := strings.ToLower(strings.TrimSpace(in.state.Rules))
 	var out []*ui.Node
-	for _, m := range in.docOf(n).MatchedRules(n) {
+	for _, m := range css.MatchedRules(in.docOf(n), n) {
 		var decls []*ui.Node
 		for _, d := range m.Declarations {
 			if filter != "" && !strings.Contains(strings.ToLower(d.Name+": "+d.Value), filter) {
@@ -102,7 +103,7 @@ func (in *Inspector) listRules(n *ui.Node) {
 			if d.Important {
 				value += " !important"
 			}
-			decl := ui.Div(ui.Class("dt-insp-decl"), span("dt-insp-name", d.Name), span("dt-insp-p", ": "))
+			decl := html.Div(ui.Class("dt-insp-decl"), span("dt-insp-name", d.Name), span("dt-insp-p", ": "))
 			decl.Append(valued(d.Name, value)...)
 			decl.Append(span("dt-insp-p", ";"))
 			toggle(decl, "overridden", d.Overridden)
@@ -111,13 +112,13 @@ func (in *Inspector) listRules(n *ui.Node) {
 		if filter != "" && len(decls) == 0 {
 			continue
 		}
-		rule := ui.Div(ui.Class("dt-insp-rule"))
+		rule := html.Div(ui.Class("dt-insp-rule"))
 		toggle(rule, "dt-insp-agent", m.Origin == css.Agent)
 		if m.Layer != "" {
-			rule.Append(ui.Div(ui.Class("dt-insp-at"), ui.Text("@layer "+m.Layer)))
+			rule.Append(html.Div(ui.Class("dt-insp-at"), ui.Text("@layer "+m.Layer)))
 		}
 		for _, media := range m.Media {
-			rule.Append(ui.Div(ui.Class("dt-insp-at"), ui.Text("@media "+media)))
+			rule.Append(html.Div(ui.Class("dt-insp-at"), ui.Text("@media "+media)))
 		}
 		selector, from := m.Selector, in.source(m)
 		switch m.Origin {
@@ -125,16 +126,18 @@ func (in *Inspector) listRules(n *ui.Node) {
 			selector = "element"
 		case css.Hint:
 			selector = "attributes"
+		case css.BaseStyle:
+			selector = "base style"
 		case css.Author, css.Agent:
 		}
-		rule.Append(ui.Div(ui.Class("dt-insp-head"),
-			ui.Span(ui.Class("dt-insp-selector"), ui.Text(selector), span("dt-insp-p", " {")), from))
+		rule.Append(html.Div(ui.Class("dt-insp-head"),
+			html.Span(ui.Class("dt-insp-selector"), ui.Text(selector), span("dt-insp-p", " {")), from))
 		rule.Append(decls...)
-		rule.Append(ui.Div(ui.Class("dt-insp-p"), ui.Text("}")))
+		rule.Append(html.Div(ui.Class("dt-insp-p"), ui.Text("}")))
 		out = append(out, rule)
 	}
 	if len(out) == 0 {
-		out = append(out, ui.Div(ui.Class("dt-insp-none"), ui.Text("No rule passes the filter.")))
+		out = append(out, html.Div(ui.Class("dt-insp-none"), ui.Text("No rule passes the filter.")))
 	}
 	fill(in.rules, out...)
 }
@@ -148,6 +151,8 @@ func (in *Inspector) source(m css.Match) *ui.Node {
 		return span("dt-insp-from", "inline")
 	case css.Hint:
 		return span("dt-insp-from", "attributes")
+	case css.BaseStyle:
+		return span("dt-insp-from", "base style")
 	case css.Agent:
 		return span("dt-insp-from", "(user agent)")
 	case css.Author:
@@ -173,8 +178,8 @@ func (in *Inspector) source(m css.Match) *ui.Node {
 func valued(name, value string) []*ui.Node {
 	text := span("dt-insp-value", value)
 	if r, g, b, a, ok := colourIn(name, value); ok {
-		return []*ui.Node{ui.Span(ui.Class("dt-insp-swatch"),
-			ui.Style(fmt.Sprintf("background-color: rgba(%d, %d, %d, %.3g)", r, g, b, a))), text}
+		return []*ui.Node{html.Span(ui.Class("dt-insp-swatch"),
+			css.Style(fmt.Sprintf("background-color: rgba(%d, %d, %d, %.3g)", r, g, b, a))), text}
 	}
 	return []*ui.Node{text}
 }
@@ -263,20 +268,20 @@ func hexed(digits string) (uint8, uint8, uint8, float64, bool) {
 func (in *Inspector) listComputed(n *ui.Node) {
 	filter := strings.ToLower(strings.TrimSpace(in.state.Computed))
 	var out []*ui.Node
-	for _, p := range in.docOf(n).ComputedStyle(n) {
+	for _, p := range css.ComputedStyle(in.docOf(n), n) {
 		if !p.Declared && !in.state.All ||
 			filter != "" && !strings.Contains(strings.ToLower(p.Name+": "+p.Value), filter) {
 			continue
 		}
-		row := ui.Div(ui.Class("dt-insp-prop"), span("dt-insp-name", p.Name))
+		row := html.Div(ui.Class("dt-insp-prop"), span("dt-insp-name", p.Name))
 		toggle(row, "dt-insp-initial", !p.Declared)
-		value := ui.Span(ui.Class("dt-insp-computed"))
+		value := html.Span(ui.Class("dt-insp-computed"))
 		value.Append(valued(p.Name, p.Value)...)
 		row.Append(value)
 		out = append(out, row)
 	}
 	if len(out) == 0 {
-		out = append(out, ui.Div(ui.Class("dt-insp-none"), ui.Text("No property passes the filter.")))
+		out = append(out, html.Div(ui.Class("dt-insp-none"), ui.Text("No property passes the filter.")))
 	}
 	fill(in.computed, out...)
 }
@@ -326,14 +331,14 @@ func (l level) edges() [4]string {
 func (in *Inspector) showBox(n *ui.Node) {
 	boxes, ok := in.docOf(n).BoxesOf(n)
 	if !ok {
-		fill(in.box, ui.Div(ui.Class("dt-insp-none"), ui.Text("This element has no box: it is not shown.")))
+		fill(in.box, html.Div(ui.Class("dt-insp-none"), ui.Text("This element has no box: it is not shown.")))
 		return
 	}
 
-	inner := ui.Div(ui.ID("dt-insp-box-content"), ui.Text(sized(boxes.Content)))
+	inner := html.Div(ui.ID("dt-insp-box-content"), ui.Text(sized(boxes.Content)))
 	for _, level := range levelsOf(boxes) {
 		edges := level.edges()
-		inner = ui.Div(
+		inner = html.Div(
 			ui.ID("dt-insp-box-"+level.name),
 			ui.Class("dt-insp-edges"),
 			span("dt-insp-edge-name", level.name),
@@ -346,7 +351,7 @@ func (in *Inspector) showBox(n *ui.Node) {
 	}
 
 	in.placed = ""
-	in.boxAt = ui.Div(ui.ID("dt-insp-box-at"))
+	in.boxAt = html.Div(ui.ID("dt-insp-box-at"))
 	fill(in.box, inner, in.boxAt)
 	in.placeBox(n)
 }
@@ -365,8 +370,8 @@ func (in *Inspector) placeBox(n *ui.Node) {
 		scrolled := doc.Scroll(in.pageOf(n).Root)
 		at = at.Add(scrolled.Scale(doc.Zoom()))
 	}
-	position, _ := doc.ComputedValue(n, "position")
-	sizing, _ := doc.ComputedValue(n, "box-sizing")
+	position, _ := css.ComputedValue(doc, n, "position")
+	sizing, _ := css.ComputedValue(doc, n, "box-sizing")
 
 	placed := fmt.Sprintf("%s at %s, %s · %s · %s", sized(boxes.Border), number(at.X), number(at.Y), position, sizing)
 	if placed != in.placed {
@@ -384,7 +389,7 @@ func (in *Inspector) scrollsAway(n *ui.Node) bool {
 		return page.Doc.ScrollingViewport()
 	}
 	for at := n; at != nil && at != page.Root; at = at.Parent() {
-		if position, _ := page.Doc.ComputedValue(at, "position"); position == "fixed" {
+		if position, _ := css.ComputedValue(page.Doc, at, "position"); position == "fixed" {
 			return false
 		}
 	}

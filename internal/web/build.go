@@ -14,6 +14,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
+	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
@@ -102,23 +104,96 @@ func titleOf(n *html.Node) string {
 
 //nolint:gochecknoglobals // the builder's table
 var elements = map[string]func(...ui.Arg) *ui.Node{
-	"div": ui.Div, "section": ui.Section, "header": ui.Header, "footer": ui.Footer, "nav": ui.Nav,
-	"main": ui.Main, "aside": ui.Aside, "article": ui.Article, "p": ui.P, "h1": ui.H1, "h2": ui.H2,
-	"h3": ui.H3, "h4": ui.H4, "span": ui.Span, "strong": ui.Strong, "em": ui.Em, "code": ui.Code,
-	"kbd": ui.Kbd, "samp": ui.Samp, "pre": ui.Pre, "label": ui.Label, "button": ui.Button,
-	"input": ui.Input, "select": ui.Select, "option": ui.Option, "textarea": ui.Textarea,
-	"details": ui.Details, "summary": ui.Summary, "table": ui.Table, "thead": ui.Thead,
-	"tbody": ui.Tbody, "tfoot": ui.Tfoot, "caption": ui.Caption, "tr": ui.Tr, "th": ui.Th, "td": ui.Td,
-	"progress": ui.Progress, "meter": ui.Meter, "img": ui.Img, "hr": ui.Hr, "ul": ui.Ul, "ol": ui.Ol,
-	"li": ui.Li, "menu": ui.Menu, "dl": ui.Dl, "dt": ui.Dt, "dd": ui.Dd, "h5": ui.H5, "h6": ui.H6,
-	"blockquote": ui.Blockquote, "figure": ui.Figure, "figcaption": ui.Figcaption, "form": ui.Form,
-	"fieldset": ui.Fieldset, "legend": ui.Legend, "address": ui.Address, "center": ui.Center,
-	"hgroup": ui.Hgroup, "search": ui.Search, "br": ui.Br, "a": ui.A, "b": ui.B, "i": ui.I, "u": ui.U,
-	"s": ui.S, "small": ui.Small, "big": ui.Big, "sub": ui.Sub, "sup": ui.Sup, "abbr": ui.Abbr,
-	"cite": ui.Cite, "q": ui.Q, "mark": ui.Mark, "time": ui.Time, "var": ui.Var, "font": ui.Font,
-	"del": ui.Del, "ins": ui.Ins, "dfn": ui.Dfn, "bdi": ui.Bdi, "bdo": ui.Bdo, "data": ui.Data,
-	"picture": ui.Picture, "source": ui.Source, "dialog": ui.Dialog, "ruby": ui.Ruby, "rb": ui.Rb, "rt": ui.Rt,
-	"rtc": ui.Rtc, "rp": ui.Rp,
+	"div":        emberhtml.Div,
+	"section":    emberhtml.Section,
+	"header":     emberhtml.Header,
+	"footer":     emberhtml.Footer,
+	"nav":        emberhtml.Nav,
+	"main":       emberhtml.Main,
+	"aside":      emberhtml.Aside,
+	"article":    emberhtml.Article,
+	"p":          emberhtml.P,
+	"h1":         emberhtml.H1,
+	"h2":         emberhtml.H2,
+	"h3":         emberhtml.H3,
+	"h4":         emberhtml.H4,
+	"span":       emberhtml.Span,
+	"strong":     emberhtml.Strong,
+	"em":         emberhtml.Em,
+	"code":       emberhtml.Code,
+	"kbd":        emberhtml.Kbd,
+	"samp":       emberhtml.Samp,
+	"pre":        emberhtml.Pre,
+	"label":      emberhtml.Label,
+	"button":     emberhtml.Button,
+	"input":      emberhtml.Input,
+	"select":     emberhtml.Select,
+	"option":     emberhtml.Option,
+	"textarea":   emberhtml.Textarea,
+	"details":    emberhtml.Details,
+	"summary":    emberhtml.Summary,
+	"table":      emberhtml.Table,
+	"thead":      emberhtml.Thead,
+	"tbody":      emberhtml.Tbody,
+	"tfoot":      emberhtml.Tfoot,
+	"caption":    emberhtml.Caption,
+	"tr":         emberhtml.Tr,
+	"th":         emberhtml.Th,
+	"td":         emberhtml.Td,
+	"progress":   emberhtml.Progress,
+	"meter":      emberhtml.Meter,
+	"img":        emberhtml.Img,
+	"hr":         emberhtml.Hr,
+	"ul":         emberhtml.Ul,
+	"ol":         emberhtml.Ol,
+	"li":         emberhtml.Li,
+	"menu":       emberhtml.Menu,
+	"dl":         emberhtml.Dl,
+	"dt":         emberhtml.Dt,
+	"dd":         emberhtml.Dd,
+	"h5":         emberhtml.H5,
+	"h6":         emberhtml.H6,
+	"blockquote": emberhtml.Blockquote,
+	"figure":     emberhtml.Figure,
+	"figcaption": emberhtml.Figcaption,
+	tagForm:      emberhtml.Form,
+	"fieldset":   emberhtml.Fieldset,
+	"legend":     emberhtml.Legend,
+	"address":    emberhtml.Address,
+	"center":     emberhtml.Center,
+	"hgroup":     emberhtml.Hgroup,
+	"search":     emberhtml.Search,
+	"br":         emberhtml.Br,
+	"a":          emberhtml.A,
+	"b":          emberhtml.B,
+	"i":          emberhtml.I,
+	"u":          emberhtml.U,
+	"s":          emberhtml.S,
+	"small":      emberhtml.Small,
+	"big":        emberhtml.Big,
+	"sub":        emberhtml.Sub,
+	"sup":        emberhtml.Sup,
+	"abbr":       emberhtml.Abbr,
+	"cite":       emberhtml.Cite,
+	"q":          emberhtml.Q,
+	"mark":       emberhtml.Mark,
+	"time":       emberhtml.Time,
+	"var":        emberhtml.Var,
+	"font":       emberhtml.Font,
+	"del":        emberhtml.Del,
+	"ins":        emberhtml.Ins,
+	"dfn":        emberhtml.Dfn,
+	"bdi":        emberhtml.Bdi,
+	"bdo":        emberhtml.Bdo,
+	"data":       emberhtml.Data,
+	"picture":    emberhtml.Picture,
+	"source":     emberhtml.Source,
+	"dialog":     emberhtml.Dialog,
+	"ruby":       emberhtml.Ruby,
+	"rb":         emberhtml.Rb,
+	"rt":         emberhtml.Rt,
+	"rtc":        emberhtml.Rtc,
+	"rp":         emberhtml.Rp,
 }
 
 // stylesheet is a sheet's text and the address it came from.
@@ -129,7 +204,7 @@ type stylesheet struct {
 	node *html.Node
 	// prepared is the sheet parsed where its text arrived, on the fetch's
 	// goroutine, so the Document takes it without parsing.
-	prepared *ui.PreparedSheet
+	prepared *css.PreparedSheet
 }
 
 // prepare parses the sheet's text as the Document will read it, where
@@ -140,9 +215,9 @@ func (s *stylesheet) prepare() {
 		opts = append(opts, ui.From(s.from.String()))
 	}
 	if media := attr(s.node, "media"); media != "" {
-		opts = append(opts, ui.Media(media))
+		opts = append(opts, css.InMedia(media))
 	}
-	s.prepared = ui.PrepareSheet(s.text, opts...)
+	s.prepared = css.PrepareSheet(s.text, opts...)
 }
 
 // builder makes a page's Document: its sheets fetched first, then the
@@ -153,6 +228,7 @@ type builder struct {
 	// links to is read from.
 	base       *url.URL
 	references *references
+	strays     strayFields
 	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
@@ -163,14 +239,25 @@ type builder struct {
 	// styled is what the Document has of each, for a page with a tree.
 	styled map[*html.Node]Styled
 	count  int
+	// full is set once an element was left out for being past those a page
+	// is built up to: nothing after it is built either.
+	full bool
+	// extent tells whoever shows the page whether it was cut there.
+	extent *extent
 	// tree is the page as scripts read it, nil for a page loaded
 	// without them, and scripts the page's.
 	tree    *Tree
 	scripts []*Script
-	// doc is the Document built, and encode writes text in the page's
-	// encoding, which its forms are sent in.
-	doc    *ui.Document
-	encode func(text string) string
+	// xml is set for a page read by XML's rules.
+	xml bool
+	// quirks is set for a page in quirks mode, and held are its table cells
+	// whose pictures are kept on one line.
+	quirks bool
+	held   map[*html.Node]struct{}
+	// doc is the Document built, and charset the encoding the page came
+	// in, which its forms are sent in.
+	doc     *ui.Document
+	charset string
 	// frames are the iframe elements built.
 	frames *Frames
 	// pressed is the submitter last clicked, until ui submits its form.
@@ -187,10 +274,12 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		links:      links,
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
+		held:       map[*html.Node]struct{}{},
+		extent:     &extent{},
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
-			contents: map[*html.Node]*html.Node{}, head: ui.Div()}
+			contents: map[*html.Node]*html.Node{}, head: emberhtml.Div()}
 	}
 	return b
 }
@@ -380,11 +469,11 @@ const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 	opts := options()
 	if b.loader.Exact {
-		opts = append(opts, ui.CSS(exactText))
+		opts = append(opts, css.CSS(exactText))
 	}
 	for _, sheet := range b.sheets {
 		if b.tree == nil {
-			opts = append(opts, ui.CSSPrepared(sheet.prepared))
+			opts = append(opts, css.CSSPrepared(sheet.prepared))
 		}
 	}
 	if b.tree != nil {
@@ -394,7 +483,7 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}
 	doc := ui.NewDocument(append(opts, ui.FetchImages(b.watch.watched(b.picture(ctx))), ui.FetchFonts(b.fonts(ctx)),
-		ui.FetchSheets(b.imports(ctx)))...)
+		css.FetchSheets(b.imports(ctx)))...)
 	b.doc = doc
 	if b.tree != nil {
 		b.style(doc)
@@ -443,8 +532,30 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 	}
 }
 
+// afresh has as many elements built again as a page is built up to, for
+// what a script adds.
+func (b *builder) afresh() { b.count, b.full = 0, false }
+
+// builds reports whether an element is built for n.
+func (b *builder) builds(n *html.Node) bool {
+	if n.Type != html.ElementNode {
+		return false
+	}
+	if b.tree != nil {
+		return b.tree.drawn(n)
+	}
+
+	return !dropped[n.DataAtom] && n.DataAtom != atom.Noscript
+}
+
 func (b *builder) children(n *html.Node, into *ui.Node) {
-	for c := n.FirstChild; c != nil && b.count < maxElements; c = c.NextSibling {
+	for c := n.FirstChild; c != nil && !b.full; c = c.NextSibling {
+		if b.count >= maxElements && b.builds(c) {
+			b.full = true
+			b.extent.stopped(n, b.tree)
+			return
+		}
+
 		switch {
 		case b.tree != nil:
 			if u := b.tree.made(c); u != nil {
@@ -467,7 +578,7 @@ func (b *builder) children(n *html.Node, into *ui.Node) {
 // tree has of it from then on, when the page has a tree.
 func (b *builder) element(n *html.Node) *ui.Node {
 	if pictured(n) {
-		e := ui.Svg(drawing(n))
+		e := emberhtml.Svg(drawing(n))
 		if b.tree != nil {
 			b.count++
 			b.tree.keep(n, e)
@@ -491,6 +602,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 		b.link(e, n)
 	}
 	b.children(n, e)
+	b.hold(n, e)
 	return e
 }
 
@@ -498,7 +610,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 // gives it a document: what n holds is for browsers that show none. A
 // document that panics in it empties it, for whoever shows it to say.
 func (b *builder) frame(n *html.Node) *ui.Node {
-	e := ui.Iframe(nil, ui.Guarded())
+	e := emberhtml.Iframe(nil, ui.Guarded())
 	if b.tree != nil {
 		b.count++
 		b.tree.keep(n, e)
@@ -512,7 +624,7 @@ func (b *builder) frame(n *html.Node) *ui.Node {
 // on, of its width and height attributes' size: what n holds is for
 // browsers that draw no canvas.
 func (b *builder) canvas(n *html.Node) *ui.Node {
-	e := ui.Canvas(func(*twod.Canvas) {})
+	e := emberhtml.Canvas(func(*twod.Canvas) {})
 	if b.tree != nil {
 		b.count++
 		b.tree.keep(n, e)
@@ -531,9 +643,20 @@ func (b *builder) open(address, target string) {
 }
 
 func (b *builder) attributes(n *html.Node, e *ui.Node) {
+	e.SetExactNames(b.exactNames(n))
+
 	for _, a := range n.Attr {
 		b.attribute(n, e, a.Key, a.Val)
 	}
+	if name, value := b.nameStray(n); name != "" {
+		e.SetAttr(name, value)
+	}
+}
+
+// exactNames reports whether the case of n's attributes' names counts:
+// on any element but one of HTML's in a page read as HTML.
+func (b *builder) exactNames(n *html.Node) bool {
+	return b.xml || n.Namespace != ""
 }
 
 // attribute sets on e, the element built for n, an attribute of n's,

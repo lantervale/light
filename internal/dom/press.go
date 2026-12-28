@@ -73,7 +73,7 @@ type Moved struct{ At, By Point }
 // pointer moving, or to what it comes over, or is to be told that an
 // element captured it: until then, light need not say where it is.
 func (r *Runtime) HearsMoves() bool {
-	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.hearsHover() || r.captureTurns()
+	return r.hearsPointer(pointerMove) || r.hearsPointer(mouseMove) || r.HearsHover() || r.captureTurns()
 }
 
 func (r *Runtime) hearsPointer(event string) bool {
@@ -190,10 +190,13 @@ func (r *Runtime) clicked(n *ui.Node, at Point, held Keys) bool {
 	click["isPrimary"] = false
 	prevented := r.Fire(n, "click", click)
 
+	r.byKey = nil
 	r.activation = activation{target: n, prevented: prevented}
 	if form, pressed := r.submitted(n); form != nil && !prevented {
 		r.activation.held = r.Fire(form, submit, r.by(pressed))
 	}
+	r.activation.focus = r.doc.FocusedElement()
+
 	return prevented
 }
 

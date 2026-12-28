@@ -7,7 +7,9 @@ package menu
 import (
 	"fmt"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	sysmenu "github.com/lantervale/ember/platform/menu"
 	"github.com/lantervale/ember/ui"
 )
@@ -75,7 +77,7 @@ type Menu struct {
 // New is a menu for doc, which shows it once Node is among its body's
 // children, after what it opens over.
 func New(doc *ui.Document) *Menu {
-	return &Menu{doc: doc, root: ui.Div(ui.Class("menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Context"))}
+	return &Menu{doc: doc, root: html.Div(ui.Class("menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Context"))}
 }
 
 func (m *Menu) Node() *ui.Node { return m.root }
@@ -96,11 +98,11 @@ func (m *Menu) Open(at geom.Vec2, within geom.Rect, entries []Entry) {
 	var first *ui.Node
 	for _, e := range entries {
 		if e.separates() {
-			m.root.Append(ui.Div(ui.Attr("role", "separator")))
+			m.root.Append(html.Div(ui.Attr("role", "separator")))
 			height += separator
 			continue
 		}
-		item := ui.Div(ui.Attr("role", "menuitem"), ui.Text(e.Label), ui.OnClick(m.choose(e)))
+		item := html.Div(ui.Attr("role", "menuitem"), ui.Text(e.Label), ui.OnClick(m.choose(e)))
 		if e.Disabled {
 			item.SetAttr("aria-disabled", "true")
 		} else if first == nil {
@@ -111,7 +113,7 @@ func (m *Menu) Open(at geom.Vec2, within geom.Rect, entries []Entry) {
 	}
 	x := max(within.X, min(at.X, within.X+within.W-width))
 	y := max(within.Y, min(at.Y, within.Y+within.H-height))
-	m.root.SetStyle(fmt.Sprintf("left: %gpx; top: %gpx", x, y))
+	css.SetStyle(m.root, fmt.Sprintf("left: %gpx; top: %gpx", x, y))
 	m.root.SetAttr("open", "")
 	if first != nil {
 		m.doc.Focus(first)

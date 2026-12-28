@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
@@ -306,7 +307,7 @@ func (r *Runtime) sizeOf(w *watch) (extent, bool) {
 	if w.told && now.watched() == w.sizes.watched() {
 		return now, false
 	}
-	mode, _ := kept.doc.ComputedValue(n, "writing-mode")
+	mode, _ := css.ComputedValue(kept.doc, n, "writing-mode")
 	now.vertical = laid && mode != "horizontal-tb" && mode != ""
 
 	return now, true
@@ -323,10 +324,10 @@ func (r *Runtime) hasNoSize(doc *ui.Document, element *html.Node, n *ui.Node) bo
 
 // pixelRatio is how many pixels a px of the page is drawn with.
 func (r *Runtime) pixelRatio() float32 {
-	if r.host.Window == nil {
+	if r.host.Ratio == nil {
 		return 1
 	}
-	if ratio := float32(r.host.Window().Ratio); ratio > 0 {
+	if ratio := r.host.Ratio(); ratio > 0 {
 		return ratio
 	}
 

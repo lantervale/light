@@ -21,6 +21,8 @@ func (r *Runtime) viewport(arguments) (any, error) {
 	if r.host.Viewport == nil {
 		return []float32{0, 0}, nil
 	}
+
+	r.layOutAround()
 	width, height := r.host.Viewport()
 	return []float32{width, height}, nil
 }

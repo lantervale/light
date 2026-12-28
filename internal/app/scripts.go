@@ -211,23 +211,36 @@ func (s *Screen) scripted(set *framed) []*running {
 // pointer tells the scripts of the pointer moving, once a frame, and of
 // the left button going down and coming up in their document, the
 // page's or a frame's. The page is asked what is under the pointer only
-// then, and for a move only when something listens to it. The document
-// the button went down in hears of the pointer wherever it is until the
-// button is up, as a browser tells it.
+// then, and for a move only when something listens to it. A pointer that
+// leaves the window is over nothing, and once back is over what is there,
+// before it moves; it is over what comes under it too, as the page moves.
+// The document the button went down in hears of the
+// pointer wherever it is until the button is up, as a browser tells it.
 func (s *Screen) pointer(page *web.Page, set *framed) {
 	in := s.win.Input()
 	by := in.Mouse().Sub(s.pointerWas)
 	s.pointerWas = in.Mouse()
 
-	moved := by != geom.Vec2{} && s.hearsMoves(set)
+	away := !in.PointerInside()
+	crossed := away != s.pointerAway
+	s.pointerAway = away
+	shifted := s.shifted
+	s.shifted = false
+
+	moved := (by != geom.Vec2{} || crossed || shifted) && s.hearsMoves(set)
 	pressed, released := in.Pressed(input.MouseLeft), in.Released(input.MouseLeft)
 	if !moved && !pressed && !released {
 		return
 	}
 
-	over := s.pointed(page, set)
+	over := pointed{}
+	if !away || pressed {
+		over = s.pointed(page, set)
+	}
 	if moved {
 		s.hoverIn(over, set)
+	}
+	if moved && by != (geom.Vec2{}) {
 		s.moveIn(over, by, set)
 	}
 	if pressed {
@@ -236,6 +249,31 @@ func (s *Screen) pointer(page *web.Page, set *framed) {
 	if released {
 		s.releaseIn(over, set)
 	}
+}
+
+// lookUnder finds whether something else has come under a still pointer
+// than what a document that listens to it was told, the page laid out or
+// scrolled since, and reports whether a frame is needed: to tell it, or
+// to look again once a scroll is over. As in Chrome, a page is not told
+// of all that passes under the pointer while it scrolls.
+func (s *Screen) lookUnder() bool {
+	session := s.session()
+	page := session.pages[s.browser.Tab().Current()]
+	if s.pointerAway || page == nil || !slices.ContainsFunc(s.framedScripts, (*dom.Runtime).HearsHover) {
+		return false
+	}
+	if slices.ContainsFunc(s.framedScripts, (*dom.Runtime).Scrolling) {
+		return true
+	}
+
+	set := session.frames[page]
+	over := s.pointed(page, set)
+	s.shifted = slices.ContainsFunc(s.scripted(set), func(live *running) bool {
+		return slices.Contains(s.framedScripts, live.rt) && live.rt.HearsHover() &&
+			!live.rt.ToldOver(over.hoveredIn(live))
+	})
+
+	return s.shifted
 }
 
 // hearsMoves reports whether any document of the shown page listens to
@@ -497,7 +535,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
-		Window:    func() dom.Window { return s.around(live.page.Doc.Zoom()) },
+		Window:    s.around,
+		Ratio:     func() float32 { return s.ratio(live.page.Doc.Zoom()) },
 		Budget:    s.opts.ScriptBudget,
 	}
 	s.pageModel(&host)

@@ -3,6 +3,7 @@ package app
 import (
 	"runtime"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -13,32 +14,32 @@ import (
 // which gives the button the focus back, or a press elsewhere.
 func (s *Screen) menuButton() *ui.Node {
 	keys := chordsOf(runtime.GOOS)
-	s.zoomed = ui.Span(ui.ID("menu-zoom"))
+	s.zoomed = html.Span(ui.ID("menu-zoom"))
 	s.keeps = s.choice("save", savePageName, savePageKeys, s.savePage)
-	s.choices = ui.Div(ui.ID("app-menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Menu"),
-		ui.Span(ui.Class("notch")),
+	s.choices = html.Div(ui.ID("app-menu"), ui.Attr("role", "menu"), ui.Attr("aria-label", "Menu"),
+		html.Span(ui.Class("notch")),
 		s.choice("tab", newTabName, newTabKeys, s.newTab),
 		s.choice("window", "New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }),
-		ui.Div(ui.Attr("role", "separator")),
+		html.Div(ui.Attr("role", "separator")),
 		s.choice("star", bookmarked, "", func() { s.Open(bookmarksPage) }),
 		s.choice("history", visited, keys.visited, func() { s.Open(historyPage) }),
 		s.choice("downloads", saves, keys.saves, func() { s.Open(downloadsPage) }),
-		ui.Div(ui.Attr("role", "separator")),
-		ui.Div(ui.Class("zoom"), glyph("row-zoom"), ui.Span(ui.Class("label"), ui.Text("Zoom")),
-			ui.Span(ui.Class("steps"), s.step("zoom-out", "Zoom out", "minus", -1), s.zoomed,
+		html.Div(ui.Attr("role", "separator")),
+		html.Div(ui.Class("zoom"), glyph("row-zoom"), html.Span(ui.Class("label"), ui.Text("Zoom")),
+			html.Span(ui.Class("steps"), s.step("zoom-out", "Zoom out", "minus", -1), s.zoomed,
 				s.step("zoom-in", "Zoom in", "plus", 1)),
-			ui.Div(ui.ID("menu-full"), ui.Attr("role", "menuitem"), ui.Attr("aria-label", "Full screen"),
+			html.Div(ui.ID("menu-full"), ui.Attr("role", "menuitem"), ui.Attr("aria-label", "Full screen"),
 				glyph("row-full"), ui.OnClick(func() { s.win.SetFullscreen(!s.win.Fullscreen()) }))),
-		ui.Div(ui.Attr("role", "separator")),
+		html.Div(ui.Attr("role", "separator")),
 		s.card.rows,
 		s.findRow(),
 		s.keeps,
-		ui.Div(ui.Attr("role", "separator")),
+		html.Div(ui.Attr("role", "separator")),
 		s.choice("code", toolsName, keys.tools, s.toggleTools),
 		s.choice("settings", settings, settingsKeys, func() { s.Open(configPage) }),
-		ui.Div(ui.Attr("role", "separator")),
+		html.Div(ui.Attr("role", "separator")),
 		s.choice("quit", "Quit light", quitKeys, func() { s.quitting = true }))
-	s.more = ui.Button(ui.ID("menu"), ui.Attr("aria-label", "Menu"), ui.Attr("aria-haspopup", "menu"),
+	s.more = html.Button(ui.ID("menu"), ui.Attr("aria-label", "Menu"), ui.Attr("aria-haspopup", "menu"),
 		ui.Attr("aria-controls", "app-menu"), glyph("menu"))
 	return s.more
 }
@@ -46,10 +47,10 @@ func (s *Screen) menuButton() *ui.Node {
 // choice is a row of the menu named after its glyph: the glyph, what it
 // reads and the keys that do the same, none for "".
 func (s *Screen) choice(name, label, keys string, do func()) *ui.Node {
-	row := ui.Div(ui.ID("menu-"+name), ui.Attr("role", "menuitem"), ui.Attr("aria-label", label), glyph("row-"+name),
-		ui.Span(ui.Class("label"), ui.Text(label)), ui.OnClick(do))
+	row := html.Div(ui.ID("menu-"+name), ui.Attr("role", "menuitem"), ui.Attr("aria-label", label), glyph("row-"+name),
+		html.Span(ui.Class("label"), ui.Text(label)), ui.OnClick(do))
 	if keys != "" {
-		row.Append(ui.Span(ui.Class("keys"), ui.Text(keysShown(keys, runtime.GOOS))))
+		row.Append(html.Span(ui.Class("keys"), ui.Text(keysShown(keys, runtime.GOOS))))
 	}
 	return row
 }
@@ -58,7 +59,7 @@ func (s *Screen) choice(name, label, keys string, do func()) *ui.Node {
 // the menu stays open on it.
 func (s *Screen) step(name, label, icon string, by int) *ui.Node {
 	var item *ui.Node
-	item = ui.Div(ui.ID("menu-"+name), ui.Attr("role", "menuitem"), ui.Attr("aria-label", label), glyph("row-"+icon),
+	item = html.Div(ui.ID("menu-"+name), ui.Attr("role", "menuitem"), ui.Attr("aria-label", label), glyph("row-"+icon),
 		ui.OnClick(func() {
 			s.zoom(by)
 			s.again = item

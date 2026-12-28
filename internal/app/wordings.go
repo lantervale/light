@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -151,7 +152,7 @@ func (p *wording) read(doc *ui.Document) bool {
 	if _, shown := doc.BoxOf(p.block); !shown {
 		return false
 	}
-	if kept, _ := doc.ComputedValue(p.block, "white-space-collapse"); kept != "collapse" {
+	if kept, _ := css.ComputedValue(doc, p.block, "white-space-collapse"); kept != "collapse" {
 		return false
 	}
 	for _, part := range p.parts {

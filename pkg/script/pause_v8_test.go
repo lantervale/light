@@ -10,6 +10,22 @@ import (
 	"github.com/lantervale/light/pkg/script"
 )
 
+func TestARunOfTheHostsOwnHasNoBudget(t *testing.T) {
+	ctx := open(t, script.Options{Budget: 30 * time.Millisecond})
+	const spin = `for (const end = Date.now() + 120; Date.now() < end;) {} "done"`
+
+	var got any
+	var err error
+	ctx.Unbounded(func() { got, err = ctx.Run(spin, "test") })
+	if err != nil || got != "done" {
+		t.Errorf("a run of the host's own gave %v, %v", got, err)
+	}
+
+	if _, err = ctx.Run(spin, "test"); !errors.Is(err, script.ErrInterrupted) {
+		t.Errorf("a run of the page's after it ended with %v, want it stopped at its budget", err)
+	}
+}
+
 func TestTheTimeAScriptIsPausedIsNoneOfItsBudget(t *testing.T) {
 	ctx := open(t, script.Options{Budget: 150 * time.Millisecond})
 	if err := ctx.Bind("wait", func([]any) (any, error) {

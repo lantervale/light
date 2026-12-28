@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools/inspector"
+	"github.com/lantervale/light/internal/look"
 )
 
 // sweep presses the pointer every few points of the whole window, the
@@ -47,7 +49,7 @@ func TestAPageHalfThereShowsNoPage(t *testing.T) {
 		"no Document": {Root: whole.Root, Area: whole.Area},
 		"no root":     {Doc: whole.Doc, Area: whole.Area},
 		"no area":     {Doc: whole.Doc, Root: whole.Root},
-		"a root out of its Document": {Doc: whole.Doc, Root: ui.Div(ui.P(ui.Text("alone"))), Area: whole.Area,
+		"a root out of its Document": {Doc: whole.Doc, Root: html.Div(html.P(ui.Text("alone"))), Area: whole.Area,
 			Doctype: true},
 	} {
 		s.page = page
@@ -56,7 +58,7 @@ func TestAPageHalfThereShowsNoPage(t *testing.T) {
 		s.sweep()
 		s.in.Select(s.words)
 		s.in.Select(nil)
-		s.in.Select(ui.Div())
+		s.in.Select(html.Div())
 		s.frames(20)
 		if failed := s.in.Failed(); failed != "" {
 			t.Fatalf("%s: the Inspector failed: %s", name, failed)
@@ -74,8 +76,8 @@ func TestAPageSwappedUnderThePointerIsFollowed(t *testing.T) {
 	if _, ok := s.in.Highlighted(); !ok {
 		t.Fatal("picking outlines nothing")
 	}
-	next := ui.NewDocument(ui.BrowserSheets())
-	next.Body().Append(ui.H1(ui.Text("Vaults")))
+	next := ui.NewDocument(look.Default(), ui.BrowserSheets())
+	next.Body().Append(html.H1(ui.Text("Vaults")))
 	s.page = inspector.Page{Doc: next, Root: next.HTML(), Doctype: true, Area: s.page.Area}
 	s.input.SetMouseButton(input.MouseLeft, true)
 	s.frames(1)

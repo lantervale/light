@@ -3,6 +3,7 @@ package web
 import (
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -24,6 +25,6 @@ func (t *Tree) Sheets() map[*html.Node]Styled { return t.b.styled }
 func (b *builder) style(doc *ui.Document) {
 	b.styled = make(map[*html.Node]Styled, len(b.sheets))
 	for _, sheet := range b.sheets {
-		b.styled[sheet.node] = Styled{Sheet: doc.AddPrepared(sheet.prepared), Text: sheet.text}
+		b.styled[sheet.node] = Styled{Sheet: css.AddPrepared(doc, sheet.prepared), Text: sheet.text}
 	}
 }

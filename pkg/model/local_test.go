@@ -376,24 +376,56 @@ func TestAHelperThatWritesNonsenseIsKilled(t *testing.T) {
 	}
 }
 
+// stopsAnswering has a helper of a mode asked for text and reach the limit
+// that ends it. A busy machine may take longer than the limit to start the
+// helper, which is then ended before it did anything: it has four times as
+// long the next time.
+func stopsAnswering(
+	t *testing.T, mode, text string, limit func(o *model.Options) *time.Duration,
+) (*bench, []note) {
+	t.Helper()
+	const others = 20 * time.Second
+	for lasts := 150 * time.Millisecond; lasts < others; lasts *= 4 {
+		b := started(t, mode, func(o *model.Options) {
+			o.Handshake, o.Start, o.Silence = others, others, others
+			o.Backoff, o.MaxBackoff = time.Hour, time.Hour
+			*limit(o) = lasts
+		})
+		asked := time.Now()
+		stream, err := b.Generate(context.Background(), say(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = stream.Wait(); !errors.Is(err, model.ErrHelper) {
+			t.Fatalf("a helper that stopped answering ended the request with %v", err)
+		}
+		if took := time.Since(asked); took >= others {
+			t.Fatalf("the request ended after %v, by another limit than the one of %v", took, lasts)
+		}
+		helpers := b.helpers()
+		if len(helpers) > 1 {
+			t.Fatalf("%d helpers", len(helpers))
+		}
+		if len(helpers) == 1 {
+			return b, helpers
+		}
+	}
+
+	t.Fatal("no helper started")
+	return nil, nil
+}
+
 func TestAHelperThatStopsAnsweringIsKilled(t *testing.T) {
-	for mode, text := range map[string]string{"ok": "hang after this", "mute": "hello", "slow": "hello"} {
+	for mode, c := range map[string]struct {
+		text  string
+		limit func(o *model.Options) *time.Duration
+	}{
+		"mute": {"hello", func(o *model.Options) *time.Duration { return &o.Handshake }},
+		"slow": {"hello", func(o *model.Options) *time.Duration { return &o.Start }},
+		"ok":   {"hang after this", func(o *model.Options) *time.Duration { return &o.Silence }},
+	} {
 		t.Run(mode, func(t *testing.T) {
-			b := started(t, mode, func(o *model.Options) {
-				o.Handshake, o.Start, o.Silence = 150*time.Millisecond, 150*time.Millisecond, 150*time.Millisecond
-				o.Backoff, o.MaxBackoff = time.Hour, time.Hour
-			})
-			stream, err := b.Generate(context.Background(), say(text))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err = stream.Wait(); !errors.Is(err, model.ErrHelper) {
-				t.Fatalf("a helper that stopped answering ended the request with %v", err)
-			}
-			helpers := b.helpers()
-			if len(helpers) != 1 {
-				t.Fatalf("%d helpers", len(helpers))
-			}
+			b, helpers := stopsAnswering(t, mode, c.text, c.limit)
 			eventually(t, "the helper is killed", func() bool { return !alive(helpers[0].PID) })
 			if got := b.Status(); got.State != model.Failed {
 				t.Fatalf("the model is %v", got.State)

@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/lantervale/ember"
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -25,6 +27,7 @@ import (
 	"github.com/lantervale/ember/world"
 
 	"github.com/lantervale/light/internal/devtools"
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/netlog"
@@ -133,9 +136,9 @@ func show(t *testing.T) *shown {
 	s := &shown{t: t, state: &devtools.State{Open: true}, log: netlog.New(100), srv: site(t),
 		served: &pictures{byName: map[string][]byte{}}, said: console.New(100), recorder: &profiler.Recorder{},
 		widths: map[string]int{}}
-	s.doc = ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: "+
-		"column; }"+
-		" main { flex: 1; min-height: 0; }"), ui.CSS(devtools.Sheet),
+	s.doc = ui.NewDocument(look.Default(),
+		css.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: column; }"+
+			" main { flex: 1; min-height: 0; }"), css.CSS(devtools.Sheet),
 		ui.FetchImages(func(name string) ([]byte, error) {
 			if data, ok := s.served.get(name); ok {
 				return data, nil
@@ -188,7 +191,7 @@ func show(t *testing.T) *shown {
 		Reload:      func() { s.reloads++ },
 		OpenProfile: func() { s.opens++ },
 	})
-	s.doc.Body().Append(ui.Main(), s.panel.Node())
+	s.doc.Body().Append(html.Main(), s.panel.Node())
 	win := platform.NewWindow(platform.Size(1024, 680))
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)

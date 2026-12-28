@@ -3,7 +3,9 @@ package app
 import (
 	"fmt"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -39,7 +41,7 @@ func (s *Screen) header() {
 	if area.Right > 0 {
 		right = area.Right + headerGap
 	}
-	s.tabs.SetStyle(fmt.Sprintf("height: %gpx; padding-left: %gpx; padding-right: %gpx", height, left, right))
+	css.SetStyle(s.tabs, fmt.Sprintf("height: %gpx; padding-left: %gpx; padding-right: %gpx", height, left, right))
 }
 
 // stripTab is a tab of the strip with its entry in the list of all tabs,
@@ -73,7 +75,7 @@ func (s *Screen) showTabs() {
 		if name != t.pictured {
 			t.pictured = name
 			depict(t.icon, name)
-			t.icon.SetStyle("")
+			css.SetStyle(t.icon, "")
 		}
 		toggle(t.tab, "loading", loads)
 		toggle(t.tab, "shown", i == s.browser.Active)
@@ -87,14 +89,14 @@ func (s *Screen) buildTabs() {
 	s.strip = s.strip[:0]
 	for i := range s.browser.Tabs {
 		t := stripTab{
-			name: ui.Span(ui.Class("name")),
-			icon: ui.Img(ui.Class("icon"), ui.Attr("alt", ""), ui.Attr("hidden", "")),
+			name: html.Span(ui.Class("name")),
+			icon: html.Img(ui.Class("icon"), ui.Attr("alt", ""), ui.Attr("hidden", "")),
 		}
-		face := ui.Div(ui.Class("face"), t.icon, t.name,
+		face := html.Div(ui.Class("face"), t.icon, t.name,
 			s.button(fmt.Sprintf("close-%d", i), closeTabName, "close", func() { s.closeTab(i) }))
 		choose := func() { s.selectTab(i) }
-		t.tab = ui.Div(ui.ID(tabID(i)), ui.Class("tab"), ui.TabIndex(0), face, ui.OnClick(choose))
-		t.listed = ui.Div(ui.ID(fmt.Sprintf("listed-%d", i)), ui.Class("listed"), ui.TabIndex(0), ui.OnClick(choose))
+		t.tab = html.Div(ui.ID(tabID(i)), ui.Class("tab"), ui.TabIndex(0), face, ui.OnClick(choose))
+		t.listed = html.Div(ui.ID(fmt.Sprintf("listed-%d", i)), ui.Class("listed"), ui.TabIndex(0), ui.OnClick(choose))
 		s.tabs.Append(t.tab)
 		s.list.Append(t.listed)
 		s.strip = append(s.strip, t)

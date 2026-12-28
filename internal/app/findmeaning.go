@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -161,7 +162,7 @@ func (s *Screen) showMeaning() {
 		if bare || !s.means() || len(m.close) == 0 {
 			return
 		}
-		chips := ui.Div(ui.ID("find-passages"))
+		chips := html.Div(ui.ID("find-passages"))
 		for i, at := range m.close {
 			name := m.passages[at].heading
 			if name == "" {
@@ -172,9 +173,9 @@ func (s *Screen) showMeaning() {
 				s.stand()
 			}))
 		}
-		f.body.Append(ui.P(ui.ID("find-quote"), ui.Class("inset"), ui.Text("“"+f.shown[f.at].text+"”")),
-			ui.Div(ui.Class("part"),
-				ui.Span(ui.ID("find-passage"), ui.Text("Passage "+strconv.Itoa(f.at+1)+" of "+strconv.Itoa(len(m.close)))),
+		f.body.Append(html.P(ui.ID("find-quote"), ui.Class("inset"), ui.Text("“"+f.shown[f.at].text+"”")),
+			html.Div(ui.Class("part"),
+				html.Span(ui.ID("find-passage"), ui.Text("Passage "+strconv.Itoa(f.at+1)+" of "+strconv.Itoa(len(m.close)))),
 				chips))
 	}, "find-passage-"+strconv.Itoa(f.at))
 }

@@ -124,6 +124,8 @@ class CSSRule {
   }
   // _refresh gives the rule its text as light now writes it.
   _refresh(text) { this._text = text; }
+  // _isRun reports whether the rule is a run of declarations.
+  get _isRun() { return false; }
 }
 define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES_RULE, SUPPORTS_RULE });
 
@@ -165,14 +167,25 @@ const ruleStyle = (rule, read, write, checked) => {
 // and a style rule with rules nested in it.
 class CSSGroupingRule extends CSSRule {
   // cssRules are the rules the block holds, as light writes them, and
-  // the runs of declarations between them, each a CSSNestedDeclarations.
+  // the runs of declarations between them, each a CSSNestedDeclarations,
+  // or in an @function rule a CSSFunctionDeclarations.
   get cssRules() {
     if (!this._rules) this._rules = CSSRuleList.from(nestedParts(cssBlock(this._text)[1] || "").map((part) => this._ruleOf(part)));
     return this._rules;
   }
   _ruleOf(part) {
     if (part.kind === "rule") return ruleOf(part.text, this._sheet, this);
-    return new CSSNestedDeclarations(token, part.text, this._sheet, this);
+    const Run = this._ofFunction() ? CSSFunctionDeclarations : CSSNestedDeclarations;
+
+    return new Run(token, part.text, this._sheet, this);
+  }
+  // _ofFunction reports whether the rule stands in an @function rule, or
+  // is one.
+  _ofFunction() { return Boolean(this._parent) && this._parent._ofFunction(); }
+  // _takesRun reports whether text holds a declaration the rule takes.
+  _takesRun(text) {
+    if (this._ofFunction()) return functionDeclarations(text).size > 0;
+    return Array.from(declarations(text)).some(([name, value]) => declared(name, unmarked(value)) !== null);
   }
   // _children are the parts of the block the rules held are read from.
   _children() { return nestedParts(cssBlock(this._text)[1] || ""); }
@@ -190,7 +203,7 @@ class CSSGroupingRule extends CSSRule {
     const fresh = this._children();
     let i = 0, lastRun = false;
     for (const [at, rule] of held.entries()) {
-      const run = rule instanceof CSSNestedDeclarations;
+      const run = rule._isRun;
       if (run && rule._text.trim() === "") continue;
       if (run && (i >= fresh.length || fresh[i].kind !== "declarations") && (lastRun || this._absorbs(at))) continue;
       if (i >= fresh.length || (fresh[i].kind === "declarations") !== run) {
@@ -219,7 +232,7 @@ class CSSGroupingRule extends CSSRule {
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     const [part] = nestedParts(String(text));
     const run = part && part.kind === "declarations";
-    const taken = run && Array.from(declarations(part.text)).some(([name, value]) => declared(name, unmarked(value)) !== null);
+    const taken = run && this._takesRun(part.text);
     if (!part || run && (!this._holdsRuns() || !taken)) {
       throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     }
@@ -302,6 +315,7 @@ class CSSStyleRule extends CSSGroupingRule {
 // The declarations of a style rule that stand after a rule nested in
 // it: a rule of their own, of the style rule's selectors.
 class CSSNestedDeclarations extends CSSRule {
+  get _isRun() { return true; }
   get cssText() { return this._text; }
   set cssText(_) {}
   get style() {
@@ -493,10 +507,219 @@ class CSSPropertyRule extends CSSRule {
   _descriptors() { return declarations(cssBlock(this._text)[1] || ""); }
 }
 
+// cssCut is text cut at every mark that stands in no bracket, string,
+// comment or escape: at the first alone when once is set.
+const cssCut = (text, mark, once = false) => {
+  const pieces = [];
+  let depth = 0, quote = "", start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") {
+      i++;
+    } else if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 1;
+    } else if (c === mark && depth === 0) {
+      pieces.push(text.slice(start, i));
+      start = i + 1;
+      if (once) break;
+    } else if ("([{".includes(c)) {
+      depth++;
+    } else if (")]}".includes(c)) {
+      depth--;
+    }
+  }
+  pieces.push(text.slice(start));
+
+  return pieces;
+};
+
+// cssUncommented is text with a space for each comment outside a string.
+const cssUncommented = (text) => {
+  const stringOrComment = /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|\/\*[\s\S]*?\*\//g;
+
+  return text.replace(stringOrComment, (_, string) => string ?? " ");
+};
+
+// functionType is a type of an @function rule without the type() it may
+// be written in: "*", any value, when it has none.
+const functionType = (text) => {
+  const wrapped = /^type\(([\s\S]*)\)$/i.exec(text.trim());
+  const type = wrapped ? wrapped[1].trim() : text.trim();
+
+  return type || "*";
+};
+
+// functionTypeText is a type as CSSOM serializes it: several in type(),
+// one bare.
+const functionTypeText = (type) => (cssCut(type, "|").length > 1 ? `type(${type})` : type);
+
+// functionParameter reads a parameter: --name <type>: default.
+const functionParameter = (text) => {
+  const [head, written] = cssCut(text, ":", true);
+  const [, name, type] = /^((?:\\[0-9a-fA-F]{1,6}\s?|\\[\s\S]|[^\s\\<])+)([\s\S]*)$/.exec(head.trim());
+  const parameter = { name: cssUnescaped(name), type: functionType(type) };
+  if (written !== undefined) parameter.defaultValue = written.trim();
+
+  return parameter;
+};
+
+const functionParameterText = ({ name, type, defaultValue }) => {
+  const typed = type === "*" ? "" : ` ${functionTypeText(type)}`;
+  const given = defaultValue === undefined ? "" : `: ${defaultValue}`;
+
+  return `${cssIdentifierText(name)}${typed}${given}`;
+};
+
+// functionDeclarations are the declarations a run of an @function rule
+// takes, by their names without escapes: its result and its local custom
+// properties, none of them !important.
+const functionDeclarations = (text) => {
+  const taken = new Map();
+  for (const declaration of cssCut(cssUncommented(text), ";")) {
+    const [written, value] = cssCut(declaration, ":", true);
+    if (value === undefined || /!\s*important\s*$/i.test(value)) continue;
+
+    const name = functionDescriptor(cssUnescaped(written.trimStart()).trimEnd());
+    if (name !== null) taken.set(name, value.trim());
+  }
+
+  return taken;
+};
+
+// functionDescriptor is the name of a descriptor as a function's style
+// knows it, null for one it does not take.
+const functionDescriptor = (name) => {
+  if (name.startsWith("--")) return name;
+
+  return name.toLowerCase() === "result" ? "result" : null;
+};
+
+const functionDeclarationsText = (map) => {
+  const written = Array.from(map, ([name, value]) => `${cssIdentifierText(name)}: ${value};`);
+
+  return written.join(" ");
+};
+
+// CSSFunctionDescriptors are the declarations of a run of an @function
+// rule as scripts read and write them.
+class CSSFunctionDescriptors {
+  constructor(key, rule) {
+    if (key !== token) illegal();
+    this._rule = rule;
+  }
+  get _map() { return functionDeclarations(this._rule._text); }
+  _write(map) { this._rule._changed(functionDeclarationsText(map)); }
+  get parentRule() { return this._rule; }
+  get length() { return this._map.size; }
+  get cssText() { return functionDeclarationsText(this._map); }
+  set cssText(text) { this._write(functionDeclarations(String(text))); }
+  get result() { return this.getPropertyValue("result"); }
+  set result(value) { this.setProperty("result", value); }
+  item(index) { return Array.from(this._map.keys())[index] ?? ""; }
+  getPropertyValue(name) { return this._map.get(functionDescriptor(String(name))) ?? ""; }
+  getPropertyPriority() { return ""; }
+  setProperty(name, value, priority = "") {
+    const property = functionDescriptor(String(name));
+    if (property === null || (priority !== null && String(priority) !== "")) return;
+
+    const text = value === null ? "" : String(value).trim();
+    if (text === "") {
+      this.removeProperty(property);
+      return;
+    }
+
+    const given = functionDeclarations(`${cssIdentifierText(property)}: ${closed(text)}`);
+    if (given.size !== 1 || !given.has(property)) return;
+
+    const map = this._map;
+    map.set(property, given.get(property));
+    this._write(map);
+  }
+  removeProperty(name) {
+    const property = functionDescriptor(String(name));
+    const old = this.getPropertyValue(name);
+    const map = this._map;
+    if (map.delete(property)) this._write(map);
+
+    return old;
+  }
+  [Symbol.iterator]() { return this._map.keys(); }
+}
+
+// functionStyle is the descriptors of rule, read by their place too.
+const functionStyle = (rule) => {
+  const placed = (name) => typeof name === "string" && /^\d+$/.test(name);
+
+  return new Proxy(new CSSFunctionDescriptors(token, rule), {
+    get(style, name) {
+      if (placed(name)) return style.item(Number(name)) || undefined;
+
+      return Reflect.get(style, name);
+    },
+    has(style, name) {
+      if (placed(name)) return Number(name) < style.length;
+
+      return Reflect.has(style, name);
+    },
+  });
+};
+
+// CSSFunctionDeclarations is a run of declarations in an @function rule.
+class CSSFunctionDeclarations extends CSSRule {
+  get _isRun() { return true; }
+  get cssText() { return this.style.cssText; }
+  set cssText(_) {}
+  get style() {
+    if (!this._style) this._style = functionStyle(this);
+    return this._style;
+  }
+  set style(text) { this.style.cssText = text; }
+}
+
+// CSSFunctionRule is an @function rule: its name, its parameters, the
+// type it returns, and what its body holds.
+class CSSFunctionRule extends CSSGroupingRule {
+  _ofFunction() { return true; }
+  _holdsRuns() { return true; }
+  // _head is what stands before the block: the name, what its
+  // parentheses hold, and what follows them.
+  get _head() {
+    const head = cssUncommented(cssBlock(this._text)[0]).replace(/^@function\s+/i, "");
+    const [name] = cssCut(head, "(", true);
+    const [inside, after] = cssCut(head.slice(name.length + 1), ")", true);
+
+    return { name, inside, after };
+  }
+  get name() { return cssUnescaped(this._head.name); }
+  get returnType() { return functionType(this._head.after.trim().replace(/^returns/i, "")); }
+  getParameters() {
+    const { inside } = this._head;
+    if (inside.trim() === "") return [];
+
+    return cssCut(inside, ",").map(functionParameter);
+  }
+  get cssText() {
+    const parameters = this.getParameters().map(functionParameterText);
+    const type = this.returnType;
+    const returns = type === "*" ? "" : ` returns ${functionTypeText(type)}`;
+    const held = this.cssRules.map((rule) => rule.cssText).filter(Boolean);
+    const inside = held.length > 0 ? ` ${held.join(" ")} ` : " ";
+
+    return `@function ${cssIdentifierText(this.name)}(${parameters.join(", ")})${returns} {${inside}}`;
+  }
+  set cssText(_) {}
+}
+
 const atRules = {
   media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
   "position-try": CSSPositionTryRule, property: CSSPropertyRule,
+  function: CSSFunctionRule,
 };
 const ruleOf = (text, sheet, parent) => {
   const at = /^@([\w-]+)/.exec(text);
@@ -689,4 +912,5 @@ define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
   CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
+  CSSFunctionRule, CSSFunctionDeclarations, CSSFunctionDescriptors,
 });

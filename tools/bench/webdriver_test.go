@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeDriver answers the WebDriver commands the bench sends as light's
@@ -16,6 +17,9 @@ type fakeDriver struct {
 	navigated []string
 	scripts   []string
 	level     string
+	// completeAt is when the page was said to be complete, stoppedAt when
+	// the recording was stopped.
+	completeAt, stoppedAt time.Time
 }
 
 func (f *fakeDriver) handler() http.Handler {
@@ -52,6 +56,7 @@ func (f *fakeDriver) handler() http.Handler {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.scripts = append(f.scripts, body.Script)
 		if strings.Contains(body.Script, "readyState") {
+			f.completeAt = time.Now()
 			answer(w, "complete")
 			return
 		}
@@ -66,6 +71,7 @@ func (f *fakeDriver) handler() http.Handler {
 		answer(w, nil)
 	})
 	mux.HandleFunc("DELETE /session/s1/light/recording", func(w http.ResponseWriter, _ *http.Request) {
+		f.stoppedAt = time.Now()
 		answer(w, base64.StdEncoding.EncodeToString([]byte("pprof")))
 	})
 	mux.HandleFunc("DELETE /session/s1", func(w http.ResponseWriter, _ *http.Request) {

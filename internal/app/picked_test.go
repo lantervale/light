@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -332,7 +333,7 @@ func TestTheTranslationOfASelectionReadsInTheDirectionOfItsText(t *testing.T) {
 	fake.Finish()
 	s.frame()
 	s.frame()
-	if got, _ := s.doc.ComputedValue(s.node("picked-text"), "direction"); got != "rtl" ||
+	if got, _ := css.ComputedValue(s.doc, s.node("picked-text"), "direction"); got != "rtl" ||
 		s.node("picked-text").Text() != "הסירה." {
 		t.Fatalf("the Hebrew translation %q reads %s", s.node("picked-text").Text(), got)
 	}

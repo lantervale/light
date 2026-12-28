@@ -8,28 +8,40 @@ const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
-const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "placing",
-  "compare", "text", "html", "query", "matches", "closest", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
+const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
+  "compare", "text", "html", "query", "matches", "closest", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
+  "selectedEnds", "selectText", "selectNoText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
+// placeless are the operations that change the tree and leave every node
+// where it is: what is above a node, its parent, the parts of a document
+// stand after them.
+const placeless = new Set(["setAttr", "removeAttr", "attribute", "createNamed"]);
 // windowReads are the questions about windows that change nothing.
 const windowReads = new Set(["table", "parent", "top", "length", "child", "named", "closed", "of", "kin", "entered",
   "element", "aims"]);
+const treeChanged = (op) => {
+  bag.version++;
+  if (!placeless.has(op)) bag.places++;
+};
 // What light refuses under a DOM name ("SyntaxError: …") is thrown as
 // the DOMException of that name.
 const host = (...args) => {
   const op = args[0];
   if ((op === "query" || op === "matches" || op === "closest") && validityAsked.test(args[2])) tellValidity(args[1]);
-  const reads = treeReads.has(op) || (op === "window" && windowReads.has(args[1]));
-  if (!reads || (op === "document" && !treeReads.has(args[1])) ||
-    (op === "attribute" && !treeReads.has(args[2]))) bag.version++;
+  const reads = (treeReads.has(op) || (op === "window" && windowReads.has(args[1]))) &&
+    (op !== "document" || treeReads.has(args[1])) && (op !== "attribute" || treeReads.has(args[2]));
+  if (!reads) treeChanged(op);
   try {
     return light(...args);
   } catch (error) {
     const named = /^(SyntaxError|QuotaExceededError|HierarchyRequestError|NotFoundError|SecurityError|DataCloneError|NotSupportedError|InvalidCharacterError|InvalidModificationError): (.*)$/s.exec(error.message);
     if (named) throw new DOMException(named[2], named[1]);
     throw error;
+  } finally {
+    // What a script read while light was at it is read again.
+    if (!reads) treeChanged(op);
   }
 };
 
@@ -129,6 +141,12 @@ const dictionary = (given) => {
   if (typeof given !== "object" && typeof given !== "function") throw new TypeError("A dictionary is an object.");
   return given;
 };
+// eventInit is the dictionary an event is made with, of all that its class
+// was given: with nothing at all, not even undefined, it has no type.
+const eventInit = (given, all) => {
+  if (all.length === 0) throw new TypeError("An event needs a type.");
+  return dictionary(given);
+};
 const trustedOf = Object.getOwnPropertyDescriptor({ get isTrusted() { return eventState(this).trusted; } }, "isTrusted");
 trustedOf.configurable = false;
 // trusted marks an event as light's own, not a script's.
@@ -169,7 +187,10 @@ class Event {
     const state = eventState(this);
     state.stopped = state.halted = true;
   }
-  composedPath() { return eventState(this).path.slice(); }
+  composedPath() {
+    const state = eventState(this);
+    return state.steps ? openPath(state.steps, state.currentTarget) : state.path.slice();
+  }
   get returnValue() { return !eventState(this).prevented; }
   set returnValue(value) { if (!value) this.preventDefault(); }
   get cancelBubble() { return eventState(this).stopped; }
@@ -189,7 +210,7 @@ define(Event.prototype, { NONE, CAPTURING_PHASE: CAPTURING, AT_TARGET, BUBBLING_
 
 class CustomEvent extends Event {
   constructor(type, init) {
-    super(type, init);
+    super(type, init = eventInit(init, arguments));
     eventStates.get(this).detail = dictionary(init).detail === undefined ? null : init.detail;
   }
   get detail() { return eventState(this).detail; }
@@ -208,7 +229,7 @@ const aView = (view) => {
 };
 class UIEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.view = aView(init.view);
     this.detail = init.detail || 0;
   }
@@ -239,7 +260,7 @@ const paddingEdge = (target) => {
 };
 class MouseEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     modifiers(this, init);
     for (const key of ["clientX", "clientY", "screenX", "screenY", "button", "buttons", "movementX", "movementY"]) {
       this[key] = Number(init[key]) || 0;
@@ -266,7 +287,7 @@ class MouseEvent extends UIEvent {
 }
 class PointerEvent extends MouseEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.pointerId = Number(init.pointerId) || 0;
     this.pointerType = String(init.pointerType ?? "");
     this.isPrimary = Boolean(init.isPrimary);
@@ -286,7 +307,7 @@ const keyCodeOf = (key) => {
 };
 class KeyboardEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     modifiers(this, init);
     this.key = init.key || "";
     this.code = init.code || "";
@@ -307,7 +328,7 @@ class KeyboardEvent extends UIEvent {
 }
 class InputEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? null : init.data;
     this.inputType = init.inputType || "";
     this.isComposing = false;
@@ -315,32 +336,36 @@ class InputEvent extends UIEvent {
 }
 class FocusEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.relatedTarget = init.relatedTarget || null;
   }
 }
 class SubmitEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
-    this.submitter = init.submitter || null;
+    super(type, init = eventInit(init, arguments));
+    const { submitter = null } = init;
+    if (submitter !== null && !(submitter instanceof HTMLElement)) {
+      throw new TypeError("The submitter of a SubmitEvent is an HTMLElement.");
+    }
+    this.submitter = submitter;
   }
 }
 class PopStateEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.state = init.state === undefined ? null : init.state;
   }
 }
 class HashChangeEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.oldURL = init.oldURL || "";
     this.newURL = init.newURL || "";
   }
 }
 class ErrorEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.message = init.message || "";
     this.filename = init.filename || "";
     this.lineno = init.lineno || 0;
@@ -350,14 +375,14 @@ class ErrorEvent extends Event {
 }
 class PromiseRejectionEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.promise = init.promise;
     this.reason = init.reason;
   }
 }
 class ProgressEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.lengthComputable = Boolean(init.lengthComputable);
     this.loaded = init.loaded || 0;
     this.total = init.total || 0;
@@ -368,7 +393,7 @@ class MediaQueryListEvent extends Event {
   #matches;
 
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.#media = init.media === undefined ? "" : String(init.media);
     this.#matches = Boolean(init.matches);
   }
@@ -378,7 +403,7 @@ class MediaQueryListEvent extends Event {
 class StorageEvent extends Event {}
 class MessageEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? null : init.data;
     this.origin = init.origin === undefined ? "" : String(init.origin);
     this.lastEventId = init.lastEventId === undefined ? "" : String(init.lastEventId);
@@ -425,7 +450,7 @@ class AnimationEvent extends Event {
 }
 class WheelEvent extends MouseEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     for (const key of ["deltaX", "deltaY", "deltaZ"]) this[key] = Number(init[key]) || 0;
     this.deltaMode = init.deltaMode >>> 0;
   }
@@ -436,7 +461,7 @@ class DragEvent extends MouseEvent {}
 class ClipboardEvent extends Event {}
 class CompositionEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? "" : String(init.data);
   }
 }
@@ -572,10 +597,9 @@ const forgetHandler = (target, type) => {
   if (set) delete set[type];
 };
 const handled = ["abort", "blur", "change", "click", "close", "contextmenu", "dblclick", "error", "focus",
-  "focusin", "focusout", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
+  "focusin", "focusout", "formdata", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
-  "pointerover", "pointerenter", "pointerout", "pointerleave", "gotpointercapture",
-  "lostpointercapture", "reset", "resize", "scroll", "scrollend", "select", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
+  "pointerover", "pointerenter", "pointerout", "pointerleave", "gotpointercapture", "lostpointercapture", "reset", "resize", "scroll", "scrollend", "select", "selectionchange", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
   "transitionend", "animationend", "DOMContentLoaded", "readystatechange", "hashchange", "popstate", "message",
   "beforeunload", "unload", "pageshow", "pagehide", "storage", "online", "offline", "unhandledrejection",
   "visibilitychange", "loadstart", "progress", "loadend", "timeout", "animationstart", "animationiteration",
@@ -638,38 +662,57 @@ class EventTarget {
   }
 }
 
+// shadowsMade says that a script made a shadow root: until then an event
+// takes the short way, up its target's ancestors.
+let shadowsMade = false;
+
+// viewAbove is the window an event goes on to from top, the last node of
+// its path, null for none: a load does not reach the window.
+const viewAbove = (top, event) => {
+  if (event.type === "load") return null;
+  if (top === document) return window;
+  const keeps = bag.mixed && keptBy(top);
+  return (keeps && keeps.viewOf(top)) || null;
+};
+
 // pathOf is where an event on target goes: the target, its ancestors,
-// the document and the window. A load does not reach the window.
+// the document and the window.
 const pathOf = (target, event) => {
   const path = [target];
   if (target instanceof Node) {
     for (let n = target.parentNode; n; n = n.parentNode) path.push(n);
-    if (path[path.length - 1] === document && event.type !== "load") path.push(window);
-    else if (bag.mixed && event.type !== "load") {
-      const keeps = keptBy(path[path.length - 1]);
-      const view = keeps && keeps.viewOf(path[path.length - 1]);
-      if (view) path.push(view);
-    }
+    const view = viewAbove(path[path.length - 1], event);
+    if (view) path.push(view);
   }
   return path;
+};
+
+// sendUp tells the nodes of path of event: down to its target, at it, then
+// back up when it bubbles.
+const sendUp = (path, event) => {
+  const state = eventStates.get(event);
+  for (let i = path.length - 1; i > 0 && !state.stopped; i--) invoke(path[i], event, CAPTURING);
+  if (!state.stopped) invoke(path[0], event, AT_TARGET, true);
+  if (!state.stopped) invoke(path[0], event, AT_TARGET, false);
+  if (!state.bubbles) return;
+  for (let i = 1; i < path.length && !state.stopped; i++) invoke(path[i], event, BUBBLING);
 };
 
 // dispatch sends event to target as a browser does: down to it, at it,
 // then back up when it bubbles. It reports whether its default stands.
 const dispatch = (target, event) => {
   const state = eventStates.get(event);
-  state.target = target;
   state.sent = true;
   if (event instanceof MouseEvent) state.scrolled = host("viewKept");
-  const path = state.path = pathOf(target, event);
-  const acts = activation(event, path);
-  for (let i = path.length - 1; i > 0 && !state.stopped; i--) invoke(path[i], event, CAPTURING);
-  if (!state.stopped) invoke(target, event, AT_TARGET, true);
-  if (!state.stopped) invoke(target, event, AT_TARGET, false);
-  if (state.bubbles) {
-    for (let i = 1; i < path.length && !state.stopped; i++) invoke(path[i], event, BUBBLING);
-  }
-  Object.assign(state, { currentTarget: null, phase: NONE, sent: false, stopped: false, halted: false, path: [] });
+  const steps = state.steps = shadowsMade && target instanceof Node ? shadowPath(target, event) : null;
+  state.target = steps && steps.length === 0 ? null : target;
+  const path = state.path = steps ? steps.map((step) => step.at) : pathOf(target, event);
+  const acts = path.length > 0 ? activation(event, path) : null;
+  if (steps && steps.length > 0) sendThrough(steps, event);
+  if (!steps) sendUp(path, event);
+  Object.assign(state, {
+    currentTarget: null, phase: NONE, sent: false, stopped: false, halted: false, path: [], steps: null,
+  });
   if (acts) acts(!state.prevented);
   return !state.prevented;
 };

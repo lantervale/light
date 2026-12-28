@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/cookies"
@@ -18,15 +19,15 @@ const expiresLayout = "2 Jan 2006, 15:04"
 // cookieCells are a cookie's cells: its name, value, domain, expiry,
 // flags as badges and size.
 func cookieCells(c cookies.Cookie) []*ui.Node {
-	flags := ui.Span()
+	flags := html.Span()
 	for _, flag := range flagsOf(c) {
-		flags.Append(ui.Span(ui.Class("dt-badge"), ui.Text(flag)))
+		flags.Append(html.Span(ui.Class("dt-badge"), ui.Text(flag)))
 	}
 	return []*ui.Node{
-		ui.Span(ui.Text(cut(c.Name))),
-		ui.Span(ui.Class("dt-quiet"), ui.Text(cut(c.Value))),
-		ui.Span(ui.Class("dt-quiet"), ui.Text(domainOf(c))),
-		ui.Span(ui.Text(expiresOf(c, "Session"))),
+		html.Span(ui.Text(cut(c.Name))),
+		html.Span(ui.Class("dt-quiet"), ui.Text(cut(c.Value))),
+		html.Span(ui.Class("dt-quiet"), ui.Text(domainOf(c))),
+		html.Span(ui.Text(expiresOf(c, "Session"))),
 		flags,
 		sizeCell(len(c.Name) + len(c.Value)),
 	}
@@ -88,9 +89,9 @@ func expiresOf(c cookies.Cookie, session string) string {
 func (s *storage) showDetail(k kind, e *entry) {
 	if e == nil {
 		fill(s.detail,
-			ui.Div(ui.Class("dt-storage-head"),
-				ui.Div(ui.Class("dt-storage-kind"), ui.Text(k.about)),
-				ui.Div(ui.Class("dt-storage-key"), ui.Text("Nothing selected"))))
+			html.Div(ui.Class("dt-storage-head"),
+				html.Div(ui.Class("dt-storage-kind"), ui.Text(k.about)),
+				html.Div(ui.Class("dt-storage-key"), ui.Text("Nothing selected"))))
 		return
 	}
 	characters := grouped(utf8.RuneCountInString(e.value))
@@ -98,22 +99,22 @@ func (s *storage) showDetail(k kind, e *entry) {
 	if e.cookie != nil {
 		meta = sizeOf(len(e.key)+len(e.value)) + " · sent to " + domainOf(*e.cookie)
 	}
-	copyValue := ui.Button(
+	copyValue := html.Button(
 		ui.ID("dt-storage-copy"),
 		ui.Text("Copy value"),
 		ui.OnClick(func() { s.p.copy(e.value) }),
 	)
-	copyJSON := ui.Button(
+	copyJSON := html.Button(
 		ui.ID("dt-storage-copy-json"),
 		ui.Text("Copy as JSON"),
 		ui.OnClick(func() { s.p.copy(asJSON(*e)) }),
 	)
-	head := ui.Div(
+	head := html.Div(
 		ui.Class("dt-storage-head"),
-		ui.Div(ui.Class("dt-storage-kind"), ui.Text(k.about)),
-		ui.Div(ui.Class("dt-storage-key"), ui.Text(cutBytes(e.key, previewBytes))),
-		ui.Div(ui.Class("dt-storage-meta"), ui.Text(meta)),
-		ui.Div(ui.Class("dt-storage-buttons"), copyValue, copyJSON),
+		html.Div(ui.Class("dt-storage-kind"), ui.Text(k.about)),
+		html.Div(ui.Class("dt-storage-key"), ui.Text(cutBytes(e.key, previewBytes))),
+		html.Div(ui.Class("dt-storage-meta"), ui.Text(meta)),
+		html.Div(ui.Class("dt-storage-buttons"), copyValue, copyJSON),
 	)
 	fill(s.detail, head)
 	if e.cookie != nil {
@@ -121,12 +122,12 @@ func (s *storage) showDetail(k kind, e *entry) {
 	}
 	shown, whole := preview(e.value)
 	s.detail.Append(
-		ui.Div(ui.Class("dt-storage-kind", "dt-storage-label-value"), ui.Text("Value")),
-		ui.Pre(ui.ID("dt-storage-preview"), ui.Text(shown)),
+		html.Div(ui.Class("dt-storage-kind", "dt-storage-label-value"), ui.Text("Value")),
+		html.Pre(ui.ID("dt-storage-preview"), ui.Text(shown)),
 	)
 	if !whole {
 		note := "Showing the first 4 kB. Copy value takes all " + characters + " characters."
-		s.detail.Append(ui.Div(ui.ID("dt-storage-cut"), ui.Text(note)))
+		s.detail.Append(html.Div(ui.ID("dt-storage-cut"), ui.Text(note)))
 	}
 }
 
@@ -143,7 +144,7 @@ func (s *storage) sizeAttrs(grid *ui.Node) *ui.Node {
 
 // attributes are a cookie's domain, path, expiry and flags.
 func attributes(c cookies.Cookie) *ui.Node {
-	grid := ui.Div(ui.Class("dt-storage-attrs"))
+	grid := html.Div(ui.Class("dt-storage-attrs"))
 	for _, attribute := range [][2]string{
 		{domainColumn, domainOf(c)},
 		{"Path", c.Path},
@@ -151,8 +152,8 @@ func attributes(c cookies.Cookie) *ui.Node {
 		{"Flags", strings.Join(flagsOf(c), " · ")},
 	} {
 		grid.Append(
-			ui.Span(ui.Class("dt-storage-attr"), ui.Text(attribute[0])),
-			ui.Span(ui.Text(attribute[1])),
+			html.Span(ui.Class("dt-storage-attr"), ui.Text(attribute[0])),
+			html.Span(ui.Text(attribute[1])),
 		)
 	}
 	return grid

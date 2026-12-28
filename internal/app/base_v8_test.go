@@ -9,7 +9,7 @@ import (
 func TestWhatAPageWithABaseShowsIsAskedForThere(t *testing.T) {
 	drawn := typed("image/png", string(picture(t, 4, 4)))
 	f, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<base href="https://other.test/skin/">
+		"site.test/": page(`<base href="https://other.test/skin/">
 			<style>#written { background: url(written.png); height: 9px }</style>
 			<p id="written"></p><p id="made"></p><img src="img.png">
 			<iframe id="framed" src="inner"></iframe>
@@ -19,7 +19,7 @@ func TestWhatAPageWithABaseShowsIsAskedForThere(t *testing.T) {
 				made.textContent = "#made { background: url(made.png); height: 9px }";
 				document.head.append(made);
 			</script>`),
-		"other.test/skin/inner":       html(`<p>an inner page`),
+		"other.test/skin/inner":       page(`<p>an inner page`),
 		"other.test/skin/written.png": drawn,
 		"other.test/skin/made.png":    drawn,
 		"other.test/skin/img.png":     drawn,

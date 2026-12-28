@@ -148,8 +148,8 @@ define(window, {
   IntersectionObserverEntry, ResizeObserver, ResizeObserverEntry, ResizeObserverSize, PerformanceObserver, MediaQueryList, MediaQueryListEvent,
   VisualViewport,
   Window, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent, KeyboardEvent, InputEvent, FocusEvent,
-  SubmitEvent, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
-  MessageEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
+  SubmitEvent, FormDataEvent, FileList, DataTransfer, DataTransferItem, DataTransferItemList, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
+  MessageEvent, ToggleEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
   Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
   ...svgFilterInterfaces,
@@ -160,7 +160,7 @@ define(window, {
   CSSMathMin, CSSMathMax, CSSMathClamp, CSSMathNegate, CSSMathInvert, CSSNumericArray, CSSUnparsedValue,
   CSSVariableReferenceValue, CSSTransformValue, CSSTransformComponent, CSSTranslate, CSSRotate, CSSScale, CSSSkew,
   CSSSkewX, CSSSkewY, CSSPerspective, CSSMatrixComponent, CSSImageValue, StylePropertyMapReadOnly, StylePropertyMap,
-  Range, AbstractRange, NodeRange, StaticRange, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
+  Range, AbstractRange, NodeRange, StaticRange, Selection, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
   HTMLAnchorElement, HTMLImageElement, HTMLInputElement, HTMLTextAreaElement, HTMLButtonElement, HTMLSelectElement,
   HTMLOptionElement, HTMLFormElement, HTMLLabelElement, HTMLTemplateElement, HTMLScriptElement, HTMLStyleElement,
   HTMLLinkElement, HTMLMetaElement, HTMLTitleElement, HTMLBaseElement, HTMLDetailsElement, HTMLDialogElement,
@@ -192,7 +192,7 @@ accessors(window, {
   innerHeight: { get() { return host("viewport")[1]; } },
   outerWidth: { get() { return host("around")[0]; } },
   outerHeight: { get() { return host("around")[1]; } },
-  devicePixelRatio: { get() { return host("around")[4]; } },
+  devicePixelRatio: { get() { return host("pixelRatio"); } },
   scrollX: { get() { return host("viewAt")[0]; } },
   scrollY: { get() { return host("viewAt")[1]; } },
   pageXOffset: { get() { return host("viewAt")[0]; } },
@@ -228,6 +228,17 @@ const eventOf = (type, init) => {
   else if (type.startsWith("transition")) event = new TransitionEvent(type, { ...full, cancelable: false, composed: false });
   else event = new Event(type, full);
   return trusted(event);
+};
+// readerSends tells of a form its reader sends, once its controls are
+// satisfied, and reports whether it goes.
+const readerSends = (form, init) => {
+  if (asking.has(form)) return false;
+  asking.add(form);
+  try {
+    return sendable(form, wrap(init.submitter || 0)) && dispatch(form, eventOf("submit", init));
+  } finally {
+    asking.delete(form);
+  }
 };
 const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? document : wrap(ref));
 
@@ -274,8 +285,19 @@ const calls = {
   // says whether its default was prevented.
   event(ref, type, init) {
     const target = targetOf(ref);
-    return target ? !dispatch(target, eventOf(type, init || {})) : false;
+    if (!target) return false;
+    if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
+    checking = Boolean(init && init.checks);
+    try {
+      return !dispatch(target, eventOf(type, init || {}));
+    } finally {
+      checking = false;
+    }
   },
+  // sendForm sends a form as its reader asked.
+  sendForm(form, submitter) { sendForm(wrap(form), submitter ? wrap(submitter) : null, true); },
+  // selectionMoved says the reader may have selected something else.
+  selectionMoved() { selectedNow(); },
   // viewResized tells the page that its view was.
   viewResized() {
     dispatch(window, trusted(new Event("resize")));
@@ -333,6 +355,8 @@ const calls = {
   },
   // script names the script element that runs, null between two.
   script(ref) { document.currentScript = wrap(ref); },
+  // declareShadows gives the page the shadow roots its markup declares.
+  declareShadows() { declareShadows(document); },
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;

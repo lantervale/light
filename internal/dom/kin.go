@@ -86,6 +86,22 @@ func (k *Kin) has(window int) bool {
 	return slices.ContainsFunc(k.members, func(r *Runtime) bool { return r.host.Self == window })
 }
 
+// around is the document of the kin that shows r in a frame, nil for none:
+// the page around it may be of another origin.
+func (k *Kin) around(r *Runtime) *Runtime {
+	if k == nil || r.host.Windows == nil {
+		return nil
+	}
+
+	parent := r.host.Windows.Parent(OwnWindow)
+	at := slices.IndexFunc(k.members, func(of *Runtime) bool { return of != r && of.host.Self == parent })
+	if at < 0 {
+		return nil
+	}
+
+	return k.members[at]
+}
+
 // shared is what the kin share in their engine, for the own script of
 // a document that joins them to be made with: nil for the first, which
 // makes it.

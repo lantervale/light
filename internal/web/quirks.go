@@ -1,0 +1,237 @@
+package web
+
+import (
+	"slices"
+	"strings"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/ember/ui"
+	"github.com/lantervale/ember/ui/style"
+)
+
+// Quirks reports whether browsers read the HTML document root in quirks
+// mode, as the HTML standard has it: one with no doctype, or with one of
+// the old doctypes it lists.
+func Quirks(root *html.Node) bool {
+	for n := root.FirstChild; n != nil; n = n.NextSibling {
+		if n.Type == html.DoctypeNode {
+			return quirky(n)
+		}
+	}
+
+	return true
+}
+
+// quirky reports whether a doctype is one of quirks mode's.
+func quirky(doctype *html.Node) bool {
+	public := strings.ToLower(attr(doctype, doctypePublic))
+	system, addressed := lookup(doctype, doctypeSystem)
+
+	switch {
+	case !strings.EqualFold(doctype.Data, "html"):
+		return true
+	case strings.EqualFold(system, "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd"):
+		return true
+	case slices.Contains(quirkyNames, public):
+		return true
+	case !addressed && startsWithOne(public, quirkyAlone):
+		return true
+	}
+
+	return startsWithOne(public, quirkyStarts)
+}
+
+func startsWithOne(text string, starts []string) bool {
+	return slices.ContainsFunc(starts, func(start string) bool {
+		return strings.HasPrefix(text, start)
+	})
+}
+
+// The public identifiers of the doctypes of quirks mode, in lower case:
+// whole ones, the starts of those that are so without an address, and the
+// starts of those that always are.
+//
+//nolint:gochecknoglobals // the HTML standard's lists
+var (
+	quirkyNames = []string{
+		"-//w3o//dtd w3 html strict 3.0//en//",
+		"-/w3c/dtd html 4.0 transitional/en",
+		"html",
+	}
+	quirkyAlone = []string{
+		"-//w3c//dtd html 4.01 frameset//",
+		"-//w3c//dtd html 4.01 transitional//",
+	}
+	quirkyStarts = []string{
+		"+//silmaril//dtd html pro v0r11 19970101//",
+		"-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
+		"-//as//dtd html 3.0 aswedit + extensions//",
+		"-//ietf//dtd html 2.0 level 1//",
+		"-//ietf//dtd html 2.0 level 2//",
+		"-//ietf//dtd html 2.0 strict level 1//",
+		"-//ietf//dtd html 2.0 strict level 2//",
+		"-//ietf//dtd html 2.0 strict//",
+		"-//ietf//dtd html 2.0//",
+		"-//ietf//dtd html 2.1e//",
+		"-//ietf//dtd html 3.0//",
+		"-//ietf//dtd html 3.2 final//",
+		"-//ietf//dtd html 3.2//",
+		"-//ietf//dtd html 3//",
+		"-//ietf//dtd html level 0//",
+		"-//ietf//dtd html level 1//",
+		"-//ietf//dtd html level 2//",
+		"-//ietf//dtd html level 3//",
+		"-//ietf//dtd html strict level 0//",
+		"-//ietf//dtd html strict level 1//",
+		"-//ietf//dtd html strict level 2//",
+		"-//ietf//dtd html strict level 3//",
+		"-//ietf//dtd html strict//",
+		"-//ietf//dtd html//",
+		"-//metrius//dtd metrius presentational//",
+		"-//microsoft//dtd internet explorer 2.0 html strict//",
+		"-//microsoft//dtd internet explorer 2.0 html//",
+		"-//microsoft//dtd internet explorer 2.0 tables//",
+		"-//microsoft//dtd internet explorer 3.0 html strict//",
+		"-//microsoft//dtd internet explorer 3.0 html//",
+		"-//microsoft//dtd internet explorer 3.0 tables//",
+		"-//netscape comm. corp.//dtd html//",
+		"-//netscape comm. corp.//dtd strict html//",
+		"-//o'reilly and associates//dtd html 2.0//",
+		"-//o'reilly and associates//dtd html extended 1.0//",
+		"-//o'reilly and associates//dtd html extended relaxed 1.0//",
+		"-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+		"-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+		"-//spyglass//dtd html 2.0 extended//",
+		"-//sq//dtd html 2.0 hotmetal + extensions//",
+		"-//sun microsystems corp.//dtd hotjava html//",
+		"-//sun microsystems corp.//dtd hotjava strict html//",
+		"-//w3c//dtd html 3 1995-03-24//",
+		"-//w3c//dtd html 3.2 draft//",
+		"-//w3c//dtd html 3.2 final//",
+		"-//w3c//dtd html 3.2//",
+		"-//w3c//dtd html 3.2s draft//",
+		"-//w3c//dtd html 4.0 frameset//",
+		"-//w3c//dtd html 4.0 transitional//",
+		"-//w3c//dtd html experimental 19960712//",
+		"-//w3c//dtd html experimental 970421//",
+		"-//w3c//dtd w3 html//",
+		"-//w3o//dtd w3 html 3.0//",
+		"-//webtechs//dtd mozilla html 2.0//",
+		"-//webtechs//dtd mozilla html//",
+	}
+)
+
+// inCell are the elements a line of pictures in a table cell may be written
+// with, beside the pictures.
+//
+//nolint:gochecknoglobals // a constant list
+var inCell = []atom.Atom{
+	atom.A,
+	atom.B,
+	atom.Big,
+	atom.Br,
+	atom.Em,
+	atom.Font,
+	atom.I,
+	atom.Nobr,
+	atom.Small,
+	atom.Span,
+	atom.Strong,
+}
+
+// rehold holds the pictures of the table cell n is, or is on a line of, or
+// lets go of them, after a change of n.
+func (t *Tree) rehold(n *html.Node) {
+	if !t.b.quirks {
+		return
+	}
+	if cell := cellOf(n); cell != nil && t.shown[cell] != nil {
+		t.b.hold(cell, t.shown[cell])
+	}
+}
+
+// hold keeps the pictures of a table cell, which ui shows as shown, on one
+// line in a page in quirks mode: the cell is then as wide as all of them.
+// A cell with a width of its own, or with anything but pictures, wraps as
+// any other.
+func (b *builder) hold(cell *html.Node, shown *ui.Node) {
+	if !b.quirks || !isCell(cell) {
+		return
+	}
+	_, held := b.held[cell]
+	holds := !sized(cell) && onlyPictures(cell)
+	if holds == held {
+		return
+	}
+
+	if holds {
+		b.held[cell] = struct{}{}
+		ui.SetStyled(shown, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
+		return
+	}
+	delete(b.held, cell)
+	ui.SetStyled(shown, wrapping(style.WhiteSpace(style.RevertLayer)))
+	if own, styled := lookup(cell, "style"); styled {
+		// Written after it, the cell's own style wins over the revert.
+		shown.SetAttr("style", own)
+	}
+}
+
+// wrapping is what a white space says of lines that wrap, and nothing of
+// the spaces and the line breaks it keeps.
+func wrapping(space style.Group) style.Group {
+	return slices.DeleteFunc(space, func(d style.Declaration) bool {
+		return d.Name() != "text-wrap-mode"
+	})
+}
+
+func isCell(n *html.Node) bool {
+	return n.Type == html.ElementNode && n.Namespace == "" && (n.DataAtom == atom.Td || n.DataAtom == atom.Th)
+}
+
+// cellOf is the table cell n is, or is on a line of, nil for none.
+func cellOf(n *html.Node) *html.Node {
+	for ; n != nil; n = n.Parent {
+		if isCell(n) {
+			return n
+		}
+		if n.Type == html.ElementNode && n.DataAtom != atom.Img && !slices.Contains(inCell, n.DataAtom) {
+			return nil
+		}
+	}
+
+	return nil
+}
+
+// sized reports whether a cell is written with a width of its own.
+func sized(cell *html.Node) bool {
+	return attr(cell, "width") != "" || strings.Contains(strings.ToLower(attr(cell, "style")), "width")
+}
+
+// onlyPictures reports whether n holds a picture, and nothing else that
+// shows but spaces.
+func onlyPictures(n *html.Node) bool {
+	pictures := 0
+	var alone func(n *html.Node) bool
+	alone = func(n *html.Node) bool {
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case c.Type == html.TextNode:
+				if strings.Trim(c.Data, " \t\n\f\r") != "" {
+					return false
+				}
+			case c.Type != html.ElementNode:
+			case c.DataAtom == atom.Img:
+				pictures++
+			case !slices.Contains(inCell, c.DataAtom) || !alone(c):
+				return false
+			}
+		}
+
+		return true
+	}
+
+	return alone(n) && pictures > 0
+}

@@ -74,7 +74,23 @@ type Page struct {
 	pictures *pictureWatch
 	// references is where the page's references are read from.
 	references *references
+	// strays are the fields its parser gave a form they are not in.
+	strays strayFields
+	// extent is how much of it was built, nil for a page that is no
+	// Document.
+	extent *extent
 }
+
+// Elements is how many elements a page is built up to.
+const Elements = maxElements
+
+// Cut reports whether the page has more elements than it is built up to:
+// its end is then not shown. It is false once the reader was told
+// (ToldOfCut), and is asked on the frame.
+func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent.lacks() }
+
+// ToldOfCut has Cut answer false from now on: the reader closed what said so.
+func (p *Page) ToldOfCut() { p.extent.told = true }
 
 // PicturesLoading reports whether a picture the page's Document asked
 // for is on its way, or came and has yet to show, as a browser holds
@@ -151,7 +167,15 @@ func Notice(text string) *ui.Document {
 
 // Text is a text of the web as a frame shows it, as it was sent.
 func Text(source string) *ui.Document {
-	return said(`<body><pre style="margin:0;white-space:pre-wrap">` + html.EscapeString(source))
+	return said(quotation(source))
+}
+
+func quotation(source string) string {
+	if source == "" {
+		return "<body>"
+	}
+
+	return `<body><pre style="margin:0;white-space:pre-wrap">` + html.EscapeString(source) + `</pre>`
 }
 
 func said(markup string) *ui.Document {

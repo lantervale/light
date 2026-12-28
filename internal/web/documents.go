@@ -10,6 +10,9 @@ import (
 // scripts set as markup is too.
 func (t *Tree) XML() bool { return t.xml }
 
+// Quirks reports whether the page is in quirks mode.
+func (t *Tree) Quirks() bool { return t.b.quirks }
+
 // Parsed is markup read as a whole HTML document of its own, for a
 // script: no script of it runs, so what its noscript elements hold is
 // read as elements.
@@ -18,7 +21,8 @@ func (t *Tree) Parsed(markup string) *html.Node {
 	if err != nil {
 		return &html.Node{Type: html.DocumentNode}
 	}
-	writtenIn(cut(markup)).restore(root)
+	order, _ := writtenIn(cut(markup))
+	order.restore(root)
 	t.apart(root)
 	return root
 }

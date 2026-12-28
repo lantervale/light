@@ -122,7 +122,7 @@ func TestABaseAddedToAPageThatHadNoneIsFound(t *testing.T) {
 func firstNamed(tree *web.Tree, n *html.Node, name string) *html.Node {
 	own, _ := tree.Attr(n, "name")
 	id, _ := tree.Attr(n, "id")
-	byName := slices.Contains([]string{"form", "img", "object"}, n.Data) && own == name
+	byName := slices.Contains([]string{"form", "img", "object", "iframe"}, n.Data) && own == name
 	byID := (n.Data == "object" || n.Data == "img" && own != "") && id == name
 	if byName || byID {
 		return n
@@ -135,12 +135,49 @@ func firstNamed(tree *web.Tree, n *html.Node, name string) *html.Node {
 	return nil
 }
 
+// holdsFrame reports whether n or an element under it is an iframe of
+// that name, found by reading the page.
+func holdsFrame(tree *web.Tree, n *html.Node, name string) bool {
+	own, _ := tree.Attr(n, "name")
+	if n.Data == "iframe" && own == name {
+		return true
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if holdsFrame(tree, c, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestThePageKnowsTheNamesOfItsFrames(t *testing.T) {
+	for _, c := range []struct {
+		what, markup string
+		want         bool
+	}{
+		{"a frame's name", `<iframe name="x"></iframe>`, true},
+		{"the name of a frame inside another element", `<div><p><iframe name="x"></iframe></p></div>`, true},
+		{"the second of two frames", `<iframe name="y"></iframe><iframe name="x"></iframe>`, true},
+		{"a frame's id", `<iframe id="x"></iframe>`, false},
+		{"a form's name", `<form name="x"></form>`, false},
+		{"an element's id", `<p id="x"></p>`, false},
+		{"a frame svg has no such thing as", `<svg><iframe name="x"/></svg>`, false},
+	} {
+		if got := treeOf(c.markup).HasFrame("x"); got != c.want {
+			t.Errorf("%s: a frame named x is %t, want %t", c.what, got, c.want)
+		}
+	}
+	if treeOf(`<iframe name=""></iframe>`).HasFrame("") {
+		t.Error("a frame of an empty name has a name")
+	}
+}
+
 func TestTheNamesFollowAnyChange(t *testing.T) {
 	const elements, changes, known = 40, 4000, 5
 	random := rand.New(rand.NewPCG(3, 4))
 	tree := treeOf(`<div data-n="top"></div>`)
 	top := called(t, tree, "top")
-	tags := []string{"form", "img", "object", "p"}
+	tags := []string{"form", "img", "object", "iframe", "p"}
 	nodes := []*html.Node{top}
 	for i := range elements {
 		nodes = append(nodes, tree.Element(tags[i%len(tags)], ""))
@@ -174,6 +211,9 @@ func TestTheNamesFollowAnyChange(t *testing.T) {
 			asked := fmt.Sprint("n", i)
 			if got, want := tree.ByName(asked), firstNamed(tree, tree.Root(), asked); got != want {
 				t.Fatalf("after change %d, document.%s is %p, the first in the page %p", change, asked, got, want)
+			}
+			if got, want := tree.HasFrame(asked), holdsFrame(tree, tree.Root(), asked); got != want {
+				t.Fatalf("after change %d, the page has a frame named %s: %t, want %t", change, asked, got, want)
 			}
 		}
 	}

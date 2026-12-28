@@ -11,8 +11,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
-	"github.com/lantervale/ember/ui/css"
 
 	"github.com/lantervale/light/internal/web"
 )
@@ -157,7 +157,16 @@ func (r *Runtime) document(arguments) (any, error) {
 // element and the comments around them.
 func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.Root(), false)), nil }
 
-func (r *Runtime) tag(n *html.Node, _ arguments) (any, error) { return r.nameOf(n), nil }
+// tag is the name scripts make the object of n by, after a space when n
+// is of a document a script made.
+func (r *Runtime) tag(n *html.Node, _ arguments) (any, error) {
+	name := r.nameOf(n)
+	if r.owners[n] != nil {
+		return " " + name, nil
+	}
+
+	return name, nil
+}
 
 // parent is the number of n's parent, 0 for none, and "document" for a
 // child of the document.
@@ -212,6 +221,18 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 		return false, nil //nolint:nilerr // a node light does not know is in nothing
 	}
 	return within(n, other), nil
+}
+
+// above are the numbers scripts know n and the nodes above it by.
+func (r *Runtime) above(n *html.Node, _ arguments) (any, error) {
+	var known []int
+	for ; n != nil; n = n.Parent {
+		if id := r.ids[n]; id != 0 {
+			known = append(known, id)
+		}
+	}
+
+	return known, nil
 }
 
 // placing is, for a node a script is to put in another, whether it
@@ -353,7 +374,10 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 	}
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
-	return nothing()
+	if moved := a.flag(3); moved {
+		return nothing()
+	}
+	return r.emptyFrames(child), nil
 }
 
 // settle prepares the scripts among what entered the page.
@@ -654,6 +678,14 @@ func (r *Runtime) closest(n *html.Node, a arguments) (any, error) {
 	return 0, nil
 }
 
+// formOf is the form a field was written in, for one that is not in it.
+func (r *Runtime) formOf(n *html.Node, _ arguments) (any, error) {
+	return r.ref(r.tree.FormOf(n)), nil
+}
+
+// strayFields reports whether the page has such fields.
+func (r *Runtime) strayFields(arguments) (any, error) { return r.tree.Strays(), nil }
+
 func (r *Runtime) byID(a arguments) (any, error) {
 	return r.ref(r.tree.ByID(a.text(0))), nil
 }
@@ -682,12 +714,20 @@ func (r *Runtime) references() string {
 
 // global is what a script's bare name is, in one call: the frame of the
 // page of that name, as -1 - its window, else the element of that id,
-// 0 for none.
+// 0 for none. The windows are the frame's goroutine's: they are asked
+// only for a name the page gives an iframe, since a script may read a
+// bare name thousands of times.
 func (r *Runtime) global(a arguments) (any, error) {
-	if w := r.windows().Named(OwnWindow, a.text(0)); w != NoWindow {
-		return -1 - w, nil
+	name := a.text(0)
+	if !r.tree.HasFrame(name) {
+		return r.byID(a)
 	}
-	return r.byID(a)
+
+	window := r.windows().Named(OwnWindow, name)
+	if window == NoWindow {
+		return r.byID(a)
+	}
+	return -1 - window, nil
 }
 
 // held are the numbers of the nodes that left the page, and of those

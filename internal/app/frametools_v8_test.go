@@ -14,16 +14,16 @@ import (
 func tooled(t *testing.T) *shown {
 	t.Helper()
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>top</title><body style="margin:0"><p id="here">top</p>
+		"site.test/": page(`<title>top</title><body style="margin:0"><p id="here">top</p>
 			<iframe id="a" src="https://other.test/kid" width="300" height="80" style="border:0;display:block"></iframe>
 			<iframe id="b" sandbox="allow-scripts" src="/shut" width="300" height="40" style="border:0;display:block"></iframe>
 			<script>window.secret = "of top";</script>`),
-		"other.test/kid": html(`<title>kid</title><style>#in { margin: 0; height: 20px; width: 100px; colour: red; }</style>
+		"other.test/kid": page(`<title>kid</title><style>#in { margin: 0; height: 20px; width: 100px; colour: red; }</style>
 			<body style="margin:0"><p id="in">in the frame</p><iframe id="n" src="/leaf" width="200" height="30"
 			style="border:0;display:block"></iframe><script>window.secret = "of kid";</script>`),
-		"other.test/leaf": html(`<body style="margin:0"><p id="leaf" style="margin:0">leaf</p>
+		"other.test/leaf": page(`<body style="margin:0"><p id="leaf" style="margin:0">leaf</p>
 			<script>window.secret = "of leaf";</script>`),
-		"site.test/shut": html(`<p>shut</p><script>window.secret = "of shut";</script>`),
+		"site.test/shut": page(`<p>shut</p><script>window.secret = "of shut";</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -18,7 +19,7 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	d.begin("{}")
 	d.open("light://tuning")
 	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
-	if limit, _ := ui.KeptSheets(); limit != 16<<20 {
+	if limit, _ := css.KeptSheets(); limit != 16<<20 {
 		t.Fatalf("light keeps %d bytes of sheets parsed at first, not 16 MB", limit)
 	}
 
@@ -35,7 +36,7 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	if d.config.SheetCache != 4 {
 		t.Fatalf("the setting is %d MB after 4 was typed", d.config.SheetCache)
 	}
-	if limit, _ := ui.KeptSheets(); limit != 4<<20 {
+	if limit, _ := css.KeptSheets(); limit != 4<<20 {
 		t.Fatalf("ember keeps %d bytes of sheets parsed, not 4 MB", limit)
 	}
 	if err := d.Close(); err != nil {
@@ -45,7 +46,36 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	if err != nil || kept.SheetCache != 4 {
 		t.Fatalf("the file holds %d MB, %v", kept.SheetCache, err)
 	}
-	ui.KeepParsedSheets(16 << 20)
+	css.KeepParsedSheets(16 << 20)
+}
+
+func TestTheFontCacheIsTunedOnItsPageAndKept(t *testing.T) {
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+
+	row := d.text("/{s}/element/" + d.find("#tune-font-cache-row") + "/text")
+	for _, said := range []string{"Font cache", "Higher:", "Lower:", "0 keeps none"} {
+		if !strings.Contains(row, said) {
+			t.Errorf("the row does not say %q: %q", said, row)
+		}
+	}
+
+	field := d.find("#tune-font-cache")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "\uE003", "4", "\uE007"))
+	if d.config.FontCache != 4 {
+		t.Fatalf("the setting is %d MB after 4 was typed", d.config.FontCache)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	if err != nil || kept.FontCache != 4 {
+		t.Fatalf("the file holds %d MB, %v", kept.FontCache, err)
+	}
 }
 
 // keys are Perform Actions pressing and letting go of each key in turn,

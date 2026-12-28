@@ -3,10 +3,7 @@ package web
 import (
 	"errors"
 	"net/url"
-	"strconv"
 	"strings"
-
-	"golang.org/x/net/html/charset"
 
 	"github.com/lantervale/ember/ui"
 
@@ -18,13 +15,12 @@ const (
 	tagForm, tagInput, tagButton = "form", "input", "button"
 	tagSelect, tagTextarea       = "select", "textarea"
 	typeSubmit                   = "submit"
+	typeReset                    = "reset"
+	typeImage                    = "image"
 )
 
 // Why a form goes nowhere.
 var (
-	// ErrMultipart is a form sent as multipart/form-data, the one way
-	// to send a file.
-	ErrMultipart = errors.New("light sends no form as multipart/form-data, and so no file")
 	// ErrDialog is a form that closes the dialog it is in.
 	ErrDialog = errors.New("its method is dialog, and light closes no dialog with a form")
 	// ErrNoAddress is a form whose action is not of the web.
@@ -62,24 +58,6 @@ type Submission struct {
 	// Target is where the form says its answer shows, "" for where the
 	// form is.
 	Target string
-}
-
-// encoderOf writes text in the encoding a page's came in, which its
-// forms are sent in: what its Content-Type says, else what its HTML
-// does. A character the encoding has none for is a character reference.
-func encoderOf(body []byte, contentType string) func(text string) string {
-	enc, _, _ := charset.DetermineEncoding(body, contentType)
-	return func(text string) string {
-		var out strings.Builder
-		for _, r := range text {
-			if in, err := enc.NewEncoder().String(string(r)); err == nil {
-				out.WriteString(in)
-				continue
-			}
-			out.WriteString("&#" + strconv.Itoa(int(r)) + ";")
-		}
-		return out.String()
-	}
 }
 
 // submits makes control, a button or an input that submits, the
@@ -132,31 +110,53 @@ func (b *builder) sendOrSay(form, submitter *ui.Node) {
 // is sent there with what a POST carries.
 func (t *Tree) Send(form, submitter *ui.Node) error { return t.b.send(form, submitter) }
 
-// Submission is what Send sends, for a script that sends the form
-// itself: an error where Send would send nothing.
-func (t *Tree) Submission(form, submitter *ui.Node) (Submission, error) {
-	sent, err := t.b.submission(form, submitter)
+// SendEntries is Send with entries for what the form sends: the page's
+// scripts had their say in them.
+func (t *Tree) SendEntries(form, submitter *ui.Node, entries []Entry) error {
+	return t.b.sendEntries(form, submitter, entries)
+}
+
+// Submission is what SendEntries sends, for a script that sends the form
+// itself: an error where SendEntries would send nothing.
+func (t *Tree) Submission(form, submitter *ui.Node, entries []Entry) (Submission, error) {
+	sent, err := t.b.submissionOf(form, submitter, entries)
 	if f := t.b.framed(); err == nil && f != nil && f.NoForms {
 		return sent, &SandboxedError{Address: sent.Address}
 	}
 	return sent, err
 }
 
-// Submitter is the button Enter in a field of form presses: its first
-// that submits, nil for a form without one.
-func Submitter(form *ui.Node) *ui.Node {
-	var first *ui.Node
+// EnterSends is the button Enter in a field of form presses, nil for a form
+// without one that submits, and whether it sends the form: not when that
+// button is disabled, nor without a button when the form has several fields
+// Enter could send it from.
+func EnterSends(form *ui.Node) (*ui.Node, bool) {
+	var button *ui.Node
+	fields := 0
 	top(form).Walk(func(n *ui.Node) bool {
-		if first == nil && !n.IsText() && n != form && SubmittedBy(n) == form {
-			first = n
+		switch {
+		case n.IsText() || button != nil || FormOf(n) != form:
+		case submitting(n):
+			button = n
+		case submitsImplicitly(n):
+			fields++
 		}
-		return first == nil
+
+		return button == nil
 	})
-	return first
+	if button != nil {
+		return button, !disabled(button)
+	}
+
+	return nil, fields <= 1
 }
 
 func (b *builder) send(form, submitter *ui.Node) error {
-	sent, err := b.submission(form, submitter)
+	return b.sendEntries(form, submitter, b.entries(form, submitter))
+}
+
+func (b *builder) sendEntries(form, submitter *ui.Node, entries []Entry) error {
+	sent, err := b.submissionOf(form, submitter, entries)
 	switch f := b.framed(); {
 	case err != nil:
 		return err
@@ -173,37 +173,85 @@ func (b *builder) send(form, submitter *ui.Node) error {
 // SubmittedBy is the form a click on control sends, nil for a control
 // that sends none: a button or an input that submits, enabled, of a form.
 func SubmittedBy(control *ui.Node) *ui.Node {
-	if control.IsText() {
+	if control.IsText() || !submitting(control) || disabled(control) {
 		return nil
 	}
+
+	return FormOf(control)
+}
+
+// submitting reports whether control is a button or an input that submits,
+// disabled or not.
+func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
-	_, disabled := control.Attr("disabled")
-	switch tag := control.Tag().String(); {
-	case disabled:
-	case tag == tagButton && kind != tagButton && kind != "reset",
-		tag == tagInput && (kind == typeSubmit || kind == "image"):
-		return FormOf(control)
+	switch control.Tag().String() {
+	case tagButton:
+		return kind == typeSubmit || kind != tagButton && kind != typeReset && !commands(control)
+	case tagInput:
+		return kind == typeSubmit || kind == typeImage
 	}
+
+	return false
+}
+
+// disabled reports whether control is disabled: by its own attribute, or by
+// a fieldset it is in, but in the fieldset's first legend.
+func disabled(control *ui.Node) bool {
+	if _, own := control.Attr("disabled"); own {
+		return true
+	}
+	for in, at := control, control.Parent(); at != nil; in, at = at, at.Parent() {
+		if at.Tag().String() != "fieldset" {
+			continue
+		}
+		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func firstLegend(fieldset *ui.Node) *ui.Node {
+	for _, held := range fieldset.Children() {
+		if !held.IsText() && held.Tag().String() == "legend" {
+			return held
+		}
+	}
+
 	return nil
 }
 
+// commands reports whether button has a command to give, so that it
+// sends its form only when its type says so.
+func commands(button *ui.Node) bool {
+	_, command := button.Attr("command")
+	_, target := button.Attr("commandfor")
+	return command || target
+}
+
 // submitsImplicitly reports whether Enter in field submits its form, as
-// HTML's implicit submission has a one-line text field do.
+// HTML's implicit submission has a one-line text field do: an input is one
+// under any type but those of the other controls, one HTML does not know
+// included.
 func submitsImplicitly(field *ui.Node) bool {
 	if field.Tag().String() != tagInput {
 		return false
 	}
 	switch kindOf(field) {
-	case "", "text", "search", "url", "tel", "email", "password", "date", "month", "week", "time",
-		"datetime-local", "number":
-		return true
+	case tagButton, "checkbox", "color", "file", "hidden", typeImage, "radio", "range", typeReset, typeSubmit:
+		return false
 	}
-	return false
+
+	return true
 }
+
+// Kind is the kind of control a type names.
+func Kind(of string) string { return strings.ToLower(strings.TrimSpace(of)) }
 
 func kindOf(control *ui.Node) string {
 	kind, _ := control.Attr("type")
-	return strings.ToLower(strings.TrimSpace(kind))
+	return Kind(kind)
 }
 
 // FormOf is the form control is of, nil for none: the one its form
@@ -252,12 +300,14 @@ func stated(form, submitter *ui.Node, name string) string {
 // encoding, as the address's query for a GET and as what a POST carries
 // for one, in the type the form asks for.
 func (b *builder) submission(form, submitter *ui.Node) (Submission, error) {
+	return b.submissionOf(form, submitter, b.entries(form, submitter))
+}
+
+// submissionOf is submission with entries for what the form sends.
+func (b *builder) submissionOf(form, submitter *ui.Node, entries []Entry) (Submission, error) {
 	method, kind := stated(form, submitter, "method"), stated(form, submitter, "enctype")
-	switch {
-	case method == "dialog":
+	if method == "dialog" {
 		return Submission{}, ErrDialog
-	case method == "post" && kind == multipart:
-		return Submission{}, ErrMultipart
 	}
 	action, _ := form.Attr("action")
 	if submitter != nil {
@@ -279,19 +329,16 @@ func (b *builder) submission(form, submitter *ui.Node) (Submission, error) {
 			target = own
 		}
 	}
-	entries := b.entries(form, submitter)
+	writes := b.writerOf(form)
 	if method != "post" {
-		to.RawQuery = b.query(entries)
+		to.RawQuery = writes.query(entries)
+		to.ForceQuery = true
 		return Submission{Address: to.String(), Target: target}, nil
 	}
-	sent := &fetch.Form{Type: urlencoded, Body: []byte(b.query(entries)), Origin: b.origin()}
-	if kind == plainText {
-		var lines strings.Builder
-		for _, pair := range entries {
-			lines.WriteString(b.encoded(pair[0]) + "=" + b.encoded(pair[1]) + "\r\n")
-		}
-		sent.Type, sent.Body = plainText, []byte(lines.String())
-	}
+
+	sent := writes.form(kind, entries)
+	sent.Origin = b.origin()
+
 	return Submission{Address: to.String(), Form: sent, Referrer: identity.Referrer(b.base, to), Target: target}, nil
 }
 
@@ -311,39 +358,12 @@ func (b *builder) framed() *Frame {
 	return b.loader.Frame
 }
 
-// query is the names and values of a form as a query writes them.
-func (b *builder) query(entries [][2]string) string {
-	var query strings.Builder
-	for _, pair := range entries {
-		if query.Len() > 0 {
-			query.WriteByte('&')
-		}
-		query.WriteString(url.QueryEscape(b.encoded(pair[0])) + "=" + url.QueryEscape(b.encoded(pair[1])))
-	}
-	return query.String()
-}
-
-// encoded is text in the page's encoding, what that has no character
-// for as a character reference.
-func (b *builder) encoded(text string) string {
-	if b.encode != nil {
-		return b.encode(text)
-	}
-	return text
-}
-
-// lines is a text of several lines as a form sends it, each ended as
-// the network ends them.
-func lines(text string) string {
-	return strings.NewReplacer("\r\n", "\r\n", "\r", "\r\n", "\n", "\r\n").Replace(text)
-}
-
 // entries are the names and values a form sends, in the page's order:
 // those of its controls that have a name and are not disabled, a box
 // only when checked, a button only when it is the submitter, a file
 // field with no file.
-func (b *builder) entries(form, submitter *ui.Node) [][2]string {
-	var out [][2]string
+func (b *builder) entries(form, submitter *ui.Node) []Entry {
+	var out []Entry
 	doc := b.doc
 	top(form).Walk(func(n *ui.Node) bool {
 		if n.IsText() || n == form {
@@ -359,31 +379,31 @@ func (b *builder) entries(form, submitter *ui.Node) [][2]string {
 		value, _ := n.Attr("value")
 		switch {
 		case tag == tagButton && n == submitter:
-			out = append(out, [2]string{name, value})
+			out = append(out, Entry{Name: name, Value: value})
 		case tag == tagSelect:
-			out = append(out, [2]string{name, doc.Value(n)})
+			out = append(out, Entry{Name: name, Value: doc.Value(n)})
 		case tag == tagTextarea:
-			out = append(out, [2]string{name, lines(doc.Value(n))})
+			out = append(out, Entry{Name: name, Value: doc.Value(n)})
 		case tag == tagInput:
 			switch kindOf(n) {
-			case typeSubmit, "image":
+			case typeSubmit, typeImage:
 				if n == submitter {
-					out = append(out, [2]string{name, value})
+					out = append(out, Entry{Name: name, Value: value})
 				}
-			case tagButton, "reset":
+			case tagButton, typeReset:
 			case "file":
-				out = append(out, [2]string{name, ""})
+				out = append(out, Entry{Name: name, File: &File{}})
 			case "hidden":
-				out = append(out, [2]string{name, value})
+				out = append(out, Entry{Name: name, Value: value})
 			case "checkbox", "radio":
 				if doc.Checked(n) {
 					if _, set := n.Attr("value"); !set {
 						value = "on"
 					}
-					out = append(out, [2]string{name, value})
+					out = append(out, Entry{Name: name, Value: value})
 				}
 			default:
-				out = append(out, [2]string{name, doc.Value(n)})
+				out = append(out, Entry{Name: name, Value: doc.Value(n)})
 			}
 		}
 		return true

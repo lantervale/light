@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/frames"
@@ -45,6 +46,6 @@ func (s *Screen) clearDatabases() { s.bases.Clear() }
 
 // clearDatabasesSetting is the button that forgets every database.
 func (s *Screen) clearDatabasesSetting() *ui.Node {
-	return ui.Div(ui.Class("setting"), ui.Button(ui.ID("set-clear-databases"), ui.Text("Clear databases"),
+	return html.Div(ui.Class("setting"), html.Button(ui.ID("set-clear-databases"), ui.Text("Clear databases"),
 		ui.OnClick(s.clearDatabases)))
 }

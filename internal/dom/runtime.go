@@ -194,6 +194,10 @@ type Host struct {
 	// window's own sizes are read from (navigator.go).
 	Navigator Navigator
 	Window    func() Window
+	// Ratio is how many pixels a px of the page is drawn with, 1 when nil.
+	// It is read many times a frame, where Window asks the system for the
+	// window's place.
+	Ratio func() float32
 	// Budget is how long one script may run, script.DefaultBudget when 0.
 	Budget time.Duration
 	// Origin is the origin of the page's document as the browser holds
@@ -269,6 +273,9 @@ type Runtime struct {
 	// hovered is what the page last heard the pointer is over, innermost
 	// first (hover.go).
 	hovered []*ui.Node
+	// toldOver is what it was told since, which a script that waits for
+	// an answer has it hear later.
+	toldOver []*ui.Node
 	// pointing is what the pointer does while the page is told of it
 	// (press.go).
 	pointing pointing
@@ -303,6 +310,7 @@ type Runtime struct {
 	// scripts are found and proceeding while those in turn run.
 	state                int
 	starting, proceeding bool
+	importing            importing
 	// landed is what ended off the frame, for the next one to run.
 	landed struct {
 		sync.Mutex
@@ -327,6 +335,9 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// showing is whether the page's load waits only for a picture or a
+	// font to show (proceed).
+	showing bool
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
@@ -334,11 +345,19 @@ type Runtime struct {
 	modals map[*html.Node]bool
 	// images are the imgs not yet told of their picture (images.go).
 	images []*html.Node
+	// loadedEmpty are the iframes told they loaded as they were put in
+	// the page (emptyframes.go).
+	loadedEmpty map[*ui.Node]bool
+	// heldForms are the forms scripts sent as their button was clicked.
+	heldForms map[*ui.Node]web.Submission
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
 	swept   time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
+	// byKey is what a key clicked last, until ui acts on that key
+	// (keyclicks.go).
+	byKey *ui.Node
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them, and broke the
 	// keys held with it (events.go).
@@ -393,7 +412,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	r.ctx = ctx
-	if err = r.install(); err == nil {
+	r.ctx.Unbounded(func() { err = r.install() })
+	if err == nil {
 		err = host.Kin.join(r)
 	}
 	if err != nil {
@@ -401,7 +421,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed = r.pressed
+	page.Tree.Pressed, page.Tree.Selected = r.pressed, r.selectionMoved
 	return r, nil
 }
 
@@ -472,9 +492,13 @@ func (r *Runtime) call(args []any) (any, error) {
 }
 
 // Start runs the page's scripts in their order, then tells the page it
-// is ready and loaded: at once, unless a module waits for what it
-// imports, which the frames to come bring.
-func (r *Runtime) Start() { r.whenFree(r.start) }
+// is ready and loaded: at once, unless the sheets wait for those they
+// import or a module for what it does, which the frames to come bring.
+func (r *Runtime) Start() {
+	if !r.waitForImports() {
+		r.whenFree(r.start)
+	}
+}
 
 func (r *Runtime) start() {
 	r.starting = true
@@ -485,6 +509,8 @@ func (r *Runtime) start() {
 			r.ran[s.Node] = true
 		}
 	}
+	r.enter("declareShadows")
+
 	for _, s := range r.page.Scripts {
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
@@ -614,6 +640,9 @@ func (r *Runtime) frame() bool {
 	if r.closed {
 		return false
 	}
+	if r.importing.waits && !r.importsCame() {
+		return true
+	}
 	r.activation = activation{}
 	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
@@ -650,7 +679,9 @@ func (r *Runtime) frame() bool {
 		r.swept = time.Now()
 		r.enter("sweep")
 	}
-	r.syncSheets()
+	if r.repaged() {
+		r.syncSheets()
+	}
 	r.watchFonts()
 	r.watchPermission()
 	r.tree.Redraw()
@@ -664,7 +695,10 @@ func (r *Runtime) frame() bool {
 // callback, a font); else at the next timer's time, zero for none. A
 // request or a sheet under way asks nothing: its answer wakes the host
 // as it lands (Host.Wake). The time is one of time.Now, which the host
-// waits by, not of the page's own clock.
+// waits by, not of the page's own clock. While the page's load waits for
+// a picture or a font, a frame is asked every showingEvery: one that
+// lands as the page is drawn is seen by the frame after, which nothing
+// else asks for.
 func (r *Runtime) Next() (bool, time.Time) {
 	if r.closed {
 		return false, time.Time{}
@@ -673,17 +707,30 @@ func (r *Runtime) Next() (bool, time.Time) {
 	if pending {
 		return true, time.Time{}
 	}
-	if r.nextTimer < 0 {
-		return false, time.Time{}
-	}
-	if r.nextTimer <= r.now() {
+	if r.nextTimer >= 0 && r.nextTimer <= r.now() {
 		return true, time.Time{}
+	}
+
+	var look time.Time
+	if r.importing.waits || (r.showing && r.state == interactive) {
+		look = time.Now().Add(showingEvery)
+	}
+	if r.nextTimer < 0 {
+		return false, look
 	}
 	due := time.Duration(r.nextTimer * float64(time.Millisecond))
 	left := due - clock.Since(r.began)
 
-	return false, time.Now().Add(left)
+	timer := time.Now().Add(left)
+	if !look.IsZero() && look.Before(timer) {
+		return false, look
+	}
+	return false, timer
 }
+
+// showingEvery is how often a page whose load waits for a picture or a
+// font looks whether it shows.
+const showingEvery = 50 * time.Millisecond
 
 // take is what landed since the last frame.
 func (r *Runtime) take() []func() {

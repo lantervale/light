@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
@@ -98,8 +100,8 @@ type pickedCard struct {
 }
 
 func (s *Screen) buildPicked() *ui.Node {
-	s.doc.AddSheet(pickedSheet)
-	s.excerpt.root = ui.Div(ui.ID("picked"), ui.Class("sheet"), ui.Attr("role", "dialog"),
+	css.AddSheet(s.doc, pickedSheet)
+	s.excerpt.root = html.Div(ui.ID("picked"), ui.Class("sheet"), ui.Attr("role", "dialog"),
 		ui.Attr("aria-label", "Selected text"))
 	return s.excerpt.root
 }
@@ -178,7 +180,7 @@ func (s *Screen) placePicked() {
 		top = max(stage.H-height-8, 8)
 	}
 	if style := fmt.Sprintf("left: %gpx; top: %gpx", left, top); p.root.Style() != style {
-		p.root.SetStyle(style)
+		css.SetStyle(p.root, style)
 	}
 }
 
@@ -212,39 +214,39 @@ func (s *Screen) fillPicked() {
 		}
 		p.root.Append(sheetHead(s.siteTile(p.address, "big"), "picked", title, sub, robot))
 		if text := s.pickedText(); shows && text != "" {
-			said := ui.Div(ui.ID("picked-text"), ui.Class("inset"), ui.Attr("dir", "auto"))
+			said := html.Div(ui.ID("picked-text"), ui.Class("inset"), ui.Attr("dir", "auto"))
 			if p.asked.err != nil {
-				said.Append(ui.P(ui.Text(text)))
+				said.Append(html.P(ui.Text(text)))
 			} else {
 				said.Append(markdown(text)...)
 			}
 			p.root.Append(said)
 		}
 		if !p.off {
-			chips := ui.Div(ui.ID("picked-chips"))
+			chips := html.Div(ui.ID("picked-chips"))
 			for _, a := range actions() {
 				chips.Append(s.pill("picked-"+a.id, a.label, a.label+" the selection",
 					p.did != nil && p.did.id == a.id, func() { s.do(a) }))
 			}
-			p.root.Append(ui.Div(ui.Class("part"), ui.Span(ui.Text("With the selection")), chips))
+			p.root.Append(html.Div(ui.Class("part"), html.Span(ui.Text("With the selection")), chips))
 			if p.did != nil && p.did.id == translating {
-				into, chosen := ui.Div(ui.ID("picked-into")), s.translatesInto()
+				into, chosen := html.Div(ui.ID("picked-into")), s.translatesInto()
 				for _, t := range translations() {
 					into.Append(s.pill("picked-into-"+t.tag, t.label, "Translate into "+t.name, t == chosen, func() {
 						s.configure(func(c *config.Config) { c.TranslateInto = t.tag })
 						s.do(*p.did)
 					}))
 				}
-				p.root.Append(ui.Div(ui.Class("part"), ui.Span(ui.Text("Into")), into))
+				p.root.Append(html.Div(ui.Class("part"), html.Span(ui.Text("Into")), into))
 			}
 		}
 		var stop *ui.Node
 		if shows && !p.asked.done {
-			stop = ui.Button(ui.ID("picked-stop"), ui.Text("Stop"), ui.OnClick(p.asked.stop))
+			stop = html.Button(ui.ID("picked-stop"), ui.Text("Stop"), ui.OnClick(p.asked.stop))
 		}
 		p.root.Append(sheetFoot([]*ui.Node{
-			ui.Button(ui.ID("picked-copy"), ui.Text("Copy"), ui.OnClick(func() { s.win.SetClipboard(p.text) })),
-			ui.Button(ui.ID("picked-search"), ui.Text("Search"), ui.OnClick(func() {
+			html.Button(ui.ID("picked-copy"), ui.Text("Copy"), ui.OnClick(func() { s.win.SetClipboard(p.text) })),
+			html.Button(ui.ID("picked-search"), ui.Text("Search"), ui.OnClick(func() {
 				text := p.text
 				s.closePicked()
 				s.Open(s.search(text))

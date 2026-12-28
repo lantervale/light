@@ -1,12 +1,14 @@
 package dom
 
 import (
+	"math"
 	"strings"
 	"unicode/utf16"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -59,7 +61,7 @@ func (r *Runtime) value(n *ui.Node, _ arguments) (any, error) {
 		return r.doc.Value(n), nil
 	}
 	value, set := n.Attr("value")
-	if kind, _ := n.Attr("type"); !set && (kind == "checkbox" || kind == "radio") {
+	if kind, _ := n.Attr("type"); !set && (kind == checkbox || kind == radios) {
 		return "on", nil
 	}
 	return value, nil
@@ -73,7 +75,7 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 	case input:
 		kind, _ := n.Attr("type")
 		switch strings.ToLower(kind) {
-		case "checkbox", "radio", button, submit, "reset", "hidden", "image":
+		case checkbox, radios, button, submit, reset, "hidden", "image":
 			return false
 		}
 		return true
@@ -104,7 +106,64 @@ func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) selectedText(arguments) (any, error) { return r.doc.Selection().Text, nil }
+// selectedText is the text selected, as the page shows it once it is laid
+// out.
+func (r *Runtime) selectedText(arguments) (any, error) {
+	r.fresh()
+	r.layout()
+
+	return r.doc.Selection().Text, nil
+}
+
+// selectedEnds are where the selection of the page's text begins and
+// where it was led: each a text node's number and the characters of it
+// before that place. They are none while nothing is selected.
+func (r *Runtime) selectedEnds(arguments) (any, error) {
+	selected := r.doc.Selection()
+	anchor := r.refOf(selected.Anchor.Node)
+	focus := r.refOf(selected.Focus.Node)
+	if selected.Empty() || anchor == 0 || focus == 0 {
+		return []int{}, nil
+	}
+
+	from := r.doc.WrittenOffset(selected.Anchor.Node, selected.Anchor.Offset)
+	to := r.doc.WrittenOffset(selected.Focus.Node, selected.Focus.Offset)
+
+	return []int{anchor, from, focus, to}, nil
+}
+
+// selectText selects from a place in the text of a node to one in the
+// text of another, each told in UTF-16 units. Its styles say how the text
+// shows, and so where that is.
+func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
+	last, err := r.node(a, 2)
+	if err != nil {
+		return nil, err
+	}
+
+	r.fresh()
+	r.layout()
+	r.doc.Select(r.place(n, a.number(1)), r.place(last, a.number(3)))
+
+	return nothing()
+}
+
+func (r *Runtime) place(n *html.Node, units float64) ui.Position {
+	shown := r.tree.Node(n)
+	if shown == nil {
+		return ui.Position{}
+	}
+
+	return ui.Position{
+		Node:   shown,
+		Offset: r.shownAt(shown, units),
+	}
+}
+
+func (r *Runtime) selectNoText(arguments) (any, error) {
+	r.doc.ClearSelection()
+	return nothing()
+}
 
 func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	from, to := r.doc.SelectionRange(n)
@@ -122,11 +181,38 @@ func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) focus(n *ui.Node, _ arguments) (any, error) {
-	if r.connected(n) {
+func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
+	if !r.connected(n) {
+		return nothing()
+	}
+	if a.flag(1) {
+		r.focusStill(n)
+	} else {
 		r.doc.Focus(n)
 	}
+
 	return nothing()
+}
+
+// focusStill gives n the focus with everything around it scrolled as it
+// was: ui brings what takes the focus into view, and each scroller it
+// moved goes back. One not laid out yet takes the focus later, and is
+// brought into view then.
+func (r *Runtime) focusStill(n *ui.Node) {
+	var around []*ui.Node
+	var were []geom.Vec2
+	for scroller := n.Parent(); scroller != nil; scroller = scroller.Parent() {
+		around = append(around, scroller)
+		were = append(were, r.doc.Scroll(scroller))
+	}
+
+	r.doc.Focus(n)
+
+	for i, scroller := range around {
+		if r.doc.Scroll(scroller) != were[i] || r.doc.ScrollUnderWay(scroller) {
+			r.doc.SetScroll(scroller, were[i])
+		}
+	}
 }
 
 // blur takes the focus off n when n has it, to no element.
@@ -139,17 +225,12 @@ func (r *Runtime) blur(n *ui.Node, _ arguments) (any, error) {
 
 // holder is the element of the page that has the focus, nil for none.
 func (r *Runtime) holder() *ui.Node {
-	if r.focused != nil && r.doc.Focused(r.focused) {
-		return r.focused
+	n := r.doc.FocusedElement()
+	if n == nil || !inside(r.doc.Body(), n) {
+		return nil
 	}
-	var found *ui.Node
-	r.doc.Body().Walk(func(n *ui.Node) bool {
-		if found == nil && !n.IsText() && r.doc.Focused(n) {
-			found = n
-		}
-		return found == nil
-	})
-	return found
+
+	return n
 }
 
 func (r *Runtime) active(arguments) (any, error) { return r.refOf(r.holder()), nil }
@@ -159,7 +240,50 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	b := n.Box()
-	return []float32{b.X, b.Y, b.W, b.H}, nil
+	return edged(b), nil
+}
+
+// exact are lengths as scripts read them. A float32 goes to a script in the
+// fewest digits that tell it from the next one, 1740.8047 for 1740.8046875, and
+// two lengths then differ by a remainder; a float64 goes whole.
+func exact(lengths ...float32) []float64 {
+	out := make([]float64, len(lengths))
+	for i, length := range lengths {
+		out[i] = float64(length)
+	}
+
+	return out
+}
+
+// edged is a rectangle as scripts read it, [x, y, w, h], its edges on
+// Chrome's grid of 1/64 px. Two boxes that touch have edges that ui's
+// float32 lengths put a remainder apart: each edge goes to the grid by
+// itself, not the size, so that they read as one.
+func edged(rect geom.Rect) []float64 {
+	left, right := onGrid(rect.X), onGrid(rect.X+rect.W)
+	top, bottom := onGrid(rect.Y), onGrid(rect.Y+rect.H)
+
+	return []float64{left, top, right - left, bottom - top}
+}
+
+func onGrid(length float32) float64 {
+	const steps = 64
+
+	return math.Round(float64(length)*steps) / steps
+}
+
+// boxes are the rectangles of the element n, one on each line or in each
+// column it spans, [x, y, w, h].
+func (r *Runtime) boxes(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+
+	out := []any{}
+	for _, rect := range r.doc.BoxRects(n) {
+		out = append(out, edged(rect))
+	}
+
+	return out, nil
 }
 
 // textRects are the rectangles of the characters from to to of the text
@@ -168,16 +292,23 @@ func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 func (r *Runtime) textRects(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	text := n.Text()
-	from := charactersIn(text, int(a.number(1)))
-	to := charactersIn(text, int(a.number(2)))
+	from := r.shownAt(n, a.number(1))
+	to := r.shownAt(n, a.number(2))
 
 	out := []any{}
 	for _, rect := range r.doc.TextRects(n, from, to) {
-		out = append(out, []float32{rect.X, rect.Y, rect.W, rect.H})
+		out = append(out, edged(rect))
 	}
 
 	return out, nil
+}
+
+// shownAt is the place, in what the text node n shows, of the character
+// after units UTF-16 units of what it holds.
+func (r *Runtime) shownAt(n *ui.Node, units float64) int {
+	written := charactersIn(n.Text(), int(units))
+
+	return r.doc.ShownOffset(n, written)
 }
 
 // charactersIn is how many characters of text its first units UTF-16
@@ -214,13 +345,13 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	n := r.shown(element)
 	r.fresh()
 	r.reflow(n)
-	none := []float32{0, 0, 0, 0, 0, 0}
+	none := exact(0, 0, 0, 0, 0, 0)
 
 	boxes, laid := r.doc.BoxesOf(n)
 	if !laid {
 		return none, nil
 	}
-	display, _ := r.doc.ComputedValue(n, "display")
+	display, _ := css.ComputedValue(r.doc, n, "display")
 	if display == inlined && !replaced[element.DataAtom] {
 		return none, nil
 	}
@@ -229,14 +360,21 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 	if display == "table" || display == "inline-table" {
 		width := boxes.Border.W / zoom
 		height := boxes.Border.H / zoom
-		return []float32{0, 0, width, height, width, height}, nil
+		return exact(0, 0, width, height, width, height), nil
 	}
 	left := (boxes.Padding.X - boxes.Border.X) / zoom
 	top := (boxes.Padding.Y - boxes.Border.Y) / zoom
 	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar).Scale(1 / zoom)
 	scrolling := boxes.Scrollable.Scale(1 / zoom)
 
-	return []float32{left, top, client.X, client.Y, max(scrolling.X, client.X), max(scrolling.Y, client.Y)}, nil
+	return exact(
+		left,
+		top,
+		client.X,
+		client.Y,
+		max(scrolling.X, client.X),
+		max(scrolling.Y, client.Y),
+	), nil
 }
 
 // laid reports whether n is laid out: shown, whatever its size.
@@ -254,7 +392,7 @@ func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	at := r.doc.Scroll(n)
 
-	return []float32{at.X, at.Y}, nil
+	return exact(at.X, at.Y), nil
 }
 
 // scrollTo scrolls n's content to the offset a script gave, kept within

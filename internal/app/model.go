@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -91,18 +92,18 @@ func sized(bytes int64) string {
 func (s *Screen) modelMark() *ui.Node {
 	c := &s.card
 	c.read = make(chan inspection, 1)
-	c.dot = ui.Img(ui.ID("robot-dot"), ui.Attr("alt", ""))
-	c.robot = ui.Button(ui.ID("robot"), glyph("robot"), c.dot, ui.OnClick(func() {
+	c.dot = html.Img(ui.ID("robot-dot"), ui.Attr("alt", ""))
+	c.robot = html.Button(ui.ID("robot"), glyph("robot"), c.dot, ui.OnClick(func() {
 		if s.cardOpen() {
 			s.closeCard(false)
 			return
 		}
 		s.openCard()
 	}))
-	c.slot = ui.Div(ui.ID("model-mark"))
-	c.rows = ui.Div(ui.ID("menu-model-rows"), ui.Class("group"))
-	c.state = ui.Span(ui.ID("menu-model-state"), ui.Class("keys"))
-	c.root = ui.Div(ui.ID("model"), ui.Attr("role", "dialog"), ui.Attr("aria-label", modelName),
+	c.slot = html.Div(ui.ID("model-mark"))
+	c.rows = html.Div(ui.ID("menu-model-rows"), ui.Class("group"))
+	c.state = html.Span(ui.ID("menu-model-state"), ui.Class("keys"))
+	c.root = html.Div(ui.ID("model"), ui.Attr("role", "dialog"), ui.Attr("aria-label", modelName),
 		ui.OnBack(func(e ui.Event) {
 			s.closeCard(true)
 			e.StopPropagation()
@@ -241,15 +242,15 @@ func (s *Screen) alsoEmbedder(block *ui.Node, e model.Entry) {
 		total += embeds.Size
 	}
 	block.Append(
-		ui.Button(ui.ID("model-embed"), ui.Attr("role", "checkbox"), ui.Attr("aria-checked", onOff(!c.unembedded)),
-			ui.Span(ui.Class("box"), glyph("check")), ui.Span(ui.Text("Also download "+embeds.Name+" ("+
+		html.Button(ui.ID("model-embed"), ui.Attr("role", "checkbox"), ui.Attr("aria-checked", onOff(!c.unembedded)),
+			html.Span(ui.Class("box"), glyph("check")), html.Span(ui.Text("Also download "+embeds.Name+" ("+
 				sized(embeds.Size)+", "+embeds.Licence+", from "+host(embeds.Source)+
 				"): needed to find by meaning and to ask your history")),
 			ui.OnClick(func() {
 				c.unembedded = !c.unembedded
 				s.fillCard()
 			})),
-		ui.P(ui.ID("model-total"), ui.Text("To download: "+sized(total))))
+		html.P(ui.ID("model-total"), ui.Text("To download: "+sized(total))))
 }
 
 // embedderOffer is what a model that is on says of the model that
@@ -261,10 +262,10 @@ func (s *Screen) embedderOffer() *ui.Node {
 		return nil
 	}
 	c := &s.card
-	offer := ui.Div(ui.ID("model-embed-need"))
+	offer := html.Div(ui.ID("model-embed-need"))
 	if !c.embedAsked {
-		offer.Append(ui.P(ui.Text("Find by meaning and asking your history need "+embeds.Name+
-			", which is not on this device.")), ui.Button(ui.ID("model-embed-get"),
+		offer.Append(html.P(ui.Text("Find by meaning and asking your history need "+embeds.Name+
+			", which is not on this device.")), html.Button(ui.ID("model-embed-get"),
 			ui.Text("Download "+embeds.Name+" ("+sized(embeds.Size)+")"), ui.OnClick(func() {
 				c.embedAsked = true
 				s.fillCard()
@@ -272,14 +273,14 @@ func (s *Screen) embedderOffer() *ui.Node {
 		return offer
 	}
 	offer.Append(
-		ui.P(ui.ID("model-embed-ask"), ui.Strong(ui.Text(embeds.Name)), ui.Text(" · "+sized(embeds.Size)+" · "+
+		html.P(ui.ID("model-embed-ask"), html.Strong(ui.Text(embeds.Name)), ui.Text(" · "+sized(embeds.Size)+" · "+
 			embeds.Licence+". Downloaded from "+host(embeds.Source)+" once you agree.")),
-		ui.Div(ui.Class("asked"),
-			ui.Button(ui.ID("model-embed-later"), ui.Text("Not now"), ui.OnClick(func() {
+		html.Div(ui.Class("asked"),
+			html.Button(ui.ID("model-embed-later"), ui.Text("Not now"), ui.OnClick(func() {
 				c.embedAsked = false
 				s.fillCard()
 			})),
-			ui.Button(ui.ID("model-embed-confirm"), ui.Class("agree"), ui.Text("Download"), ui.OnClick(func() {
+			html.Button(ui.ID("model-embed-confirm"), ui.Class("agree"), ui.Text("Download"), ui.OnClick(func() {
 				c.embedAsked = false
 				if err := s.opts.Library.Install(embeds.ID); err != nil {
 					c.problem = err.Error()
@@ -378,7 +379,7 @@ func (s *Screen) modelRow(on bool) []*ui.Node {
 	}
 	row := s.choice("model", modelName, "", s.openCard)
 	row.Append(s.card.state)
-	return []*ui.Node{row, ui.Div(ui.Attr("role", "separator"))}
+	return []*ui.Node{row, html.Div(ui.Attr("role", "separator"))}
 }
 
 // redrawModel has every window show the model again at its next frame.
@@ -405,19 +406,19 @@ func (s *Screen) fillCard() {
 	if on {
 		title, sub = s.cardTitle(status), s.running(status)
 	}
-	head := ui.Div(ui.Class("head"), ui.Span(ui.Class("site", "big", "robot"), glyph("robot-tile")),
-		ui.Div(ui.Class("named"), ui.Strong(ui.ID("model-title"), ui.Text(title)),
-			ui.Span(ui.ID("model-sub"), ui.Text(sub))))
+	head := html.Div(ui.Class("head"), html.Span(ui.Class("site", "big", "robot"), glyph("robot-tile")),
+		html.Div(ui.Class("named"), html.Strong(ui.ID("model-title"), ui.Text(title)),
+			html.Span(ui.ID("model-sub"), ui.Text(sub))))
 	if on {
-		head.Append(ui.Button(ui.ID("model-switch"), ui.Attr("role", "switch"), ui.Attr("aria-checked", "true"),
-			ui.Attr("aria-label", modelName), ui.Span(glyph("check-dark")), ui.OnClick(func() {
+		head.Append(html.Button(ui.ID("model-switch"), ui.Attr("role", "switch"), ui.Attr("aria-checked", "true"),
+			ui.Attr("aria-label", modelName), html.Span(glyph("check-dark")), ui.OnClick(func() {
 				s.closeCard(false)
 				s.configure(func(c *config.Config) { c.Model = false })
 			})))
 	}
-	held := ui.Div(ui.Class("held"))
-	c.root.Append(ui.Span(ui.Class("notch")), held)
-	held.Append(head, ui.Div(ui.Class("part"), ui.Span(ui.Text("Model")), s.modelChips()))
+	held := html.Div(ui.Class("held"))
+	c.root.Append(html.Span(ui.Class("notch")), held)
+	held.Append(head, html.Div(ui.Class("part"), html.Span(ui.Text("Model")), s.modelChips()))
 	if c.owning {
 		held.Append(s.fileField())
 	}
@@ -438,10 +439,10 @@ func (s *Screen) fillCard() {
 		problem = status.Reason
 	}
 	if problem != "" {
-		held.Append(ui.P(ui.ID("model-problem"), ui.Attr("role", "alert"), ui.Text(problem)))
+		held.Append(html.P(ui.ID("model-problem"), ui.Attr("role", "alert"), ui.Text(problem)))
 	}
 	if on && settled && len(s.features) > 0 {
-		held.Append(ui.Div(ui.Class("part"), ui.Span(ui.Text("It helps with")), s.helpChips()))
+		held.Append(html.Div(ui.Class("part"), html.Span(ui.Text("It helps with")), s.helpChips()))
 		if offer := s.embedderOffer(); offer != nil {
 			held.Append(offer)
 		}
@@ -449,7 +450,7 @@ func (s *Screen) fillCard() {
 			held.Append(offer)
 		}
 	}
-	held.Append(ui.P(ui.ID("model-note"), ui.Text("What pages say stays on this device.")),
+	held.Append(html.P(ui.ID("model-note"), ui.Text("What pages say stays on this device.")),
 		s.cardFoot(target, proposing))
 	if n := s.doc.ByID(focused); focused != "" && n != nil {
 		s.doc.Focus(n)
@@ -500,7 +501,7 @@ func (s *Screen) fileName(status model.Status) string {
 // one in use marked by a check, then a file of the user's own.
 func (s *Screen) modelChips() *ui.Node {
 	c := &s.card
-	chips := ui.Div(ui.ID("model-choices"))
+	chips := html.Div(ui.ID("model-choices"))
 	current := s.chosen()
 	if c.pick != "" || c.file != "" {
 		current = c.pick
@@ -541,12 +542,12 @@ func (s *Screen) modelChips() *ui.Node {
 
 // pill is a chip that is chosen or not, with a check when it is.
 func (s *Screen) pill(id, label, said string, chosen bool, click func()) *ui.Node {
-	chip := ui.Button(ui.ID(id), ui.Class("folder"), ui.Attr("aria-pressed", strconv.FormatBool(chosen)),
+	chip := html.Button(ui.ID(id), ui.Class("folder"), ui.Attr("aria-pressed", strconv.FormatBool(chosen)),
 		ui.Attr("aria-label", said), ui.OnClick(click))
 	if chosen {
 		chip.Append(glyph("check"))
 	}
-	chip.Append(ui.Span(ui.Text(label)))
+	chip.Append(html.Span(ui.Text(label)))
 	return chip
 }
 
@@ -575,7 +576,7 @@ func (s *Screen) use(id string) {
 // fileField is where the path of a file of the user's is typed.
 func (s *Screen) fileField() *ui.Node {
 	c := &s.card
-	field := ui.Input(ui.ID("model-file"), ui.Placeholder("/path/to/a/model.gguf"),
+	field := html.Input(ui.ID("model-file"), ui.Placeholder("/path/to/a/model.gguf"),
 		ui.Attr("aria-label", "The path of a model file"))
 	ui.OnSubmit(func() {
 		if path := strings.TrimSpace(s.doc.Value(field)); path != "" {
@@ -585,7 +586,7 @@ func (s *Screen) fileField() *ui.Node {
 		s.fillCard()
 		s.doc.Focus(s.doc.ByID("model-confirm"))
 	}).Apply(field)
-	return ui.Div(ui.Class("part"), field)
+	return html.Div(ui.Class("part"), field)
 }
 
 // offered is the model the card's button is about, and whether there is
@@ -618,17 +619,17 @@ func host(address string) string {
 // proposal says what agreeing does: which model, how big, under which
 // licence, downloaded from where, with what else.
 func (s *Screen) proposal(e model.Entry) *ui.Node {
-	block := ui.Div(ui.ID("model-proposal"))
+	block := html.Div(ui.ID("model-proposal"))
 	if file := s.card.file; file != "" {
-		block.Append(ui.P(ui.Strong(ui.Text(file))), ui.P(ui.Text("A file of your own: light reads what it is once "+
+		block.Append(html.P(html.Strong(ui.Text(file))), html.P(ui.Text("A file of your own: light reads what it is once "+
 			"you agree, and never copies or deletes it. Nothing is downloaded.")))
 		return block
 	}
 	if e.ID == "" {
-		block.Append(ui.P(ui.Strong(ui.Text(s.fileName(s.opts.Model.Status()))), ui.Text(" · your own file")))
+		block.Append(html.P(html.Strong(ui.Text(s.fileName(s.opts.Model.Status()))), ui.Text(" · your own file")))
 		return block
 	}
-	block.Append(ui.P(ui.Strong(ui.Text(e.Name)), ui.Text(" · "+sized(e.Size)+" · "+e.Licence)))
+	block.Append(html.P(html.Strong(ui.Text(e.Name)), ui.Text(" · "+sized(e.Size)+" · "+e.Licence)))
 	library, _ := s.entry(model.RuntimeID)
 	from := "Downloaded from " + host(e.Source)
 	switch {
@@ -641,9 +642,9 @@ func (s *Screen) proposal(e model.Entry) *ui.Node {
 		from += ", with " + library.Name + " (" + sized(library.Size) + ", " + library.Licence + "), which runs it, from " +
 			host(library.Source)
 	}
-	block.Append(ui.P(ui.Text(from + ".")))
+	block.Append(html.P(ui.Text(from + ".")))
 	if e.Why != "" {
-		block.Append(ui.P(ui.Text(e.Why)))
+		block.Append(html.P(ui.Text(e.Why)))
 	}
 	s.alsoEmbedder(block, e)
 	return block
@@ -659,10 +660,10 @@ func (s *Screen) progressOf(coming []model.Entry) *ui.Node {
 	if total > 0 {
 		part = int(done * 100 / total)
 	}
-	return ui.Div(ui.ID("model-progress"),
-		ui.Progress(ui.Attr("value", strconv.Itoa(part)), ui.Attr("max", "100"), ui.Attr("aria-label", "Download")),
-		ui.Span(ui.ID("model-done-of"), ui.Text(percent(part, "")+" of "+sized(total))),
-		ui.Button(ui.ID("model-cancel"), ui.Text("Cancel"), ui.OnClick(func() {
+	return html.Div(ui.ID("model-progress"),
+		html.Progress(ui.Attr("value", strconv.Itoa(part)), ui.Attr("max", "100"), ui.Attr("aria-label", "Download")),
+		html.Span(ui.ID("model-done-of"), ui.Text(percent(part, "")+" of "+sized(total))),
+		html.Button(ui.ID("model-cancel"), ui.Text("Cancel"), ui.OnClick(func() {
 			for _, e := range coming {
 				s.opts.Library.CancelInstall(e.ID)
 			}
@@ -674,7 +675,7 @@ func (s *Screen) progressOf(coming []model.Entry) *ui.Node {
 // helpChips are the features the model helps with, each turned off and
 // on by its chip.
 func (s *Screen) helpChips() *ui.Node {
-	chips := ui.Div(ui.ID("model-helps"))
+	chips := html.Div(ui.ID("model-helps"))
 	for _, f := range s.features {
 		on := s.assists.On(f.id)
 		said := f.label
@@ -698,11 +699,11 @@ func (s *Screen) helpChips() *ui.Node {
 // the one button that agrees, or Done.
 func (s *Screen) cardFoot(target model.Entry, proposing bool) *ui.Node {
 	on := s.modelOn()
-	foot := ui.Div(ui.Class("foot"))
+	foot := html.Div(ui.Class("foot"))
 	if on {
-		foot.Append(ui.Button(ui.ID("model-delete"), ui.Text("Turn off and delete the model"), ui.OnClick(s.deleteModel)))
+		foot.Append(html.Button(ui.ID("model-delete"), ui.Text("Turn off and delete the model"), ui.OnClick(s.deleteModel)))
 	} else {
-		foot.Append(ui.Button(ui.ID("model-later"), ui.Text("Not now"), ui.OnClick(func() { s.closeCard(true) })))
+		foot.Append(html.Button(ui.ID("model-later"), ui.Text("Not now"), ui.OnClick(func() { s.closeCard(true) })))
 	}
 	switch {
 	case len(s.coming(target.ID)) > 0 && s.card.file == "" || s.card.reading:
@@ -710,11 +711,11 @@ func (s *Screen) cardFoot(target model.Entry, proposing bool) *ui.Node {
 			return foot
 		}
 	case proposing:
-		foot.Append(ui.Button(ui.ID("model-confirm"), ui.Class("agree"), ui.Text(s.agreeing(target)),
+		foot.Append(html.Button(ui.ID("model-confirm"), ui.Class("agree"), ui.Text(s.agreeing(target)),
 			ui.OnClick(s.agree)))
 		return foot
 	}
-	foot.Append(ui.Button(ui.ID("model-done"), ui.Class("agree"), ui.Text("Done"),
+	foot.Append(html.Button(ui.ID("model-done"), ui.Class("agree"), ui.Text("Done"),
 		ui.OnClick(func() { s.closeCard(true) })))
 	return foot
 }
@@ -861,28 +862,28 @@ func (s *Screen) followCard() {
 // modelSettings is the settings' part of the model: what turns it on
 // while it is off, and how it runs once it is on.
 func (s *Screen) modelSettings() *ui.Node {
-	running := ui.Input(ui.ID("set-model"), ui.Type("checkbox"), ui.Attr("checked", ""))
+	running := html.Input(ui.ID("set-model"), ui.Type("checkbox"), ui.Attr("checked", ""))
 	ui.On(running, ui.EventChange, func() {
 		if !s.doc.Checked(running) {
 			s.configure(func(c *config.Config) { c.Model = false })
 		}
 	})
-	on := ui.Div(
-		ui.Div(ui.Class("setting"), ui.Label(ui.Class("check"), running, ui.Text("Run a model on this device"))),
-		ui.Div(ui.Class("setting"), ui.Button(ui.ID("set-model-choose"), ui.Text("Choose the model…"),
+	on := html.Div(
+		html.Div(ui.Class("setting"), html.Label(ui.Class("check"), running, ui.Text("Run a model on this device"))),
+		html.Div(ui.Class("setting"), html.Button(ui.ID("set-model-choose"), ui.Text("Choose the model…"),
 			ui.OnClick(s.openCard))),
 		s.numberSetting("set-model-threads", "Threads", "What it computes on; 0 is light's own choice.", 0,
 			config.MaxModelThreads, func(c *config.Config) *int { return &c.ModelThreads }),
 		s.checkSetting("set-model-cpu", "Leave the graphics card out of it",
 			func(c *config.Config) *bool { return &c.ModelCPU }),
-		ui.P(ui.Class("hint"), ui.Text("What pages say stays on this device.")))
-	embedded := ui.P(ui.ID("set-model-embed"), ui.Class("hint"))
+		html.P(ui.Class("hint"), ui.Text("What pages say stays on this device.")))
+	embedded := html.P(ui.ID("set-model-embed"), ui.Class("hint"))
 	on.Append(embedded)
-	off := ui.Div(
-		ui.P(ui.Class("hint"), ui.Text("Off: nothing of it is downloaded or started until you turn it on and agree "+
+	off := html.Div(
+		html.P(ui.Class("hint"), ui.Text("Off: nothing of it is downloaded or started until you turn it on and agree "+
 			"to what it proposes.")),
-		ui.Div(ui.Class("setting"), ui.Button(ui.ID("set-model-on"), ui.Text(turnOn), ui.OnClick(s.openCard))))
-	held := ui.Div(ui.ID("model-settings"))
+		html.Div(ui.Class("setting"), html.Button(ui.ID("set-model-on"), ui.Text(turnOn), ui.OnClick(s.openCard))))
+	held := html.Div(ui.ID("model-settings"))
 	show := func() {
 		shown := off
 		if s.modelOn() {

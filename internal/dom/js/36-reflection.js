@@ -128,6 +128,48 @@ const keyword = (attribute, words, { missing = "", invalid = missing, alias = {}
     else this.setAttribute(attribute, value);
   },
 });
+// The words of autocomplete that name what a field asks for: contactFields
+// are those a kind of contact may stand before.
+const autofillFields = new Set(["name", "honorific-prefix", "given-name", "additional-name", "family-name",
+  "honorific-suffix", "nickname", "username", "new-password", "current-password", "one-time-code",
+  "organization-title", "organization", "street-address", "address-line1", "address-line2", "address-line3",
+  "address-level4", "address-level3", "address-level2", "address-level1", "country", "country-name", "postal-code",
+  "cc-name", "cc-given-name", "cc-additional-name", "cc-family-name", "cc-number", "cc-exp", "cc-exp-month",
+  "cc-exp-year", "cc-csc", "cc-type", "transaction-currency", "transaction-amount", "language", "bday", "bday-day",
+  "bday-month", "bday-year", "sex", "url", "photo"]);
+const contactFields = new Set(["tel", "tel-country-code", "tel-national", "tel-area-code", "tel-local",
+  "tel-local-prefix", "tel-local-suffix", "tel-extension", "email", "impp"]);
+const contactKinds = new Set(["home", "work", "mobile", "fax", "pager"]);
+const addressModes = new Set(["shipping", "billing"]);
+
+// autofillOf is an autocomplete attribute as its property says it: its
+// words in lower case, one space between, or nothing when they are not
+// in the order HTML gives, which is read here from the last to the first.
+const autofillOf = (written, hidden) => {
+  const words = asciiLower(written).split(/[\t\n\f\r ]+/).filter(Boolean);
+  const said = words.join(" ");
+  if (said === "on" || said === "off") return hidden ? "" : said;
+
+  let last = words.pop();
+  if (last === "webauthn") {
+    if (words.length === 0) return said;
+    last = words.pop();
+  }
+  if (!autofillFields.has(last) && !contactFields.has(last)) return "";
+
+  if (contactFields.has(last) && contactKinds.has(words.at(-1))) words.pop();
+  if (addressModes.has(words.at(-1))) words.pop();
+  if (words.length > 0 && words.at(-1).startsWith("section-")) words.pop();
+  return words.length === 0 ? said : "";
+};
+const autofill = {
+  get() {
+    const written = ownAttr(this, "autocomplete");
+    const hidden = this[TAG] === "input" && this.type === "hidden";
+    return written === null ? "" : autofillOf(written, hidden);
+  },
+  set(value) { this.setAttribute("autocomplete", value); },
+};
 // resolved is a reference as an address, from its element's document.
 const resolved = (element, reference) => {
   const parsed = host("url", reference, element.ownerDocument.baseURI);
@@ -290,7 +332,7 @@ const submitter = {
   formNoValidate: flag("formnovalidate"), formTarget: "formtarget",
 };
 const typed = {
-  autocomplete: "autocomplete", dirName: "dirname", maxLength: count("maxlength"), minLength: count("minlength"),
+  autocomplete: autofill, dirName: "dirname", maxLength: count("maxlength"), minLength: count("minlength"),
   placeholder: "placeholder", readOnly: flag("readonly"), required: flag("required"),
 };
 const media = {
@@ -421,7 +463,7 @@ for (const [interfaceOf, properties] of [
     type: keyword("type", ["submit", "reset", "button"], { missing: "submit" }),
   }],
   [HTMLSelectElement, {
-    ...control, autocomplete: "autocomplete", multiple: flag("multiple"), required: flag("required"),
+    ...control, autocomplete: autofill, multiple: flag("multiple"), required: flag("required"),
     size: natural("size"),
   }],
   [HTMLOptGroupElement, { disabled: flag("disabled"), label: "label" }],

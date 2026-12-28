@@ -77,17 +77,22 @@ const radioGroup = (radio) => {
   const form = radio.closest("form");
   let root = form || radio;
   while (!form && root.parentNode) root = root.parentNode;
+  if (root === radio) return [radio];
   return foundIn(root, "input").filter((other) => other.type === "radio" && ownAttr(other, "name") === name &&
     other.closest("form") === form);
 };
+// unchangeable reports whether no one can type in control: it asks for
+// no value then.
+const unchangeable = (control) => ownAttr(control, "readonly") !== null || control.matches(":disabled");
 const missing = (control, value) => {
   const tag = control[TAG];
   if (tag === "input" && control.type === "radio") {
+    if (!ownAttr(control, "name")) return false;
     const group = radioGroup(control);
     return group.some((radio) => ownAttr(radio, "required") !== null) && !group.some((radio) => radio.checked);
   }
   if (ownAttr(control, "required") === null) return false;
-  if (tag === "textarea") return value === "";
+  if (tag === "textarea") return value === "" && !unchangeable(control);
   if (tag === "select") {
     const options = itemsOf(control.options);
     const chosen = options[control.selectedIndex];
@@ -99,20 +104,23 @@ const missing = (control, value) => {
   const type = control.type;
   if (type === "checkbox") return !control.checked;
   if (type === "file") return true;
-  return (textTypes.has(type) || type in numberOf) && value === "";
+  if (type in numberOf) return Number.isNaN(numberOf[type](value)) && !unchangeable(control);
+  return textTypes.has(type) && value === "" && !unchangeable(control);
 };
 const mistyped = (control, type, value) => {
   if (value === "") return false;
   if (type === "url") return !URL.canParse(value.trim());
   if (type !== "email") return false;
-  const parts = ownAttr(control, "multiple") === null ? [value] : value.split(",").map((part) => part.trim());
+  const parts = ownAttr(control, "multiple") === null ? [value.trim()] : value.split(",").map((part) => part.trim());
   return !parts.every((part) => EMAIL.test(part));
 };
 const unpatterned = (control, type, value) => {
   const pattern = ownAttr(control, "pattern");
   if (pattern === null || value === "" || !textTypes.has(type)) return false;
+  // The pattern must read on its own: "a)(b" would read once in a group.
   let wanted;
   try {
+    new RegExp(pattern, "v");
     wanted = new RegExp(`^(?:${pattern})$`, "v");
   } catch {
     return false;
@@ -159,8 +167,9 @@ const validityOf = (control) => {
         const [least, most, read] = ranged(control, type);
         const at = read(value);
         if (!Number.isNaN(at)) {
-          flags.rangeUnderflow = at < least;
-          flags.rangeOverflow = at > most && !(type === "time" && most < least);
+          const overnight = type === "time" && most < least;
+          flags.rangeUnderflow = at < least && (!overnight || at > most);
+          flags.rangeOverflow = at > most && (!overnight || at < least);
           flags.stepMismatch = offStep(control, type, at, least);
         }
       }
@@ -177,6 +186,7 @@ class ValidityState {
     validityOwners.set(this, control);
   }
 }
+Object.defineProperty(ValidityState.prototype, Symbol.toStringTag, { value: "ValidityState", configurable: true });
 for (const name of [...VALIDITY, "valid"]) {
   Object.defineProperty(ValidityState.prototype, name, {
     get() {
@@ -193,13 +203,30 @@ const validityMessages = {
   patternMismatch: "Please match the format asked for.", rangeUnderflow: "The value is below the least allowed.",
   rangeOverflow: "The value is above the most allowed.", stepMismatch: "The value is between two allowed ones.",
 };
-// checked reports whether a control's value satisfies it, and tells
-// the control when it does not.
-const checkedValid = (control) => {
-  if (!validated(control) || validityOf(control).valid) return true;
-  dispatch(control, new Event("invalid", { cancelable: true }));
-  return false;
+// unsatisfied are those of the controls whose value does not satisfy them.
+const unsatisfied = (controls) => controls.filter((control) => validated(control) && !validityOf(control).valid);
+// toldInvalid tells a control its value does not satisfy it, and reports
+// whether a script takes on to say so to the reader.
+const toldInvalid = (control) => !dispatch(control, trusted(new Event("invalid", { cancelable: true })));
+const checkedValid = (controls) => {
+  const wrong = unsatisfied(controls);
+  wrong.forEach(toldInvalid);
+  return wrong.length === 0;
 };
+// reportedValid is checkedValid that shows the reader what is wrong: the
+// first control no script took on has the focus.
+const reportedValid = (controls) => {
+  const wrong = unsatisfied(controls);
+  const unhandled = wrong.filter((control) => !toldInvalid(control));
+  const first = unhandled.find((control) => control.isConnected);
+  if (first) host("focus", first[REF], false);
+  return wrong.length === 0;
+};
+// sendable reports whether a form may be sent, by the button submitter or
+// by none: its controls are satisfied, or one of the two asks for no check.
+const sendable = (form, submitter) =>
+  ownAttr(form, "novalidate") !== null || Boolean(submitter && submitter.formNoValidate) ||
+  reportedValid(itemsOf(controlsOf(form)));
 const validating = {
   validity: {
     get() {
@@ -220,8 +247,8 @@ const validating = {
   },
 };
 const validatingMethods = {
-  checkValidity() { return checkedValid(this); },
-  reportValidity() { return checkedValid(this); },
+  checkValidity() { return checkedValid([this]); },
+  reportValidity() { return reportedValid([this]); },
   setCustomValidity(message) {
     if (!arguments.length) throw new TypeError("setCustomValidity takes a message.");
     customMessages.set(this, String(message));
@@ -232,10 +259,9 @@ for (const Class of [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement, H
   accessors(Class.prototype, validating);
   define(Class.prototype, validatingMethods);
 }
-const formValid = (form) => itemsOf(form.elements).map(checkedValid).every(Boolean);
 define(HTMLFormElement.prototype, {
-  checkValidity() { return formValid(this); },
-  reportValidity() { return formValid(this); },
+  checkValidity() { return checkedValid(itemsOf(controlsOf(this))); },
+  reportValidity() { return reportedValid(itemsOf(controlsOf(this))); },
 });
 define(window, { ValidityState });
 

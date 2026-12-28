@@ -167,7 +167,7 @@ func negligible(name string, change float64) bool {
 	switch {
 	case name == MeasureCPU:
 		return change < 5
-	case name == MeasureAlloc:
+	case name == MeasureAlloc, name == MeasureAllocMedian:
 		return change < 16
 	case strings.HasSuffix(name, ".ms"):
 		return change < 0.05

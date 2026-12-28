@@ -37,12 +37,12 @@ const relay = `<script>window.got = []; window.held = [];
 func ported(t *testing.T) *shown {
 	t.Helper()
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="a" src="https://other.test/kid"></iframe>
+		"site.test/": page(`<iframe id="a" src="https://other.test/kid"></iframe>
 			<iframe id="b" src="https://third.test/kid"></iframe>
 			<iframe id="c" sandbox="allow-scripts" src="/kid"></iframe>` + relay),
-		"other.test/kid": html(`<p>kid</p>` + relay),
-		"third.test/kid": html(`<p>kid</p>` + relay),
-		"site.test/kid":  html(`<p>kid</p>` + relay),
+		"other.test/kid": page(`<p>kid</p>` + relay),
+		"third.test/kid": page(`<p>kid</p>` + relay),
+		"site.test/kid":  page(`<p>kid</p>` + relay),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -136,7 +136,7 @@ func TestAPortOfAFrameThatGoesAwayCloses(t *testing.T) {
 
 func TestATalkBetweenFramesDoesNotWaitAFrameForEachAnswer(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="a" src="https://other.test/kid"></iframe><script>
+		"site.test/": page(`<iframe id="a" src="https://other.test/kid"></iframe><script>
 			window.count = 0; window.through = 0;
 			addEventListener("message", (e) => {
 				if (e.ports.length) { window.port = e.ports[0]; port.onmessage = (m) => {
@@ -145,7 +145,7 @@ func TestATalkBetweenFramesDoesNotWaitAFrameForEachAnswer(t *testing.T) {
 				count = e.data; if (e.data < 100) e.source.postMessage(e.data + 1, "*");
 				else window.done = true;
 			});</script>`),
-		"other.test/kid": html(`<script>
+		"other.test/kid": page(`<script>
 			window.chan = new MessageChannel();
 			chan.port1.onmessage = (m) => chan.port1.postMessage(m.data);
 			addEventListener("message", (e) => e.source.postMessage(e.data, "*"));
@@ -186,12 +186,12 @@ func TestABroadcastChannelReachesTheDocumentsOfItsOriginThatStoreTogether(t *tes
 	const tuned = `<script>window.aired = []; window.news = new BroadcastChannel("news");
 		news.onmessage = (e) => aired.push(e.data + "@" + e.origin);</script>`
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<iframe id="same" src="/kid"></iframe>` +
+		"site.test/": page(`<iframe id="same" src="/kid"></iframe>` +
 			`<iframe id="far" src="https://other.test/kid"></iframe>` + tuned),
-		"site.test/kid":    html(tuned),
-		"site.test/second": html(`<iframe id="shut" sandbox="allow-scripts" src="/kid"></iframe>` + tuned),
-		"other.test/":      html(`<iframe id="theirs" src="https://site.test/kid"></iframe>` + tuned),
-		"other.test/kid":   html(tuned),
+		"site.test/kid":    page(tuned),
+		"site.test/second": page(`<iframe id="shut" sandbox="allow-scripts" src="/kid"></iframe>` + tuned),
+		"other.test/":      page(`<iframe id="theirs" src="https://site.test/kid"></iframe>` + tuned),
+		"other.test/kid":   page(tuned),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -242,15 +242,15 @@ func TestAWindowLoadsAfterItsFramesAndDOMContentLoadedDoesNotWait(t *testing.T) 
 		addEventListener("load", () => top.postMessage(NAME + " load", "*"));</script>`
 	named := func(name string) string { return strings.ReplaceAll(told, "NAME", `"`+name+`"`) }
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<script>window.order = [];
+		"site.test/": page(`<script>window.order = [];
 			addEventListener("message", (e) => order.push(e.data));
 			document.addEventListener("DOMContentLoaded", () => order.push("top content"));
 			addEventListener("load", () => order.push("top load"));</script>
 			<iframe id="a" src="https://other.test/mid"></iframe><iframe id="plain" src="/plain"></iframe>
 			<script>document.getElementById("a").addEventListener("load", () => order.push("element load"));</script>`),
-		"other.test/mid":  html(`<iframe id="n" src="/leaf"></iframe>` + named("mid")),
-		"other.test/leaf": html(named("leaf")),
-		"site.test/plain": html(`<p>plain</p>`),
+		"other.test/mid":  page(`<iframe id="n" src="/leaf"></iframe>` + named("mid")),
+		"other.test/leaf": page(named("leaf")),
+		"site.test/plain": page(`<p>plain</p>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -279,12 +279,12 @@ func TestAWindowLoadsAfterItsFramesAndDOMContentLoadedDoesNotWait(t *testing.T) 
 func TestAWindowFocusedTakesTheKeyboard(t *testing.T) {
 	const keyed = `<script>window.keys = []; addEventListener("keydown", (e) => keys.push(e.key));</script>`
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<body style="margin:0"><button id="go" style="display:block;height:30px">go</button>
+		"site.test/": page(`<body style="margin:0"><button id="go" style="display:block;height:30px">go</button>
 			<iframe id="a" src="https://other.test/kid" width="200" height="60"></iframe>
 			<iframe id="b" src="https://third.test/kid" width="200" height="60"></iframe>` + keyed + `<script>
 			document.getElementById("go").addEventListener("click", () => frames[0].focus());</script>`),
-		"other.test/kid": html(`<p>kid</p>` + keyed),
-		"third.test/kid": html(`<p>kid</p>` + keyed + `<script>setTimeout(() => { focus(); parent.focus(); }, 0);</script>`),
+		"other.test/kid": page(`<p>kid</p>` + keyed),
+		"third.test/kid": page(`<p>kid</p>` + keyed + `<script>setTimeout(() => { focus(); parent.focus(); }, 0);</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

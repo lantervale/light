@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/profiler"
@@ -33,19 +34,23 @@ func (f *performance) showEmpty(r *profiler.Recorder) {
 	fill(f.bar, f.recordButton(), f.reloadButton())
 	big := f.p.Button("dt-perf-big", "", f.toggle)
 	big.AddClass("dt-perf-big")
-	big.Append(ui.Span(ui.Class("dt-perf-big-dot")))
-	front := ui.Div(ui.ID("dt-perf-empty"), ui.Class("dt-perf-front"),
+	big.Append(html.Span(ui.Class("dt-perf-big-dot")))
+	front := html.Div(ui.ID("dt-perf-empty"), ui.Class("dt-perf-front"),
 		big,
-		ui.Div(ui.Class("dt-perf-big-label"), ui.Span(ui.Text("Record")), ui.Span(ui.Class("dt-kbd"), ui.Text("Space"))),
-		ui.Div(ui.Class("dt-perf-intro"), ui.Text("Then use the page as you would: scroll, click, let it load. "+
+		html.Div(
+			ui.Class("dt-perf-big-label"),
+			html.Span(ui.Text("Record")),
+			html.Span(ui.Class("dt-kbd"), ui.Text("Space")),
+		),
+		html.Div(ui.Class("dt-perf-intro"), ui.Text("Then use the page as you would: scroll, click, let it load. "+
 			"Stop, and every frame is here, with what it spent on scripts, style, layout, paint and the GPU, and why.")),
-		ui.Div(ui.Class("dt-perf-links"),
+		html.Div(ui.Class("dt-perf-links"),
 			f.p.Button("dt-perf-reload-link", "Reload and record", f.reloadAndRecord),
-			ui.Span(ui.Text("·")),
+			html.Span(ui.Text("·")),
 			f.p.Button("dt-perf-open", "Open a .pprof", f.openProfile)),
 		f.levelChoice(),
 		f.lastRecording(r))
-	fill(f.body, ui.Div(ui.Class("dt-perf-stage"), f.preview(), ui.Div(ui.Class("dt-perf-veil")), front))
+	fill(f.body, html.Div(ui.Class("dt-perf-stage"), f.preview(), html.Div(ui.Class("dt-perf-veil")), front))
 	f.p.SetFoot("Space starts and stops a recording while the pointer is over the panel")
 }
 
@@ -57,27 +62,29 @@ func (f *performance) openProfile() {
 
 // levelChoice lists the levels, the chosen one marked.
 func (f *performance) levelChoice() *ui.Node {
-	list := ui.Div(ui.ID("dt-perf-levels"), ui.Class("dt-perf-levels"))
+	list := html.Div(ui.ID("dt-perf-levels"), ui.Class("dt-perf-levels"))
 	for i, l := range details {
 		row := f.p.Button("dt-perf-level-"+strconv.Itoa(i), "", func() { f.level = l.level })
 		row.AddClass("dt-perf-level")
 		row.Append(
-			ui.Span(ui.Class("dt-perf-radio")),
-			ui.Div(ui.Class("dt-perf-level-text"),
-				ui.Span(ui.Text(l.name)),
-				ui.Span(ui.Class("dt-perf-faint"), ui.Text(l.what))),
-			ui.Span(ui.Class("dt-perf-faint"), ui.Text(l.cost)))
+			html.Span(ui.Class("dt-perf-radio")),
+			html.Div(ui.Class("dt-perf-level-text"),
+				html.Span(ui.Text(l.name)),
+				html.Span(ui.Class("dt-perf-faint"), ui.Text(l.what))),
+			html.Span(ui.Class("dt-perf-faint"), ui.Text(l.cost)))
 		toggle(row, "dt-chosen", l.level == f.level)
 		list.Append(row)
 	}
-	return ui.Div(ui.Class("dt-perf-detail"), ui.Div(ui.Class("dt-perf-detail-head"), ui.Text("Detail to record")), list)
+	head := html.Div(ui.Class("dt-perf-detail-head"), ui.Text("Detail to record"))
+
+	return html.Div(ui.Class("dt-perf-detail"), head, list)
 }
 
 // lastRecording offers the recording Clear put away, nothing when none.
 func (f *performance) lastRecording(r *profiler.Recorder) *ui.Node {
 	last := r.Last()
 	if last == nil {
-		return ui.Div(ui.ID("dt-perf-last"), ui.Class("away"))
+		return html.Div(ui.ID("dt-perf-last"), ui.Class("away"))
 	}
 	n := len(last.Frames)
 	took := time.Duration(0)
@@ -85,8 +92,8 @@ func (f *performance) lastRecording(r *profiler.Recorder) *ui.Node {
 		took = last.Frames[n-1].At
 	}
 	text := "Last recording: " + plural(n, "frame") + " over " + seconds(took) + ", " + last.Began.Format("15:04")
-	return ui.Div(ui.ID("dt-perf-last"), ui.Class("dt-perf-links"),
-		ui.Span(ui.Text(text)),
+	return html.Div(ui.ID("dt-perf-last"), ui.Class("dt-perf-links"),
+		html.Span(ui.Text(text)),
 		f.p.Button("dt-perf-reopen", "Open it again", func() {
 			r.Reopen()
 			f.opened = overview

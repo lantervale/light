@@ -9,16 +9,16 @@ import (
 
 func TestANodeGoesFromADocumentToTheOneOfAKinsFrame(t *testing.T) {
 	_, transport := framingOf(t, map[string]answer{
-		"site.test/": html(`<title>Top</title><body style="margin:0"><p id="mine">mine</p>
+		"site.test/": page(`<title>Top</title><body style="margin:0"><p id="mine">mine</p>
 			<div id="holder"><iframe id="inner" src="/inner"></iframe></div><input id="b" name="b" value="2">
 			<iframe id="one" src="/one"></iframe><iframe id="x" src="/feed.xml"></iframe>
 			<iframe id="far" src="https://other.test/far"></iframe>
 			<iframe id="boxed" sandbox="allow-scripts" src="/one"></iframe><script>window.mark = "top";</script>`),
-		"site.test/one": html(`<body style="margin:0"><p id="own">own</p><form id="f"><input name="a" value="1"></form>
+		"site.test/one": page(`<body style="margin:0"><p id="own">own</p><form id="f"><input name="a" value="1"></form>
 			<script>window.mark = "one";</script>`),
-		"site.test/inner":    html(`<p>inner</p><script>window.mark = "inner";</script>`),
+		"site.test/inner":    page(`<p>inner</p><script>window.mark = "inner";</script>`),
 		"site.test/feed.xml": typed("application/xml", feedXML),
-		"other.test/far":     html(`<p>far</p><script>window.mark = "far";</script>`),
+		"other.test/far":     page(`<p>far</p><script>window.mark = "far";</script>`),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")

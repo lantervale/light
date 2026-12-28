@@ -6,11 +6,12 @@ require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/andybalholm/brotli v1.3.0
 	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
-	github.com/lantervale/ember v0.2.8-0.20261223011822-0afb94273a33
-	github.com/lantervale/v8go-tommie v0.45.1-0.20261214102651-563bc7ea47ec
+	github.com/lantervale/ember v0.2.11-0.20261227221043-ae581d5319ad
+	github.com/lantervale/v8go-tommie v0.45.1-0.20261227030944-77215433d750
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
+	golang.org/x/text v0.43.0
 )
 
 require (
@@ -225,7 +226,6 @@ require (
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect

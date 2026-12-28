@@ -60,6 +60,38 @@ func BenchmarkAGlobalNameOfThePage(b *testing.B) {
 	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
 }
 
+// BenchmarkAGlobalNameOfAChangingPage is a page's script appending a new
+// span to an element it names as a global, in a browser that has windows
+// and answers on the frame's goroutine, as has-complexity.html does
+// 75,000 times. It reports the CPU time of one, the span's making
+// included.
+func BenchmarkAGlobalNameOfAChangingPage(b *testing.B) {
+	loader := &web.Loader{Client: fetch.New(walled{}), Scripts: true}
+	page := loader.Local(address, `<div id="container"></div>`, web.Links{})
+	host := dom.Host{
+		Budget:  time.Minute,
+		Ask:     func(dom.Question) bool { return true },
+		Windows: &tab{closed: map[int]bool{}},
+	}
+	rt, err := dom.New(page, host)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Start()
+
+	source := `for (let i = 0; i < ` + strconv.Itoa(b.N) + `; ++i) container.appendChild(document.createElement("span"))`
+	began := cpu()
+	b.ResetTimer()
+	_, err = rt.Evaluate(source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.StopTimer()
+	used := cpu() - began
+	b.ReportMetric(float64(used.Nanoseconds())/float64(b.N), "cpu-ns/op")
+}
+
 // BenchmarkAnAppendOfThePage is a page's script appending a new span to
 // an element it holds, as has-complexity.html does 75,000 times. It
 // reports the CPU time of one, the span's making included.

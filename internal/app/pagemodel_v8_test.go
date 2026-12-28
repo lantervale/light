@@ -50,7 +50,7 @@ func (s *shown) on() {
 }
 
 func TestAPageFindsTheModelUnavailableUnlessItIsOnAndItsAPIToo(t *testing.T) {
-	s, fake := pagesServed(t, map[string]answer{"site.test/": html(`<p>page</p>` + awaiting)})
+	s, fake := pagesServed(t, map[string]answer{"site.test/": page(`<p>page</p>` + awaiting)})
 	s.visit("https://site.test/")
 	s.running("")
 	availability := func(want string) {
@@ -93,7 +93,7 @@ func TestAPageFindsTheModelUnavailableUnlessItIsOnAndItsAPIToo(t *testing.T) {
 }
 
 func TestAPageTranslatesAndDetectsWithTheModel(t *testing.T) {
-	s, fake := pagesServed(t, map[string]answer{"site.test/": html(`<p>page</p>` + awaiting)})
+	s, fake := pagesServed(t, map[string]answer{"site.test/": page(`<p>page</p>` + awaiting)})
 	s.on()
 	s.visit("https://site.test/")
 	s.running("")
@@ -148,7 +148,7 @@ func TestAPageTranslatesAndDetectsWithTheModel(t *testing.T) {
 }
 
 func TestAPageIsHeldToItsQuotaAndCanCallOffOrDestroy(t *testing.T) {
-	s, fake := pagesServed(t, map[string]answer{"site.test/": html(`<p>page</p>` + awaiting)})
+	s, fake := pagesServed(t, map[string]answer{"site.test/": page(`<p>page</p>` + awaiting)})
 	s.on()
 	s.visit("https://site.test/")
 	s.running("")
@@ -203,12 +203,12 @@ func TestAPageIsHeldToItsQuotaAndCanCallOffOrDestroy(t *testing.T) {
 
 func TestAFrameOfAnotherOriginReachesTheModelOnlyWhereItsElementAllows(t *testing.T) {
 	s, _ := pagesServed(t, map[string]answer{
-		"site.test/": html(`<iframe id="same" src="/inner"></iframe>
+		"site.test/": page(`<iframe id="same" src="/inner"></iframe>
 			<iframe id="other" src="https://widget.test/inner"></iframe>
 			<iframe id="allowed" src="https://widget.test/inner" allow="translator"></iframe>
 			<iframe id="both" src="https://widget.test/inner" allow="translator; language-detector"></iframe>` + awaiting),
-		"site.test/inner":   html(`<p>inner</p>` + awaiting),
-		"widget.test/inner": html(`<p>inner</p>` + awaiting),
+		"site.test/inner":   page(`<p>inner</p>` + awaiting),
+		"widget.test/inner": page(`<p>inner</p>` + awaiting),
 	})
 	s.on()
 	s.visit("https://site.test/")
@@ -227,7 +227,7 @@ func TestAFrameOfAnotherOriginReachesTheModelOnlyWhereItsElementAllows(t *testin
 }
 
 func TestThePageAPIsAreThereInASecureContextOnly(t *testing.T) {
-	s, _ := pagesServed(t, map[string]answer{"site.test/": html(`<p>page</p>` + awaiting)})
+	s, _ := pagesServed(t, map[string]answer{"site.test/": page(`<p>page</p>` + awaiting)})
 	s.on()
 	const found = `[isSecureContext, typeof Translator, typeof LanguageDetector, typeof CreateMonitor].join()`
 	s.visit("http://site.test/")

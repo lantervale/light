@@ -140,13 +140,17 @@ What does not, in short:
 - **No workers, no service workers, no WebSockets, no EventSource.**
 - **Shadow trees are not drawn** (#267): `attachShadow` gives a shadow root its host's scripts fill and read, but
   the host shows its own children, where Chrome shows the shadow tree instead, the children only where a `<slot>`
-  takes them. Its content is in no document: not connected, its styles applying nowhere, its custom elements told
-  of no place.
+  takes them. Scripts see the tree as in Chrome where slots and events go: `assignedNodes`, `assignedSlot` and
+  `assign`, and an event that leaves by its host, its targets seen from outside. `slotchange` tells of a script's
+  changes, not of children the page's markup adds to a host. Its nodes are connected while their host is, and its
+  custom elements are built and told of it. Its styles apply nowhere, and a dialog or a popover in it does not open.
+  Markup declares one with `<template shadowrootmode>`, in a page, `setHTMLUnsafe` and `Document.parseHTMLUnsafe`; the
+  page's are there before its first script, and a script in one does not run. `getHTML` writes no shadow root.
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.
-- **No HTTP cache**: every load asks for everything again.
-- **No sign-in by HTTP authentication** (401, 407), no file upload, no `multipart/form-data` form.
+- **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
+- **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
 - **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
   `X-Frame-Options` are honoured.
 - **No `window.open`**, no `beforeunload`, no `document.write`.
@@ -302,7 +306,13 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   as soon as the page is parsed; sheets apply and scripts run in the page's order whatever order they arrive
   in, and each sheet is parsed as it arrives, on its own fetch, so building the page parses none. Connections are not kept apart by the site of the tab: a host two sites both ask is asked through one
   connection (a third party still gets no cookie unless the settings allow it). light has no HTTP cache: every load asks
-  for everything again.
+  for everything again, but for the fonts it keeps.
+- **Fonts kept.** A font a page brought is kept in memory, 32 MB of them unless the Tuning page says otherwise, and the next page of the same site that needs
+  it does not ask for it again, as long as its answer says it is fresh (`Cache-Control`, `Expires`, or a tenth of the time
+  since `Last-Modified`, as RFC 9111 has it). It is kept for the site of the tab and the origin that asked, so no site
+  can tell from the time a font takes that another was visited. A font that says nothing of its freshness, or that came
+  by a redirect, is asked for each time. A font kept is there at the page's first layout. Quitting light, changing a setting, and clearing the cookies or the history
+  forget them all.
 
 ### Windows
 
@@ -372,7 +382,7 @@ third does not; a double click gives both their own widths back. The widths are 
   scrolled, and its computed style: what was declared or inherited, or every property with Browser styles ticked.
 
 What it does not show: comments and the page's own doctype, which the Document does not keep, pseudo-element rules,
-and declarations ember's ui refused (those are in Warnings). A page of light's own is inspected too.
+and declarations ember refused (those are in Warnings). A page of light's own is inspected too.
 
 #### Network
 
@@ -433,7 +443,7 @@ unless you scrolled up:
 - A line said again in a row is listed once, with how many times.
 - The bar filters by text and by level: Errors, Warnings, Info, Logs and Debug are each on or off. XHR lists the
   requests of scripts among the lines (method, address, status and time), Requests every request, and CSS what
-  ember's ui refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
+  ember refused in the page's sheets; the three are off at first. The bin empties the console; a new page does
   too, unless Preserve log is checked.
 - The line at the bottom evaluates in the page: Enter runs it, its value comes back under it (a string in its
   quotes) or the error it threw, and `$_` is the last value. A `let` or a `const` a line begins with stays for the
@@ -577,6 +587,7 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Value | Default | What higher and lower do |
 |-------|---------|--------------------------|
 | Stylesheet cache (`sheet_cache_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the size of their text, so a sheet read lately, on any site, is not parsed again | 16 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
+| Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
 ### What light tells a site
@@ -697,7 +708,8 @@ of different origins share no object: what one knows of the other goes through l
   focus by Tab or the arrows, presses by Enter or Space, or closes a dialog by Esc, and one it prevents does none of
   that), `load` and `error` on an `iframe` told to the
   document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
-  frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame.
+  frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
+  puts in the page with no address loads before the script goes on.
 - **A document's identity** is set by light when it is shown and never read from its scripts: its origin (that
   of the address its answer came from, the parent's for a `srcdoc`, `null` in a sandbox without
   `allow-same-origin`), `window.origin`, the `Origin`, `Referer` and `Sec-Fetch-Site` of its requests, the origin
@@ -715,7 +727,7 @@ of different origins share no object: what one knows of the other goes through l
   for a frame that never left its first document, one sent elsewhere within the origin, a `srcdoc`, an
   `about:blank` and an `iframe` a script made. A frame holds an empty `about:blank` document of its parent's
   origin until what it asks for has come, as in a browser; light makes it when a script first reaches for it. A
-  document with no script of its own gets an engine when its kin first reach for it. Each document keeps its own
+  document with no script of its own, a text or an empty answer too, gets an engine when its kin first reach for it. Each document keeps its own
   globals and prototypes: `iframe.contentWindow.Element !== Element`.
 - **Who is kin** is decided in Go, from the origins light holds, by one function (`frames.Kin`), and asked again
   at every use of a window: two documents of the same tab's page, of the same origin (scheme, host and port),
@@ -1034,7 +1046,8 @@ over all of these.
   fonts and collections are not read. A font
   of another site is used whatever its `Access-Control-Allow-Origin`, where a browser refuses it without one.
   A sheet an `@import` names is fetched as the page shows, asked by the sheet that imports it, and taken when it
-  is served as `text/css` or as no type; the page shows without it until it lands. light keeps its own
+  is served as `text/css` or as no type; the page shows without it until it lands, and its
+  scripts wait for it, 30 s at most. light keeps its own
   `User-Agent`, which names no other browser: Google Fonts answers it with TrueType files of whole families, where it gives browsers WOFF2 cut
   by `unicode-range`.
 - It sends a form with a GET or a POST, as `application/x-www-form-urlencoded` or `text/plain`, in the page's
@@ -1045,10 +1058,12 @@ over all of these.
   to another site, and is a row of the Network panel. A redirect that answers it is followed with a GET after a
   301, a 302 or a 303 and with the form again after a 307 or a 308, of the origin `null` to another origin. A form
   is sent once: Reload, Back and Forward fetch the page a POST gave with a GET, and never send the form again. A
-  form with `target="_blank"` is sent in a new tab. What is not sent is a warning in the Console: a `multipart/form-data`
-  form, and so a file (a file field sends an empty name otherwise), and a form of a dialog (`method="dialog"`). An
-  `accept-charset`, a `_charset_` field and the place an `<input type="image">` was clicked at are not read, and
-  the Network panel does not show what a POST carried: a HAR file saved from it does.
+  form with `target="_blank"` is sent in a new tab. A form a script sends while its button is clicked goes once: as the
+  click sends it, or as the script did when the click is prevented. A form is sent in the encoding its `accept-charset` names, else its
+  page's. On a page with scripts, its `formdata` listeners change what it sends, a script gives a file field its files
+  through a `DataTransfer`, and `dirname`, a `_charset_` field and the place an `<input type="image">` was clicked at
+  are sent. No one can choose a file by hand yet. A form of a dialog (`method="dialog"`) is not sent, which is a
+  warning in the Console. The Network panel does not show what a POST carried: a HAR file saved from it does.
 - It sends no credentials: a page that asks to sign in (401, 407) says so and stops.
 - Its cookies follow the rules of RFC 6265bis, with these limits: no partitioned cookies (CHIPS), no Cookie Store
   API, no `Set-Cookie` from a `<meta http-equiv>`, no cookie without a name. A cookie holds 4,096 bytes, a site
@@ -1056,7 +1071,8 @@ over all of these.
   goes over `https` only, and so not to `http://localhost`. `http` and `https` are two sites for `SameSite`. A link
   opened in a new tab and a download count as asked by you, not by the page. A cookie of the run alone ends when
   light quits, not when its tab closes. With cookies off, those kept stay in their file, unsent, until cleared.
-- It has no cache: every page shown for the first time in a tab is fetched, and nothing is revalidated (no 304).
+- It has no cache but for fonts: every page shown for the first time in a tab is fetched, and nothing is revalidated
+  (no 304).
 - It follows redirects (301, 302, 303, 307, 308) and a refresh of 0 seconds, as many in a row as the settings say,
   to `http` and `https` only. A refresh that waits is left alone.
 - It reads gzip, deflate and, over https, Brotli. No zstd, and it does not ask for it.
@@ -1072,8 +1088,8 @@ over all of these.
   Lazy loading is not done.
 - An `img` in the page is told of its picture once ui has it, by `load`, or by `error` when it could not be fetched
   or read; `complete` and `decode()` follow it. One with `loading="lazy"` is told only once it is laid out. An `img`
-  out of the page fetches nothing, and its `decode()` resolves at once. The page's `load` does not wait for its
-  pictures.
+  out of the page fetches nothing, and its `decode()` resolves at once. The page's `load` waits for
+  the pictures and the fonts the page shows, until they have come or failed.
 - **Local network**: a page asks only addresses as public as the one it came from. One that came from the
   Internet reaches neither the network around this machine (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
   `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`, `fe80::/10` and the other addresses the Internet does not route)
@@ -1114,14 +1130,14 @@ React 18); events with
 capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
 `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
 sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
-list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`); CSS Typed OM's values
+list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`, one rectangle for each line or column the element spans); CSS Typed OM's values
 (`CSSUnitValue` and the `CSS.px()` factories, the math values with their arithmetic, `to()`, `toSum()` and
 `CSSNumericValue.parse()`, keywords, `CSSUnparsedValue` and `var()` references, `CSSTransformValue` and its
 components with `toMatrix()`) and its style maps (an element's `attributeStyleMap` and `computedStyleMap()`, a
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule` and an `@function` rule as a `CSSFunctionRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
 ([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
 messages (`MessageChannel` and its ports, a port sent through a port,
@@ -1208,8 +1224,8 @@ What does not:
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.
-- **Styles**: a rule ember's ui does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
-  `getComputedStyle` answers what ui computed: lengths in px, colours as `rgb()` when they were written in
+- **Styles**: a rule ember's `css` does not read applies nothing, whoever inserted it. A stylesheet moved among the others is read again, and what scripts inserted in it kept.
+  `getComputedStyle` answers what ember computed: lengths in px, colours as `rgb()` when they were written in
   hexadecimal and as written otherwise, a width and a height as laid out at the last frame; an element a script
   put in the page since then is styled and laid out at once when its style is read. A rule's `style` is its text read again: no `CSSKeyframeRule`,
   no `CSSStyleSheet` of an `@import`, no `ownerRule`.
@@ -1272,9 +1288,11 @@ What does not:
   `deleteContents`, `extractContents`, `cloneContents`, `insertNode`, `surroundContents`, `isPointInRange`,
   `comparePoint`, `intersectsNode`, its text) and live: its ends follow every change a script makes to the tree
   and to text (`splitText`, `normalize`, `replaceData`…). `StaticRange`, `TreeWalker` and `NodeIterator` (moved
-  off a node that leaves, as the DOM says) with any `NodeFilter`. What is missing: a range's rectangles
-  (`getClientRects`, `getBoundingClientRect`) and the selection's ranges (`getRangeAt`, `addRange`): the
-  selection is ember's and is not a script's to set.
+  off a node that leaves, as the DOM says) with any `NodeFilter`. A range gives the
+  rectangles of its text (`getClientRects`, `getBoundingClientRect`).
+- **The selection** (`getSelection()`) has its one range, its ends and its text: what a script selects is painted and
+  copied, and what the reader selects is read back; `selectionchange` tells the document of both, once a task. Missing: `modify`,
+  `selectstart`, and `selectionchange` for the text selected in a field.
 - **Events** go down to their target and back as the DOM orders it (the capturing listeners of the target first),
   with `composedPath`, `cancelBubble`, `returnValue`, `srcElement`, `window.event`, `once`, `passive`, a `signal`
   that takes a listener away, `createEvent` with the names the DOM keeps, and `initEvent` and its kin. A click a
@@ -1296,7 +1314,7 @@ What does not:
   `:read-only`, `:read-write`, `:placeholder-shown`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`. The last
   four follow the constraint validation API, which is there too (`validity`, `willValidate`, `checkValidity`,
   `reportValidity`, `setCustomValidity`, `validationMessage`; `reportValidity` shows no bubble). A sheet is
-  matched by ember's ui, which knows fewer of them.
+  matched by ember, which knows fewer of them.
 - **Interfaces** are shaped as their IDL says: one table generated from the DOM standard's IDL
   (`tools/wpt/idl.py` writes `internal/dom/js/88-idl.js` from `.wpt/wpt/interfaces/dom.idl`) gives each
   interface its operations with their number of arguments (fewer is a `TypeError`), enumerable attributes that
@@ -1385,10 +1403,12 @@ What does not:
   A page that listens to `pointermove` or `mousemove` hears the pointer move, once a frame at most
   (`getCoalescedEvents()` is not there), and so does the document the button is held in, wherever the pointer is.
   It hears what the pointer comes over and leaves too (`pointerover`, `pointerenter`, `pointerout`, `pointerleave` and
-  the mouse's own), when the pointer moves: not when the page moves under a still pointer, nor when the pointer leaves
-  the window. An element that captures it (`setPointerCapture()`) hears it until the button is up, wherever it is, and
-  the click is then its own: no link under it is followed. What is missing: the other buttons, double clicks, and
-  touch. A `mousedown` a script prevents still moves the focus and selects text.
+  the mouse's own), when the pointer moves, leaves the window or comes back to it, and when the page moves under a
+  still pointer: the frame after, or once a scroll is over. On macOS the pointer is in the active window alone, so a
+  page hears it leave when another app comes to the front. An element that captures the pointer
+  (`setPointerCapture()`) hears it until the button is up, wherever it is, and the click is then its own: no link
+  under it is followed. What is missing: the other buttons, double clicks, and touch. A `mousedown` a script prevents
+  still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
@@ -1444,7 +1464,7 @@ actions and screenshots work.
 |---------|---|
 | Status, New Session, Delete Session | Yes. Capabilities are matched as the standard says: `browserName` `light`, `browserVersion`, `platformName` (`mac`, `linux`, `windows`), `pageLoadStrategy`, `timeouts`, `unhandledPromptBehavior` (a word or one a kind of prompt, see the alert commands), `setWindowRect` true. `acceptInsecureCerts: true`, a `proxy` and `webSocketUrl: true` match nothing: light checks every certificate, takes no proxy this way and has no WebDriver BiDi. |
 | Get and Set Timeouts | Yes: `script` (null for none), `pageLoad`, `implicit`. |
-| Navigate To, Get Current URL, Back, Forward, Refresh, Get Title, Get Page Source | Yes. A navigation waits by the page load strategy: `normal` and `eager` for the page shown and its scripts run, `none` for nothing. Pictures and fonts may land after. A page that is not reached is `unknown error` with light's reason; a load longer than `pageLoad` is `timeout`. The source is the document as it stands with the engine, as it was sent without. |
+| Navigate To, Get Current URL, Back, Forward, Refresh, Get Title, Get Page Source | Yes. A navigation waits by the page load strategy: `normal` and `eager` for the page shown and its scripts run, `none` for nothing. The pictures and the fonts the page first shows are waited for. A page that is not reached is `unknown error` with light's reason; a load longer than `pageLoad` is `timeout`. The source is the document as it stands with the engine, as it was sent without. |
 | Get Window Handle and Handles, Switch To Window, Close Window, New Window | Yes. A new `tab` opens behind the session's; Switch To Window shows it. `window` opens a window. |
 | Get and Set Window Rect, Maximize, Minimize, Fullscreen | Yes. The rect is the window's content area in points, header included: `outerWidth - innerWidth` and `outerHeight - innerHeight` tell a runner how much to add for a view of a given size. A window is no smaller than light allows. |
 | Switch To Frame, Switch To Parent Frame | Yes, with the engine, for frames that run scripts: by index, by element, `null` for the top. |
@@ -1661,20 +1681,23 @@ Earlier: on 20 November 2026 (light `c02bb21`, ember `3f64950`), 2,876 tests and
 
 A whole area is also run once in a while, apart from the subset, its result kept in `tools/wpt/results/whole/` with
 the area in its name, so that `task wpt:table` does not take it for the latest dated result and puts it in the
-README's table in place of the subset's tests of that area. All of `css/` ran on 13 December 2026 (light `f2b7ad9`
-on the ember its `go.mod` pins, `061f168`, the same web-platform-tests, 47 min in ten lights at once on an Apple M4,
-`GOWORK=off WPT_PORTS=1 WPT_PROCESSES=10 task wpt -- /css/`): 20,788 of 34,492 tests passed whole, 164,183 of their
-195,038 subtests; scored against the whole suite, 180,720 of `css`'s 228,597 subtests (79.1%)
-(`tools/wpt/results/whole/css-2026-12-13.json`). Its first run, from 30 November to 1 December 2026 on light
+README's table in place of the subset's tests of that area. All of `css/` ran on 27 December 2026 (light `bf89ee7`
+on the ember its `go.mod` pins, `9540065`, the same web-platform-tests, 42 min in ten lights at once on an Apple M4,
+at 1x as `task wpt` now has it, `GOWORK=off WPT_PORTS=7 WPT_PROCESSES=10 task wpt -- /css/`): 21,803 of 34,492 tests
+passed whole, 167,909 of their 191,380 subtests; scored against the whole suite, 184,945 of `css`'s 229,156 subtests
+(80.7%) (`tools/wpt/results/whole/css-2026-12-27.json`). Its first run, from 30 November to 1 December 2026 on light
 `4b2733f`, scored 76,834 (33.8%); two runs on 1 December, on light `4de14b5` and `cf97099`, 145,588 (64.1%) and
 165,136 (72.7%); the run of 2 December, on light `58dabd0`, 177,212 of 227,047 (78.1%), which is 177,196 (77.5%)
-against the suite's 228,597 of 12 December; the run of 12 December, on light `b48d302`, 178,450 (78.1%).
+against the suite's 228,597 of 12 December; the run of 12 December, on light `b48d302`, 178,450
+(78.1%); that of 13 December, on light `f2b7ad9` and at 2x, 180,720 (79.1%).
 
 The first run sets up `.wpt/`, which git ignores (`task wpt:setup` alone does only that; about 630 MB with all of
 `css/`, 740 MB with the light it builds):
 
 - `.wpt/wpt`: a shallow clone of `github.com/web-platform-tests/wpt` at the commit `wpt.lock` pins, with only the
   folders `tools/wpt/sparse.txt` names. A test of another folder needs its folder there first, and what it loads.
+  The clone is partial: `git show`, `git grep` or `git cat-file` on a file it lacks downloads that file. Set
+  `GIT_NO_LAZY_FETCH=1` before reading in it; `git ls-tree -r --name-only HEAD` lists every upstream file without one.
 - `.wpt/wpt/_venv3`: the virtualenv `wpt` makes for itself with `python3`, with the requirements it installs from
   PyPI and light's product for its runner (`tools/wpt`, a small package registered as the `wptrunner.products`
   entry point `light`). Nothing is installed outside that folder, no browser is downloaded, and the clone is left
@@ -1737,10 +1760,12 @@ A page goes through four steps:
 
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
 2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
-3. **Build**: each element becomes the ember element of the same name (`ui.Div`, `ui.P`, `ui.Img`…), with its id,
+3. **Build**: each element becomes the ember element of the same name (`html.Div`, `html.P`, `html.Img`…), with its id,
    classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
-   by ember on that fetch as it arrives (`ui.PrepareSheet`), a `<style>` element's at once.
-4. **Style and draw**: ember takes the sheets parsed, lays the page out and draws it.
+   by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
+4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
+   itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
+   `internal/look`), and the page's sheets come above it.
 
 A window draws only when something asks for a frame (ember's frames on demand): the pointer or a key, a page that
 changed, an animation or a transition running, a page's script with work left or a timer due (asking for its frame at
@@ -1767,12 +1792,14 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `light` (the root) | The logo, embedded. |
 | `internal/app` | The profile the windows share (settings, history, cookies, downloads, the files kept) and each window's screen: header, navigation, status bubble, light's own pages, the pages of the other kinds, the history, downloads and settings pages, the context menu, shortcuts. |
 | `internal/web` | An address turned into a page: the answer read by its kind, HTML built as a ui Document, and every adaptation made to it. |
+| `internal/look` | The default look light gives its Documents, the window and the pages: the sets of ember's `html` and `kit`. |
 | `internal/menu` | The context menu as a ui element. |
 | `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the parser's tree, the ui Document following what it shows of it. |
 | `internal/devtools` | The developer tools' panel as ui elements. |
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |
 | `pkg/history` | Plain Go: the visits, by day, filtered, capped, and their file. |
+| `pkg/httpcache` | Plain Go: the answers of the web kept in memory while they are fresh, by site; the pages' fonts are. |
 | `pkg/downloads` | Plain Go: the downloads, each one's state and progress, free file names, partial files. |
 | `pkg/config` | Plain Go: the settings, their defaults and bounds, and their file. |
 | `pkg/search` | Plain Go: the search engines, one row each, and the address of what one finds. |

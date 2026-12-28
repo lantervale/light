@@ -4,12 +4,15 @@ import (
 	"testing"
 
 	"github.com/lantervale/ember"
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
+	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/align"
 
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/menu"
 )
 
@@ -27,10 +30,10 @@ const width, height = 640, 360
 func show(t *testing.T) *shown {
 	t.Helper()
 	win := platform.NewWindow(platform.Size(width, height))
-	s := &shown{t: t, doc: ui.NewDocument(ui.CSS("html, body { height: 100%; } body { margin: 0; }"),
-		ui.CSS(menu.Sheet))}
+	s := &shown{t: t, doc: ui.NewDocument(look.Default(),
+		css.CSS("html, body { height: 100%; } body { margin: 0; }"), css.CSS(menu.Sheet))}
 	s.menu = menu.New(s.doc)
-	s.doc.Body().Append(ui.Button(ui.ID("elsewhere"), ui.Text("Elsewhere")), s.menu.Node())
+	s.doc.Body().Append(html.Button(ui.ID("elsewhere"), ui.Text("Elsewhere")), s.menu.Node())
 	win.Add(s.doc)
 	w := ember.New().AddEntities(win)
 	s.in = win.Input()

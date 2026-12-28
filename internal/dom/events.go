@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -17,9 +18,10 @@ import (
 // activation is the last click scripts were told of: what was clicked,
 // whether a script prevented what the click does, and whether one
 // held the form it submits. One of a pointer that was captured is the
-// captor's alone: what is under it is not activated.
+// captor's alone: what is under it is not activated. focus is the element
+// scripts left the focus on.
 type activation struct {
-	target                    *ui.Node
+	target, focus             *ui.Node
 	prevented, held, captured bool
 }
 
@@ -99,10 +101,16 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 		r.send(form, submitter)
 		return
 	}
+	if r.takeKeyClick(submitter) {
+		r.send(form, submitter)
+		return
+	}
 	if clicked := r.activation; clicked.target != nil && inside(submitter, clicked.target) {
-		if !clicked.prevented && !clicked.held {
-			r.send(form, submitter)
+		if clicked.prevented || clicked.held {
+			r.refocus(clicked.focus)
+			return
 		}
+		r.send(form, submitter)
 		return
 	}
 	if r.activation.captured {
@@ -115,41 +123,15 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 	})
 }
 
-// send sends form as the user asked, and tells the console of one
-// light does not send.
-func (r *Runtime) send(form, submitter *ui.Node) {
-	if !r.sends("", true) {
+// refocus gives the focus back to n, nil for none: ui checks a form too, and
+// gives it to the first field that is wrong, where scripts have the last word.
+func (r *Runtime) refocus(n *ui.Node) {
+	if n == nil {
+		r.doc.Blur()
 		return
 	}
-	if err := r.tree.Send(form, submitter); err != nil {
-		r.unsent(err)
-	}
-}
 
-func (r *Runtime) unsent(err error) {
-	r.say("warn", "A form was not sent: "+err.Error()+".", "")
-}
-
-// submitForm is a form sent by a script: the tab opens where it leads,
-// or is sent there with what a POST carries, unless its target opens it
-// in a window of its own.
-func (r *Runtime) submitForm(form *ui.Node, a arguments) (any, error) {
-	var submitter *ui.Node
-	if pressed := r.nodes[int(a.number(1))]; pressed != nil {
-		submitter = r.tree.Make(pressed)
-	}
-	sent, err := r.tree.Submission(form, submitter)
-	switch {
-	case err != nil:
-		r.unsent(err)
-	case !r.sends(sent.Address, true):
-	case r.host.Aimed != nil && r.host.Aimed(sent):
-	case sent.Form != nil && r.host.Post != nil:
-		r.host.Post(sent)
-	case sent.Form == nil && r.host.Navigate != nil:
-		r.host.Navigate(sent.Address, false)
-	}
-	return nothing()
+	r.doc.Focus(n)
 }
 
 // heard is what ui told a field's handlers, told to scripts at the
@@ -181,11 +163,23 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 			r.Fire(field, submit, nil)
 			return
 		}
-		pressed := web.Submitter(form)
+		pressed, sends := web.EnterSends(form)
+		if !sends {
+			return
+		}
+		if pressed != nil && r.Fire(pressed, "click", keyboard()) {
+			return
+		}
 		if !r.Fire(form, submit, r.by(pressed)) {
 			r.send(form, pressed)
 		}
 	})
+}
+
+// selectionMoved is the page's selection changed, by the reader or by a
+// script: scripts hear of what they do not know yet.
+func (r *Runtime) selectionMoved() {
+	r.waiting = append(r.waiting, func() { r.enter("selectionMoved") })
 }
 
 // breakLine is Enter pressed in a textarea, told to scripts before ui
@@ -212,9 +206,16 @@ func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
 // insertLineBreak is the inputType of a line Enter breaks.
 const insertLineBreak = "insertLineBreak"
 
+// keyField and codeField name a key, and where it is on the keyboard, in
+// what a key event carries.
+const (
+	keyField  = "key"
+	codeField = "code"
+)
+
 // enter is what the events of Enter carry, with the keys held.
 func enter(held Keys) map[string]any {
-	return with(held, map[string]any{"key": enterKey, "code": enterKey})
+	return with(held, map[string]any{keyField: enterKey, codeField: enterKey})
 }
 
 // with is init with the keys held.
@@ -227,6 +228,9 @@ func with(held Keys, init map[string]any) map[string]any {
 // with the keys held while the page had the keyboard: it goes to the
 // element that has the focus, the body with none.
 func (r *Runtime) Key(key, code string, held Keys) {
+	if key == spaceKey && r.clicksAt(r.holder(), held) {
+		return
+	}
 	r.waiting = append(r.waiting, func() { r.keyed(key, code, held) })
 }
 
@@ -238,7 +242,7 @@ func (r *Runtime) keyed(key, code string, held Keys) bool {
 	if target == nil {
 		target = r.doc.Body()
 	}
-	init := with(held, map[string]any{"key": key, "code": code})
+	init := with(held, map[string]any{keyField: key, codeField: code})
 	prevented := r.Fire(target, "keydown", init)
 	r.Fire(target, "keyup", init)
 	return prevented
@@ -254,6 +258,10 @@ func (r *Runtime) activate(a *ui.Node, follow func()) {
 		return
 	}
 	if r.closed {
+		follow()
+		return
+	}
+	if r.takeKeyClick(a) {
 		follow()
 		return
 	}
@@ -360,21 +368,21 @@ func (r *Runtime) request(q Request, done func(Response)) func() {
 // frame after the answer came, with the sheet parsed where it arrived,
 // on the fetch's goroutine, as the Document reads its sheets: the frame
 // parses nothing. The sheet is nil for an answer that is no sheet.
-func (r *Runtime) requestSheet(q Request, media string, done func(Response, *ui.PreparedSheet)) func() {
+func (r *Runtime) requestSheet(q Request, media string, done func(Response, *css.PreparedSheet)) func() {
 	if r.host.Fetch == nil {
 		r.waiting = append(r.waiting, func() { done(Response{Err: errNoFetch}, nil) })
 		return func() {}
 	}
 	browser := r.doc.BrowserSheets()
-	prepare := func(answer Response) *ui.PreparedSheet {
+	prepare := func(answer Response) *css.PreparedSheet {
 		if answer.Err != nil || answer.Status < 200 || answer.Status > 299 {
 			return nil
 		}
-		opts := []ui.SheetOption{ui.From(answer.Address), ui.Media(media)}
+		opts := []ui.SheetOption{ui.From(answer.Address), css.InMedia(media)}
 		if browser {
 			opts = append(opts, ui.AsBrowser())
 		}
-		return ui.PrepareSheet(answer.Text, opts...)
+		return css.PrepareSheet(answer.Text, opts...)
 	}
 	live := true
 	stop := r.host.Fetch(q, func(answer Response) {

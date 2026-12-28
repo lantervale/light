@@ -16,17 +16,17 @@ import (
 func travelled(t *testing.T) *shown {
 	t.Helper()
 	leaf := func(name string) answer {
-		return html(`<p id="at">` + name + `</p><a id="next" href="/` + name + `x">next</a><script>window.pops = [];
+		return page(`<p id="at">` + name + `</p><a id="next" href="/` + name + `x">next</a><script>window.pops = [];
 			addEventListener("popstate", (e) => pops.push(location.hash + ":" + JSON.stringify(e.state)));</script>`)
 	}
 	pages := map[string]answer{
-		"site.test/": html(`<body style="margin:0"><p id="at">top</p>
+		"site.test/": page(`<body style="margin:0"><p id="at">top</p>
 			<iframe id="a" name="first" src="/a1" width="300" height="60"></iframe>
 			<iframe id="b" src="https://other.test/b1" width="300" height="60"></iframe>
 			<iframe id="shut" sandbox="allow-scripts" src="/s1" width="300" height="40"></iframe>
 			<script>window.pops = []; addEventListener("popstate", (e) => pops.push(location.hash));</script>`),
-		"site.test/next":  html(`<p id="at">next page</p>`),
-		"site.test/outer": html(`<p id="at">outer</p><iframe id="n" src="/n1"></iframe><script>window.pops = [];</script>`),
+		"site.test/next":  page(`<p id="at">next page</p>`),
+		"site.test/outer": page(`<p id="at">outer</p><iframe id="n" src="/n1"></iframe><script>window.pops = [];</script>`),
 	}
 	for _, name := range []string{"a1", "a2", "a3", "n1", "n2", "s1", "s2", "a1x"} {
 		pages["site.test/"+name] = leaf(name)

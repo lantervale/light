@@ -38,6 +38,13 @@ func forms(t *testing.T, body string) *builder {
 	return &builder{doc: doc, base: at}
 }
 
+// part is a field of a form as multipart/form-data writes it, B between
+// them.
+func part(name, more, value string) string {
+	head := `Content-Disposition: form-data; name="` + name + `"` + more
+	return "--B\r\n" + head + "\r\n\r\n" + value + "\r\n"
+}
+
 func TestAFormIsSentAsItsMethodItsTypeAndItsButtonSay(t *testing.T) {
 	const fields = `<input name="q" value="é à"><input type="checkbox" name="on" checked>
 		<input type="checkbox" name="off"><input type="radio" name="size" value="s"><input type="radio" name="size"
@@ -77,9 +84,16 @@ lines</textarea>`
 			<button id="b" form="f" name="by" value="3"></button>`, "b", "https://www.site.test/save",
 			"application/x-www-form-urlencoded", "before=0&a=1&by=3", nil},
 		{"multipart", `<form id="f" action="/save" method="post" enctype="multipart/form-data">
-			<input name="a" value="1"></form>`, "", "", "", "", ErrMultipart},
+			<input name="a" value="1"><input name="doc" type="file"></form>`, "", "https://www.site.test/save",
+			"multipart/form-data", part("a", "", "1") + part("doc", `; filename=""`+"\r\nContent-Type: "+
+				"application/octet-stream", "") + "--B--\r\n", nil},
 		{"a button that makes it multipart", `<form id="f" action="/save" method="post"><input name="a" value="1">
-			<button id="b" formenctype="multipart/form-data"></button></form>`, "b", "", "", "", ErrMultipart},
+			<button id="b" formenctype="multipart/form-data"></button></form>`, "b", "https://www.site.test/save",
+			"multipart/form-data", part("a", "", "1") + "--B--\r\n", nil},
+		{"a GET with nothing to say", `<form id="f" action="/find"></form>`, "", "https://www.site.test/find?", "", "", nil},
+		{"the encoding the form asks for", `<form id="f" action="/save" method="post" accept-charset="nope windows-1252">
+			<input name="a" value="é→"></form>`, "", "https://www.site.test/save", "application/x-www-form-urlencoded",
+			"a=%E9%26%238594%3B", nil},
 		{"a multipart GET", `<form id="f" action="/find" enctype="multipart/form-data"><input name="a" value="1">
 			</form>`, "", "https://www.site.test/find?a=1", "", "", nil},
 		{"a dialog's form", `<form id="f" method="dialog"><input name="a" value="1"></form>`, "", "", "", "", ErrDialog},
@@ -94,7 +108,12 @@ lines</textarea>`
 			}
 			kind, carried, origin := "", "", ""
 			if got.Form != nil {
-				kind, carried, origin = got.Form.Type, string(got.Form.Body), got.Form.Origin
+				var boundary string
+				kind, boundary, _ = strings.Cut(got.Form.Type, "; boundary=")
+				carried, origin = string(got.Form.Body), got.Form.Origin
+				if boundary != "" {
+					carried = strings.ReplaceAll(carried, boundary, "B")
+				}
 			}
 			if got.Address != c.address || kind != c.kind || carried != c.carried {
 				t.Errorf("it is sent to %s as %q carrying %q, want %s as %q carrying %q", got.Address, kind, carried,
@@ -138,10 +157,15 @@ func TestEachButtonOfAConsentPageSendsItsOwnForm(t *testing.T) {
 }
 
 func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(`<form method="post" action="/save"><input name="q" id="q"><input name="r">
-			<button id="go">Go</button></form>`))
+		page := `<form method="post" action="/save"><input name="q" id="q"><input name="r">
+			<button id="go">Go</button></form>`
+		if r.URL.Path == "/table" {
+			page = `<table><form method="post" action="/save"><tr><td><input name="q" id="q"><input name="r"></td></tr>
+				<tr><td><button id="go">Go</button></td></tr></form></table>`
+		}
+		_, _ = w.Write([]byte(page))
 	}))
 	t.Cleanup(srv.Close)
 	for _, c := range []struct {
@@ -155,17 +179,19 @@ func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
 			s.in.SetKey(input.KeyEnter, false)
 		}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			s := show(t)
-			doc := s.visit(srv.URL + "/")
-			s.click(doc.ByID("q"))
-			c.send(s, doc)
-			for range 5 {
-				s.frame()
-			}
-			if want := []string{srv.URL + "/save"}; !slices.Equal(s.posted, want) {
-				t.Fatalf("the form was posted to %q", s.posted)
-			}
-		})
+		for _, written := range []string{"/", "/table"} {
+			t.Run(c.name+written, func(t *testing.T) {
+				s := show(t)
+				doc := s.visit(srv.URL + written)
+				s.click(doc.ByID("q"))
+				c.send(s, doc)
+				for range 5 {
+					s.frame()
+				}
+				if want := []string{srv.URL + "/save"}; !slices.Equal(s.posted, want) {
+					t.Fatalf("the form was posted to %q", s.posted)
+				}
+			})
+		}
 	}
 }

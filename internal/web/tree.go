@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -54,6 +55,8 @@ type Tree struct {
 	of    map[*ui.Node]*html.Node
 	// stale are the svg elements to draw again (Redraw).
 	stale []*html.Node
+	// changes counts what changed the tree (Changes).
+	changes int
 	// head holds, out of the Document, an element for each of those the
 	// developer tools list and ui shows nothing of: the page's title,
 	// metas, links, styles and scripts.
@@ -66,6 +69,9 @@ type Tree struct {
 	// names are those the document answers for, nil until one is asked
 	// for (ByName).
 	names index
+	// frames are the page's iframes by name, nil until one is asked for
+	// (HasFrame).
+	frames index
 	// base is the page's base element, once asked for (Base).
 	base based
 	// Activate, when set, is asked to follow a link in place of the
@@ -87,6 +93,9 @@ type Tree struct {
 	// ui acts on it, on the focused element, else the open modal dialog,
 	// else the body, and reports whether ui must not act on it.
 	Pressed func(e ui.Event) bool
+	// Selected, when set, is told that the text selected in the page
+	// changed.
+	Selected func()
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
@@ -128,6 +137,10 @@ func (t *Tree) Document() *ui.Document { return t.doc }
 // Unshown reports whether the tree is of a document light shows as
 // the text it was sent, of which ui has no element.
 func (t *Tree) Unshown() bool { return t.unshown }
+
+// Changes is how many times the tree's nodes, their text or their
+// attributes changed.
+func (t *Tree) Changes() int { return t.changes }
 
 // Head is the element holding what is listed out of sight.
 func (t *Tree) Head() *ui.Node { return t.head }
@@ -175,7 +188,7 @@ func (t *Tree) Fragment(markup, within string) []*html.Node {
 	if err != nil {
 		return nil
 	}
-	order := writtenIn(markup)
+	order, _ := writtenIn(markup)
 	for _, n := range nodes {
 		order.restore(n)
 		t.apart(n)
@@ -207,36 +220,53 @@ func signature(tag string, attributes []html.Attribute) string {
 	return tag + "\x01" + strings.Join(parts, "\x01")
 }
 
-// writtenIn reads the start tags of markup for the order of their
-// attributes.
-func writtenIn(markup string) attributeOrder {
-	if !strings.Contains(markup, "<") {
-		return nil
+// sorted reports whether attributes are written by name, as the parser
+// leaves them.
+func sorted(attributes []html.Attribute) bool {
+	for i := 1; i < len(attributes); i++ {
+		if attributes[i-1].Key >= attributes[i].Key {
+			return false
+		}
 	}
-	order := attributeOrder{}
+
+	return true
+}
+
+// writtenIn reads the start tags of markup for the order of their
+// attributes, where it is not the one the parser gives them, and for how
+// many fields are written in each form.
+func writtenIn(markup string) (attributeOrder, []int) {
+	if !strings.Contains(markup, "<") {
+		return nil, nil
+	}
+	order, met := attributeOrder{}, tags{}
+	token := html.Token{}
 	for z := html.NewTokenizer(strings.NewReader(markup)); ; {
 		kind := z.Next()
 		if kind == html.ErrorToken {
-			return order
+			return order, met.fields
 		}
-		if kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+		ends := kind == html.EndTagToken
+		if !ends && kind != html.StartTagToken && kind != html.SelfClosingTagToken {
 			continue
 		}
 		name, more := z.TagName()
-		if !more || !formatting[atom.Lookup(name)] {
+		tag := atom.Lookup(name)
+		met.met(tag, ends)
+		if ends || !more || !formatting[tag] {
 			continue
 		}
-		token := html.Token{Data: string(name)}
+		token.Data, token.Attr = string(name), token.Attr[:0]
 		for more {
 			var key, value []byte
 			key, value, more = z.TagAttr()
 			token.Attr = append(token.Attr, html.Attribute{Key: string(key), Val: string(value)})
 		}
-		if len(token.Attr) < 2 {
+		if sorted(token.Attr) {
 			continue
 		}
 		if at := signature(token.Data, token.Attr); order[at] == nil {
-			order[at] = token.Attr
+			order[at] = slices.Clone(token.Attr)
 		}
 	}
 }
@@ -279,36 +309,100 @@ func (t *Tree) apart(n *html.Node) {
 func (t *Tree) bind(root *html.Node, doc *ui.Document) {
 	t.root, t.doc = root, doc
 	t.apart(root)
-	var top, head, body *html.Node
-	for c := root.FirstChild; c != nil && top == nil; c = c.NextSibling {
+	t.settleTop()
+	t.hearKeys(doc.Body())
+	t.hearSelection(doc.Body())
+	if top := t.page(); top != nil {
+		t.enter(top, nil)
+	}
+}
+
+// page is the page's html element, nil for a page left without one.
+func (t *Tree) page() *html.Node {
+	for c := t.root.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.ElementNode {
-			top = c
+			return c
 		}
 	}
-	if top == nil {
+
+	return nil
+}
+
+// settleTop has ui's html and body be those of the page, which a script
+// may have replaced.
+func (t *Tree) settleTop() {
+	if t.unshown {
 		return
 	}
-	for c := top.FirstChild; c != nil; c = c.NextSibling {
-		switch {
-		case c.Type != html.ElementNode:
-		case c.DataAtom == atom.Head && head == nil:
-			head = c
-		case c.DataAtom == atom.Body && body == nil:
-			body = c
+
+	top := t.page()
+	var head, body *html.Node
+	if top != nil {
+		for c := top.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case c.Type != html.ElementNode:
+			case c.DataAtom == atom.Head && head == nil:
+				head = c
+			case c.DataAtom == atom.Body && body == nil:
+				body = c
+			}
 		}
 	}
-	t.keep(top, doc.HTML())
-	t.b.attributes(top, doc.HTML())
-	if head != nil {
-		t.keep(head, t.head)
+
+	t.become(t.doc.HTML(), top)
+	t.become(t.head, head)
+	if t.become(t.doc.Body(), body) && body != nil {
+		t.b.afresh()
+		t.b.children(body, t.doc.Body())
 	}
-	if body != nil {
-		t.keep(body, doc.Body())
-		t.b.attributes(body, doc.Body())
-		t.b.children(body, doc.Body())
-		t.hearKeys(doc.Body())
+}
+
+// become makes u, one of the elements ui always has, that of n, nil for
+// none, in the place of the one it was of; it reports whether it was
+// another's.
+func (t *Tree) become(u *ui.Node, n *html.Node) bool {
+	was := t.of[u]
+	if was == n {
+		return false
 	}
-	t.enter(top, nil)
+
+	if was != nil {
+		t.leaveTop(u, was)
+	}
+	if n != nil {
+		t.keep(n, u)
+		if u != t.head {
+			t.b.attributes(n, u)
+		}
+	}
+
+	return true
+}
+
+// leaveTop takes off u what it had of was: its attributes, and the nodes
+// was holds.
+func (t *Tree) leaveTop(u *ui.Node, was *html.Node) {
+	if u != t.head {
+		for _, a := range was.Attr {
+			t.unset(was, QualifiedAttr(a))
+		}
+		for _, c := range slices.Clone(u.Children()) {
+			if t.of[c] != nil && c != t.doc.Body() {
+				u.Remove(c)
+			}
+		}
+	}
+
+	delete(t.shown, was)
+	delete(t.of, u)
+}
+
+func (t *Tree) hearSelection(body *ui.Node) {
+	ui.OnSelectionChange(func() {
+		if t.Selected != nil {
+			t.Selected()
+		}
+	}).Apply(body)
 }
 
 // hearKeys has Pressed told of each key pressed in the page before ui
@@ -362,7 +456,7 @@ func (t *Tree) holds(n *html.Node) bool {
 // Make is what ui has of n, made with what n holds the first time: nil
 // for a node ui has nothing for.
 func (t *Tree) Make(n *html.Node) *ui.Node {
-	t.b.count = 0
+	t.b.afresh()
 	return t.made(n)
 }
 
@@ -386,6 +480,7 @@ func (t *Tree) Forget(n *html.Node) {
 		delete(t.shown, n)
 	}
 	delete(t.contents, n)
+	delete(t.b.held, n)
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of
@@ -410,7 +505,7 @@ func (t *Tree) Take(from *Tree, n *html.Node) {
 }
 
 func newText(text string) *ui.Node {
-	holder := ui.Div(ui.Text(text))
+	holder := emberhtml.Div(ui.Text(text))
 	node := holder.Children()[0]
 	holder.Remove(node)
 	return node
@@ -421,7 +516,7 @@ func newText(text string) *ui.Node {
 func (t *Tree) listed(n *html.Node) *ui.Node {
 	u := t.shown[n]
 	if u == nil {
-		u = t.keep(n, ui.Div())
+		u = t.keep(n, emberhtml.Div())
 		t.b.attributes(n, u)
 		t.retext(n)
 	}
@@ -498,31 +593,56 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 		before = child.NextSibling
 	}
 	t.Remove(child)
+	t.settleStrays(child)
 	parent.InsertBefore(child, before)
+	t.changes++
 	t.redraw(parent)
 	if into := t.shown[parent]; into != nil && t.holds(parent) {
 		if u := t.Make(child); u != nil {
-			place(into, u, t.next(into, child.NextSibling))
+			holder, before := t.next(into, u, child.NextSibling)
+			place(holder, u, before)
 		}
 	}
+	t.rehold(parent)
 	t.retext(parent)
 	if !t.Connected(parent) {
 		return nil
+	}
+	if t.atTop(parent) {
+		t.settleTop()
 	}
 	t.entered(child)
 	t.settleBase()
 	return t.enter(child, nil)
 }
 
-// next is what ui has, under into, of the first of n and the nodes
-// after it that it has anything of there.
-func (t *Tree) next(into *ui.Node, n *html.Node) *ui.Node {
+// atTop reports whether n holds the page's html element, or its body.
+func (t *Tree) atTop(n *html.Node) bool { return n == t.root || n.Parent == t.root }
+
+// next is where ui puts u, a child of into: before what it has of the
+// first of n and the nodes after it that it has anything of there, nil for
+// none. A row of a table without a tbody is in one ui added: another row
+// goes in it too, and anything else before it.
+func (t *Tree) next(into, u *ui.Node, n *html.Node) (*ui.Node, *ui.Node) {
 	for ; n != nil; n = n.NextSibling {
-		if u := t.shown[n]; u != nil && u.Parent() == into {
-			return u
+		after := t.shown[n]
+		if after == nil || after.Parent() == nil {
+			continue
 		}
+
+		holder := after.Parent()
+		switch {
+		case holder == into:
+			return into, after
+		case holder.Parent() != into:
+			continue
+		case u.TagName() == after.TagName():
+			return holder, after
+		}
+		return into, holder
 	}
-	return nil
+
+	return into, nil
 }
 
 // place puts child in parent before one of its children, at its end
@@ -544,27 +664,35 @@ func (t *Tree) Remove(child *html.Node) {
 	if parent == nil {
 		return
 	}
-	if u := t.shown[child]; u != nil && u.Parent() != nil && u.Parent() != t.head {
+	if u := t.shown[child]; u != nil && u.Parent() != nil && u.Parent() != t.head && u != t.doc.Body() {
 		u.Parent().Remove(u)
 	}
-	if t.Connected(parent) {
+	connected := t.Connected(parent)
+	if connected {
 		t.leave(child)
 		t.left(child)
 	}
 	parent.RemoveChild(child)
+	if connected && t.atTop(parent) {
+		t.settleTop()
+	}
+	t.changes++
 	t.settleBase()
 	t.redraw(parent)
+	t.rehold(parent)
 	t.retext(parent)
 }
 
 // SetData gives a text node or a comment its text.
 func (t *Tree) SetData(n *html.Node, data string) {
 	n.Data = data
+	t.changes++
 	t.redraw(n.Parent)
 	if u := t.shown[n]; u != nil && n.Type == html.TextNode {
 		u.SetText(data)
 	}
 	if n.Parent != nil {
+		t.rehold(n.Parent)
 		t.retext(n.Parent)
 	}
 }
@@ -591,6 +719,7 @@ func (t *Tree) Attr(n *html.Node, name string) (string, bool) {
 
 // SetAttr sets an attribute of n, and of what ui has of it.
 func (t *Tree) SetAttr(n *html.Node, name, value string) {
+	t.changes++
 	before := t.keysOf(n)
 	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
 	if at < 0 {
@@ -603,15 +732,20 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 	if u := t.shown[n]; u != nil {
 		t.b.attribute(n, u, name, value)
 	}
+	t.restray(n, name)
+	t.rehold(n)
 }
 
 // RemoveAttr takes an attribute off n, and off what ui has of it.
 func (t *Tree) RemoveAttr(n *html.Node, name string) {
+	t.changes++
 	before := t.keysOf(n)
 	n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
 	t.renamed(n, before)
 	t.redraw(n)
 	t.unset(n, name)
+	t.restray(n, name)
+	t.rehold(n)
 }
 
 // unset takes an attribute n lost off what ui has of it.

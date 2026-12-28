@@ -599,6 +599,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			user := live.acting
 			later(func() { s.postFrom(f, live, sent, user) })
 		},
+		Aimed: s.formAimed(f, live, later),
 		Moved: func(how, address string) {
 			live.at = address
 			if f.run == live {
@@ -630,7 +631,8 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Navigator: s.navigator(),
-		Window:    func() dom.Window { return s.around(1) },
+		Window:    s.around,
+		Ratio:     func() float32 { return s.ratio(1) },
 		Budget:    s.opts.ScriptBudget,
 		Origin:    func() string { return origin },
 		Sandboxed: dom.Sandboxed{Opaque: opaque, NoModals: !f.held.Asks()},
@@ -726,6 +728,21 @@ func (set *framed) scriptsIn(session *session, in *frame) *running {
 	return session.scripts
 }
 
+// formAimed takes a form the scripts of f's document sent when its target
+// asks for another place than f.
+func (s *Screen) formAimed(f *frame, live *running, later func(func())) func(web.Submission) bool {
+	return func(sent web.Submission) bool {
+		if !asksWindow(sent.Target) {
+			return false
+		}
+
+		user := live.acting
+		later(func() { s.postFrom(f, live, sent, user) })
+
+		return true
+	}
+}
+
 // postFrom sends a form the scripts of f's document sent, where its
 // target says, when that document may send that frame elsewhere.
 func (s *Screen) postFrom(f *frame, live *running, sent web.Submission, user bool) {
@@ -816,9 +833,7 @@ func (set *framed) loading(parent *frame) bool {
 			if rooted(f.node, f.in.Doc) {
 				return true
 			}
-		case f.load != nil:
-			return true
-		case f.loads:
+		case f.load != nil, f.loads, f.telling:
 			return true
 		}
 	}
