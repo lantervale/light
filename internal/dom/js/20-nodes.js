@@ -426,13 +426,15 @@ const namespaceFrom = (node, prefix) => {
   if (prefix === "xml") return XML_NAMESPACE;
   if (prefix === "xmlns") return XMLNS_NAMESPACE;
   for (let at = node; at; at = at.parentElement) {
-    if (at.namespaceURI !== null && at.prefix === prefix) return at.namespaceURI;
+    if (at.namespaceURI !== null && prefixOf(at) === prefix) return at.namespaceURI;
     const declared = declaredOn(at).find((row) => row[4] === (prefix === null ? "xmlns" : prefix) &&
       (row[3] === "") === (prefix === null));
     if (declared) return declared[1] || null;
   }
   return null;
 };
+// prefixOf is the prefix an element was written with, null for none.
+const prefixOf = (element) => ((prefixed || xmlAbout) && host("document", "prefix", element[REF])) || null;
 // prefixFrom is a prefix the elements from a node up declare for a
 // namespace, null for none.
 const prefixFrom = (node, uri) => {
@@ -441,7 +443,7 @@ const prefixFrom = (node, uri) => {
     return from ? prefixFrom(from, uri) : null;
   }
   for (let at = node; at; at = at.parentElement) {
-    if (at.namespaceURI === uri && at.prefix !== null) return at.prefix;
+    if (at.namespaceURI === uri && prefixOf(at) !== null) return prefixOf(at);
     const declared = declaredOn(at).find((row) => row[3] === "xmlns" && row[1] === uri);
     if (declared) return declared[4];
   }
@@ -1148,7 +1150,7 @@ class Element extends Node {
   get nodeType() { return ELEMENT_NODE; }
   get localName() { return this[TAG]; }
   get tagName() {
-    const prefix = this.prefix;
+    const prefix = prefixOf(this);
     const name = prefix ? prefix + ":" + this[TAG] : this[TAG];
     return this[NS] || inXML(this) ? name : name.replace(/[a-z]+/g, (run) => run.toUpperCase());
   }
@@ -1157,7 +1159,7 @@ class Element extends Node {
     const space = this[NS];
     return space === "" ? HTML_NS : space === NO_NS ? null : namespaces[space] || space;
   }
-  get prefix() { return ((prefixed || xmlAbout) && host("document", "prefix", this[REF])) || null; }
+  get prefix() { return prefixOf(this); }
 
   // _named is an attribute's name as this element keeps it: in lower
   // case in HTML, as it is written elsewhere (viewBox) and in a

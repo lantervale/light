@@ -311,7 +311,7 @@ const equalNodes = (a, b) => {
   if (a instanceof DocumentType) {
     if (a.name !== b.name || a.publicId !== b.publicId || a.systemId !== b.systemId) return false;
   } else if (a instanceof Element) {
-    if (a.namespaceURI !== b.namespaceURI || a.prefix !== b.prefix || a.localName !== b.localName) return false;
+    if (a.namespaceURI !== b.namespaceURI || prefixOf(a) !== prefixOf(b) || a.localName !== b.localName) return false;
     const mine = attrRows(a), theirs = attrRows(b);
     if (mine.length !== theirs.length || !mine.every((row) => theirs.some((other) => other[2] === row[2] &&
       other[4] === row[4] && other[1] === row[1]))) return false;

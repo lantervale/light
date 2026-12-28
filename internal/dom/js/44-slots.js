@@ -20,7 +20,7 @@ const slotOf = (node) => {
     const slot = manualSlots.get(node);
     return slot && slot.getRootNode() === root ? slot : null;
   }
-  const wanted = node instanceof Element ? node.slot : "";
+  const wanted = (node instanceof Element && ownAttr(node, "slot")) || "";
   return foundIn(root, "slot").find((slot) => slot.name === wanted) || null;
 };
 
@@ -37,7 +37,7 @@ const assignmentsOf = (root) => {
   const named = new Map();
   for (const slot of slots) if (!named.has(slot.name)) named.set(slot.name, slot);
   for (const node of slots.length > 0 ? kidsOf(root.host).filter(slottable) : []) {
-    const slot = named.get(node instanceof Element ? node.slot : "");
+    const slot = named.get((node instanceof Element && ownAttr(node, "slot")) || "");
     if (slot) given.get(slot).push(node);
   }
   return given;

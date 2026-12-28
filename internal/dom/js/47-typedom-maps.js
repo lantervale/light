@@ -449,7 +449,7 @@ Object.defineProperty(Element.prototype, "attributeStyleMap", {
   get() {
     let map = attributeMaps.get(this);
     if (!map) {
-      map = mapOver(StylePropertyMap, this.style, this);
+      map = mapOver(StylePropertyMap, styleOf(this), this);
       attributeMaps.set(this, map);
     }
     return map;

@@ -39,8 +39,8 @@ Object.defineProperty(HTMLButtonElement.prototype, "type", {
 const buttonActs = (button, type) => {
   const form = formOwner(button);
   if (!form || !button.isConnected || button.disabled) return;
-  if (type === "submit" || type === "image") form.requestSubmit(button);
-  else if (type === "reset") form.reset();
+  if (type === "submit" || type === "image") requestSubmit(form, button);
+  else if (type === "reset") resetForm(form);
 };
 const activated = (node) => {
   if (checkable(node)) {
