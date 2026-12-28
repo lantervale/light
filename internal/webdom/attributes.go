@@ -166,6 +166,24 @@ func Attr(n *Node, name string) (string, bool) {
 	return n.Attr[at].Val, true
 }
 
+// AttrNS is the value of the attribute of n of a namespace, "" for none, and a
+// local name, and whether it has one.
+func AttrNS(n *Node, namespace, local string) (string, bool) {
+	if !attributed(n) {
+		return "", false
+	}
+	at := indexNS(n, namespace, local)
+	if at < 0 {
+		return "", false
+	}
+
+	return n.Attr[at].Val, true
+}
+
+func indexNS(n *Node, namespace, local string) int {
+	return slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return named(a, namespace, local) })
+}
+
 // SetAttr gives the attribute of n written so a value, last among its
 // attributes when it had none, and then of no namespace.
 func SetAttr(n *Node, name, value string) {
@@ -186,11 +204,7 @@ func RemoveAttr(n *Node, name string) {
 // local name in name a value. One it had keeps the prefix it was written with.
 // Of no namespace, a name is local whole, a colon in it too.
 func SetAttrNS(n *Node, namespace, name, value string) {
-	local := name
-	if _, after, prefixed := strings.Cut(name, ":"); prefixed && namespace != "" {
-		local = after
-	}
-	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return named(a, namespace, local) })
+	at := indexNS(n, namespace, localIn(namespace, name))
 	if at < 0 {
 		n.Attr = append(n.Attr, keptAs(namespace, name, value))
 		return
@@ -198,10 +212,28 @@ func SetAttrNS(n *Node, namespace, name, value string) {
 	n.Attr[at].Val = value
 }
 
+// ReplaceAttrNS puts an attribute where n has the one of its namespace and its
+// local name, under the prefix in name: another than it had, where that differs.
+// Without one there, n stays as it is.
+func ReplaceAttrNS(n *Node, namespace, name, value string) {
+	if at := indexNS(n, namespace, localIn(namespace, name)); at >= 0 {
+		n.Attr[at] = keptAs(namespace, name, value)
+	}
+}
+
+// localIn is the local name in a name of that namespace: whole of none.
+func localIn(namespace, name string) string {
+	if _, local, prefixed := strings.Cut(name, ":"); prefixed && namespace != "" {
+		return local
+	}
+
+	return name
+}
+
 // RemoveAttrNS takes the attribute of n of a namespace, "" for none, and a
 // local name off it.
 func RemoveAttrNS(n *Node, namespace, local string) {
-	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return named(a, namespace, local) })
+	at := indexNS(n, namespace, local)
 	if at >= 0 {
 		n.Attr = slices.Delete(n.Attr, at, at+1)
 	}

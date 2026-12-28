@@ -7,6 +7,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // shape is a tree written so a test reads it: an element as
@@ -206,7 +208,11 @@ func TestAnXMLDocumentIsDecodedByItsMarkItsHeaderThenItsDeclaration(t *testing.T
 }
 
 func TestAFragmentOfXMLIsReadWithinItsElement(t *testing.T) {
-	within := XMLScope{Default: xhtmlNamespace, Prefixes: map[string]string{"s": svgAddress}, Entities: true}
+	within := XMLScope{
+		Default:  webdom.NamespaceHTML,
+		Prefixes: map[string]string{"s": webdom.NamespaceSVG},
+		Entities: true,
+	}
 	nodes, _, err := ParseXMLFragment(`text<b>bold</b><s:g/><![CDATA[<]]>&nbsp;<!--c-->`, within)
 	if err != nil {
 		t.Fatal(err)

@@ -10,22 +10,17 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 	"golang.org/x/net/html/charset"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
-// The namespaces XML documents name, and what the tree calls them: the
-// elements of XHTML have none there, as those HTML is read into, SVG's
-// and MathML's the short names HTML's parser gives them, any other its
-// address, and an element of no namespace NoNamespace.
+// The namespaces an attribute of XML may be of, their usual prefixes, and what a
+// doctype and its document are written with.
 const (
-	xhtmlNamespace  = "http://www.w3.org/1999/xhtml"
-	svgAddress      = "http://www.w3.org/2000/svg"
-	mathAddress     = "http://www.w3.org/1998/Math/MathML"
 	xmlAddress      = "http://www.w3.org/XML/1998/namespace"
 	xmlnsAddress    = "http://www.w3.org/2000/xmlns/"
 	xlinkAddress    = "http://www.w3.org/1999/xlink"
-	mathNamespace   = "math"
 	xmlPrefix       = "xml"
 	xmlnsPrefix     = "xmlns"
 	xlinkPrefix     = "xlink"
@@ -41,7 +36,8 @@ const (
 )
 
 // What the Namespace of a node that is no element says of it, and of an
-// element that it has none.
+// element that it has none, for the scripts' side, which does not read a node
+// through the door yet.
 const (
 	// CDATASection marks a text node written as a CDATA section.
 	CDATASection = "cdata"
@@ -52,37 +48,6 @@ const (
 	// NoNamespace is the Namespace of an element that has none.
 	NoNamespace = "-"
 )
-
-// Space is what the tree calls the namespace at address.
-func Space(address string) string {
-	switch address {
-	case xhtmlNamespace:
-		return ""
-	case svgAddress:
-		return svgNamespace
-	case mathAddress:
-		return mathNamespace
-	case "":
-		return NoNamespace
-	}
-	return address
-}
-
-// NamespaceOf is the address of the namespace the tree calls space, ""
-// for none.
-func NamespaceOf(space string) string {
-	switch space {
-	case "":
-		return xhtmlNamespace
-	case svgNamespace:
-		return svgAddress
-	case mathNamespace:
-		return mathAddress
-	case NoNamespace:
-		return ""
-	}
-	return space
-}
 
 // IsXML reports whether a document of that media type is read by XML's
 // rules.
@@ -115,8 +80,8 @@ type XMLScope struct {
 // read into: one root element, its namespaces resolved, CDATA sections
 // as text, nothing guessed, with the prefixes its elements were
 // written with. What is not well-formed is an *XMLError.
-func ParseXML(source string) (*html.Node, Prefixes, error) {
-	root := &html.Node{Type: html.DocumentNode}
+func ParseXML(source string) (*webdom.Node, Prefixes, error) {
+	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(source, XMLScope{})
 	p.whole = true
 	if err := p.read(root); err != nil {
@@ -126,15 +91,15 @@ func ParseXML(source string) (*html.Node, Prefixes, error) {
 }
 
 // ParseXMLFragment reads markup as what an element holds, within scope.
-func ParseXMLFragment(markup string, scope XMLScope) ([]*html.Node, Prefixes, error) {
-	holder := &html.Node{Type: html.DocumentNode}
+func ParseXMLFragment(markup string, scope XMLScope) ([]*webdom.Node, Prefixes, error) {
+	holder := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(markup, scope)
 	if err := p.read(holder); err != nil {
 		return nil, nil, err
 	}
-	var nodes []*html.Node
-	for c := holder.FirstChild; c != nil; c = holder.FirstChild {
-		holder.RemoveChild(c)
+	var nodes []*webdom.Node
+	for c := webdom.FirstChild(holder); c != nil; c = webdom.FirstChild(holder) {
+		webdom.Remove(c)
 		nodes = append(nodes, c)
 	}
 	return nodes, p.prefixes, nil
@@ -159,7 +124,7 @@ type xmlParser struct {
 // and the scope around it.
 type xmlOpen struct {
 	name  xml.Name
-	node  *html.Node
+	node  *webdom.Node
 	outer XMLScope
 }
 
@@ -201,7 +166,7 @@ func (p *xmlParser) failed(err error) error {
 	return p.fail("%s", err.Error())
 }
 
-func (p *xmlParser) read(into *html.Node) error {
+func (p *xmlParser) read(into *webdom.Node) error {
 	for {
 		at := p.d.InputOffset()
 		token, err := p.d.RawToken()
@@ -223,7 +188,7 @@ func (p *xmlParser) read(into *html.Node) error {
 		case xml.CharData:
 			err = p.text(parent, string(t), strings.HasPrefix(p.source[at:], cdataOpen))
 		case xml.Comment:
-			parent.AppendChild(&html.Node{Type: html.CommentNode, Data: string(t)})
+			webdom.Append(parent, webdom.NewOfKind(webdom.KindComment, "", string(t)))
 		case xml.ProcInst:
 			err = p.instruction(parent, t, at)
 		case xml.Directive:
@@ -257,34 +222,33 @@ func spelled(name xml.Name) string {
 // root: before it, or after it.
 func (p *xmlParser) outside() bool { return p.whole && len(p.open) == 0 }
 
-func (p *xmlParser) text(parent *html.Node, text string, cdata bool) error {
+func (p *xmlParser) text(parent *webdom.Node, text string, cdata bool) error {
 	if p.outside() {
 		if !cdata && strings.TrimSpace(text) == "" {
 			return nil
 		}
 		return p.fail("text outside the document's root element")
 	}
-	n := &html.Node{Type: html.TextNode, Data: text}
+	kind := webdom.KindText
 	if cdata {
-		n.Namespace = CDATASection
+		kind = webdom.KindCDATA
 	}
-	parent.AppendChild(n)
+	webdom.Append(parent, webdom.NewOfKind(kind, "", text))
 	return nil
 }
 
-func (p *xmlParser) instruction(parent *html.Node, t xml.ProcInst, at int64) error {
+func (p *xmlParser) instruction(parent *webdom.Node, t xml.ProcInst, at int64) error {
 	if strings.EqualFold(t.Target, xmlDeclaration) {
 		if !p.whole || at != 0 || t.Target != xmlDeclaration {
 			return p.fail("an XML declaration is only at the start of a document")
 		}
 		return nil
 	}
-	parent.AppendChild(&html.Node{Type: html.CommentNode, Namespace: Instruction, Data: string(t.Inst),
-		Attr: []html.Attribute{{Key: t.Target}}})
+	webdom.Append(parent, webdom.NewOfKind(webdom.KindInstruction, t.Target, string(t.Inst)))
 	return nil
 }
 
-func (p *xmlParser) directive(parent *html.Node, text string) error {
+func (p *xmlParser) directive(parent *webdom.Node, text string) error {
 	name, rest, _ := strings.Cut(strings.TrimSpace(text), " ")
 	switch {
 	case name != doctypeKeyword:
@@ -297,7 +261,7 @@ func (p *xmlParser) directive(parent *html.Node, text string) error {
 	if n == nil {
 		return p.fail("the doctype is not one")
 	}
-	parent.AppendChild(n)
+	webdom.Append(parent, n)
 	if givesEntities(attr(n, doctypePublic)) {
 		p.scope.Entities = true
 		p.d.Entity = p.entities()
@@ -308,20 +272,20 @@ func (p *xmlParser) directive(parent *html.Node, text string) error {
 // doctype is the node of what a doctype says after its keyword: a
 // name, then PUBLIC with two identifiers or SYSTEM with one, as HTML's
 // parser keeps them. What it declares in brackets is not read.
-func doctype(text string) *html.Node {
+func doctype(text string) *webdom.Node {
 	fields := quotedFields(text)
 	if len(fields) == 0 || fields[0] == "" {
 		return nil
 	}
-	n := &html.Node{Type: html.DoctypeNode, Data: fields[0]}
+	n := webdom.NewOfKind(webdom.KindDoctype, fields[0], "")
 	switch {
 	case len(fields) >= 3 && fields[1] == publicKeyword:
-		n.Attr = append(n.Attr, html.Attribute{Key: doctypePublic, Val: fields[2]})
+		webdom.SetAttr(n, doctypePublic, fields[2])
 		if len(fields) >= 4 {
-			n.Attr = append(n.Attr, html.Attribute{Key: doctypeSystem, Val: fields[3]})
+			webdom.SetAttr(n, doctypeSystem, fields[3])
 		}
 	case len(fields) >= 3 && fields[1] == systemKeyword:
-		n.Attr = append(n.Attr, html.Attribute{Key: doctypeSystem, Val: fields[2]})
+		webdom.SetAttr(n, doctypeSystem, fields[2])
 	}
 	return n
 }
@@ -348,7 +312,7 @@ func quotedFields(text string) []string {
 	return fields
 }
 
-func (p *xmlParser) start(parent *html.Node, t xml.StartElement) error {
+func (p *xmlParser) start(parent *webdom.Node, t xml.StartElement) error {
 	if p.outside() && p.rooted {
 		return p.fail("the document has a second root element, %s", spelled(t.Name))
 	}
@@ -364,16 +328,13 @@ func (p *xmlParser) start(parent *html.Node, t xml.StartElement) error {
 	if err != nil {
 		return p.fail("the prefix of %s is not declared", spelled(t.Name))
 	}
-	n := &html.Node{Type: html.ElementNode, Data: t.Name.Local, Namespace: Space(space)}
-	if n.Namespace == "" || n.Namespace == svgNamespace || n.Namespace == mathNamespace {
-		n.DataAtom = atom.Lookup([]byte(n.Data))
-	}
+	n := webdom.NewParsedElement(space, t.Name.Local)
 	if t.Name.Space != "" {
 		p.prefixes[n] = t.Name.Space
 	}
 	seen := map[xml.Name]bool{}
 	for _, a := range t.Attr {
-		kept, name, failed := p.attribute(a)
+		name, failed := p.attribute(a)
 		if failed != nil {
 			return failed
 		}
@@ -381,9 +342,9 @@ func (p *xmlParser) start(parent *html.Node, t xml.StartElement) error {
 			return p.fail("the attribute %s is written twice on %s", spelled(a.Name), spelled(t.Name))
 		}
 		seen[name] = true
-		n.Attr = append(n.Attr, kept)
+		webdom.SetAttrNS(n, name.Space, spelled(a.Name), a.Value)
 	}
-	parent.AppendChild(n)
+	webdom.Append(parent, n)
 	p.open = append(p.open, xmlOpen{name: t.Name, node: n, outer: outer})
 	return nil
 }
@@ -435,21 +396,21 @@ func (p *xmlParser) resolve(prefix string, element bool) (string, error) {
 	return address, nil
 }
 
-// attribute is an attribute as the tree keeps it (AttrName). Its name
-// with its namespace tells it from the others.
-func (p *xmlParser) attribute(a xml.Attr) (html.Attribute, xml.Name, error) {
+// attribute is the name of an attribute with its namespace, which tells it from the others of its
+// element.
+func (p *xmlParser) attribute(a xml.Attr) (xml.Name, error) {
 	if strings.Contains(a.Name.Local, ":") {
-		return html.Attribute{}, xml.Name{}, p.fail("%s is not a name: nothing stands before its colon, or after it",
-			spelled(a.Name))
+		return xml.Name{}, p.fail("%s is not a name: nothing stands before its colon, or after it", spelled(a.Name))
 	}
 	if a.Name.Space == "" && a.Name.Local == xmlnsPrefix {
-		return NamedAttr(xmlnsAddress, "", xmlnsPrefix, a.Value), xml.Name{Space: xmlnsAddress, Local: xmlnsPrefix}, nil
+		return xml.Name{Space: xmlnsAddress, Local: xmlnsPrefix}, nil
 	}
 	space, err := p.resolve(a.Name.Space, false)
 	if err != nil {
-		return html.Attribute{}, xml.Name{}, p.fail("the prefix of the attribute %s is not declared", spelled(a.Name))
+		return xml.Name{}, p.fail("the prefix of the attribute %s is not declared", spelled(a.Name))
 	}
-	return NamedAttr(space, a.Name.Space, a.Name.Local, a.Value), xml.Name{Space: space, Local: a.Name.Local}, nil
+
+	return xml.Name{Space: space, Local: a.Name.Local}, nil
 }
 
 func (p *xmlParser) end(t xml.EndElement) error {

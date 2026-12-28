@@ -15,10 +15,10 @@ import (
 	"strings"
 
 	_ "golang.org/x/image/webp" // and WebP
-	"golang.org/x/net/html"
 
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
@@ -446,7 +446,7 @@ func language(header string) string {
 
 // parse reads an answer into its tree: by XML's rules for a document
 // sent as XML, which is shown whole or not at all, else as HTML.
-func (l *Loader) parse(page *Page, answer *fetch.Answer) (*html.Node, Prefixes, error) {
+func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
 		root, prefixes, err := ParseXML(cut(page.Source))
