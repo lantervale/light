@@ -508,7 +508,7 @@ func TestTheTreeFollowsThePage(t *testing.T) {
 	}
 
 	s.click(s.row(second))
-	s.list.Remove(second)
+	second.Remove()
 	s.frames(40)
 	if s.in.Selected() != s.list || !s.row(s.list).HasClass("selected") {
 		t.Fatalf("its node gone, the selection is %v", s.in.Selected())

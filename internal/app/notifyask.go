@@ -38,7 +38,7 @@ func (s *Screen) buildNotifyAsk() {
 		pill,
 		ui.OnClick(s.toggleNotifyAsk),
 	)
-	s.field.Remove(s.star)
+	s.star.Remove()
 	s.field.Append(n.label, s.star)
 	n.card = html.Div(
 		ui.ID("notify-ask"),

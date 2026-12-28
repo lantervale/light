@@ -258,7 +258,7 @@ func (s *Screen) unshow(q *question) {
 	s.typed(q)
 	q.node, q.field, q.stop = nil, nil, nil
 	s.doc.Close(node, "")
-	s.doc.Body().Remove(node)
+	node.Remove()
 }
 
 // answer hands the scripts that asked the answer to the open question

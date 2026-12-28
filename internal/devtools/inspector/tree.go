@@ -348,8 +348,8 @@ func (in *Inspector) shut(it *item) {
 	}
 	it.kids, it.children = nil, nil
 	delete(in.rows, it.close)
-	it.node.Remove(it.under)
-	it.node.Remove(it.close)
+	it.under.Remove()
+	it.close.Remove()
 	it.under, it.close = nil, nil
 }
 

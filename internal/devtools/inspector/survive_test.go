@@ -85,7 +85,7 @@ func TestAPageSwappedUnderThePointerIsFollowed(t *testing.T) {
 	s.frames(20)
 
 	s.click(s.in.RowOf(next.Body()))
-	next.HTML().Remove(next.Body())
+	next.Body().Remove()
 	s.input.SetMouse(s.box(s.node("dt-insp-tree")).Center())
 	s.frames(40)
 	s.sweep()

@@ -78,8 +78,8 @@ func (s *Screen) buildTranslation() {
 		}
 		s.openTranslation()
 	}))
-	s.field.Remove(s.sorting.label)
-	s.field.Remove(s.star)
+	s.sorting.label.Remove()
+	s.star.Remove()
 	s.field.Append(r.label, s.sorting.label, s.star)
 	r.veil = html.Div(ui.ID("translation-veil"), ui.Attr("aria-hidden", "true"))
 	r.card = html.Div(ui.ID("translation"), ui.Class("sheet"), ui.Attr("role", "dialog"),

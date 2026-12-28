@@ -148,9 +148,7 @@ func takesText(n *ui.Node) bool {
 // unslow takes the bar of a's slow script away.
 func (s *Screen) unslow(a *modal) {
 	if t := a.slow; t != nil && t.node != nil {
-		if parent := t.node.Parent(); parent != nil {
-			parent.Remove(t.node)
-		}
+		t.node.Remove()
 		t.node = nil
 	}
 }

@@ -75,7 +75,7 @@ func (s *Screen) openCut(page *web.Page) {
 func (s *Screen) closeCut() {
 	bar := &s.cut
 	if bar.node != nil {
-		bar.node.Parent().Remove(bar.node)
+		bar.node.Remove()
 	}
 	bar.page, bar.node = nil, nil
 }

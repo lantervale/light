@@ -287,7 +287,7 @@ func (g *group) went(what, answer string) {
 func (g *group) removed(what, id string, documents int) {
 	g.t.Helper()
 	f := g.frameNamed(id)
-	f.node.Parent().Remove(f.node)
+	f.node.Remove()
 	for range 5 {
 		g.frame()
 	}
