@@ -1,0 +1,98 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// wide is a picture of 24 by 12.
+const wide = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E" +
+	"%3Crect width='24' height='12'/%3E%3C/svg%3E"
+
+func TestAnImageOutOfThePageLoads(t *testing.T) {
+	const page = `<script>var seen = [];
+		const image = (src, more = {}) => {
+			const img = Object.assign(new Image(), more);
+			img.onload = () => seen.push("load " + img.naturalWidth + "x" + img.naturalHeight + " " + img.complete);
+			img.onerror = () => seen.push("error " + img.naturalWidth);
+			img.src = src;
+			return img;
+		};</script>`
+	for name, c := range map[string]struct{ script, want string }{
+		"one a script made": {`image("` + wide + `")`, "load 24x12 true"},
+		"its size": {
+			`const i = image("` + wide + `"); i.addEventListener("load", () => seen.push(i.width, i.height))`,
+			"load 24x12 true,24,12",
+		},
+		"its size as said": {
+			`const i = image("` + wide + `", { width: 5 }); i.addEventListener("load", () => seen.push(i.width, i.height))`,
+			"load 24x12 true,5,12",
+		},
+		"one of markup": {
+			`const d = document.createElement("div"); d.innerHTML = "<img>"; const i = d.firstChild;
+				i.onload = () => seen.push("markup"); i.src = "` + wide + `"`,
+			"markup",
+		},
+		"one that is none": {`image("data:image/png,none")`, "error 0"},
+		"decoded":          {`image("` + wide + `").decode().then(() => seen.push("decoded"))`, "decoded,load 24x12 true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, page)
+
+			s.eval(`(() => {` + c.script + `})(); 0`)
+			s.frames("it was told", func() bool {
+				s.layout()
+				return s.eval(`seen.join()`) == c.want
+			})
+
+			assert.Equal(t, c.want, s.eval(`seen.join()`))
+		})
+	}
+}
+
+func TestALazyImageOutOfThePageDoesNotLoad(t *testing.T) {
+	s := run(t, `<script>var seen = [];
+		const img = new Image();
+		img.loading = "lazy";
+		img.onload = () => seen.push("load");
+		img.src = "`+wide+`";</script>`)
+
+	for range 10 {
+		s.rt.Frame()
+		s.layout()
+	}
+
+	assert.Empty(t, s.eval(`seen.join()`))
+}
+
+func TestTheNaturalSizeOfAnImageIsItsPictures(t *testing.T) {
+	s := run(t, `<img id="shown" style="width: 100px; height: 90px; padding: 3px" src="`+wide+`">
+		<img id="hidden" style="display: none" src="`+wide+`"><img id="none">`)
+	s.frames("the pictures came", func() bool {
+		s.layout()
+		return s.eval(`String(shown.complete && hidden.complete)`) == "true"
+	})
+
+	for id, want := range map[string]string{
+		"shown":  "24,12,100,90",
+		"hidden": "24,12,24,12",
+		"none":   "0,0,0,0",
+	} {
+		sizes := `(({ naturalWidth, naturalHeight, width, height }) => [naturalWidth, naturalHeight, width, height].join())`
+		assert.Equal(t, want, s.eval(sizes+`(document.getElementById("`+id+`"))`), id)
+	}
+}
+
+func TestAPictureForADenserScreenHasItsSizeInPx(t *testing.T) {
+	s := run(t, `<img id="twice" srcset="`+strings.ReplaceAll(wide, " ", "%20")+` 2x">`)
+	s.frames("the picture came", func() bool {
+		s.layout()
+		return s.eval(`twice.naturalWidth`) != "0"
+	})
+
+	assert.Equal(t, "12,6", s.eval(`[twice.naturalWidth, twice.naturalHeight].join()`))
+}

@@ -2,11 +2,13 @@ package dom
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 )
 
@@ -23,6 +25,7 @@ const (
 // imageOps are the operations of the page's imgs (js/30-html.js).
 func (r *Runtime) imageOps() {
 	r.ops["imageState"] = r.of(r.imageStateOp)
+	r.ops["imageSizes"] = r.of(r.imageSizes)
 }
 
 func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
@@ -30,24 +33,30 @@ func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
 }
 
 // imageState is how far the img n has its picture: none when it names
-// none, unseen when ui will not ask for it (an img out of the page),
+// none, unseen when ui will not ask for it (a lazy img out of the page),
 // loading until ui has it, then ready, or broken when ui could not
 // fetch or read it.
 func (r *Runtime) imageState(n *html.Node) string {
-	address := ""
-	if shown := r.tree.Node(n); shown != nil {
-		address, _ = ui.PictureOf(shown)
-	}
+	address := r.pictureOf(n)
 	if address == "" && !namesAPicture(n) {
 		return imageNone
 	}
-	if !r.tree.Connected(n) {
+
+	connected := r.tree.Connected(n)
+	if !connected && (lazy(n) || address == "") {
 		return imageUnseen
 	}
 	if address == "" {
 		return imageLoading
 	}
-	switch r.doc.ImageState(address) {
+
+	state := r.doc.ImageState(address)
+	if !connected && state == ui.ImageUnasked {
+		// No layout asks for the picture of an img that is out of the page.
+		r.doc.ImageSize(address)
+		state = r.doc.ImageState(address)
+	}
+	switch state {
 	case ui.ImageReady:
 		return imageReady
 	case ui.ImageBroken:
@@ -56,6 +65,66 @@ func (r *Runtime) imageState(n *html.Node) string {
 		return imageLoading
 	}
 	return imageLoading
+}
+
+// pictureOf is the address of the picture the img n shows, or loads out of
+// the page, "" for none or for one ui has yet to choose.
+func (r *Runtime) pictureOf(n *html.Node) string {
+	if shown := r.tree.Node(n); shown != nil {
+		if address, _ := ui.PictureOf(shown); address != "" {
+			return address
+		}
+	}
+	if r.tree.Connected(n) {
+		return ""
+	}
+	src, _ := attribute(n, "src")
+
+	return src
+}
+
+// imageSizes are the width and the height of the img n as it is laid out,
+// -1 for one that is not, then those of its picture, 0 until ui has it: a
+// picture chosen for a denser screen counts as that many times smaller.
+func (r *Runtime) imageSizes(n *html.Node, _ arguments) (any, error) {
+	r.fresh()
+	laid, natural := geom.V2(-1, -1), geom.Vec2{}
+
+	if shown := r.tree.Node(n); shown != nil {
+		r.reflow(shown)
+		if boxes, has := r.doc.BoxesOf(shown); has {
+			laid = geom.V2(boxes.Content.W, boxes.Content.H).Scale(1 / r.doc.Zoom())
+		}
+	}
+	if r.imageState(n) == imageReady {
+		address := r.pictureOf(n)
+		size, _ := r.doc.ImageSize(address)
+		natural = size.Scale(1 / densityOf(n, address))
+	}
+
+	return []float32{laid.X, laid.Y, natural.X, natural.Y}, nil
+}
+
+// densityOf is the density an img or a source beside it gives the picture
+// at address in its srcset ("a.png 2x"), 1 for none.
+func densityOf(n *html.Node, address string) float32 {
+	sets := []*html.Node{n}
+	if parent := n.Parent; parent != nil && parent.DataAtom == atom.Picture {
+		sets = append(sets, kids(parent, true)...)
+	}
+	for _, of := range sets {
+		set, _ := attribute(of, "srcset")
+		_, after, found := strings.Cut(set, address)
+		if !found {
+			continue
+		}
+		descriptor, _, _ := strings.Cut(after, ",")
+		times, dense := strings.CutSuffix(strings.TrimSpace(descriptor), "x")
+		if density, err := strconv.ParseFloat(times, 32); dense && err == nil && density > 0 {
+			return float32(density)
+		}
+	}
+	return 1
 }
 
 // namesAPicture reports whether the img n names a picture: by its src
