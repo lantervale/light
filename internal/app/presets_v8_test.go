@@ -3,10 +3,16 @@
 package app //nolint:testpackage // the presets are checked against the settings they write and what they apply
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/gif"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/pkg/config"
@@ -62,6 +68,10 @@ func TestAPresetSetsItsValuesAtOnceAndIsKept(t *testing.T) {
 		t.Errorf("the render scale's row shows %q", scale)
 	}
 
+	if play := d.doc.Value(d.node("tune-animated-pictures")); play != config.PlayOnce {
+		t.Errorf("the animated pictures' row shows %q", play)
+	}
+
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -93,13 +103,72 @@ func TestAValueMovedFromItsPresetIsSaidAndSetBack(t *testing.T) {
 	}
 }
 
+func TestTheChoiceOfAnimatedPicturesHoldsInThePageAlreadyOpen(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{
+		"/":           typed("text/html", `<title>Reel</title><img src="/moving.gif">`),
+		"/moving.gif": typed("image/gif", string(reel(t))),
+	})
+	d := driveWith(t, Options{Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open(srv.URL)
+	if moves := d.moves(); !moves {
+		t.Fatal("a picture that plays for ever is at rest at first")
+	}
+
+	for _, choice := range []struct {
+		play  string
+		want  ui.PicturePlay
+		moves bool
+	}{
+		{config.PlayNever, ui.PlayNever, false},
+		{config.PlayNormally, ui.PlayNormally, true},
+		{config.PlayOnce, ui.PlayOnce, false},
+	} {
+		d.configure(func(c *config.Config) { c.AnimatedPictures = choice.play })
+		if got := d.doc.AnimatedPictures(); got != choice.want {
+			t.Errorf("%s: the window plays pictures as %v, want %v", choice.play, got, choice.want)
+		}
+		d.until("the page's picture as "+choice.play+" has it", func() bool { return d.moves() == choice.moves })
+	}
+}
+
+// reel is a picture of two frames that plays for ever.
+func reel(t *testing.T) []byte {
+	t.Helper()
+	bounds := image.Rect(0, 0, 8, 8)
+	moving := &gif.GIF{Delay: []int{5, 5}}
+	for _, shade := range []color.Color{color.Black, color.White} {
+		frame := image.NewPaletted(bounds, color.Palette{shade})
+		moving.Image = append(moving.Image, frame)
+	}
+
+	var file bytes.Buffer
+	if err := gif.EncodeAll(&file, moving); err != nil {
+		t.Fatal(err)
+	}
+	return file.Bytes()
+}
+
+// moves is whether the window asks for a frame soon, once it has drawn
+// what changed.
+func (d *driven) moves() bool {
+	const soon = 200 * time.Millisecond
+	for range 3 {
+		d.frame()
+	}
+	now, at := d.win.TakeFrameRequest()
+
+	return now || !at.IsZero() && time.Until(at) < soon
+}
+
 func TestEachValueAPresetSetsSaysWhatItDoes(t *testing.T) {
 	d := tuned(t, Options{Downloads: t.TempDir()})
 	for row, words := range map[string][]string{
-		"#tune-preset-row":        {"Quality", "Balanced", "Speed", "4 ms", "after 3 s"},
-		"#tune-scrolling-row":     {"Smooth", "Instant", "the wheel and the keys"},
-		"#tune-render-scale-row":  {"0.75", "0.5", "Higher:", "Lower:"},
-		"#tune-script-memory-row": {"256 MB", "512 MB", "1 GB", "pages past it are stopped", "from now on"},
+		"#tune-preset-row":            {"Quality", "Balanced", "Speed", "play once", "4 ms", "after 3 s"},
+		"#tune-scrolling-row":         {"Smooth", "Instant", "the wheel and the keys"},
+		"#tune-render-scale-row":      {"0.75", "0.5", "Higher:", "Lower:"},
+		"#tune-animated-pictures-row": {"Normally", "Once", "Never", "the pages already open"},
+		"#tune-script-memory-row":     {"256 MB", "512 MB", "1 GB", "pages past it are stopped", "from now on"},
 	} {
 		text := d.node(strings.TrimPrefix(row, "#")).Text()
 		for _, said := range words {
@@ -145,7 +214,8 @@ func TestThePagesLoadedFromNowOnAreGivenWhatIsSet(t *testing.T) {
 func TestTheArrowOfAChoiceStandsBesideItsText(t *testing.T) {
 	const arrow = `"26px"`
 	d := tuned(t, Options{Downloads: t.TempDir()})
-	for _, choice := range []string{"#tune-scrolling", "#tune-render-scale", "#tune-script-memory"} {
+	for _, choice := range []string{"#tune-scrolling", "#tune-render-scale", "#tune-animated-pictures",
+		"#tune-script-memory"} {
 		element := d.find(choice)
 		if room := d.ok("GET", "/{s}/element/"+element+"/css/padding-right", ""); room != arrow {
 			t.Errorf("%s leaves its arrow %v, want %s", choice, room, arrow)

@@ -60,6 +60,21 @@ func choosables() []choosable {
 		of:      func(c config.Config) string { return strconv.Itoa(c.RenderScale) },
 		set:     func(c *config.Config, chosen string) { c.RenderScale, _ = strconv.Atoi(chosen) },
 	}, {
+		id:    "tune-animated-pictures",
+		label: "Animated pictures",
+		does:  "How the animated pictures of a page play, such as GIFs; the pages already open too.",
+		higher: "Normally: a picture plays as many times as its file says, which is often for ever, and light draws " +
+			"for as long as it moves.",
+		lower: "Once: each plays through one time and rests on its last picture. Never: each stays on its first. " +
+			"Light draws nothing for a picture at rest.",
+		options: []option{
+			{config.PlayNormally, "Normally"},
+			{config.PlayOnce, "Once"},
+			{config.PlayNever, "Never"},
+		},
+		of:  func(c config.Config) string { return c.AnimatedPictures },
+		set: func(c *config.Config, chosen string) { c.AnimatedPictures = chosen },
+	}, {
 		id:    "tune-script-memory",
 		label: "Script memory",
 		does: "The memory the scripts of one page may use: pages past it are stopped. It applies to the pages " +
@@ -141,13 +156,13 @@ func (s *Screen) presetRow() *ui.Node {
 		ui.Class("setting"),
 		html.Label(ui.Text("Preset")),
 		choice,
-		html.Span(ui.Class("hint"), ui.Text("Sets the scrolling, the render scale and the script memory below, each "+
-			"of which may then be moved. The caches stay as they are.")),
+		html.Span(ui.Class("hint"), ui.Text("Sets the scrolling, the render scale, the animated pictures and the "+
+			"script memory below, each of which may then be moved. The caches stay as they are.")),
 		html.Span(ui.Class("hint"), ui.Text("Quality and Balanced: everything is drawn in full. The two are the same "+
 			"until a value tells them apart.")),
-		html.Span(ui.Class("hint"), ui.Text("Speed: scrolls are instant and windows are drawn at 0.75. In the pages "+
-			"loaded from now on, scripts get 4 ms of each frame in place of 8, and one that runs long is asked about "+
-			"after 3 s in place of 5.")),
+		html.Span(ui.Class("hint"), ui.Text("Speed: scrolls are instant, windows are drawn at 0.75 and animated "+
+			"pictures play once. In the pages loaded from now on, scripts get 4 ms of each frame in place of 8, and "+
+			"one that runs long is asked about after 3 s in place of 5.")),
 		moved,
 	)
 }

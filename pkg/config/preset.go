@@ -27,16 +27,26 @@ const (
 	HighScriptMemory   = 1024
 )
 
+// The ways an animated picture may play: as many times as its file
+// says, one time, or not at all.
+const (
+	PlayNormally = "normally"
+	PlayOnce     = "once"
+	PlayNever    = "never"
+)
+
 // Presets are the presets, from the most care to the most speed.
 func Presets() []string { return []string{PresetQuality, PresetBalanced, PresetSpeed} }
 
-// RenderScales are the scales a person may choose, and ScriptMemories
-// the memories.
+// RenderScales are the scales a person may choose, ScriptMemories the
+// memories, and PicturePlays the ways a picture plays.
 func RenderScales() []int { return []int{FullScale, ThreeQuartersScale, HalfScale} }
 
 func ScriptMemories() []int {
 	return []int{LowScriptMemory, NormalScriptMemory, HighScriptMemory}
 }
+
+func PicturePlays() []string { return []string{PlayNormally, PlayOnce, PlayNever} }
 
 // WithPreset is c with every value a preset rules as the preset of that
 // name has it; the others stay.
@@ -46,8 +56,10 @@ func (c Config) WithPreset(name string) Config {
 	c.ScriptMemory = NormalScriptMemory
 
 	c.RenderScale = FullScale
+	c.AnimatedPictures = PlayNormally
 	if name == PresetSpeed {
 		c.RenderScale = ThreeQuartersScale
+		c.AnimatedPictures = PlayOnce
 	}
 	return c
 }
@@ -76,6 +88,7 @@ func (c Config) validPreset() Config {
 	c.Preset = among(c.Preset, Presets(), d.Preset)
 	c.RenderScale = among(c.RenderScale, RenderScales(), d.RenderScale)
 	c.ScriptMemory = among(c.ScriptMemory, ScriptMemories(), d.ScriptMemory)
+	c.AnimatedPictures = among(c.AnimatedPictures, PicturePlays(), d.AnimatedPictures)
 	return c
 }
 

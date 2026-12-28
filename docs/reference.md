@@ -592,6 +592,7 @@ preset sets them back. Quality and Balanced are the same until a value tells the
 |-------|----------------------|-------|---------------|
 | Scrolling (`instant_scrolls`): how the wheel and the keys move a page, light's own too | Smooth | Instant | Smooth or Instant, at once |
 | Render scale (`render_scale`, in percent): the size light draws its windows at, bars included, before it stretches them to the display | 1 | 0.75 | 1, 0.75 or 0.5, at once |
+| Animated pictures (`animated_pictures`): how the animated pictures of a page play; one at rest asks for no frame | Normally: as many times as the file says | Once | `normally`, `once` or `never` (the first picture alone), at once |
 | Script memory (`script_memory_mb`): what the scripts of one page may use; pages past it are stopped | 512 MB | 512 MB | 256 MB, 512 MB or 1 GB, for the pages loaded from now on |
 | Script time a frame: what the page's timers and database events, and the calls of a [slow script](#a-page-that-is-slow), get before the rest waits for the next frame | 8 ms | 4 ms | No, the pages loaded from now on follow the preset |
 | Slow script: when light asks whether to stop it | After 5 s | After 3 s | No, as above |

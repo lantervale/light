@@ -22,6 +22,8 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		Preset:       config.PresetBalanced,
 		RenderScale:  100,
 		ScriptMemory: 512,
+
+		AnimatedPictures: config.PlayNormally,
 	}
 	if c != want {
 		t.Fatalf("the defaults are %+v, want %+v", c, want)
