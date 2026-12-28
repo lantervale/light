@@ -517,8 +517,8 @@ func toggle(n *ui.Node, class string, on bool) {
 }
 
 func fill(n *ui.Node, children ...*ui.Node) {
-	for kids := n.Children(); len(kids) > 0; kids = n.Children() {
-		n.Remove(kids[len(kids)-1])
+	for _, child := range n.Children() {
+		n.Remove(child)
 	}
 	n.Append(children...)
 }

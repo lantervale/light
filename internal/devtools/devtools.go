@@ -548,8 +548,8 @@ func counted(n int, what string) string {
 }
 
 func fill(n *ui.Node, children ...*ui.Node) {
-	for len(n.Children()) > 0 {
-		n.Remove(n.Children()[0])
+	for _, child := range n.Children() {
+		n.Remove(child)
 	}
 	n.Append(children...)
 }
