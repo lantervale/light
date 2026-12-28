@@ -19,6 +19,11 @@ const (
 	ScenarioResize   = "resize"
 	ScenarioDevtools = "devtools"
 	ScenarioTyping   = "typing"
+	// ScenarioSlowTyping types the same text with the time, after each key,
+	// for the page to end what the key began. Typing alone measures how much
+	// of it a page gets done before the next key, so that a light whose
+	// scripts run faster can lay out more there.
+	ScenarioSlowTyping = "slow-typing"
 	// ScenarioInspector scrolls the page with an element selected in the
 	// Inspector.
 	ScenarioInspector = "inspector"
@@ -28,7 +33,7 @@ const (
 func scenarioNames() []string {
 	return []string{
 		ScenarioLoad, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover,
-		ScenarioResize, ScenarioDevtools, ScenarioTyping, ScenarioInspector,
+		ScenarioResize, ScenarioDevtools, ScenarioTyping, ScenarioSlowTyping, ScenarioInspector,
 	}
 }
 
@@ -49,6 +54,7 @@ const (
 	splitStep    = 20
 	typed        = "lantervale bench"
 	typingPause  = 60 * time.Millisecond
+	slowPause    = 600 * time.Millisecond
 )
 
 // scenarioFits reports whether a scenario runs on a target: the devtools
@@ -58,7 +64,7 @@ func scenarioFits(name string, tg target, hasField bool) bool {
 	switch name {
 	case ScenarioDevtools, ScenarioInspector:
 		return tg.Page.Kind == KindDevtools
-	case ScenarioTyping:
+	case ScenarioTyping, ScenarioSlowTyping:
 		return hasField
 	}
 
@@ -94,7 +100,9 @@ func runScenario(ctx context.Context, s *session, name string) error {
 	case ScenarioDevtools:
 		return splitDrag(ctx, s)
 	case ScenarioTyping:
-		return typing(ctx, s)
+		return typing(ctx, s, typingPause)
+	case ScenarioSlowTyping:
+		return typing(ctx, s, slowPause)
 	}
 
 	return fmt.Errorf("bench: no scenario is called %q", name)
@@ -184,11 +192,11 @@ func splitDrag(ctx context.Context, s *session) error {
 
 // typing focuses the page's first field and types in it, then empties
 // it.
-func typing(ctx context.Context, s *session) error {
+func typing(ctx context.Context, s *session, between time.Duration) error {
 	if _, err := s.Execute(ctx, focusFieldScript); err != nil {
 		return err
 	}
-	if err := s.Perform(ctx, typingActions(typed, typingPause)); err != nil {
+	if err := s.Perform(ctx, typingActions(typed, between)); err != nil {
 		return err
 	}
 	_, err := s.Execute(ctx, "var f = document.activeElement; if (f) { f.value = ''; f.blur() }")

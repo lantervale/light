@@ -37,17 +37,20 @@ func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
 // any of another document than the page's, which loads nothing), loading
 // until ui has it, then ready, or broken when ui could not fetch or read it.
 func (r *Runtime) imageState(n *html.Node) string {
-	address := r.pictureOf(n)
-	if address == "" && !namesAPicture(n) {
+	if !namesAPicture(n) {
 		return imageNone
 	}
+	if namesNothing(n) && !r.elsewhere(n) {
+		return imageBroken
+	}
 
+	address := r.pictureOf(n)
 	connected := r.tree.Connected(n)
 	if !connected && (lazy(n) || address == "" || r.elsewhere(n)) {
 		return imageUnseen
 	}
 	if address == "" {
-		return imageLoading
+		return r.unchosen(n)
 	}
 
 	state := r.doc.ImageState(address)
@@ -65,6 +68,33 @@ func (r *Runtime) imageState(n *html.Node) string {
 		return imageLoading
 	}
 	return imageLoading
+}
+
+// unchosen is how far the img n of the page is, that has pictures to choose
+// from and shows none: loading until ui has chosen, then what an img of no
+// picture is, broken when it has a src.
+func (r *Runtime) unchosen(n *html.Node) string {
+	shown := r.tree.Node(n)
+	if shown == nil || lazy(n) {
+		return imageLoading
+	}
+	_, src := attribute(n, "src")
+	// Until it chooses, ui names the src itself.
+	if _, waits := ui.PictureOf(shown); waits || !src && !r.laidOut(n) {
+		return imageLoading
+	}
+
+	// What it chose from may have changed since.
+	r.fresh()
+	r.reflow(shown)
+	if address, _ := ui.PictureOf(shown); address != "" {
+		return imageLoading
+	}
+	if src {
+		return imageBroken
+	}
+
+	return imageNone
 }
 
 // pictureOf is the address of the picture the img n shows, or loads out of
@@ -185,12 +215,26 @@ func listedDensity(set, address string) (float32, bool) {
 	return 1, false
 }
 
-// namesAPicture reports whether the img n names a picture: by its src
-// or srcset, or by a source of the picture element it is in.
+// namesAPicture reports whether the img n names a picture: by its src, or
+// by one to choose.
 func namesAPicture(n *html.Node) bool {
 	_, src := attribute(n, "src")
-	_, srcset := attribute(n, "srcset")
-	if src || srcset {
+
+	return src || choosesAPicture(n)
+}
+
+// namesNothing reports whether the img n has an empty src alone: there is
+// nothing to ask for, and it is broken at once.
+func namesNothing(n *html.Node) bool {
+	src, has := attribute(n, "src")
+
+	return has && strings.Trim(src, htmlSpaces) == "" && !choosesAPicture(n)
+}
+
+// choosesAPicture reports whether the img n has pictures to choose from, in
+// its srcset or in a source of the picture element it is in.
+func choosesAPicture(n *html.Node) bool {
+	if offersPictures(n) {
 		return true
 	}
 	parent := n.Parent
@@ -198,11 +242,19 @@ func namesAPicture(n *html.Node) bool {
 		return false
 	}
 	for c := parent.FirstChild; c != nil && c != n; c = c.NextSibling {
-		if _, set := attribute(c, "srcset"); c.DataAtom == atom.Source && set {
+		if c.DataAtom == atom.Source && offersPictures(c) {
 			return true
 		}
 	}
 	return false
+}
+
+// offersPictures reports whether the srcset of n, an img or a source, lists
+// an address.
+func offersPictures(n *html.Node) bool {
+	set, _ := attribute(n, "srcset")
+
+	return strings.Trim(set, htmlSpaces+",") != ""
 }
 
 // watchImage has the img n told of its picture by load or error once

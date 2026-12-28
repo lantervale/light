@@ -10,6 +10,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -78,6 +79,20 @@ func (m *Manager) Restore(items []Item) {
 func (m *Manager) Start(ctx context.Context, address, name string) int {
 	return m.add(ctx, &Item{Address: address, Name: name, suggested: name}, m.fetch)
 }
+
+// StartWithin is Start for what a page of that origin saves, which must be
+// its own: when the address leads to another origin, nothing is saved, the
+// download is taken off the list, and left is told, on the download's
+// goroutine, with what ends when the manager closes.
+func (m *Manager) StartWithin(ctx context.Context, address, name, origin string, left func(context.Context)) int {
+	item := &Item{Address: address, Name: name, suggested: name, within: origin, left: left}
+
+	return m.add(ctx, item, m.fetch)
+}
+
+// errLeft ends a download whose address leads out of the origin it is kept
+// within.
+var errLeft = errors.New("the address leads to another site")
 
 // Write saves data, got from address, under name, as a download that
 // has nothing left to receive.
@@ -165,6 +180,10 @@ func (m *Manager) run(ctx context.Context, item *Item, work func(context.Context
 	m.running.Go(func() {
 		defer cancel()
 		err := work(ctx, item.ID)
+		if errors.Is(err, errLeft) {
+			m.leave(ctx, item)
+			return
+		}
 		m.change(item.ID, func(i *Item) {
 			i.Ended, i.Speed = time.Now(), 0
 			switch {
@@ -180,6 +199,28 @@ func (m *Manager) run(ctx context.Context, item *Item, work func(context.Context
 		delete(m.cancels, item.ID)
 		m.mu.Unlock()
 	})
+}
+
+// leave takes item, which leads out of its origin, off the list and tells it.
+func (m *Manager) leave(ctx context.Context, item *Item) {
+	m.mu.Lock()
+	m.items = slices.DeleteFunc(m.items, func(i *Item) bool { return i == item })
+	delete(m.cancels, item.ID)
+	m.version++
+	notify := m.notify
+	m.mu.Unlock()
+
+	told(notify)
+	item.left(ctx)
+}
+
+func originOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+
+	return fetch.OriginOf(u)
 }
 
 // SetDir changes the folder, for the downloads that begin after it.
@@ -209,9 +250,12 @@ func (m *Manager) fetch(ctx context.Context, id int) error {
 	if !stream.OK() {
 		return fmt.Errorf("the server answered %d %s", stream.Status, http.StatusText(stream.Status))
 	}
+	if item.within != "" && originOf(stream.Address) != item.within {
+		return errLeft
+	}
 	_, media := content.Of(stream.Header.Get("Content-Type"), stream.Peek(512), stream.Address)
 	disposition := stream.Header.Get("Content-Disposition")
-	if item.suggested != "" {
+	if item.suggested != "" && !content.NamesFile(disposition) {
 		disposition = mime.FormatMediaType("attachment", map[string]string{"filename": item.suggested})
 	}
 	return m.receive(id, content.SaveName(disposition, stream.Address, media), media, stream.Length, stream)

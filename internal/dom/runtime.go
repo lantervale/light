@@ -187,6 +187,9 @@ type Host struct {
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
+	// Save, when set, saves what is at address under name, "" for none: a
+	// link with a download attribute that a script clicked.
+	Save func(address, name string)
 	// Elsewhere, when set, reports whether the keys held open a link in
 	// another tab or window: one of a javascript: address then runs
 	// nothing.
@@ -362,6 +365,9 @@ type Runtime struct {
 	// loose are the tops of the trees that are nowhere and that a template's
 	// document made (images.go).
 	loose map[*html.Node]bool
+	// savedBy is the act of the reader by which a script last saved a file
+	// (events.go).
+	savedBy float64
 	// modals are the dialogs shown modal, the last opened last (dialogs.go).
 	modals []*html.Node
 	// images are the imgs not yet told of their picture (images.go).

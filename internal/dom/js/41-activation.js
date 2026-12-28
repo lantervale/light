@@ -48,7 +48,7 @@ const activated = (node) => {
     dispatch(node, new Event("input", { bubbles: true, composed: true }));
     dispatch(node, new Event("change", { bubbles: true }));
   } else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
-  else if (node.ownerDocument === document) host("activate", node[REF]);
+  else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? acts : -1);
 };
 // endReaderClick ends what a reader's click held back: light sends the form right
 // after the click, unless a listener prevented it.
@@ -66,7 +66,7 @@ let checking = false;
 activation = (event, path) => {
   const state = eventStates.get(event);
   if (state.type === "click" && event instanceof MouseEvent) noteImageClick(event, path[0]);
-  if (state.trusted && activating(state.type, event)) [activatedAt, everActivated] = [now(), true];
+  if (state.trusted && activating(state.type, event)) acted(state.type, event);
   if (state.type !== "click" || !(event instanceof MouseEvent)) return null;
   const node = activatable(path[0]) ? path[0] : state.bubbles ? path.slice(1).find(activatable) : undefined;
   if (!node) return null;
@@ -90,6 +90,15 @@ activation = (event, path) => {
 // (showPicker), as Chrome counts it.
 const transientActivation = 5000;
 let activatedAt = -Infinity, everActivated = false;
+// acts counts what the person did: a press is one, though it sends a
+// pointerdown and a mousedown, and so is a key however long it is held.
+let acts = 0, pressed = false;
+const acted = (type, event) => {
+  const same = type === "keydown" ? event.repeat : type === "mousedown" && pressed;
+  pressed = type === "pointerdown";
+  if (!same) acts++;
+  [activatedAt, everActivated] = [now(), true];
+};
 const activating = (type, event) => (type === "keydown" ? event.key !== "Escape"
   : type === "mousedown" || type === "touchend" ||
     (type === "pointerdown" || type === "pointerup") && (event.pointerType === "mouse") === (type === "pointerdown"));
