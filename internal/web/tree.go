@@ -557,6 +557,9 @@ func (t *Tree) ShowMade(made func(address string) ([]byte, bool)) { t.scriptPict
 // InTemplate reports whether top, the last node above another, is what a
 // template holds.
 func (t *Tree) InTemplate(top *html.Node) bool {
+	if top.Type != html.DocumentNode {
+		return false
+	}
 	for _, content := range t.contents {
 		if content == top {
 			return true

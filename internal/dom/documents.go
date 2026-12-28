@@ -70,6 +70,7 @@ func (r *Runtime) each(n *html.Node, visit func(*html.Node)) {
 // made, of the page for nil. What ui had of them is let go of: a
 // document a script made shows nothing.
 func (r *Runtime) adopt(n, to *html.Node) {
+	delete(r.loose, n)
 	r.each(n, func(c *html.Node) {
 		if to == nil {
 			delete(r.owners, c)
