@@ -149,12 +149,14 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 			tags = append(tags, tree.Tag(n))
 		}
 	}
-	if got := strings.Join(tags, " "); got != "title meta link style script script" {
+	if got := strings.Join(tags, " "); got != "title meta link style script" {
 		t.Errorf("out of sight are %s", got)
 	}
-	if doc.ByID("app") != nil || doc.ByID("inline") != nil || doc.ByID("without") != nil ||
-		strings.TrimSpace(doc.Body().Text()) != "shown" {
-		t.Errorf("the page shows %q, its scripts among its elements", doc.Body().Text())
+	if doc.ByID("app") != nil || doc.ByID("without") != nil {
+		t.Error("the page holds the script of its head, or what is for browsers without scripts")
+	}
+	if inline := doc.ByID("inline"); inline == nil || inline.Parent() != doc.Body() {
+		t.Error("the script of the body is not in its place")
 	}
 	meta := head[1]
 	if content, _ := meta.Attr("content"); content != "3" || head[0].Text() != "Vault" {

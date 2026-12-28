@@ -571,7 +571,7 @@ func (b *builder) builds(n *html.Node) bool {
 		return false
 	}
 	if b.tree != nil {
-		return b.tree.drawn(n)
+		return b.tree.drawn(n) && !placed(n)
 	}
 
 	return !dropped[n.DataAtom] && n.DataAtom != atom.Noscript

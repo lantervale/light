@@ -452,8 +452,18 @@ func (t *Tree) drawn(n *html.Node) bool {
 // scripts run: those left out and what is drawn in them, those listed
 // out of sight, a noscript.
 func hidden(n *html.Node) bool {
+	if placed(n) {
+		return false
+	}
+
 	return dropped[n.DataAtom] || kept[n.DataAtom] || n.DataAtom == atom.Noscript ||
 		n.Namespace == svgNamespace && !pictured(n)
+}
+
+// placed reports whether n is an element ui draws nothing of and holds
+// among its siblings all the same: a script.
+func placed(n *html.Node) bool {
+	return n.Type == html.ElementNode && n.DataAtom == atom.Script && n.Namespace == ""
 }
 
 // holds reports whether ui shows the children of n under what it has
@@ -478,6 +488,9 @@ func (t *Tree) made(n *html.Node) *ui.Node {
 	}
 	if n.Type == html.TextNode {
 		return t.keep(n, newText(n.Data))
+	}
+	if placed(n) {
+		return t.inPlace(n)
 	}
 	return t.b.element(n)
 }
@@ -524,6 +537,10 @@ func newText(text string) *ui.Node {
 // listed is the element the developer tools list for n, one of those
 // kept: its attributes, and its text.
 func (t *Tree) listed(n *html.Node) *ui.Node {
+	if placed(n) {
+		return t.inPlace(n)
+	}
+
 	u := t.shown[n]
 	if u == nil {
 		u = t.keep(n, emberhtml.Div())
@@ -533,10 +550,28 @@ func (t *Tree) listed(n *html.Node) *ui.Node {
 	return u
 }
 
+// inPlace is what ui has of n, an element it holds and never draws, with n's text in it.
+// It does not count among those a page is built up to.
+func (t *Tree) inPlace(n *html.Node) *ui.Node {
+	if u := t.shown[n]; u != nil {
+		return u
+	}
+
+	u := t.keep(n, ui.Element(n.Data))
+	t.b.attributes(n, u)
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if held := t.made(c); held != nil {
+			u.Append(held)
+		}
+	}
+
+	return u
+}
+
 // retext gives the element listed for n the text n holds now.
 func (t *Tree) retext(n *html.Node) {
 	u := t.shown[n]
-	if u == nil || n.Type != html.ElementNode || !kept[n.DataAtom] {
+	if u == nil || n.Type != html.ElementNode || !kept[n.DataAtom] || placed(n) {
 		return
 	}
 	var text strings.Builder
@@ -585,7 +620,7 @@ func (t *Tree) enter(n *html.Node, entered []*html.Node) []*html.Node {
 		return entered
 	}
 	if kept[n.DataAtom] && n.Namespace == "" {
-		if u := t.listed(n); u.Parent() != t.head {
+		if u := t.listed(n); u.Parent() == nil || !placed(n) && u.Parent() != t.head {
 			t.head.Append(u)
 		}
 		return append(entered, n)
