@@ -124,7 +124,7 @@ type storage struct {
 	// attrs sizes the labels of the detail's attributes.
 	attrs *gridSizer
 
-	sideList, filter, summary, store, table, more, detail *ui.Node
+	sideList, filter, summary, store, table, detail *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Storage tab
@@ -173,14 +173,12 @@ func newStorage(p *Panel) Tool {
 
 	s.store = html.Div(ui.ID("dt-storage-store"))
 	s.table = html.Div(ui.ID("dt-storage-table"))
-	s.more = html.Div(ui.ID("dt-storage-foot"))
 	s.detail = html.Div(ui.Class("dt-storage-detail-body"))
 	detail := html.Div(ui.ID("dt-storage-detail"), s.detail)
 	detail.Append(p.edgeGrip("dt-grip-storage-detail", "storage.detail", detail,
 		edge{own: 400, least: 240, most: 640, left: true}))
 
-	listed := html.Div(ui.ID("dt-storage-listed"), s.table, s.more)
-	split := html.Div(ui.ID("dt-storage-split"), listed, detail)
+	split := html.Div(ui.ID("dt-storage-split"), s.table, detail)
 	main := html.Div(ui.ID("dt-storage-main"), bar, s.store, split)
 	body := html.Div(ui.ID("dt-storage"), ui.Class("dt-body"), side, main)
 	return Tool{Body: body, Show: s.show}
@@ -226,7 +224,6 @@ func (s *storage) list() {
 	state := s.state()
 	s.sidebar(state.Section)
 	s.store.RemoveClass("shown")
-	fill(s.more)
 	if st, ok := s.storeOf(state.Section); ok {
 		s.filter.SetAttr("placeholder", "Filter by key range")
 		s.listStore(st)

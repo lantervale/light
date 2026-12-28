@@ -979,14 +979,6 @@
 	min-height: 0;
 }
 
-#dt-storage-listed {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-width: 0;
-	min-height: 0;
-}
-
 #dt-storage-table {
 	display: flex;
 	flex: 1;

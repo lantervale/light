@@ -159,7 +159,7 @@ func (s *storage) listStore(st shownStore) {
 				s.list()
 			})),
 		)
-		s.more.Append(more)
+		s.table.Append(more)
 	}
 
 	key, chosen := state.Selected[st.section]
