@@ -42,8 +42,8 @@ const closedByOf = (dialog) => {
 
 const dialogInvalid = (message) => new DOMException(message, "InvalidStateError");
 
-// focusables are the elements a dialog gives the focus to when none of
-// its own asks for it by autofocus.
+// focusables are the elements that take the focus. A dialog gives it to
+// its first when none of its own asks for it by autofocus.
 const focusables = "button, input:not([type=hidden]), select, textarea, a[href], [tabindex]";
 
 // focusIn gives the focus to the dialog's element with autofocus, else to

@@ -314,6 +314,15 @@ func (r *Runtime) resolve(reference string) string {
 // page to another.
 func (r *Runtime) watchFocus() {
 	now := r.holder()
+	if asked := r.focusing; asked != nil && now != nil {
+		r.focusing = nil
+		// A modal dialog that ui opens gives its first element the focus, over
+		// the one the page's script asked for.
+		if now != asked && r.connected(asked) {
+			r.doc.Focus(asked)
+			now = r.holder()
+		}
+	}
 	if now == r.focused {
 		return
 	}

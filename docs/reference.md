@@ -1502,7 +1502,7 @@ actions and screenshots work.
 | Dismiss Alert, Accept Alert, Get and Send Alert Text | Yes, with the engine, over the dialog the session's window shows (see "What a page asks"); `no such alert` with none, `element not interactable` for a text sent to an `alert` or a `confirm`. A script run by Execute Script that opens one is answered null at once and goes on when the prompt is answered. Any other command that meets an open prompt handles it as `unhandledPromptBehavior` says (`dismiss and notify` by default, `dismiss`, `accept`, `accept and notify`, `ignore`), failing with `unexpected alert open` and the prompt's text in `data.text` where it notifies; Status, the session, timeouts and window commands leave it alone. |
 | Take Screenshot | The page's view, without light's header, as a PNG of one pixel a CSS pixel: an 800 by 600 view gives 800 by 600 pixels on a display of any scale, each the mean of the device pixels it covers, which is what reference tests compare. Taken from the window's own next frame, hidden or not. Not on light's own pages. |
 | Take Element Screenshot | The part of the element in the view, the same way. |
-| Get Element Shadow Root, Find From Shadow Root | `no such shadow root`: light has no shadow tree. |
+| Get Element Shadow Root, Find From Shadow Root | `no such shadow root`, for every element: a page's scripts have shadow trees (see "What works and what does not"), but the commands do not reach them. |
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
 | Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
 | Developer tools (light's own, below) | `POST` and `GET /session/{id}/light/devtools`. |

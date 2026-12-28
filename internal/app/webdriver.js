@@ -80,7 +80,7 @@
     if (Object.prototype.hasOwnProperty.call(value, WINDOW) || Object.prototype.hasOwnProperty.call(value, FRAME)) {
       return window;
     }
-    if (Object.prototype.hasOwnProperty.call(value, SHADOW)) fail("no such shadow root", "light has no shadow tree");
+    if (Object.prototype.hasOwnProperty.call(value, SHADOW)) fail("no such shadow root", "the commands do not reach the shadow trees of a page");
     const out = {};
     for (const key of Object.keys(value)) out[key] = revive(value[key]);
     return out;
