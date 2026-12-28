@@ -113,12 +113,17 @@ tasks:
       - goreleaser --version | grep -E 'GitVersion'
       - goreleaser build --snapshot --clean --single-target --id light-{{OS}}
 
+  bench:build:
+    desc: Build a light for the rendering bench into .bench/light, stamped with the commit of the ember beside it, which Go does not name in a workspace build; task bench:build -- -out FILE builds the second one of a comparison elsewhere
+    cmds:
+      - go run ./tools/bench build {{.CLI_ARGS}}
+
   bench:record:
     desc: Record the rendering bench's corpus (ember#751) into .bench/corpus, ignored by git - the live sites once each through tools/replay, ember's kit pages exported; task bench:record -- wikipedia-home records one page
     env:
       EMBER_HIDDEN: 1
     cmds:
-      - go build -tags v8 -o .bench/light ./cmd/light
+      - go run ./tools/bench build
       - go run ./tools/bench record -light .bench/light {{.CLI_ARGS}}
 
   bench:
@@ -126,7 +131,7 @@ tasks:
     env:
       EMBER_HIDDEN: 1
     cmds:
-      - go build -tags v8 -o .bench/light ./cmd/light
+      - go run ./tools/bench build
       - go run ./tools/bench run -light .bench/light {{.CLI_ARGS}}
 
   bench:budgets:

@@ -125,4 +125,8 @@ func TestABuildSaysWhatWasBuilt(t *testing.T) {
 	if got := build.String(); got != "light 1.2.3 (abc, today)" {
 		t.Fatalf("the build is %q", got)
 	}
+	build.Ember = "def"
+	if got := build.String(); got != "light 1.2.3 (abc, today, ember def)" {
+		t.Fatalf("a build stamped with its ember is %q", got)
+	}
 }
