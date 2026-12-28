@@ -805,19 +805,28 @@ func (r *Runtime) let(a arguments) (any, error) {
 	for top, kept := range tops {
 		kept.forget(top)
 	}
+	for _, kept := range tops {
+		kept.forgetLingering()
+	}
 	return nothing()
 }
 
 // forget lets go of a tree that is out of the page, unless a script
 // holds a node of it: what ui has of its nodes, and whether its
-// scripts ran.
+// scripts ran. A document a script made stays as long as a node of it is
+// held, wherever that node is: it can be asked for its document.
 func (r *Runtime) forget(top *webdom.Node) {
 	free := func(n *webdom.Node) bool { return r.number(n) == 0 }
 	if !free(top) || !walk(top, free) {
 		return
 	}
+	if made := r.documentOf(top); made != nil && made.nodes > r.ownWithin(top) {
+		made.lingered = made.nodes
+		r.lingering[top] = true
+		return
+	}
 	drop := func(n *webdom.Node) bool {
-		delete(r.records, n)
+		r.records.drop(n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}
@@ -826,4 +835,33 @@ func (r *Runtime) forget(top *webdom.Node) {
 	}
 	drop(top)
 	walk(top, drop)
+}
+
+// ownWithin counts the nodes of a document that are in it, and that no script
+// holds: what its templates hold may be held though the document is not.
+func (r *Runtime) ownWithin(document *webdom.Node) int {
+	count := 0
+	r.each(document, func(n *webdom.Node) {
+		if known := r.records.about(n); known.owner == document && known.number == 0 {
+			count++
+		}
+	})
+
+	return count
+}
+
+// forgetLingering forgets the documents that stayed for a node of theirs alone,
+// once fewer nodes are of them than then.
+func (r *Runtime) forgetLingering() {
+	for document := range r.lingering {
+		made := r.documentOf(document)
+		if made != nil && made.nodes == made.lingered {
+			continue
+		}
+
+		delete(r.lingering, document)
+		if made != nil {
+			r.forget(document)
+		}
+	}
 }

@@ -58,13 +58,32 @@ func (r *Runtime) note(n *webdom.Node, change func(k *nodeRecord)) {
 	if known == nil {
 		known = &nodeRecord{keeper: r}
 	}
+	was := known.owner
 	change(known)
+	if known.owner != was {
+		r.records.owned(was, -1)
+		r.records.owned(known.owner, 1)
+	}
 
 	if known.blank() {
 		delete(r.records, n)
 		return
 	}
 	r.records[n] = known
+}
+
+// owned counts a node that came to a document of a script's, or left it.
+func (s nodeRecords) owned(document *webdom.Node, by int) {
+	if known := s[document]; known != nil && known.document != nil {
+		known.document.nodes += by
+	}
+}
+
+// drop lets go of all that is known of n.
+func (s nodeRecords) drop(n *webdom.Node) {
+	owner := s.about(n).owner
+	delete(s, n)
+	s.owned(owner, -1)
 }
 
 // documentOf is what r made n as when it is a document of its own scripts, nil
@@ -99,7 +118,7 @@ func (r *Runtime) prefixed(all iter.Seq2[*webdom.Node, string]) {
 func (r *Runtime) unnoted() {
 	for n, known := range r.records {
 		if known.keeper == r && known.number == 0 {
-			delete(r.records, n)
+			r.records.drop(n)
 		}
 	}
 }

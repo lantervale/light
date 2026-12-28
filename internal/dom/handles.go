@@ -37,14 +37,17 @@ func newNumbers() *numbers {
 // handles are the nodes of a page as its scripts know them.
 type handles struct {
 	*numbers
-	made int
+	// lingering are the documents scripts made and let go of that stay for a
+	// node of theirs a script holds (forgetLingering).
+	lingering map[*webdom.Node]bool
+	made      int
 }
 
 func newHandles(shared *numbers) handles {
 	if shared == nil {
 		shared = newNumbers()
 	}
-	return handles{numbers: shared}
+	return handles{numbers: shared, lingering: map[*webdom.Node]bool{}}
 }
 
 // ref is the number of n, 0 for none: a new one the first time, of a
