@@ -307,6 +307,36 @@ func TestScriptsMoveThroughThePagesHistory(t *testing.T) {
 	}
 }
 
+// As in Chrome 158: an empty hash is a place in the page, which is not
+// loaded again, and which nothing is the target of.
+func TestAnEmptyHashLeavesThePageWhereItIs(t *testing.T) {
+	for _, script := range []string{
+		`location.hash = ""`,
+		`location.hash = "#"`,
+		`location.href = "#"`,
+		`location.assign("#")`,
+	} {
+		t.Run(script, func(t *testing.T) {
+			s := run(t, `<p id="box">text</p><script>var seen = [];
+				addEventListener("hashchange", () => seen.push("[" + location.hash + "] " +
+					(document.querySelector(":target") || { id: "none" }).id));</script>`)
+
+			s.eval(`location.hash = "box"`)
+			s.eval(script)
+			s.eval(script)
+
+			if got, want := s.eval(`seen.join()`), "[#box] box,[] none"; got != want {
+				t.Errorf("the page heard %q, want %q", got, want)
+			}
+			const page = "https://site.test/dir/page.html?q=1"
+			moves := "push " + page + "#box push " + page
+			if got := strings.Join(s.went, " "); got != moves {
+				t.Errorf("the tab was told %q, want %q", got, moves)
+			}
+		})
+	}
+}
+
 type area map[string]string
 
 func (a area) Get(key string) (string, bool) { v, ok := a[key]; return v, ok }

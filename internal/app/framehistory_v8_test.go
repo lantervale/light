@@ -219,3 +219,15 @@ func TestTheHistoryPageListsNoFrame(t *testing.T) {
 		t.Errorf("the history lists\n%s", visits)
 	}
 }
+
+// A parent that empties the hash of a frame leaves the frame's document
+// where it is, as in Chrome.
+func TestAParentEmptiesTheHashOfItsFrame(t *testing.T) {
+	s := travelled(t)
+	s.goes("a#x", "=top=top a=a1 b=b1 shut=s1 len=3")
+	s.within("a", `window.kept = "kept"`)
+
+	s.within("", `document.getElementById("a").contentWindow.location.hash = ""`)
+
+	s.becomes("a", `"[" + location.hash + "] " + window.kept`, "[] kept")
+}

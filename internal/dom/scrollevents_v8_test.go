@@ -23,7 +23,12 @@ func TestAnElementHearsItsScrollAndItsEnd(t *testing.T) {
 		{"at rest again", `0`, ""},
 		{"twice in a frame", `inner.scrollTop = 50; inner.scrollBy(0, 9)`, "inner scroll of inner; inner scrollend of inner"},
 		{"to where it is", `inner.scrollTop = 59`, ""},
-		{"there and back", `inner.scrollTop = 80; inner.scrollTop = 59`, ""},
+		{"there and back", `inner.scrollTop = 80; inner.scrollTop = 59`,
+			"inner scroll of inner; inner scrollend of inner"},
+		{"there and back by scrollBy", `inner.scrollBy(0, 5); inner.scrollBy(0, -5)`,
+			"inner scroll of inner; inner scrollend of inner"},
+		{"at rest after it", `0`, ""},
+		{"by nothing", `inner.scrollBy(0, 0); inner.scrollTo(0, 59)`, ""},
 		{"another box", `outer.scrollTop = 30`, ""},
 		{"the page", `scrollTo(0, 30)`, ""},
 		{"content made shorter", `inner.firstElementChild.style.height = "120px"`,
@@ -61,6 +66,33 @@ func TestTheDocumentHearsTheEndOfItsScroll(t *testing.T) {
 	const want = "document scrollend of document bubbling; window scrollend of document bubbling"
 	if got := s.after(); got != want {
 		t.Errorf("it heard %q, want %q", got, want)
+	}
+	if got := s.after(); got != "" {
+		t.Errorf("at rest it heard %q", got)
+	}
+}
+
+// The values of Chrome 158: a box that never scrolled before, and the page,
+// hear a scroll that ends where it began.
+func TestAScrollThatEndsWhereItBeganIsHeard(t *testing.T) {
+	s := run(t, scrollers)
+	s.eval(`for (const type of ["scroll", "scrollend"]) {
+		outer.addEventListener(type, told("outer"));
+		document.addEventListener(type, told("document"));
+	}`)
+
+	s.eval(`outer.scrollTo(0, 30); outer.scrollTo(0, 0)`)
+	if !s.rt.ViewMoved() {
+		t.Error("the page is not said to have something to hear")
+	}
+	if got, want := s.after(), "outer scroll of outer; outer scrollend of outer"; got != want {
+		t.Errorf("the box heard %q, want %q", got, want)
+	}
+
+	s.eval(`scrollTo(0, 30); scrollTo(0, 0)`)
+	const want = "document scroll of document bubbling; document scrollend of document bubbling"
+	if got := s.after(); got != want {
+		t.Errorf("the page heard %q, want %q", got, want)
 	}
 	if got := s.after(); got != "" {
 		t.Errorf("at rest it heard %q", got)

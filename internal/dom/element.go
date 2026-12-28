@@ -444,7 +444,7 @@ func (r *Runtime) scrollTo(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	to := geom.V2(float32(a.number(1)), float32(a.number(2)))
-	r.doc.SetScroll(n, to)
+	r.scrollByScript(n, func() { r.doc.SetScroll(n, to) })
 
 	return nothing()
 }
@@ -455,7 +455,7 @@ func (r *Runtime) scrollBy(n *ui.Node, a arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
 	by := geom.V2(float32(a.number(1)), float32(a.number(2)))
-	r.doc.ScrollBy(n, by)
+	r.scrollByScript(n, func() { r.doc.ScrollBy(n, by) })
 
 	return nothing()
 }
