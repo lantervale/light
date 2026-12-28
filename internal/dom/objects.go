@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -55,7 +55,7 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 		return nothing()
 	}
 	address := a.text(0)
-	waits := slices.ContainsFunc(r.images, func(n *html.Node) bool {
+	waits := slices.ContainsFunc(r.images, func(n *webdom.Node) bool {
 		src, _ := attribute(n, "src")
 		return strings.TrimSpace(src) == address
 	})
@@ -67,8 +67,8 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 	// A script gives a frame or an img the address and revokes it in one go:
 	// the browser looks at them a little later.
 	var naming []any
-	walk(r.tree.Root(), func(n *html.Node) bool {
-		if n.Type != html.ElementNode || n.DataAtom != atom.Iframe {
+	walk(r.tree.Root(), func(n *webdom.Node) bool {
+		if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Iframe {
 			return true
 		}
 		src, _ := attribute(n, "src")

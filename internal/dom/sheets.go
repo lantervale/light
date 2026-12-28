@@ -8,12 +8,13 @@ import (
 	"strings"
 	"unicode"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // sheets are the page's stylesheets as scripts change them: one for
@@ -22,7 +23,7 @@ import (
 // The tree is read again for them at the frame after a change (repaged),
 // and before a script reads what a change it made may have moved (stale).
 type sheets struct {
-	by  map[*html.Node]*sheet
+	by  map[*webdom.Node]*sheet
 	ids map[int]*sheet
 	// made are the sheets scripts made, adopted or not.
 	made  []*sheet
@@ -49,7 +50,7 @@ type readFrom struct {
 // sheet is one stylesheet: of the element owner, or a script's own.
 type sheet struct {
 	id    int
-	owner *html.Node
+	owner *webdom.Node
 	// has is the Document's sheet, nil for a link not loaded yet.
 	has *ui.Sheet
 	// text is the text a style element's sheet was last read from, and
@@ -73,10 +74,10 @@ type sheet struct {
 }
 
 func newSheets() sheets {
-	return sheets{by: map[*html.Node]*sheet{}, ids: map[int]*sheet{}}
+	return sheets{by: map[*webdom.Node]*sheet{}, ids: map[int]*sheet{}}
 }
 
-func (s *sheets) add(owner *html.Node) *sheet {
+func (s *sheets) add(owner *webdom.Node) *sheet {
 	s.last++
 	st := &sheet{id: s.last, owner: owner}
 	s.ids[st.id] = st
@@ -87,8 +88,8 @@ func (s *sheets) add(owner *html.Node) *sheet {
 }
 
 // styles reports whether n is an element whose text is a stylesheet.
-func styles(n *html.Node) bool {
-	if n.Type != html.ElementNode || n.DataAtom != atom.Style || n.Namespace != "" {
+func styles(n *webdom.Node) bool {
+	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Style || !ofHTML(n) {
 		return false
 	}
 	kind, _ := attribute(n, "type")
@@ -96,8 +97,8 @@ func styles(n *html.Node) bool {
 }
 
 // links reports whether n is a link to a stylesheet the page uses.
-func links(n *html.Node) bool {
-	if n.Type != html.ElementNode || n.DataAtom != atom.Link || n.Namespace != "" {
+func links(n *webdom.Node) bool {
+	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Link || !ofHTML(n) {
 		return false
 	}
 	rel, _ := attribute(n, "rel")
@@ -112,7 +113,7 @@ func (r *Runtime) seedSheets() {
 	for n, styled := range r.tree.Sheets() {
 		st := r.sheets.add(n)
 		st.has, st.text, st.loaded = styled.Sheet, styled.Text, true
-		if n.DataAtom == atom.Link {
+		if webdom.AtomOf(n) == atom.Link {
 			href, _ := attribute(n, "href")
 			st.href, st.from = r.resolve(href), styled.Sheet.From()
 		}
@@ -143,8 +144,8 @@ func (r *Runtime) syncSheets() {
 	s := &r.sheets
 	s.stale, s.edited = false, false
 	s.read = r.readNow()
-	var found []*html.Node
-	walk(r.tree.Root(), func(n *html.Node) bool {
+	var found []*webdom.Node
+	walk(r.tree.Root(), func(n *webdom.Node) bool {
 		if styles(n) || links(n) {
 			found = append(found, n)
 		}
@@ -160,7 +161,7 @@ func (r *Runtime) syncSheets() {
 		if st == nil {
 			st = s.add(n)
 		}
-		if n.DataAtom == atom.Style {
+		if webdom.AtomOf(n) == atom.Style {
 			r.restyle(st, next)
 		} else {
 			r.relink(st, next)
@@ -430,7 +431,7 @@ func shownSrc(n *ui.Node, _ arguments) (any, error) {
 
 // sheetOfNode is the sheet of a style element or a link in the page:
 // its number and its version, null for none.
-func (r *Runtime) sheetOfNode(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) sheetOfNode(n *webdom.Node, _ arguments) (any, error) {
 	r.fresh()
 	if st := r.sheets.by[n]; st != nil && st.has != nil {
 		return []int{st.id, st.version}, nil
@@ -461,7 +462,7 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 		return nothing()
 	}
 	href := ""
-	if st.owner != nil && st.owner.DataAtom == atom.Link {
+	if st.owner != nil && webdom.AtomOf(st.owner) == atom.Link {
 		href = st.href
 	}
 	return []any{st.version, r.ref(st.owner), st.has.Disabled(), css.MediaText(st.has), href}, nil
