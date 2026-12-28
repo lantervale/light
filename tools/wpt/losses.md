@@ -23,7 +23,9 @@ does not settle a page of text.
 a row where light is off by far more is to be looked at. light's figures are of 28 December 2026, on ember 0669974e.
 They are taken again when the pin moves.
 
-**To look at:** the two in bold. They were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since.
+The two in bold were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since. Both reset their text by
+`all: initial`, so they most likely grew for the reason of `all-prop-initial-color` above: the exact text of
+`light drive`, not a fault of drawing.
 
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
