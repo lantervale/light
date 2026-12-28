@@ -7,9 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // escape reads what follows a backslash: up to six hexadecimal digits
@@ -89,16 +88,17 @@ func (r *reader) spaced(before string, star bool) (bool, bool, error) {
 }
 
 // unspaced reports whether n is an element of no namespace.
-func unspaced(n *html.Node, _ matcher) bool { return n.Namespace == web.NoNamespace }
+func unspaced(n *webdom.Node, _ matcher) bool {
+	return webdom.KindOf(n) == webdom.KindElement && webdom.NamespaceOf(n) == ""
+}
 
 // attributeValues are the values of n's attribute name: of the one in
 // no namespace, or of those of every namespace with that local name.
-func attributeValues(n *html.Node, name string, every bool) []string {
+func attributeValues(n *webdom.Node, name string, every bool) []string {
 	var values []string
-	for _, a := range n.Attr {
-		_, _, local := web.AttrName(a)
-		if every && local == name || !every && a.Key == name && !web.Namespaced(a) {
-			values = append(values, a.Val)
+	for a := range webdom.AttributesOf(n) {
+		if a.Local() == name && (every || plain(a)) {
+			values = append(values, a.Value)
 		}
 	}
 	return values
@@ -165,12 +165,12 @@ func pseudoElements() map[string]bool {
 }
 
 // pseudoElement reads a pseudo-element after its two colons.
-func (r *reader) pseudoElement() (func(*html.Node, matcher) bool, error) {
+func (r *reader) pseudoElement() (func(*webdom.Node, matcher) bool, error) {
 	name := strings.ToLower(r.ident())
 	if !r.enters(name) {
 		return nil, errSelector
 	}
-	never := func(*html.Node, matcher) bool { return false }
+	never := func(*webdom.Node, matcher) bool { return false }
 	if r.peek() != '(' {
 		if _, known := pseudoElements()[name]; !known {
 			return nil, errSelector
@@ -220,7 +220,7 @@ const hostClass = "host"
 // unshadowed reads the compound selector :host(), :host-context() and
 // :has-slotted() are given, one alone: light has no shadow trees, so
 // they match nothing.
-func (r *reader) unshadowed() (func(*html.Node, matcher) bool, error) {
+func (r *reader) unshadowed() (func(*webdom.Node, matcher) bool, error) {
 	r.compounds++
 	r.space()
 	_, err := r.compound()
@@ -229,18 +229,18 @@ func (r *reader) unshadowed() (func(*html.Node, matcher) bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return func(*html.Node, matcher) bool { return false }, nil
+	return func(*webdom.Node, matcher) bool { return false }, nil
 }
 
 // state reads the custom state :state() is given: light has no custom
 // elements with states, so it matches nothing.
-func (r *reader) state() (func(*html.Node, matcher) bool, error) {
+func (r *reader) state() (func(*webdom.Node, matcher) bool, error) {
 	r.space()
 	if r.ident() == "" {
 		return nil, errSelector
 	}
 	r.space()
-	return func(*html.Node, matcher) bool { return false }, nil
+	return func(*webdom.Node, matcher) bool { return false }, nil
 }
 
 // enters reports whether the pseudo-element name may stand where the
@@ -326,7 +326,7 @@ func setOf(s string) map[string]bool {
 
 // lang reads :lang()'s languages: an element matches one that its own
 // language is, or begins with before a hyphen.
-func (r *reader) lang() (func(*html.Node, matcher) bool, error) {
+func (r *reader) lang() (func(*webdom.Node, matcher) bool, error) {
 	var ranges []string
 	for {
 		r.space()
@@ -341,7 +341,7 @@ func (r *reader) lang() (func(*html.Node, matcher) bool, error) {
 		}
 		r.at++
 	}
-	return func(n *html.Node, _ matcher) bool {
+	return func(n *webdom.Node, _ matcher) bool {
 		spoken := strings.ToLower(language(n))
 		for _, one := range ranges {
 			if spoken == one || strings.HasPrefix(spoken, one+"-") {
@@ -357,7 +357,7 @@ const deepestHeading = 9
 
 // heading reads :heading()'s levels, integers separated by commas: an
 // element matches when it is a heading of one of them.
-func (r *reader) heading() (func(*html.Node, matcher) bool, error) {
+func (r *reader) heading() (func(*webdom.Node, matcher) bool, error) {
 	end := strings.IndexByte(r.src[r.at:], ')')
 	if end < 0 {
 		return nil, errSelector
@@ -371,18 +371,19 @@ func (r *reader) heading() (func(*html.Node, matcher) bool, error) {
 		levels = append(levels, level)
 	}
 	r.at += end
-	return func(n *html.Node, _ matcher) bool {
+	return func(n *webdom.Node, _ matcher) bool {
 		return headingTag(n) > 0 && slices.Contains(levels, headingLevel(n))
 	}, nil
 }
 
 // headingTag is the level n's tag gives an HTML heading, h1 to h6; 0
 // for another element.
-func headingTag(n *html.Node) int {
-	if n.Namespace != "" || len(n.Data) != 2 || n.Data[0] != 'h' {
+func headingTag(n *webdom.Node) int {
+	name := webdom.TagName(n)
+	if !ofHTML(n) || len(name) != 2 || name[0] != 'h' {
 		return 0
 	}
-	level := int(n.Data[1] - '0')
+	level := int(name[1] - '0')
 	if level < 1 || level > 6 {
 		return 0
 	}
@@ -392,9 +393,9 @@ func headingTag(n *html.Node) int {
 // headingLevel is the level of the heading n, as HTML has it: its tag's,
 // plus the headingoffset of n and of each element above it up to the
 // nearest one with headingreset, that one included, at most 9.
-func headingLevel(n *html.Node) int {
+func headingLevel(n *webdom.Node) int {
 	level := headingTag(n)
-	for e := n; e != nil && e.Type == html.ElementNode; e = e.Parent {
+	for e := n; e != nil && webdom.KindOf(e) == webdom.KindElement; e = webdom.Parent(e) {
 		level += headingOffset(e)
 		if _, reset := attribute(e, "headingreset"); reset {
 			break
@@ -405,7 +406,7 @@ func headingLevel(n *html.Node) int {
 
 // headingOffset is e's headingoffset attribute as a number from 0 to 9,
 // 0 without one or for one that is no integer.
-func headingOffset(e *html.Node) int {
+func headingOffset(e *webdom.Node) int {
 	value, _ := attribute(e, "headingoffset")
 	offset, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
@@ -416,16 +417,16 @@ func headingOffset(e *html.Node) int {
 
 // language is the language of n: the nearest lang it or what it is in
 // says, XML's before HTML's.
-func language(n *html.Node) string {
-	for at := n; at != nil; at = at.Parent {
+func language(n *webdom.Node) string {
+	for at := n; at != nil; at = webdom.Parent(at) {
 		spoken, said := "", false
-		for _, a := range at.Attr {
+		for a := range webdom.AttributesOf(at) {
 			switch {
-			case a.Key != "lang":
-			case a.Namespace == "xml":
-				return a.Val
-			case a.Namespace == "":
-				spoken, said = a.Val, true
+			case a.Local() != "lang" || !plain(a):
+			case a.Prefix == "xml":
+				return a.Value
+			case a.Prefix == "":
+				spoken, said = a.Value, true
 			}
 		}
 		if said {
@@ -437,7 +438,7 @@ func language(n *html.Node) string {
 
 // targeted reports whether n is the element the page's address names
 // after its "#".
-func (r *Runtime) targeted(n *html.Node) bool {
+func (r *Runtime) targeted(n *webdom.Node) bool {
 	address := r.here
 	if address == "" {
 		address = r.page.Address
@@ -450,9 +451,9 @@ func (r *Runtime) targeted(n *html.Node) bool {
 	if id == "" || id != fragment && id != unescaped(fragment) {
 		return false
 	}
-	var first *html.Node
-	walk(r.tree.Root(), func(c *html.Node) bool {
-		if c.Type == html.ElementNode && web.IDOf(c) == id {
+	var first *webdom.Node
+	walk(r.tree.Root(), func(c *webdom.Node) bool {
+		if webdom.KindOf(c) == webdom.KindElement && web.IDOf(c) == id {
 			first = c
 		}
 		return first == nil
@@ -469,7 +470,7 @@ func unescaped(fragment string) string {
 
 // forgiving reads the list of :is() and :where(), which leaves out the
 // selectors it cannot read where another list would be refused.
-func (r *reader) forgiving() func(*html.Node, matcher) bool {
+func (r *reader) forgiving() func(*webdom.Node, matcher) bool {
 	var list selectors
 	for {
 		r.space()
@@ -487,7 +488,7 @@ func (r *reader) forgiving() func(*html.Node, matcher) bool {
 		}
 		r.at++
 	}
-	return func(n *html.Node, m matcher) bool { return list.matches(n, m) }
+	return func(n *webdom.Node, m matcher) bool { return list.matches(n, m) }
 }
 
 // skipped passes what is left of one selector of a list: up to the
