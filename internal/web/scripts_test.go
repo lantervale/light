@@ -143,17 +143,17 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 	tree, doc := page.Tree, page.Doc
 	var tags []string
 	var head []*ui.Node
-	for _, n := range tree.Head().Children() {
+	for _, n := range doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
 			head = append(head, n)
 			tags = append(tags, tree.Tag(n))
 		}
 	}
 	if got := strings.Join(tags, " "); got != "title meta link style script" {
-		t.Errorf("out of sight are %s", got)
+		t.Errorf("the head holds %s", got)
 	}
-	if doc.ByID("app") != nil || doc.ByID("without") != nil {
-		t.Error("the page holds the script of its head, or what is for browsers without scripts")
+	if doc.ByID("without") != nil {
+		t.Error("the page holds elements of what is for browsers without scripts")
 	}
 	if inline := doc.ByID("inline"); inline == nil || inline.Parent() != doc.Body() {
 		t.Error("the script of the body is not in its place")
@@ -290,13 +290,13 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 		t.Fatalf("the page keeps %+v", page.Scripts)
 	}
 	var kept []string
-	for _, n := range page.Tree.Head().Children() {
+	for _, n := range page.Doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
 			kept = append(kept, page.Tree.Tag(n))
 		}
 	}
 	if got := strings.Join(kept, ","); got != "title,meta,script" {
-		t.Errorf("out of sight the page has %s", got)
+		t.Errorf("the head of the page holds %s", got)
 	}
 	if handler, _ := page.Doc.ByID("p").Attr("onclick"); handler != "go()" {
 		t.Errorf("the handler kept is %q", handler)

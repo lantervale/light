@@ -8,6 +8,7 @@ import (
 
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
@@ -52,7 +53,7 @@ type shown struct {
 	clicks   int
 	web      *ui.Node
 
-	card, deep, words, button, list, foot *ui.Node
+	head, card, deep, words, button, list, foot *ui.Node
 }
 
 type frames struct{ s *shown }
@@ -75,6 +76,17 @@ func (s *shown) content() []*ui.Node {
 	return []*ui.Node{s.card, s.words, s.button, s.list, html.Div(ui.ID("tall")), s.foot}
 }
 
+// headOf is the head of a page, with one meta in it.
+func headOf(attribute ui.Arg) *ui.Node {
+	const namespace = "http://www.w3.org/1999/xhtml"
+
+	head, meta := dom.NewElementNS(namespace, "head"), dom.NewElementNS(namespace, "meta")
+	attribute.Apply(meta)
+	head.Append(meta)
+
+	return head
+}
+
 func show(t *testing.T, own bool) *shown {
 	t.Helper()
 	s := &shown{t: t, open: true, state: &inspector.State{}}
@@ -92,16 +104,11 @@ func show(t *testing.T, own bool) *shown {
 			css.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
 		page.Body().Append(s.content()...)
 		page.Body().AddClass("home")
-		head := html.Div(html.Div(ui.Attr("charset", "utf-8")))
+		s.head = headOf(ui.Attr("charset", "utf-8"))
+		page.HTML().InsertBefore(s.head, page.Body())
 		s.web = html.Canvas(func(c *twod.Canvas) { page.Draw(c) }, ui.ID("web"))
 		stage.Append(s.web)
-		s.page = inspector.Page{Doc: page, Root: page.HTML(), Head: head, Doctype: true, Area: area,
-			Tag: func(n *ui.Node) string {
-				if n.Parent() == head {
-					return "meta"
-				}
-				return n.Tag().String()
-			}}
+		s.page = inspector.Page{Doc: page, Root: page.HTML(), Doctype: true, Area: area}
 	}
 	win := platform.NewWindow(platform.Size(1100, 700))
 	s.input = win.Input()
@@ -301,7 +308,7 @@ func TestATriangleOpensAndClosesAnElement(t *testing.T) {
 	if s.in.RowOf(s.deep) == nil {
 		t.Fatal("opened again, the tree forgot what was open under it")
 	}
-	s.click(s.twist(s.page.Head))
+	s.click(s.twist(s.head))
 	same(t, s.rows()[2:5], []string{"<head>", `<meta charset="utf-8">`, "</head>"})
 }
 

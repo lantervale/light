@@ -65,13 +65,13 @@ const (
 // ui has none for, which light's styles do not count yet (light#467).
 func TestAStyleCountsEveryElement(t *testing.T) {
 	notCounted := []string{
-		"style", "link", "meta", "title", "base", "template", "noscript", "object", "embed", "video", "audio",
+		"object", "embed", "video", "audio",
 	}
 	s := run(t, siblingsPage)
 
 	for line := range strings.SplitSeq(s.eval("told()"), "\n") {
 		if said, ok := strings.CutPrefix(line, "body "); ok {
-			assert.NotEqual(t, "rgb(8, 0, 0) true", said, "head + body matches in Chrome (light#467)")
+			assert.Equal(t, "rgb(8, 0, 0) true", said, "head + body")
 			continue
 		}
 

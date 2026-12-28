@@ -32,14 +32,9 @@ func framing(s *shown) (*ui.Node, *ui.Node, *ui.Node) {
 	frame := html.Iframe(child, ui.ID("frame"),
 		css.Style("position: absolute; left: 30px; top: 10px; border: 0; width: 400px; height: 150px"))
 	s.page.Doc.Body().Append(frame)
-	head := html.Div(html.Div(ui.Attr("name", "framed")))
+	child.HTML().InsertBefore(headOf(ui.Attr("name", "framed")), child.Body())
 	pages := map[*ui.Node]inspector.Page{
-		frame: {Doc: child, Root: child.HTML(), Head: head, Tag: func(n *ui.Node) string {
-			if n.Parent() == head {
-				return "meta"
-			}
-			return n.Tag().String()
-		}},
+		frame:  {Doc: child, Root: child.HTML()},
 		nested: {Doc: deep, Root: deep.HTML()},
 	}
 	var of func(n *ui.Node) (inspector.Page, bool)

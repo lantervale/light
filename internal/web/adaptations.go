@@ -258,9 +258,7 @@ func linked(n *webdom.Node) bool {
 
 //nolint:gochecknoglobals,exhaustive // the elements left out, not every element there is
 var dropped = map[atom.Atom]bool{
-	atom.Head: true, atom.Script: true, atom.Style: true, atom.Link: true, atom.Meta: true,
-	atom.Template: true, atom.Object: true,
-	atom.Embed: true, atom.Video: true, atom.Audio: true,
+	atom.Object: true, atom.Embed: true, atom.Video: true, atom.Audio: true,
 }
 
 func droppedNames() []string {
@@ -286,7 +284,7 @@ func build(tag string) *ui.Node {
 
 // skips reports whether an attribute of n stays off the element built
 // for it: those skipped, but a script's handlers and a link's href once
-// scripts run, and none on an element listed out of sight for them.
+// scripts run, and none on an element that is never drawn.
 func (b *builder) skips(n *webdom.Node, key string) bool {
 	switch {
 	case b.tree == nil:
@@ -297,7 +295,7 @@ func (b *builder) skips(n *webdom.Node, key string) bool {
 		}
 		b.tree.handlers[key] = true
 		return false
-	case kept[webdom.AtomOf(n)]:
+	case undrawn(n):
 		return false
 	case key == hrefAttr:
 		if webdom.AtomOf(n) != atom.A {

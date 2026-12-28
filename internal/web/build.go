@@ -15,10 +15,12 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	emberhtml "github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
@@ -284,8 +286,7 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*webdom.Node]*ui.Node{}, of: map[*ui.Node]*webdom.Node{},
-			contents: map[*webdom.Node]*webdom.Node{}, templates: map[*webdom.Node]*webdom.Node{},
-			head: emberhtml.Div()}
+			contents: map[*webdom.Node]*webdom.Node{}, templates: map[*webdom.Node]*webdom.Node{}}
 	}
 	return b
 }
@@ -483,7 +484,7 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 		}
 	}
 	if b.tree != nil {
-		opts = append(opts, ui.KeysFirst())
+		opts = append(opts, ui.KeysFirst(), look.Scripted())
 	}
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
@@ -504,6 +505,8 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 			case webdom.AtomOf(c) == atom.Html:
 				b.attributes(c, doc.HTML())
 				place(c)
+			case webdom.AtomOf(c) == atom.Head:
+				doc.HTML().InsertBefore(b.unseen(c), doc.Body())
 			case webdom.AtomOf(c) == atom.Body:
 				b.attributes(c, doc.Body())
 				b.children(c, doc.Body())
@@ -571,19 +574,19 @@ func (b *builder) picturesMade(address string) ([]byte, error) {
 func (b *builder) afresh() { b.count, b.full = 0, false }
 
 // builds reports whether an element is built for n.
-func (b *builder) builds(n *html.Node) bool {
-	if n.Type != html.ElementNode {
+func (b *builder) builds(n *webdom.Node) bool {
+	if webdom.KindOf(n) != webdom.KindElement || undrawn(n) {
 		return false
 	}
 	if b.tree != nil {
-		return b.tree.drawn(n) && !placed(n)
+		return b.tree.drawn(n)
 	}
 
-	return !dropped[n.DataAtom] && n.DataAtom != atom.Noscript
+	return !dropped[webdom.AtomOf(n)] && webdom.AtomOf(n) != atom.Noscript
 }
 
-func (b *builder) children(n *html.Node, into *ui.Node) {
-	for c := n.FirstChild; c != nil && !b.full; c = c.NextSibling {
+func (b *builder) children(n *webdom.Node, into *ui.Node) {
+	for c := webdom.FirstChild(n); c != nil && !b.full; c = webdom.NextSibling(c) {
 		if b.count >= maxElements && b.builds(c) {
 			b.full = true
 			b.extent.stopped(n, b.tree)
@@ -595,18 +598,35 @@ func (b *builder) children(n *html.Node, into *ui.Node) {
 			if u := b.tree.made(c); u != nil {
 				into.Append(u)
 			}
-		case c.Type == html.TextNode:
-			ui.Text(c.Data).Apply(into)
-		case c.Type != html.ElementNode:
-		case c.DataAtom == atom.Noscript:
+		case webdom.IsText(c):
+			ui.Text(webdom.Text(c)).Apply(into)
+		case webdom.KindOf(c) != webdom.KindElement:
+		case webdom.AtomOf(c) == atom.Noscript:
 			b.children(c, into)
-		case dropped[c.DataAtom]:
+		case undrawn(c):
+			into.Append(b.unseen(c))
+		case dropped[webdom.AtomOf(c)]:
 		default:
 			b.count++
 			into.Append(b.element(c))
 		}
 	}
 }
+
+// unseen is the ui element of n, one never drawn, in a page without a tree. What a
+// template holds is not among its children, as in a browser.
+func (b *builder) unseen(n *webdom.Node) *ui.Node {
+	e := undrawnElement(webdom.TagName(n))
+	b.attributes(n, e)
+	if webdom.AtomOf(n) != atom.Template {
+		b.children(n, e)
+	}
+
+	return e
+}
+
+// undrawnElement is an element of HTML that ui holds in its place and never draws.
+func undrawnElement(name string) *ui.Node { return dom.NewElementNS(webdom.NamespaceHTML, name) }
 
 // element is the ui element of n with what n holds: the one the page's
 // tree has of it from then on, when the page has a tree.
@@ -640,9 +660,9 @@ func (b *builder) element(n *html.Node) *ui.Node {
 	return e
 }
 
-// frame is the iframe element of n, empty until whoever shows the page
-// gives it a document: what n holds is for browsers that show none. A
-// document that panics in it empties it, for whoever shows it to say.
+// frame is the iframe element of n, which shows nothing until whoever shows
+// the page gives it a document: what n holds is for browsers that show none,
+// and is held undrawn. A document that panics in it empties it, for whoever shows it to say.
 func (b *builder) frame(n *webdom.Node) *ui.Node {
 	e := emberhtml.Iframe(nil, ui.Guarded())
 	if b.tree != nil {
@@ -650,13 +670,14 @@ func (b *builder) frame(n *webdom.Node) *ui.Node {
 		b.tree.keep(n, e)
 	}
 	b.attributes(n, e)
+	b.children(n, e)
 	b.frames.add(e)
 	return e
 }
 
 // canvas is the canvas element of n, blank as a canvas no script draws
 // on, of its width and height attributes' size: what n holds is for
-// browsers that draw no canvas.
+// browsers that draw no canvas, and is held undrawn.
 func (b *builder) canvas(n *webdom.Node) *ui.Node {
 	e := emberhtml.Canvas(func(*twod.Canvas) {})
 	if b.tree != nil {
@@ -664,6 +685,7 @@ func (b *builder) canvas(n *webdom.Node) *ui.Node {
 		b.tree.keep(n, e)
 	}
 	b.attributes(n, e)
+	b.children(n, e)
 	return e
 }
 

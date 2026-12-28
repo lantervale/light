@@ -19,7 +19,7 @@ import (
 // tree shows, nil otherwise.
 func (in *Inspector) element() *ui.Node {
 	n := in.state.selected
-	if n == nil || n.IsText() || in.isHead(n) || in.items[n] == nil || in.page.Doc == nil {
+	if n == nil || n.IsText() || in.items[n] == nil || in.page.Doc == nil {
 		return nil
 	}
 	return n

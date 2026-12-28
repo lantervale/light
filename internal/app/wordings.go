@@ -62,15 +62,25 @@ type piece struct {
 	from, to int
 }
 
+// unshownText are the elements whose text a page never shows.
+func unshownText(tag string) bool {
+	switch tag {
+	case scriptTag, "style", "noscript", "template", "head", "title":
+		return true
+	}
+
+	return false
+}
+
 // unread are the elements whose text no reader reads as the page's, and
 // apart those a line holds that are no text: a passage ends at each.
 func unread(tag string) bool {
 	switch tag {
-	case scriptTag, "style", "noscript", "template", "head", "title", "svg", areaTag, "select", "option", "pre",
-		inputTag, "iframe", "object", "canvas", "video", "audio", "math":
+	case "svg", areaTag, "select", "option", "pre", inputTag, "iframe", "object", "canvas", "video", "audio", "math":
 		return true
 	}
-	return false
+
+	return unshownText(tag)
 }
 
 func breaks(tag string) bool { return tag == "br" || tag == "img" || tag == "hr" || tag == "wbr" }

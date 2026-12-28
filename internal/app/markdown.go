@@ -23,7 +23,7 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 			runs = append(runs, n)
 		}
 
-		return n.TagName() != scriptTag
+		return !unshownText(n.TagName())
 	})
 	from, to := sel.Anchor, sel.Focus
 	first, last := -1, -1

@@ -28,9 +28,6 @@ type Page struct {
 	// an element of the screen's own Document for a page of light's.
 	Doc  *ui.Document
 	Root *ui.Node
-	// Head holds what the page keeps out of sight, shown as its head;
-	// nil for none.
-	Head *ui.Node
 	// Tag names an element ui has no element for; nil when n.Tag() names
 	// them all.
 	Tag func(n *ui.Node) string
@@ -98,7 +95,7 @@ type Inspector struct {
 	overlay, clip, outline, label         *ui.Node
 	edges                                 [4]*ui.Node
 	// inner are the pages the iframes of the page show, by their
-	// iframe, and roots the same by their root and by their head.
+	// iframe, and roots the same by their root.
 	inner, roots                   map[*ui.Node]*framed
 	items                          map[*ui.Node]*item
 	rows                           map[*ui.Node]*item
@@ -248,7 +245,7 @@ func (in *Inspector) follow() bool {
 	if page.Doc == nil || page.Root == nil {
 		page = Page{}
 	}
-	if page.Root == in.page.Root && page.Doc == in.page.Doc && page.Head == in.page.Head {
+	if page.Root == in.page.Root && page.Doc == in.page.Doc {
 		in.page = page
 		return false
 	}
@@ -323,7 +320,7 @@ func (in *Inspector) selectItem(it *item) {
 	if it != nil {
 		it.row.AddClass("selected")
 		in.doc.ScrollIntoView(it.row)
-		if doc := in.docOf(n); changed && !n.IsText() && !in.isHead(n) && doc != nil && doc != in.doc {
+		if doc := in.docOf(n); changed && !n.IsText() && doc != nil && doc != in.doc {
 			doc.ScrollIntoView(n)
 		}
 	}

@@ -444,24 +444,15 @@ func anSvgElementIsAPicture(t *testing.T) {
 }
 
 func scriptsAndTheLikeBuildNothing(t *testing.T) {
-	markup := map[string]string{
-		"head": `<head id="gone-head"><title>lost</title></head><body><p id="kept">kept</p>`,
-		"meta": `<meta id="gone-meta" name="lost">`, "link": `<link id="gone-link" rel="lost" href="/lost">`,
-		"embed": `<embed id="gone-embed" src="lost.swf">`,
-		"style": `<style id="gone-style">p { top: 0 }</style>`, "script": `<script id="gone-script">lost()</script>`,
+	page := `<body><p id="kept">kept</p><embed id="gone-embed" src="lost.swf">`
+	for _, tag := range []string{"object", "video", "audio"} {
+		page += "<" + tag + ` id="gone-` + tag + `">lost</` + tag + ">"
 	}
-	page := markup["head"]
-	for _, tag := range droppedNames() {
-		if _, written := markup[tag]; !written {
-			markup[tag] = "<" + tag + ` id="gone-` + tag + `">lost</` + tag + ">"
-		}
-		if tag != "head" {
-			page += markup[tag]
-		}
-	}
+
 	doc, _ := built(t, page+`<picture><source srcset="a.webp"><img id="shown" alt="shown"></picture>`, nil)
-	if len(droppedNames()) != 10 {
-		t.Errorf("%d elements are left out: %v", len(droppedNames()), droppedNames())
+
+	if got := strings.Join(droppedNames(), " "); got != "audio embed object video" {
+		t.Errorf("left out are %s", got)
 	}
 	for _, tag := range droppedNames() {
 		if doc.ByID("gone-"+tag) != nil {

@@ -88,7 +88,7 @@ func (c *trees) under(n *html.Node) {
 func (c *trees) element(n *html.Node) {
 	tree := c.s.page.Tree
 	u := tree.Node(n)
-	if u == nil || u.Parent() == tree.Head() {
+	if u == nil {
 		c.differf("left out: "+n.Data, n, "ui has none")
 		return
 	}
@@ -100,7 +100,7 @@ func (c *trees) element(n *html.Node) {
 	}
 	c.attributes(n, u)
 
-	if n.Namespace == "svg" || n.Data == "iframe" || n.Data == "canvas" {
+	if n.Namespace == "svg" {
 		if n.FirstChild != nil && len(u.Children()) == 0 {
 			c.differf("content left out: "+n.Data, n, "ui has none of what it holds")
 		}
@@ -157,7 +157,7 @@ func (c *trees) children(n *html.Node, u *ui.Node) {
 		if k.Type == html.TextNode {
 			c.text(k, shown)
 		}
-		if shown != nil && shown.Parent() != tree.Head() {
+		if shown != nil {
 			want = append(want, shown)
 		}
 	}
@@ -214,25 +214,13 @@ func (c *trees) check(t *testing.T, known []string) {
 //go:embed testdata/twotrees.html
 var changedPage string
 
-// knownAtLoad are the differences of changedPage as it loads.
-func knownAtLoad() []string {
-	return []string{
-		"added under head: div",
-		"elsewhere under html: div",
-		"left out: style",
-		"left out: title",
-		"tag name",
-		"text left out of html",
-	}
-}
-
 func TestTheTwoTreesAfterALoad(t *testing.T) {
 	s := run(t, changedPage)
 	c := &trees{s: s, apart: map[string]string{}}
 
 	c.compare("the load")
 
-	c.check(t, knownAtLoad())
+	c.check(t, nil)
 }
 
 func TestTheTwoTreesAfterManyChanges(t *testing.T) {
@@ -247,28 +235,21 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 		}
 	}
 
-	c.check(t, append(knownAtLoad(),
-		"added under head: script",
+	c.check(t, []string{
 		"added under table: tbody",
 		"added under tbody: tr",
 		"attribute lost: autofocus",
 		"attribute lost: href",
-		"content left out: canvas",
-		"content left out: iframe",
 		"content left out: svg",
 		"elsewhere under table: tr",
 		"empty attribute lost: autofocus",
 		"empty attribute lost: href",
 		"left out: audio",
 		"left out: embed",
-		"left out: link",
-		"left out: meta",
-		"left out: noscript",
 		"left out: object",
 		"left out: rect",
-		"left out: template",
 		"left out: video",
-	))
+	})
 }
 
 func TestTheTwoTreesAfterOneChange(t *testing.T) {
@@ -431,5 +412,5 @@ func TestTheTwoTreesOfALongPage(t *testing.T) {
 
 	c.compare("the load")
 
-	c.check(t, []string{"elsewhere under html: div", "left out: i", "tag name"})
+	c.check(t, []string{"left out: i"})
 }
