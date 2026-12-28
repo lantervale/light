@@ -1,7 +1,9 @@
 // ---- stylesheets: the CSS object model over the sheets light keeps
 
 // sheetHost is host for a sheet's operations: what light refuses of a
-// rule or of a place is thrown as the DOMException browsers throw.
+// rule or of a place is thrown as the DOMException browsers throw. All
+// but a read of the rules may change a computed style, which is then
+// read again (valuesOf).
 const sheetHost = (...args) => {
   try {
     return light(...args);
@@ -9,6 +11,8 @@ const sheetHost = (...args) => {
     const named = /^(SyntaxError|IndexSizeError|InvalidStateError): (.*)$/s.exec(error.message);
     if (named) throw new DOMException(named[2], named[1]);
     throw error;
+  } finally {
+    if (args[0] !== "sheetRules") bag.version++;
   }
 };
 
