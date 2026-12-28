@@ -121,3 +121,19 @@ func TestADocumentCountsItsNodesWhereverTheyAre(t *testing.T) {
 		t.Errorf("with none left %d are of it", all)
 	}
 }
+
+func TestACopyOfADocumentCountsItsOwnNodes(t *testing.T) {
+	r, _ := kinOfTwo()
+	r.tree = &web.Tree{}
+	copied := webdom.NewOfKind(webdom.KindDocument, "", "")
+	webdom.Append(copied, webdom.NewElementNS(webdom.NamespaceHTML, "p"))
+
+	if _, err := r.register(copied, made{nodes: 7, lingered: 7, xml: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	of := r.documentOf(copied)
+	if of.nodes != 1 || of.lingered != 0 || !of.xml {
+		t.Errorf("the copy is %+v, want one node of its own", *of)
+	}
+}

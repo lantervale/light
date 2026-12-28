@@ -96,6 +96,7 @@ func (r *Runtime) own(n *webdom.Node, a arguments, at int) int {
 // register makes root a document a script made: its nodes are its
 // own, and its scripts never run, wherever they are put.
 func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
+	what.nodes, what.lingered = 0, 0 // a copy of another's (cloned)
 	r.note(root, func(k *nodeRecord) { k.document = &what })
 	count := 0
 	r.each(root, func(c *webdom.Node) {
