@@ -568,7 +568,7 @@ func (s *Screen) warnings() []error {
 }
 
 // picture gives the Document a picture stored under name.
-func (s *Screen) picture(name string) ([]byte, error) {
+func (s *Screen) picture(name string, _ ui.RequestModifiers) ([]byte, error) {
 	stored, _ := s.pictures.Load(name)
 	if data, ok := stored.([]byte); ok {
 		return data, nil

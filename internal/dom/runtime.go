@@ -18,6 +18,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/lantervale/ember/clock"
+	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -201,10 +202,13 @@ type Host struct {
 	// come on demand asks for that frame.
 	Wake func()
 	// Navigator is what navigator says of light and of its machine, and
-	// Window the window around the page's view, which screen and the
-	// window's own sizes are read from (navigator.go).
+	// Window the window around the page's view, which the window's own
+	// sizes are read from (navigator.go).
 	Navigator Navigator
 	Window    func() Window
+	// Screen is the size of the screen that window is on, in points, for
+	// screen and the media queries: known, where Window asks the system.
+	Screen func() geom.Vec2
 	// Ratio is how many pixels a px of the page is drawn with, 1 when nil.
 	// It is read many times a frame, where Window asks the system for the
 	// window's place.
