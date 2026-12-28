@@ -135,7 +135,8 @@ const schedule = (repeat) => (callback, delay, ...args) => {
     const code = String(callback);
     callback = () => (0, eval)(code);
   }
-  delay = Math.max(Number(delay) || 0, repeat ? 4 : 0);
+  // A whole number of 32 bits, as in a browser: Infinity is 0.
+  delay = Math.max(Number(delay) | 0, repeat ? 4 : 0);
   timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer });
   return lastTimer;
 };
