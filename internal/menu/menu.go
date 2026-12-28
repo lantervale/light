@@ -92,7 +92,7 @@ func (m *Menu) IsOpen() bool {
 // so the arrows walk them.
 func (m *Menu) Open(at geom.Vec2, within geom.Rect, entries []Entry) {
 	for _, child := range m.root.Children() {
-		m.root.Remove(child)
+		child.Remove()
 	}
 	height := float32(2*padding + 2)
 	var first *ui.Node

@@ -439,8 +439,8 @@ func TestFramesThatGoLetGoOfTheirDocumentsAndTheirLoads(t *testing.T) {
 	}
 	s.framedTextOf("turning", "https://site.test/turn11")
 
-	one.node.Parent().Remove(one.node)
-	held.node.Parent().Remove(held.node)
+	one.node.Remove()
+	held.node.Remove()
 	s.frame()
 	s.frame()
 	if one.page != nil || one.load != nil || held.load != nil || doc.Frame(one.node) != nil || one.live {

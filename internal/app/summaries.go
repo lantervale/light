@@ -1,8 +1,6 @@
 package app
 
 import (
-	"slices"
-
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
@@ -77,8 +75,8 @@ func (s *Screen) summed(v history.Visit, card *ui.Node) *ui.Node {
 		return card
 	}
 	top := html.Span(ui.Class("top"))
-	for _, part := range slices.Clone(card.Children()) {
-		card.Remove(part)
+	for _, part := range card.Children() {
+		part.Remove()
 		top.Append(part)
 	}
 	card.AddClass("summed")

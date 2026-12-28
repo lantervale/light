@@ -220,7 +220,7 @@ func (s *Screen) buildSorting() {
 		}
 		s.openSorting()
 	}))
-	s.field.Remove(s.star)
+	s.star.Remove()
 	s.field.Append(g.label, s.star)
 	g.bar = html.Div(ui.ID("category-bar"), ui.Attr("role", "alert"))
 	g.cover = html.Div(ui.ID("category-cover"), ui.Attr("role", "region"), ui.Attr("aria-label", "This page is covered"))

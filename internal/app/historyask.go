@@ -165,7 +165,7 @@ func (s *Screen) fillAsk() {
 	page := a.list.Parent()
 	for _, n := range []*ui.Node{a.card, a.list, a.foot} {
 		if n.Parent() == page {
-			page.Remove(n)
+			n.Remove()
 		}
 	}
 	if a.on && (a.question != "" || a.confirming) {

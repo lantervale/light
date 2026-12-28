@@ -68,7 +68,7 @@ func (s *Screen) preview(of string) {
 			if e.Node != node {
 				return
 			}
-			s.doc.Body().Remove(node)
+			node.Remove()
 			s.configure(func(c *config.Config) { c.PreviewSeen = of })
 		}))
 	toggle(node, "dark", s.dark())

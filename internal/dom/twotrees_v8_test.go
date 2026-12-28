@@ -268,7 +268,6 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 		"left out: rect",
 		"left out: template",
 		"left out: video",
-		"order",
 	))
 }
 

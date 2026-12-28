@@ -392,9 +392,9 @@ func (t *Tree) leaveTop(u *ui.Node, was *html.Node) {
 		for _, a := range was.Attr {
 			t.unset(was, QualifiedAttr(a))
 		}
-		for _, c := range slices.Clone(u.Children()) {
+		for _, c := range u.Children() {
 			if t.of[c] != nil && c != t.doc.Body() {
-				u.Remove(c)
+				c.Remove()
 			}
 		}
 	}
@@ -513,7 +513,7 @@ func (t *Tree) Take(from *Tree, n *html.Node) {
 func newText(text string) *ui.Node {
 	holder := emberhtml.Div(ui.Text(text))
 	node := holder.Children()[0]
-	holder.Remove(node)
+	node.Remove()
 	return node
 }
 
@@ -581,7 +581,7 @@ func (t *Tree) leave(n *html.Node) {
 	}
 	if kept[n.DataAtom] && n.Namespace == "" {
 		if u := t.shown[n]; u != nil && u.Parent() == t.head {
-			t.head.Remove(u)
+			u.Remove()
 		}
 		return
 	}
@@ -658,10 +658,7 @@ func place(parent, child, before *ui.Node) {
 		parent.Append(child)
 		return
 	}
-	after := slices.Clone(parent.Children()[before.Index():])
-	after = slices.DeleteFunc(after, func(n *ui.Node) bool { return n == child })
-	parent.Append(child)
-	parent.Append(after...)
+	parent.InsertBefore(child, before)
 }
 
 // Remove takes child out of its parent, and out of what ui shows.
@@ -671,7 +668,7 @@ func (t *Tree) Remove(child *html.Node) {
 		return
 	}
 	if u := t.shown[child]; u != nil && u.Parent() != nil && u.Parent() != t.head && u != t.doc.Body() {
-		u.Parent().Remove(u)
+		u.Remove()
 	}
 	connected := t.Connected(parent)
 	if connected {
