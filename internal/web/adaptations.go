@@ -155,7 +155,8 @@ var adaptations = []adaptation{
 		name: "svg elements",
 		what: "An svg element in the page is one picture, ui's svg element holding what it holds as SVG: sized " +
 			"by its attributes, its viewBox and the rules naming it, currentColor the colour of its text, and " +
-			"drawn again the frame after a script changed it. The rules of the page do not reach the shapes " +
+			"drawn again the frame after a script changed it, and holding what it refers to elsewhere in the page: " +
+			"the symbol of a use, a gradient. The rules of the page do not reach the shapes " +
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
 	},
 

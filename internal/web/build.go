@@ -230,7 +230,10 @@ type builder struct {
 	base       *url.URL
 	references *references
 	strays     strayFields
-	links      Links
+	// svgIDs are the page's elements by id as it is built, nil until an svg
+	// element refers to one outside itself (svgByID).
+	svgIDs map[string]*html.Node
+	links  Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
 	preloads *preloads
@@ -607,7 +610,7 @@ func (b *builder) children(n *html.Node, into *ui.Node) {
 // tree has of it from then on, when the page has a tree.
 func (b *builder) element(n *html.Node) *ui.Node {
 	if pictured(n) {
-		e := emberhtml.Svg(drawing(n))
+		e := emberhtml.Svg(b.svgPicture(n))
 		if b.tree != nil {
 			b.count++
 			b.tree.keep(n, e)
