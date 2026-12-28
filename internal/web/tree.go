@@ -62,8 +62,8 @@ type Tree struct {
 	// borrowers are the svg elements that refer to something of the page
 	// outside them, with what they borrow (symbols.go); edited those whose
 	// content changed since the last Redraw, and redrawn is changes then.
-	borrowers map[*html.Node][]lent
-	edited    []*html.Node
+	borrowers map[*webdom.Node][]lent
+	edited    []*webdom.Node
 	redrawn   int
 	// head holds, out of the Document, an element for each of those the
 	// developer tools list and ui shows nothing of: the page's title,
