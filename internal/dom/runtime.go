@@ -344,8 +344,8 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
-	// modals are the dialogs shown modal (dialogs.go).
-	modals map[*html.Node]bool
+	// modals are the dialogs shown modal, the last opened last (dialogs.go).
+	modals []*html.Node
 	// images are the imgs not yet told of their picture (images.go).
 	images []*html.Node
 	// loadedEmpty are the iframes told they loaded as they were put in

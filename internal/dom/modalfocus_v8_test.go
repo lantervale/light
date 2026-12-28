@@ -8,6 +8,49 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestWhatIsInertTakesNoFocusFromAScript(t *testing.T) {
+	const page = `<input id="behind"><div inert><input id="still"></div>
+		<dialog id="asks"><input id="name"><div inert><input id="off"></div>
+			<x-card id="card"><button id="slotted">Yes</button></x-card></dialog>
+		<dialog id="over"><button id="sure">Sure</button></dialog>
+		<script>
+			const at = (id) => document.getElementById(id);
+			const inside = at("card").attachShadow({ mode: "open" });
+			inside.innerHTML = "<slot></slot>";
+			const active = () => document.activeElement.id || document.activeElement.tagName;
+		</script>`
+	for name, c := range map[string]struct{ open, focused, want string }{
+		"behind a modal dialog":      {`at("asks").showModal()`, "behind", "name"},
+		"behind a dialog":            {`at("asks").show()`, "behind", "behind"},
+		"in the modal dialog":        {`at("asks").showModal()`, "name", "name"},
+		"inert in the modal dialog":  {`at("asks").showModal()`, "off", "name"},
+		"in a dialog behind another": {`at("asks").showModal(); at("over").showModal()`, "name", "sure"},
+		"once the other has closed":  {`at("asks").showModal(); at("over").showModal(); at("over").close()`, "name", "name"},
+		"once the dialog has closed": {`at("asks").showModal(); at("asks").close()`, "behind", "behind"},
+		"slotted in a modal dialog":  {`at("asks").showModal()`, "slotted", "slotted"},
+		"in an inert element":        {`at("behind").focus()`, "still", "behind"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, page)
+			draw := s.window()
+			frames := func() {
+				for range 3 {
+					s.rt.Frame()
+					draw()
+				}
+			}
+			frames()
+			s.eval(c.open + `;0`)
+			frames()
+
+			assert.Equal(t, c.want, s.eval(`at("`+c.focused+`").focus(); active()`))
+
+			frames()
+			assert.Equal(t, c.want, s.eval(`active()`), "once drawn")
+		})
+	}
+}
+
 //nolint:lll // a script is one line of its table
 func TestAFocusIsReadBackBeforeTheElementWasDrawn(t *testing.T) {
 	const page = `<input id="first"><div id="box" hidden><button id="in">in</button><p id="plain">text</p></div>

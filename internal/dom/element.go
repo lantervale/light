@@ -188,7 +188,7 @@ func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
 }
 
 func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
-	if !r.connected(n) || !r.takesFocus(n) {
+	if !r.connected(n) || r.inert(n) || !r.takesFocus(n) {
 		return nothing()
 	}
 	give := r.doc.Focus

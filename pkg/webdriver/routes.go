@@ -19,12 +19,13 @@ const (
 	inLight = inSession + "light/"
 )
 
-// routes are the commands of the standard light answers, and its own.
-// Those it has no route for (print, the computed role and label, the
-// extensions of other standards) are unknown commands.
 // unreachedShadow is why the commands find no shadow root, though a page's
 // scripts have them.
 const unreachedShadow = "the commands do not reach the shadow trees of a page"
+
+// routes are the commands of the standard light answers, and its own.
+// Those it has no route for (print, the computed role and label, the
+// extensions of other standards) are unknown commands.
 
 func routes() []route {
 	return append(append(append(sessionRoutes(), elementRoutes()...), pageRoutes()...), lightRoutes()...)
