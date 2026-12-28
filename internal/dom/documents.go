@@ -67,12 +67,13 @@ func (r *Runtime) each(n *webdom.Node, visit func(*webdom.Node)) {
 }
 
 // adopt makes n and what is under it the nodes of a document a script
-// made, of the page for nil. What ui had of them is let go of: a
-// document a script made shows nothing.
+// made, of the page for nil, and r's: they may be of a document that
+// closed. What ui had of them is let go of: a document a script made
+// shows nothing.
 func (r *Runtime) adopt(n, to *webdom.Node) {
 	r.note(n, func(k *nodeRecord) { k.loose = false })
 	r.each(n, func(c *webdom.Node) {
-		r.note(c, func(k *nodeRecord) { k.owner = to })
+		r.note(c, func(k *nodeRecord) { k.keeper, k.owner = r, to })
 		if to != nil {
 			r.tree.Unshow(c)
 		}
