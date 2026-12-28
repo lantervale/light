@@ -590,6 +590,15 @@ in `config.json`, and a value out of its bounds falls back to its default.
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 
+Under each of these values, the cache it bounds says what it holds against its limit, and its hits, misses and drops
+since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)
+once, a glyph atlas summed over the faces, and those each document has of its own summed over light's windows and the
+pages and frames its tabs keep. No limit is said while the documents have not all the same. The page says it all again
+twice a second.
+
+Each cache has an Empty button, and Empty all empties every one. A cache emptied fills again as the pages draw, which
+look the same. Changing a setting empties the font cache, as it did.
+
 ### What light tells a site
 
 Every value light sends a server or shows a page's scripts is true of light, of the machine or of the request. None

@@ -259,7 +259,7 @@ func (p *Profile) hold() {
 	p.client.Store(fetch.New(&cookies.Transport{Jar: p.jar, Base: &netlog.Transport{Base: p.files}},
 		fetch.Agent(p.agent()), fetch.Languages(identity.AcceptLanguage(p.languages())),
 		fetch.Redirects(c.Redirects)))
-	p.fonts.Clear()
+	p.fonts.Empty()
 	p.fonts.SetLimit(c.FontCache << 20)
 	p.jar.SetEnabled(c.Cookies)
 	p.jar.SetThirdParty(c.ThirdPartyCookies)

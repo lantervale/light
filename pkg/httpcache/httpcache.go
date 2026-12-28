@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/lantervale/ember/caches"
 )
 
 // Key is what an answer is kept for. Top is the site of the tab's page
@@ -29,6 +31,8 @@ type Cache struct {
 	byKey map[Key]*list.Element
 	// used are the entries, the one used last first.
 	used *list.List
+
+	hits, misses, drops uint64
 }
 
 type entry struct {
@@ -55,15 +59,19 @@ func (c *Cache) Get(key Key) ([]byte, bool) {
 
 	at, ok := c.byKey[key]
 	if !ok {
+		c.misses++
 		return nil, false
 	}
 
 	kept, _ := at.Value.(*entry)
 	if !c.now().Before(kept.until) {
 		c.drop(at)
+		c.drops++
+		c.misses++
 		return nil, false
 	}
 
+	c.hits++
 	c.used.MoveToFront(at)
 	return kept.body, true
 }
@@ -104,17 +112,40 @@ func (c *Cache) SetLimit(most int) {
 func (c *Cache) trim() {
 	for c.held > c.most {
 		c.drop(c.used.Back())
+		c.drops++
 	}
 }
 
-// Clear forgets every answer.
-func (c *Cache) Clear() {
+// Stats is what the Cache holds against its limit, and what it did
+// since it was last emptied: a drop is an answer gone stale, or one that
+// left for want of room.
+func (c *Cache) Stats() caches.Stats {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return caches.Stats{
+		Name:       "answers",
+		Entries:    len(c.byKey),
+		Bytes:      c.held,
+		Limit:      c.most,
+		LimitBytes: true,
+		Hits:       c.hits,
+		Misses:     c.misses,
+		Drops:      c.drops,
+	}
+}
+
+// Empty forgets every answer and starts the counts over.
+func (c *Cache) Empty() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.held = 0
 	c.byKey = map[Key]*list.Element{}
 	c.used.Init()
+	c.hits = 0
+	c.misses = 0
+	c.drops = 0
 }
 
 func (c *Cache) drop(at *list.Element) {

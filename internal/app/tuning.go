@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
@@ -21,6 +23,8 @@ type tunable struct {
 	does, higher, lower string
 	low, high           int
 	of                  func(*config.Config) *int
+	// bounds is the caches it is the limit of, whose state its row shows.
+	bounds cacheKey
 }
 
 // tunables are the values the Tuning page shows, one row each: a value
@@ -34,10 +38,11 @@ func tunables() []tunable {
 			"lately, on this site or another, is not parsed again.",
 		higher: "Higher: more sheets skip parsing when a page is loaded again or shares its sheets, for more " +
 			"memory.",
-		lower: "Lower: less memory; 0 keeps none, and every sheet is parsed each time a page loads it.",
-		low:   config.MinSheetCache,
-		high:  config.MaxSheetCache,
-		of:    func(c *config.Config) *int { return &c.SheetCache },
+		lower:  "Lower: less memory; 0 keeps none, and every sheet is parsed each time a page loads it.",
+		low:    config.MinSheetCache,
+		high:   config.MaxSheetCache,
+		of:     func(c *config.Config) *int { return &c.SheetCache },
+		bounds: cacheKey{name: sheetsKept, shared: true},
 	}, {
 		id:    "tune-font-cache",
 		label: "Font cache",
@@ -49,6 +54,7 @@ func tunables() []tunable {
 		low:    config.MinFontCache,
 		high:   config.MaxFontCache,
 		of:     func(c *config.Config) *int { return &c.FontCache },
+		bounds: cacheKey{name: fontsKept, shared: true},
 	}, {
 		id:    "tune-measured-text",
 		label: "Measured text",
@@ -59,23 +65,43 @@ func tunables() []tunable {
 			"pages whole), for more memory a page.",
 		lower: "Lower: less memory a page; the oldest half leaves sooner and is shaped again at the next layout. " +
 			"0 keeps none, and every word is shaped at every layout.",
-		low:  config.MinMeasuredText,
-		high: config.MaxMeasuredText,
-		of:   func(c *config.Config) *int { return &c.MeasuredText },
+		low:    config.MinMeasuredText,
+		high:   config.MaxMeasuredText,
+		of:     func(c *config.Config) *int { return &c.MeasuredText },
+		bounds: cacheKey{name: textKept},
 	}}
 }
 
 // tuningBody is the Tuning page: each value a field that applies as it
-// changes, with what it does and what higher and lower do.
+// changes, with what it does, what higher and lower do and the state of
+// the caches it bounds, then the other caches.
 func tuningBody(s *Screen) []*ui.Node {
 	s.fields = nil
+	s.cacheLines = map[cacheKey]*ui.Node{}
+	states := map[cacheKey]*cacheState{}
+	listed := s.cacheStates()
+	for _, state := range listed {
+		states[state.cacheKey] = state
+	}
+
 	body := []*ui.Node{
 		html.H1(ui.Text(tuningTitle)),
 		html.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
 			"changes, and is kept with the settings.")),
 	}
 	for _, t := range tunables() {
-		body = append(body, s.tuningRow(t))
+		row := s.tuningRow(t)
+		if state := states[t.bounds]; state != nil {
+			row.Append(s.cacheLine(t.id, state))
+		}
+		body = append(body, row)
+	}
+
+	body = append(body, s.cachesHead()...)
+	for _, state := range listed {
+		if s.cacheLines[state.cacheKey] == nil {
+			body = append(body, s.cacheRow(state))
+		}
 	}
 	return body
 }
@@ -91,4 +117,69 @@ func (s *Screen) tuningRow(t tunable) *ui.Node {
 		html.Span(ui.Class("hint"), ui.Text(t.lower)),
 	)
 	return row
+}
+
+// cachesHead is the head of the caches no value bounds, with the button
+// that empties every cache of the page.
+func (s *Screen) cachesHead() []*ui.Node {
+	emptyAll := html.Button(
+		ui.ID("caches-empty-all"),
+		ui.Text("Empty all"),
+		ui.OnClick(func() {
+			s.emptyCaches()
+			s.showCaches()
+		}),
+	)
+	head := html.Div(
+		ui.ID("caches-head"),
+		html.H2(ui.Text("Caches")),
+		emptyAll,
+	)
+	hint := html.P(
+		ui.Class("hint"),
+		ui.Text("What light keeps to draw again faster. A cache emptied fills again as pages draw, and they look "+
+			"the same. Empty all empties those above too."),
+	)
+	return []*ui.Node{head, hint}
+}
+
+// cacheRow is the row of a cache no value bounds.
+func (s *Screen) cacheRow(state *cacheState) *ui.Node {
+	label := strings.ToUpper(state.name[:1]) + state.name[1:]
+	switch state.name {
+	case glyphsKept:
+		label += " of light's fonts"
+	case pageGlyphsKept:
+		label += " of the pages' fonts"
+	}
+
+	id := "cache-" + strings.ReplaceAll(state.name, " ", "-")
+	return html.Div(
+		ui.ID(id+"-row"),
+		ui.Class("setting"),
+		html.Label(ui.Text(label)),
+		s.cacheLine(id, state),
+	)
+}
+
+// cacheLine is the state of a cache, said again while the page shows
+// (watchCaches), with the button that empties it.
+func (s *Screen) cacheLine(id string, state *cacheState) *ui.Node {
+	key := state.cacheKey
+	said := html.Span(
+		ui.ID(id+"-state"),
+		ui.Class("hint"),
+		ui.Text(state.said()),
+	)
+	s.cacheLines[key] = said
+
+	emptyIt := html.Button(
+		ui.ID(id+"-empty"),
+		ui.Text("Empty"),
+		ui.OnClick(func() {
+			s.emptyCache(key)
+			s.showCaches()
+		}),
+	)
+	return html.Div(ui.Class("cache"), said, emptyIt)
 }
