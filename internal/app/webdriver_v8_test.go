@@ -202,7 +202,7 @@ func TestAnAsyncScriptEndsWhenItsCallbackIsCalled(t *testing.T) {
 	began := time.Now()
 	a := async(`window.never = arguments[0]`)
 	if took := time.Since(began); a.code != "script timeout" || a.status != 500 || took < 200*time.Millisecond ||
-		took > 5*time.Second {
+		took > waitAtMost {
 		t.Fatalf("a script that never calls back is answered %s after %s", a.text, took)
 	}
 	if a = d.ask("POST", "/{s}/execute/sync", `{"script":"return new Promise(() => {})","args":[]}`); a.code !=

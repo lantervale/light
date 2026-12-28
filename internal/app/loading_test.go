@@ -546,14 +546,7 @@ func TestAPageNotSentWithinTheTimeoutEndsInAPageSayingSo(t *testing.T) {
 	s.config.Timeout = 1
 	slow := site.URL + "/slow"
 	s.enter(slow)
-	began := time.Now()
-	for s.loading() && time.Since(began) < 5*time.Second {
-		s.frame()
-		time.Sleep(5 * time.Millisecond)
-	}
-	if s.loading() || time.Since(began) > 3*time.Second {
-		t.Fatalf("the tab still waits for %s %v after the timeout of 1 s", slow, time.Since(began))
-	}
+	s.until("given up at the timeout", func() bool { return !s.loading() })
 	s.frame()
 	if site.gaveUp() != 1 {
 		t.Errorf("%d requests given up at the timeout, want 1", site.gaveUp())

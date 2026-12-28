@@ -27,17 +27,17 @@ func (s *shown) askedAt() time.Time {
 func TestAPageTimerAsksForAFrameAtItsTimeNotEachFrame(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
 		"/": typed("text/html", `<title>Timer</title><p id="log">none</p>
-			<script>setTimeout(() => { document.getElementById("log").textContent = "fired" }, 5000);
-			setInterval(() => {}, 60000)</script>`),
+			<script>setTimeout(() => { document.getElementById("log").textContent = "fired" }, 60000);
+			setInterval(() => {}, 120000)</script>`),
 	})
 	s := show(t)
+	opened := time.Now()
 	s.visit(srv.URL + "/")
 
 	at := s.askedAt()
-	until := time.Until(at)
 
-	assert.Greater(t, until, 3*time.Second, "a timer due in 5 s asks for no frame before its time")
-	assert.LessOrEqual(t, until, 5*time.Second)
+	assert.Greater(t, at.Sub(opened), time.Minute-systemTick, "a timer due in a minute asks for no frame before it")
+	assert.LessOrEqual(t, time.Until(at), time.Minute)
 }
 
 // systemTick is how far apart the time a frame is asked at and the page's own
@@ -47,10 +47,11 @@ const systemTick = 16 * time.Millisecond
 func TestAPageTimerFiresInTheFrameAskedAtItsTime(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
 		"/": typed("text/html", `<title>Timer</title><p id="log">none</p>
-			<script>setTimeout(() => { document.getElementById("log").textContent = "fired" }, 300)</script>`),
+			<script>function wait() { setTimeout(() => { document.getElementById("log").textContent = "fired" }, 1000) }</script>`),
 	})
 	s := show(t)
 	s.visit(srv.URL + "/")
+	s.within("", `wait()`)
 	at := s.askedAt()
 	if at.IsZero() {
 		t.Fatal("the timer asked for no frame: it would wait for a wake")

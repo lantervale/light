@@ -98,7 +98,16 @@ func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T
 		s.loads(srv.URL + "/knots")
 		s.Open(historyPage)
 		s.until("the history lists both visits", func() bool { return len(s.visits()) == 2 })
-		s.questions("ferry")
+		s.click("history-filter")
+		for _, letter := range "ferry" {
+			s.in.AddText(letter)
+		}
+		s.frame()
+		s.press(input.KeyEnter)
+		s.frame()
+		if rows := s.visits(); len(rows) != 1 {
+			t.Fatalf("with %s the history filtered by a word of one page lists %q", name, rows)
+		}
 		got := s.ids()
 		for _, row := range s.visits() {
 			_, titled, _ := strings.Cut(row, " | ")
@@ -127,7 +136,7 @@ func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T
 		}
 		s.clean()
 	}
-	if len(want) != 7 || strings.Join(want[:5], " ") != "page history-tools history-filter history-clear history-list" {
+	if len(want) != 6 || strings.Join(want[:5], " ") != "page history-tools history-filter history-clear history-list" {
 		t.Fatalf("the page is %q", want)
 	}
 }
