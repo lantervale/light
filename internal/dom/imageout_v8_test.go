@@ -100,7 +100,16 @@ func TestAPictureForADenserScreenHasItsSizeInPx(t *testing.T) {
 // Pages read markup they do not trust in such documents: nothing there may
 // reach out.
 func TestAnImageOfNoPageLoadsNothing(t *testing.T) {
+	const held = `Object.assign(document.createElement("template"), { innerHTML: "<b><img></b>" }).content`
+	const removed = `((node) => { node.remove(); return node; })`
 	for name, img := range map[string]string{
+		"in a clone of a template's":   held + `.cloneNode(true).querySelector("img")`,
+		"a clone from a template":      held + `.querySelector("img").cloneNode()`,
+		"a clone of such a clone":      held + `.querySelector("img").cloneNode().cloneNode()`,
+		"taken out of a template":      removed + `(` + held + `.querySelector("img"))`,
+		"in what was taken out of one": removed + `(` + held + `.firstChild).firstChild`,
+		"emptied out of a template": `((all) => { const img = all.querySelector("img");
+			all.firstChild.innerHTML = ""; return img; })(` + held + `)`,
 		"parsed":       `new DOMParser().parseFromString("<img>", "text/html").images[0]`,
 		"made by hand": `document.implementation.createHTMLDocument().createElement("img")`,
 		"held by a template": `Object.assign(document.createElement("template"), { innerHTML: "<b><img></b>" })
@@ -145,6 +154,35 @@ func TestADensityIsThatOfTheWholeAddress(t *testing.T) {
 			})
 
 			assert.Equal(t, c.want, s.eval(`i.naturalWidth`))
+		})
+	}
+}
+
+// What a page takes from a template to use is the page's own again.
+func TestAnImageThatAPageTakesFromATemplateLoads(t *testing.T) {
+	const held = `Object.assign(document.createElement("template"), { innerHTML: "<b><img></b>" }).content`
+	for name, img := range map[string]string{
+		"imported": `document.importNode(` + held + `, true).querySelector("img")`,
+		"adopted":  `document.adoptNode(` + held + `.querySelector("img"))`,
+		"put in an element of the page's": `((into, all) => { into.append(all); return into.querySelector("img"); })(` +
+			`document.createElement("div"), ` + held + `.cloneNode(true))`,
+		"put in one, then taken out": `((into, img) => { into.append(img); img.remove(); return img; })(` +
+			`document.createElement("div"), ` + held + `.querySelector("img"))`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<script>var seen = [];</script>`)
+
+			s.eval(`(() => {
+				const img = window.held = ` + img + `;
+				img.onload = () => seen.push("load " + img.naturalWidth);
+				img.src = "` + wide + `";
+			})(); 0`)
+			s.frames("it was told", func() bool {
+				s.layout()
+				return s.eval(`seen.length`) != "0"
+			})
+
+			assert.Equal(t, "load 24", s.eval(`seen.join()`))
 		})
 	}
 }

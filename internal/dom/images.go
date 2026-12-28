@@ -122,10 +122,35 @@ func densityOf(n *html.Node, address string) float32 {
 }
 
 // elsewhere reports whether n is of no document that loads anything: one a
-// script made, by a parser or by hand, or what a template holds. Pages read
-// markup they do not trust there.
-func (r *Runtime) elsewhere(n *html.Node) bool {
-	return r.home(n) != nil || r.tree.InTemplate(lineage(n)[0])
+// script made, by a parser or by hand, or a template's. Pages read markup
+// they do not trust there.
+func (r *Runtime) elsewhere(n *html.Node) bool { return r.home(n) != nil || r.templated(n) }
+
+// templated reports whether n is of a template's document: in what one
+// holds, or in what was cloned or taken out of it and put nowhere since.
+func (r *Runtime) templated(n *html.Node) bool {
+	for n.Parent != nil {
+		n = n.Parent
+	}
+	return r.loose[n] || n != r.tree.Root() && r.tree.InTemplate(n)
+}
+
+// takeOut takes n out of its parent, and keeps that a template's document
+// made it.
+func (r *Runtime) takeOut(n *html.Node) {
+	templated := n.Parent != nil && r.templated(n)
+	r.tree.Remove(n)
+	if templated {
+		r.loosen(n)
+	}
+}
+
+// loosen notes n, the top of a tree that is nowhere, as a template's.
+func (r *Runtime) loosen(n *html.Node) {
+	if r.loose == nil {
+		r.loose = map[*html.Node]bool{}
+	}
+	r.loose[n] = true
 }
 
 // htmlSpaces are the characters HTML takes for a space.
