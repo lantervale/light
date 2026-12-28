@@ -43,9 +43,23 @@ const imageProperties = new Set([
   "background-image", "border-image-source", "list-style-image", "mask-image", "shape-outside", "content", "cursor",
 ]);
 
-// numberless are the properties that take a number for which Typed OM has
-// no object: it is a CSSStyleValue of the property's own.
-const numberless = new Set(["grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end"]);
+// numberless are the properties that take a number, a length or a
+// percentage as text alone, as Chrome 158 has them: an object is refused.
+const numberless = new Set([
+  "grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end", "grid-template-columns",
+  "grid-template-rows", "aspect-ratio", "baseline-shift", "hyphenate-limit-chars", "initial-letter", "scale",
+  "rotate", "translate", "zoom", "stroke-dasharray", "background-position", "mask-position", "mask-size",
+  "transform-origin", "contain-intrinsic-width", "contain-intrinsic-height", "contain-intrinsic-size",
+  "overflow-clip-margin", "view-timeline-inset", "animation-range-start", "animation-range-end",
+  "-webkit-line-clamp", "-webkit-text-stroke-width",
+]);
+
+// plainlyRead are those that take the object and give back none: what a map
+// reads of them is a CSSStyleValue of the property's own.
+const plainlyRead = new Set([
+  ...numberless, "border-image-outset", "border-image-slice", "border-image-width", "column-rule-width",
+  "row-rule-width", "text-decoration-inset",
+]);
 
 // shorthands are the properties that stand for several: their value
 // is no object but a CSSStyleValue of their own.
@@ -254,7 +268,7 @@ const reified = (property, text) => {
   if (shorthands.has(property) && !wide) return opaqueValue(trimmed, property);
   if (singleIdentifier.test(trimmed) && !colourName(property, trimmed)) return new CSSKeywordValue(trimmed.toLowerCase());
 
-  const numeric = numberless.has(property) ? null : numericOrNull(trimmed);
+  const numeric = plainlyRead.has(property) ? null : numericOrNull(trimmed);
   if (numeric !== null && isUnitlessLength(property, numeric)) return new CSSUnitValue(0, "px");
   if (numeric !== null) return numeric;
   if (property === "transform") {

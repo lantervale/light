@@ -62,8 +62,9 @@ func TestTypedOMStyleMapsReadAndWriteDeclarations(t *testing.T) {
 	}
 }
 
-// Typed OM has auto alone for a grid line: a number is no value of its own.
-func TestTypedOMHasNoNumberForAGridLine(t *testing.T) {
+// Typed OM has auto alone for a grid line, a number is no value of its own,
+// and so for others.
+func TestTypedOMHasNoNumberForSomeProperties(t *testing.T) {
 	s := run(t, `<p id="i">text</p><script>
 		const map = document.getElementById("i").attributeStyleMap;
 		const kind = (property, text) => {
@@ -93,5 +94,17 @@ func TestTypedOMHasNoNumberForAGridLine(t *testing.T) {
 			assert.Equal(t, want, s.eval(expression), expression)
 		}
 	}
-	assert.Equal(t, "CSSUnitValue 3", s.eval(`kind("order", "3")`), "another property's number")
+	for expression, want := range map[string]string{
+		`refused("scale", CSS.number(2))`:              "TypeError",
+		`kind("scale", "2")`:                           "CSSStyleValue 2",
+		`refused("transform-origin", CSS.px(2))`:       "TypeError",
+		`refused("mask-size", CSS.percent(2))`:         "TypeError",
+		`refused("column-rule-width", CSS.px(2))`:      "taken",
+		`kind("column-rule-width", "2px")`:             "CSSStyleValue 2px",
+		`refused("border-image-slice", CSS.number(2))`: "taken",
+		`kind("order", "3")`:                           "CSSUnitValue 3",
+		`kind("vertical-align", "2px")`:                "CSSUnitValue 2px",
+	} {
+		assert.Equal(t, want, s.eval(expression), expression)
+	}
 }
