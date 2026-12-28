@@ -114,8 +114,13 @@ ran (both commits, the machine, the load average before and after, the corpus's 
 ```sh
 task bench                                            # every page and scenario, three runs
 task bench -- -pages wikipedia-home -scenarios rest,scroll -runs 5
+task bench:build -- -out /path/to/other/light         # in the other checkout: the light to compare with
 task bench -- -against /path/to/other/light           # the two lights alternate run by run; the table gives both and the change
 ```
+
+Build a light to compare with `task bench:build`, not `go build`. In a workspace Go names no commit for ember, so the
+task writes the one it builds with into the binary. The report reads it there and calls the ember of any other
+workspace build "not stamped". `light --version` names it too.
 
 Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
 Build nothing beside a run, and run one bench at a time.

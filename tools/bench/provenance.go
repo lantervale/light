@@ -18,8 +18,11 @@ type Build struct {
 	Ember         string `json:"ember"`
 	EmberModified bool   `json:"emberModified"`
 	// EmberFrom says where ember's commit was read: "binary" for a
-	// module version the binary names, "workspace" for the ember beside
-	// light, which the binary names as (devel).
+	// module version the binary names, "stamp" for an ember of the
+	// workspace, written in the binary as it was built, unstamped when
+	// nothing says which ember it was. A report of before 28 December
+	// 2026 may say "workspace": the commit there was the workspace's when
+	// the bench ran.
 	EmberFrom string `json:"emberFrom"`
 }
 
@@ -37,10 +40,14 @@ type Provenance struct {
 	Builds    map[string]Build `json:"builds"`
 }
 
+// unstamped is where the ember of a workspace build comes from when the
+// build did not stamp it.
+const unstamped = "not stamped: build it with task bench:build"
+
 // buildOf reads what bin was built from: go version -m for light's
-// commit and ember's version, the workspace's ember when the binary
-// names none.
-func buildOf(ctx context.Context, root, bin string) (Build, error) {
+// commit and ember's version, or the ember commit its build stamped when
+// it was the workspace's.
+func buildOf(ctx context.Context, bin string) (Build, error) {
 	b := Build{Path: bin}
 	out, err := exec.CommandContext(ctx, "go", "version", "-m", bin).Output()
 	if err != nil {
@@ -51,44 +58,57 @@ func buildOf(ctx context.Context, root, bin string) (Build, error) {
 	b.EmberFrom = "binary"
 
 	if b.Ember == "" || b.Ember == "(devel)" {
-		ember, emberErr := emberDir(ctx, root)
-		if emberErr != nil {
-			return b, emberErr
+		b.Ember, b.EmberModified = info.stamped, info.stampedChanged
+		b.EmberFrom = "stamp"
+		if b.Ember == "" {
+			b.EmberFrom = unstamped
 		}
-		b.Ember, b.EmberModified = gitState(ctx, ember)
-		b.EmberFrom = "workspace"
 	}
 
 	return b, nil
 }
 
 // buildInfo is what go version -m says of a binary: light's vcs.revision
-// and vcs.modified, and ember's version among the dependencies.
+// and vcs.modified, ember's version among the dependencies, and the ember
+// commit stamped in it with whether that ember had changes.
 type buildInfo struct {
-	revision string
-	modified bool
-	ember    string
+	revision       string
+	modified       bool
+	ember          string
+	stamped        string
+	stampedChanged bool
 }
 
 // parseBuildInfo reads go version -m's lines.
 func parseBuildInfo(text string) buildInfo {
 	var info buildInfo
 	for _, line := range strings.Split(text, "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
+		line = strings.TrimSpace(line)
+		if setting, isSetting := strings.CutPrefix(line, "build\t"); isSetting {
+			info.readSetting(setting)
 			continue
 		}
-		switch {
-		case fields[0] == "build" && strings.HasPrefix(fields[1], "vcs.revision="):
-			info.revision = strings.TrimPrefix(fields[1], "vcs.revision=")
-		case fields[0] == "build" && fields[1] == "vcs.modified=true":
-			info.modified = true
-		case fields[0] == "dep" && fields[1] == "github.com/lantervale/ember" && len(fields) >= 3:
+
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && fields[0] == "dep" && fields[1] == "github.com/lantervale/ember" {
 			info.ember = fields[2]
 		}
 	}
 
 	return info
+}
+
+// readSetting reads one setting of the build, as vcs.modified=true.
+func (info *buildInfo) readSetting(setting string) {
+	key, value, _ := strings.Cut(setting, "=")
+	switch key {
+	case "vcs.revision":
+		info.revision = value
+	case "vcs.modified":
+		info.modified = setting == "vcs.modified=true"
+	case "-ldflags":
+		info.stamped, info.stampedChanged = stampedEmber(value)
+	}
 }
 
 // gitState is the commit checked out in dir and whether its tree has

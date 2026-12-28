@@ -57,7 +57,7 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 		LoadBegin: loadAverage(ctx), HiddenFPS: r.hiddenFPS, Runs: r.runs, Builds: map[string]Build{},
 	}}
 	for name, bin := range r.builds() {
-		build, buildErr := buildOf(ctx, r.root, bin)
+		build, buildErr := buildOf(ctx, bin)
 		if buildErr != nil {
 			return nil, buildErr
 		}
