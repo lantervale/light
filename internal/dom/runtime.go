@@ -233,6 +233,9 @@ type Host struct {
 	// the window hears load once none is.
 	Broadcast func(name string, message Posted)
 	Loading   func() bool
+	// Objects keeps what scripts give an address by createObjectURL; nil
+	// keeps nothing.
+	Objects Objects
 	// Bases is the IndexedDB databases of the page's site, asked for
 	// when a script first uses them; without them, they last as long
 	// as the page.
@@ -838,6 +841,9 @@ func (r *Runtime) Close() {
 	}
 	r.unbased()
 	r.unassisted()
+	if r.host.Objects != nil {
+		r.host.Objects.Forget()
+	}
 	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
 	r.entry.Release()
 	r.ctx.Close()

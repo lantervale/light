@@ -223,6 +223,40 @@ func TestWhatARequestSaysOfWhereItComesFrom(t *testing.T) {
 	}
 }
 
+func TestHowMuchAPolicySaysOfWhereARequestComesFrom(t *testing.T) {
+	const (
+		page   = "https://site.test/page?q=1"
+		whole  = page
+		origin = "https://site.test/"
+		within = "https://site.test/a.png"
+		cross  = "https://other.test/a.png"
+		plain  = "http://other.test/a.png"
+	)
+	for _, c := range []struct {
+		policy                 identity.ReferrerPolicy
+		within, cross, inClear string
+	}{
+		{"", whole, origin, ""},
+		{"strict-origin-when-cross-origin", whole, origin, ""},
+		{"no-referrer", "", "", ""},
+		{"no-referrer-when-downgrade", whole, whole, ""},
+		{"same-origin", whole, "", ""},
+		{"origin", origin, origin, origin},
+		{"strict-origin", origin, origin, ""},
+		{"origin-when-cross-origin", whole, origin, origin},
+		{"unsafe-url", whole, whole, whole},
+	} {
+		for to, want := range map[string]string{within: c.within, cross: c.cross, plain: c.inClear} {
+			if got := c.policy.Referrer(at(t, "https://user:pw@site.test/page?q=1#top"), at(t, to)); got != want {
+				t.Errorf("%q to %s: %q, want %q", c.policy, to, got, want)
+			}
+		}
+		if got := c.policy.Referrer(at(t, "light://start"), at(t, cross)); got != "" {
+			t.Errorf("%q says %q of a page of light's own", c.policy, got)
+		}
+	}
+}
+
 func TestTheHeadersOfEachRequest(t *testing.T) {
 	const agent, languages = "Mozilla/5.0 (X11; Linux x86_64) light/0.1.0-alpha", "fr-FR,fr;q=0.9"
 	who := identity.Identity{Agent: agent, Languages: languages}

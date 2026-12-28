@@ -628,7 +628,7 @@ and nothing is said to exist that does not work. light sends no client hints (`S
 | `Accept-Encoding` | `gzip, deflate`, and `br` over https: the encodings light undoes. No `zstd`. |
 | `Sec-Fetch-Dest`, `-Mode`, `-Site`, `-User` | What the request is for (`document`, `style`, `script`, `image`, `font`, `empty`), how it is made (`navigate`, `no-cors`, `cors`, `same-origin`), and from where: `none` for an address typed, a bookmark, a reload or a link of light's own pages, else `same-origin`, `same-site` or `cross-site` to the page that asks, worked out again at each redirect. `Sec-Fetch-User: ?1` only on a navigation an act of the user began: an address typed, a link clicked, a form submitted, a script's move while it hears a click. Sent to https addresses and to this machine only. |
 | `Upgrade-Insecure-Requests` | `1` on navigations. |
-| `Referer` | On every request a page makes, by the policy browsers have by default (`strict-origin-when-cross-origin`): the page's whole address within its origin, its origin alone to another, nothing from https to http. A font names its sheet. An address typed and a link of light's own pages send none. `<meta name="referrer">`, the `Referrer-Policy` header and `referrerpolicy` attributes are not read. |
+| `Referer` | On every request a page makes, by the policy browsers have by default (`strict-origin-when-cross-origin`): the page's whole address within its origin, its origin alone to another, nothing from https to http. A font names its sheet. A `url()` in a style that says `referrer-policy()` has its picture or its font asked for by that policy. An address typed and a link of light's own pages send none. `<meta name="referrer">`, the `Referrer-Policy` header and `referrerpolicy` attributes are not read. |
 | `Origin` | On a form's POST, and on a script's request where the standard asks for it. |
 
 A link opened in a tab of its own (the command key, the middle button) is the player's own navigation: it says
@@ -672,8 +672,10 @@ are rows of the tab's Network panel, asked by `iframe` for the document and by `
 are in its HAR file.
 
 - **What it shows**: its `srcdoc` when it has one, else the address of its `src`, read from the page that holds
-  it; nothing for no `src`, `about:blank`, and any address that is not `http` or `https` (a `javascript:` or
-  `data:` one runs and shows nothing, and the Console says so). A page is shown with its sheets, pictures and
+  it; nothing for no `src`, `about:blank`, and any address that is not `http`, `https` or `blob:` (a `javascript:` or
+  `data:` one runs and shows nothing, and the Console says so). A `blob:` address, made by a script with
+  `URL.createObjectURL`, shows what the script gave it, by its type, as a document of the origin that made it: only
+  to a page of that origin, and until it is revoked or the document that made it goes. A tab keeps 256 MB of them. A page is shown with its sheets, pictures and
   fonts, a text as it was sent; a picture alone, a file to download and the other kinds are not, and nothing is
   saved from a frame's address. A script that sets `src` or `srcdoc`, or adds or removes the element, is followed.
 - **Scripts** of a frame's document run, in a JavaScript engine it shares only with the documents of its

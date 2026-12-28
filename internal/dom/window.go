@@ -252,6 +252,10 @@ func originOf(u *url.URL) string {
 	switch u.Scheme {
 	case "http", "https", "light":
 		return u.Scheme + "://" + u.Host
+	case objectScheme:
+		if made, err := url.Parse(u.Opaque); err == nil && onWeb(made) {
+			return originOf(made)
+		}
 	}
 	return opaqueOrigin
 }

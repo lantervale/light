@@ -151,3 +151,46 @@ func blockedByCORS(doc *ui.Document) bool {
 	}
 	return false
 }
+
+// A url() says how much its request tells of the page, asked for as a picture, as a
+// font, and as what the page may read.
+func TestARequestSaysOfItsPageWhatItsURLAllows(t *testing.T) {
+	for _, row := range []struct{ policy, want string }{
+		{"", "/"},
+		{"no-referrer", "none"},
+		{"same-origin", "none"},
+		{"origin", "/"},
+		{"unsafe-url", "/page"},
+	} {
+		for _, shared := range []string{"", " cross-origin(anonymous)"} {
+			t.Run(row.policy+shared, func(t *testing.T) {
+				modifiers := shared
+				if row.policy != "" {
+					modifiers += " referrer-policy(" + row.policy + ")"
+				}
+				other := &sharing{shared: http.Header{"Access-Control-Allow-Origin": {"*"}}}
+				files := httptest.NewServer(other)
+				defer files.Close()
+				srv, _ := answers(t, map[string]answer{
+					"/page": typed("text/html", `<style>@font-face { font-family: Face; src: url("`+files.URL+`/face"`+
+						modifiers+`); } #box { width: 40px; height: 40px; font-family: Face; background-image: url("`+
+						files.URL+`/a.svg"`+modifiers+`); }</style><div id="box">text</div>`),
+				})
+
+				s := show(t)
+				s.visit(srv.URL + "/page")
+				s.until("both were asked for", func() bool { return len(other.requests()) == 2 })
+
+				want := srv.URL + row.want
+				if row.want == "none" {
+					want = ""
+				}
+				for _, asked := range other.requests() {
+					if got := asked.Get("Referer"); got != want {
+						t.Errorf("a request for %s says Referer: %q, want %q", asked.Get("Accept"), got, want)
+					}
+				}
+			})
+		}
+	}
+}

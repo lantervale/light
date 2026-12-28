@@ -10,6 +10,7 @@ import (
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/files"
@@ -47,6 +48,8 @@ type session struct {
 	said    *console.Lines
 	scripts *running
 	kept    map[string]dom.Storage
+	// objects are what its documents' scripts gave a blob: address.
+	objects blobs.Store
 	// frames are the frames of the pages the tab holds, by their page,
 	// and returned whether the tab's history moved since they were last
 	// brought where its step has them (framehistory.go).
