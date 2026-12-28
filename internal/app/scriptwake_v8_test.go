@@ -40,6 +40,10 @@ func TestAPageTimerAsksForAFrameAtItsTimeNotEachFrame(t *testing.T) {
 	assert.LessOrEqual(t, until, 5*time.Second)
 }
 
+// systemTick is how far apart the time a frame is asked at and the page's own
+// may stand on Windows, where time.Now moves by the system's timer tick.
+const systemTick = 16 * time.Millisecond
+
 func TestAPageTimerFiresInTheFrameAskedAtItsTime(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
 		"/": typed("text/html", `<title>Timer</title><p id="log">none</p>
@@ -53,8 +57,10 @@ func TestAPageTimerFiresInTheFrameAskedAtItsTime(t *testing.T) {
 	}
 
 	time.Sleep(time.Until(at))
-	s.frame()
-
 	log := s.doc.Frame(s.host).ByID("log")
+	for s.frame(); log.Text() != "fired" && time.Since(at) < systemTick; {
+		s.frame()
+	}
+
 	assert.Equal(t, "fired", log.Text(), "the frame asked at the timer's time runs it")
 }

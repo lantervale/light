@@ -10,7 +10,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -716,8 +715,7 @@ func (r *Runtime) Next() (bool, time.Time) {
 	if r.nextTimer < 0 {
 		return false, look
 	}
-	due := time.Duration(r.nextTimer * float64(time.Millisecond))
-	left := due - clock.Since(r.began)
+	left := readAt(r.nextTimer) - clock.Since(r.began)
 
 	timer := time.Now().Add(left)
 	if !look.IsZero() && look.Before(timer) {
@@ -827,7 +825,7 @@ func (r *Runtime) Closed() bool { return r.closed || r.leaving }
 // now is the time since the page began in milliseconds, as fine as
 // scripts are told it.
 func (r *Runtime) now() float64 {
-	return math.Floor(float64(clock.Since(r.began).Microseconds())/1000/timeStep) * timeStep
+	return pageTime(clock.Since(r.began))
 }
 
 // where reads the first place of a stack that is not light's own: its
