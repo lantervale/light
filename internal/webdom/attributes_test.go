@@ -64,6 +64,37 @@ func TestReadingAttributesAllocatesNothing(t *testing.T) {
 	}
 }
 
+func TestReadingAttributesWithAPrefixAllocatesNothing(t *testing.T) {
+	use := webdom.FirstChild(parsed(t, `<svg><use xlink:href="#b" xlink:title="b" xml:lang="en"></use></svg>`))
+	found := 0
+
+	allocated := testing.AllocsPerRun(100, func() {
+		for a := range webdom.AttributesOf(use) {
+			if a.Name == "xlink:href" {
+				found++
+			}
+		}
+	})
+
+	if allocated != 0 || found == 0 {
+		t.Errorf("reading three attributes allocates %v times, and finds the link %d times", allocated, found)
+	}
+}
+
+func TestAnAttributeOfNoNamespaceIsKnownByItsWholeName(t *testing.T) {
+	n := parsed(t, `<p x-own:c="1">text</p>`)
+
+	webdom.SetAttrNS(n, "", "x-own:c", "2")
+	if got := slices.Collect(webdom.AttributesOf(n)); !slices.Equal(got, []webdom.Attribute{{Name: "x-own:c", Value: "2"}}) {
+		t.Errorf("the attributes are %v", got)
+	}
+
+	webdom.RemoveAttrNS(n, "", "x-own:c")
+	if got := slices.Collect(webdom.AttributesOf(n)); len(got) != 0 {
+		t.Errorf("taken off, the attribute leaves %v", got)
+	}
+}
+
 func TestANodeThatIsNoElementHasNoAttributes(t *testing.T) {
 	for _, kind := range []webdom.Kind{webdom.KindInstruction, webdom.KindText, webdom.KindDocument} {
 		n := webdom.NewOfKind(kind, "name", "text")
