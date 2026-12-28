@@ -257,68 +257,64 @@
 #   /dom/ranges/tentative/OpaqueRange-update-event-order.html
 #   /dom/ranges/tentative/OpaqueRange-validation.html
 #
-# Left out, shadow DOM: light has no shadow trees (51):
-#   /dom/events/Event-dispatch-detached-input-and-change.html
-#   /dom/events/Event-dispatch-listener-order.window.html
-#   /dom/events/event-global-extra.window.html
-#   /dom/events/event-global.html
-#   /dom/events/relatedTarget.window.html
-#   /dom/events/shadow-relatedTarget.html
-#   /dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.html
-#   /dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.html
-#   /dom/nodes/Node-isConnected-shadow-dom.html
-#   /dom/nodes/ParentNode-querySelector-host-pseudo-class.html
-#   /dom/nodes/ParentNode-querySelector-shadowroot-nth-child.html
-#   /dom/nodes/adoption.window.html
-#   /dom/nodes/attach-shadow-realm-after-adoption.html
-#   /dom/nodes/create-element-realm-after-adoption.html
-#   /dom/nodes/insertion-removing-steps/frame-post-connection-steps.html
-#   /dom/nodes/moveBefore/Node-moveBefore.html
-#   /dom/nodes/moveBefore/css-transition-cross-shadow.html
-#   /dom/nodes/moveBefore/custom-element-move-reactions.html
-#   /dom/nodes/moveBefore/form-associated-custom-element-reset.html
-#   /dom/nodes/moveBefore/listed-form-element-reset.html
-#   /dom/nodes/moveBefore/moveBefore-custom-element-registry.html
-#   /dom/nodes/moveBefore/moveBefore-disconnected-id-map.html
-#   /dom/nodes/moveBefore/moveBefore-id-map.html
-#   /dom/nodes/moveBefore/moveBefore-image-map.html
-#   /dom/nodes/moveBefore/moveBefore-name-map.html
-#   /dom/nodes/moveBefore/moveBefore-radio-groups.html
-#   /dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html
-#   /dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html
-#   /dom/nodes/moveBefore/moveBefore-shadow-inside.html
-#   /dom/nodes/moveBefore/moveBefore-shadow-root.html
-#   /dom/nodes/moveBefore/slotchange-events.html
-#   /dom/nodes/namespaced-attribute-mutations.html
-#   /dom/nodes/node-creation-realm.html
-#   /dom/nodes/post-connection-steps-shadow-tree.html
-#   /dom/nodes/remove-from-shadow-host-and-adopt-into-iframe.html
-#   /dom/nodes/rootNode.html
-#   /dom/ranges/Range-cloneContents-around-shadow.html
-#   /dom/ranges/Range-cloneContents-around-shadow.tentative.html
-#   /dom/ranges/Range-cloneContents-in-ShadowRoot.html
-#   /dom/ranges/Range-deleteContents-around-shadow.html
-#   /dom/ranges/Range-deleteContents-around-shadow.tentative.html
-#   /dom/ranges/Range-deleteContents-in-ShadowRoot.html
-#   /dom/ranges/Range-expand-shadow.tentative.html
-#   /dom/ranges/Range-extractContents-around-shadow.html
-#   /dom/ranges/Range-extractContents-around-shadow.tentative.html
-#   /dom/ranges/Range-extractContents-in-ShadowRoot.html
-#   /dom/ranges/Range-in-shadow-after-the-shadow-removed.html?mode=closed
-#   /dom/ranges/Range-in-shadow-after-the-shadow-removed.html?mode=open
-#   /dom/ranges/Range-intersectsNode-shadow.html
-#   /dom/slot-recalc.html
-#   /dom/xpath-evaluation-detached-nodes.html
-#
-# Left out, custom elements: light has none (4):
-#   /dom/events/EventTarget-add-listener-platform-object.html
-#   /dom/nodes/Node-appendChild-cereactions-vs-script.window.html
-#   /dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html
-#   /dom/nodes/node-realm-mixed-across-adoption.html
-#
 # Left out, window.open: light opens no window for a script (1):
 #   /dom/nodes/remove-and-adopt-thcrash.html
 
+/dom/events/Event-dispatch-detached-input-and-change.html
+/dom/events/Event-dispatch-listener-order.window.html
+/dom/events/event-global-extra.window.html
+/dom/events/event-global.html
+/dom/events/relatedTarget.window.html
+/dom/events/shadow-relatedTarget.html
+/dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.html
+/dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.html
+/dom/nodes/Node-isConnected-shadow-dom.html
+/dom/nodes/ParentNode-querySelector-host-pseudo-class.html
+/dom/nodes/ParentNode-querySelector-shadowroot-nth-child.html
+/dom/nodes/adoption.window.html
+/dom/nodes/attach-shadow-realm-after-adoption.html
+/dom/nodes/create-element-realm-after-adoption.html
+/dom/nodes/insertion-removing-steps/frame-post-connection-steps.html
+/dom/nodes/moveBefore/Node-moveBefore.html
+/dom/nodes/moveBefore/css-transition-cross-shadow.html
+/dom/nodes/moveBefore/custom-element-move-reactions.html
+/dom/nodes/moveBefore/form-associated-custom-element-reset.html
+/dom/nodes/moveBefore/listed-form-element-reset.html
+/dom/nodes/moveBefore/moveBefore-custom-element-registry.html
+/dom/nodes/moveBefore/moveBefore-disconnected-id-map.html
+/dom/nodes/moveBefore/moveBefore-id-map.html
+/dom/nodes/moveBefore/moveBefore-image-map.html
+/dom/nodes/moveBefore/moveBefore-name-map.html
+/dom/nodes/moveBefore/moveBefore-radio-groups.html
+/dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html
+/dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html
+/dom/nodes/moveBefore/moveBefore-shadow-inside.html
+/dom/nodes/moveBefore/moveBefore-shadow-root.html
+/dom/nodes/moveBefore/slotchange-events.html
+/dom/nodes/namespaced-attribute-mutations.html
+/dom/nodes/node-creation-realm.html
+/dom/nodes/post-connection-steps-shadow-tree.html
+/dom/nodes/remove-from-shadow-host-and-adopt-into-iframe.html
+/dom/nodes/rootNode.html
+/dom/ranges/Range-cloneContents-around-shadow.html
+/dom/ranges/Range-cloneContents-around-shadow.tentative.html
+/dom/ranges/Range-cloneContents-in-ShadowRoot.html
+/dom/ranges/Range-deleteContents-around-shadow.html
+/dom/ranges/Range-deleteContents-around-shadow.tentative.html
+/dom/ranges/Range-deleteContents-in-ShadowRoot.html
+/dom/ranges/Range-expand-shadow.tentative.html
+/dom/ranges/Range-extractContents-around-shadow.html
+/dom/ranges/Range-extractContents-around-shadow.tentative.html
+/dom/ranges/Range-extractContents-in-ShadowRoot.html
+/dom/ranges/Range-in-shadow-after-the-shadow-removed.html?mode=closed
+/dom/ranges/Range-in-shadow-after-the-shadow-removed.html?mode=open
+/dom/ranges/Range-intersectsNode-shadow.html
+/dom/slot-recalc.html
+/dom/xpath-evaluation-detached-nodes.html
+/dom/events/EventTarget-add-listener-platform-object.html
+/dom/nodes/Node-appendChild-cereactions-vs-script.window.html
+/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html
+/dom/nodes/node-realm-mixed-across-adoption.html
 /dom/abort/AbortSignal.any.html
 /dom/abort/abort-signal-any.any.html
 /dom/abort/abort-signal-timeout.html
@@ -1040,28 +1036,6 @@
 #   /html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html
 #   /html/semantics/forms/the-input-element/range-restore-oninput-onchange-event.https.html
 #
-# Left out, shadow DOM: light has no shadow trees (15):
-#   /html/semantics/forms/form-submission-0/submit-event-shadow-host.html
-#   /html/semantics/forms/the-form-element/form-indexed-element-shadow.html
-#   /html/semantics/forms/the-select-element/customizable-select/option-label-in-shadow-tree.html
-#   /html/semantics/forms/the-select-element/customizable-select/picker-and-slotted-invalidation.html
-#   /html/semantics/forms/the-select-element/customizable-select/picker-and-slotted.html
-#   /html/semantics/interactive-elements/the-dialog-element/dialog-focus-shadow-double-nested.html
-#   /html/semantics/interactive-elements/the-dialog-element/dialog-focus-shadow.html
-#   /html/semantics/interactive-elements/the-dialog-element/form-submit-dialog-shadow.html
-#   /html/semantics/scripting-1/the-template-element/template-for/template-for-shadow-nested.html
-#   /html/semantics/scripting-1/the-template-element/template-for/template-for-shadow-root.html
-#   /html/semantics/scripting-1/the-template-element/template-for/template-for-shadow.html
-#   /html/semantics/scripting-1/the-template-element/template-for/template-for-superseded-by-shadowrootmode.html
-#   /html/semantics/scripting-1/the-template-element/template-for/template-for-supersedes-invalid-shadowrootmode.html
-#   /html/semantics/the-button-element/command-and-commandfor/commandfor-shadow-host.html
-#   /html/semantics/the-button-element/command-and-commandfor/event-dispatch-shadow.html
-#
-# Left out, custom elements: light has none (3):
-#   /html/semantics/forms/the-select-element/customizable-select/selectedcontent-custom-element-reactions.html
-#   /html/semantics/scripting-1/the-script-element/module/custom-element-exception.html
-#   /html/semantics/scripting-1/the-template-element/template-for/chained-streaming-templates-with-custom-element.html
-#
 # Left out, audio and video: light plays none (3):
 #   /html/semantics/the-button-element/command-and-commandfor/on-audio-behavior.tentative.html
 #   /html/semantics/the-button-element/command-and-commandfor/on-audio-invalid-behavior.tentative.html
@@ -1070,6 +1044,24 @@
 # Left out, it stops light: its WebDriver stops answering after the click on an image button in a frame (1):
 #   /html/semantics/forms/the-input-element/image-click-form-data.html
 
+/html/semantics/forms/form-submission-0/submit-event-shadow-host.html
+/html/semantics/forms/the-form-element/form-indexed-element-shadow.html
+/html/semantics/forms/the-select-element/customizable-select/option-label-in-shadow-tree.html
+/html/semantics/forms/the-select-element/customizable-select/picker-and-slotted-invalidation.html
+/html/semantics/forms/the-select-element/customizable-select/picker-and-slotted.html
+/html/semantics/interactive-elements/the-dialog-element/dialog-focus-shadow-double-nested.html
+/html/semantics/interactive-elements/the-dialog-element/dialog-focus-shadow.html
+/html/semantics/interactive-elements/the-dialog-element/form-submit-dialog-shadow.html
+/html/semantics/scripting-1/the-template-element/template-for/template-for-shadow-nested.html
+/html/semantics/scripting-1/the-template-element/template-for/template-for-shadow-root.html
+/html/semantics/scripting-1/the-template-element/template-for/template-for-shadow.html
+/html/semantics/scripting-1/the-template-element/template-for/template-for-superseded-by-shadowrootmode.html
+/html/semantics/scripting-1/the-template-element/template-for/template-for-supersedes-invalid-shadowrootmode.html
+/html/semantics/the-button-element/command-and-commandfor/commandfor-shadow-host.html
+/html/semantics/the-button-element/command-and-commandfor/event-dispatch-shadow.html
+/html/semantics/forms/the-select-element/customizable-select/selectedcontent-custom-element-reactions.html
+/html/semantics/scripting-1/the-script-element/module/custom-element-exception.html
+/html/semantics/scripting-1/the-template-element/template-for/chained-streaming-templates-with-custom-element.html
 /html/semantics/disabled-elements/disabled-checkbox-click.html
 /html/semantics/disabled-elements/disabled-event-dispatch-additional.tentative.html
 /html/semantics/disabled-elements/disabled-event-dispatch.tentative.html
@@ -3031,20 +3023,18 @@
 # css/: css-cascade, css-values, css-flexbox, css-grid and css-align, reference tests included, but css-grid/grid-lanes
 # (1,037 tests of the masonry layout, which ember's ui does not claim). Not run, for time: selectors/ (821 tests).
 #
-# Left out, shadow DOM: light has no shadow trees (8):
-#   /css/css-cascade/layer-order-invalidation-shadow-dom.html
-#   /css/css-cascade/layer-slotted-rule.html
-#   /css/css-cascade/revert-rule-shadow.html
-#   /css/css-cascade/scope-part.html
-#   /css/css-cascade/scope-shadow-sharing.html
-#   /css/css-cascade/scope-shadow.html
-#   /css/css-cascade/scope-slotted.html
-#   /css/css-values/tree-counting/calc-sibling-function-in-shadow-dom.html
-#
 # Left out, audio and video: light plays none (2):
 #   /css/css-flexbox/flexbox-basic-video-horiz-001.xhtml
 #   /css/css-flexbox/flexbox-basic-video-vert-001.xhtml
 
+/css/css-cascade/layer-order-invalidation-shadow-dom.html
+/css/css-cascade/layer-slotted-rule.html
+/css/css-cascade/revert-rule-shadow.html
+/css/css-cascade/scope-part.html
+/css/css-cascade/scope-shadow-sharing.html
+/css/css-cascade/scope-shadow.html
+/css/css-cascade/scope-slotted.html
+/css/css-values/tree-counting/calc-sibling-function-in-shadow-dom.html
 /css/css-align/abspos/align-items-static-position-001.tentative.html
 /css/css-align/abspos/align-items-static-position-002.tentative.html
 /css/css-align/abspos/align-items-static-position.html
@@ -7375,3 +7365,6 @@
 /ai/translator/translator-translate-streaming-post-abort.tentative.https.window.html
 /ai/translator/translator.https.window.html
 /ai/translator/translator.optional.https.window.html
+
+# The whole of custom-elements/.
+/custom-elements/

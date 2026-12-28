@@ -548,7 +548,7 @@ func TestATransactionIsActiveInItsCallbacksAlone(t *testing.T) {
 		await new Promise((resolve) => queueMicrotask(resolve));
 		say("in a callback, after microtasks", thrown(() => s.put("c", 3)));
 		await got(s.get(3));
-		await tick();
+		while (!order.includes("complete")) await tick();
 		say("after a task", thrown(() => s.put("d", 4)), thrown(() => s.get(1)), thrown(() => s.openCursor()),
 			thrown(() => tx.objectStore("s").count()),
 			thrown(() => tx.commit()), order.join());
@@ -570,18 +570,24 @@ func TestATransactionIsActiveInItsCallbacksAlone(t *testing.T) {
 		kept.onsuccess = () => say("the request of a commit", thrown(() => store.get(5)));
 		say("committed", await over(committed), await got(db.transaction("s").objectStore("s").get(5)));
 
+		let later;
+		const told = new Promise((resolve) => { later = resolve; });
 		const inner = db.transaction("s", "readwrite"), inners = inner.objectStore("s");
 		inners.get(1).onsuccess = () => {
 			const other = db.transaction("t", "readwrite"), others = other.objectStore("t");
 			others.put("made in a callback", 1);
-			other.oncomplete = () => say("a transaction made in a callback completes");
+			other.oncomplete = () => {
+				say("a transaction made in a callback completes");
+				setTimeout(() => {
+					say("a task later", thrown(() => others.put("x", 3)), thrown(() => inners.get(1)));
+					later();
+				}, 0);
+			};
 			Promise.resolve().then(() => say("then", thrown(() => other.objectStore("t").put("x", 2)),
 				thrown(() => inner.objectStore("s").get(1))));
-			setTimeout(() => say("a task later", thrown(() => others.put("x", 3)), thrown(() => inners.get(1))), 0);
 		};
 		await over(inner);
-		await tick();
-		await tick();
+		await told;
 		say("in order", order.join());
 	}`)
 	says(t, got,

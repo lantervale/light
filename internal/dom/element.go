@@ -132,6 +132,12 @@ func (r *Runtime) selectedEnds(arguments) (any, error) {
 	return []int{anchor, from, focus, to}, nil
 }
 
+// drawn reports whether light has something to draw n with, which it has
+// not for what a script or a style holds.
+func (r *Runtime) drawn(n *html.Node, _ arguments) (any, error) {
+	return r.tree.Node(n) != nil, nil
+}
+
 // selectText selects from a place in the text of a node to one in the
 // text of another, each told in UTF-16 units. Its styles say how the text
 // shows, and so where that is.
@@ -182,7 +188,7 @@ func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
 }
 
 func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
-	if !r.connected(n) {
+	if !r.connected(n) || !r.takesFocus(n) {
 		return nothing()
 	}
 	if a.flag(1) {
@@ -192,6 +198,28 @@ func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
 	}
 
 	return nothing()
+}
+
+// takesFocus reports whether n is shown, as the page now is, so that it may
+// have the focus: one without a box, one that is invisible and one among
+// contents that are skipped may not.
+func (r *Runtime) takesFocus(n *ui.Node) bool {
+	r.fresh()
+	r.reflow(n)
+	if _, boxed := r.doc.BoxOf(n); !boxed {
+		return false
+	}
+	if visibility, _ := css.ComputedValue(r.doc, n, "visibility"); visibility != "visible" {
+		return false
+	}
+
+	const property, skipped = "content-visibility", "hidden"
+	for above := n.Parent(); above != nil; above = above.Parent() {
+		if value, _ := css.ComputedValue(r.doc, above, property); value == skipped {
+			return false
+		}
+	}
+	return true
 }
 
 // focusStill gives n the focus with everything around it scrolled as it

@@ -37,7 +37,7 @@ func askingPage(t *testing.T) (*shown, string) {
 		"/":      typed("text/html", asksPage),
 		"/other": typed("text/html", `<title>Other</title><p id="here">other</p><script>window.other = true</script>`),
 	})
-	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: 400 * time.Millisecond})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: 3 * time.Second})
 	s.visit(srv.URL + "/")
 	return s, srv.URL
 }

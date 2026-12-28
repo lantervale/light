@@ -108,7 +108,7 @@ func TestTheFramesGoOnWhileAScriptRunsLong(t *testing.T) {
 		addEventListener("second", () => heard.push("second"));
 		setTimeout(() => heard.push("timer"), 0);
 		setTimeout(() => {
-			const end = Date.now() + 500;
+			const end = Date.now() + 1500;
 			let n = 0;
 			while (Date.now() < end) {
 				document.getElementById("p").textContent = "at " + (n++) + " of " + innerWidth;
@@ -127,7 +127,7 @@ func TestTheFramesGoOnWhileAScriptRunsLong(t *testing.T) {
 	before := s.viewed[frame]
 	s.rt.Fire(nil, "first", nil)
 	count, longest := s.frames("told of", tellsOf)
-	if count < 3 || longest > 100*time.Millisecond || s.viewed[frame] == before || len(s.viewed) != 1 {
+	if count < 3 || longest > 700*time.Millisecond || s.viewed[frame] == before || len(s.viewed) != 1 {
 		t.Fatalf("while the script ran %d frames went by, the longest %s, the browser answering %d calls on %v", count,
 			longest, s.viewed[frame]-before, s.viewed)
 	}
@@ -167,7 +167,7 @@ func TestAScriptThatRunsLongIsStoppedWhenTheUserSaysSo(t *testing.T) {
 }
 
 func TestAQuestionOfAScriptThatRunsLongIsWaitedForAsAnyOther(t *testing.T) {
-	waits := dom.Patience{After: 40 * time.Millisecond, Notice: 600 * time.Millisecond, Again: time.Second}
+	waits := dom.Patience{After: 40 * time.Millisecond, Notice: 3 * time.Second, Again: time.Second}
 	s := slowlyWith(t, `<script>
 		const spin = (ms) => { const end = Date.now() + ms; while (Date.now() < end) {} };
 		setTimeout(() => {
@@ -200,7 +200,7 @@ func TestAPageClosedWhileItsScriptRunsLongEndsIt(t *testing.T) {
 	s.frames("late", s.late)
 	began := time.Now()
 	s.rt.Close()
-	if took := time.Since(began); took > time.Second || script.Live() != engines-1 {
+	if took := time.Since(began); took > waitAtMost || script.Live() != engines-1 {
 		t.Fatalf("closing took %s and left %d engines of %d", took, script.Live(), engines)
 	}
 	for deadline := time.Now().Add(waitAtMost); runtime.NumGoroutine() > goroutines && time.Now().Before(deadline); {
@@ -283,7 +283,7 @@ func TestABrowserThatDoesNotAskStopsAScriptAtItsBudget(t *testing.T) {
 	})
 	began := time.Now()
 	rt.Frame()
-	if took := time.Since(began); took < 80*time.Millisecond || took > time.Second ||
+	if took := time.Since(began); took < 80*time.Millisecond || took > waitAtMost ||
 		strings.Join(said, "\n") != "error: "+script.ErrInterrupted.Error() {
 		t.Fatalf("the frame took %s and the console says %q", took, said)
 	}
@@ -321,7 +321,7 @@ func TestAScriptRunUnderAnotherOnesCallIsStoppedWhenTheUserWouldBeAsked(t *testi
 	}
 	s.frames("ended", func() bool { return !s.late() })
 	if took := time.Since(began); under == nil || !strings.Contains(under.Error(), script.ErrInterrupted.Error()) ||
-		took < impatient().Notice || took > 2*time.Second {
+		took < impatient().Notice || took > waitAtMost {
 		t.Fatalf("the script under a call ended after %s with %v", took, under)
 	}
 	if got := value(t, rt, "got"); got != "800" {

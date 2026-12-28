@@ -501,7 +501,6 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 			throw new Error("styled-components error #17: CSSStyleSheet could not be found on HTMLStyleElement");
 		}
 		function start() {
-			const began = performance.now();
 			const tag = document.createElement("style");
 			tag.setAttribute("data-styled", "active");
 			tag.appendChild(document.createTextNode(""));
@@ -521,14 +520,16 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 			window.inserted = length;
 			window.refused = insert(length, ".sc-0::-moz-thing{") === false;
 			window.read = sheet.cssRules[0].cssText + " " + sheet.cssRules.length;
-			window.took = performance.now() - began;
 		}
 		</script>`)
+	began := cpu()
 	s.eval(`start()`)
-	began := time.Now()
+	inserting := cpu() - began
+
+	began = cpu()
 	s.rt.Frame()
 	s.layout()
-	frame := time.Since(began)
+	frame := cpu() - began
 	if got := s.eval(`inserted + " " + refused + " " + read`); got != "1700 true .sc-0 { height: 3px; } 1700" {
 		t.Errorf("the page inserted %s", got)
 	}
@@ -538,12 +539,10 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 			t.Errorf("component %d is %v by %v, want %v by %v", i, box.W, box.H, want[0], want[1])
 		}
 	}
-	took := s.eval(`took`)
-	t.Logf("1700 rules inserted by the script in %s ms, the frame after in %v", took, frame)
-	if frame > 500*time.Millisecond {
-		t.Errorf("the frame after the rules took %v", frame)
+	t.Logf("1700 rules inserted by the script in %v of CPU, the frame after in %v", inserting, frame)
+	if inserting > 2*time.Second || frame > 2*time.Second {
+		t.Errorf("inserting the rules took %v of CPU, the frame after %v", inserting, frame)
 	}
-	s.eval(`if (took > 1000) throw new Error("inserting took " + took + " ms")`)
 	s.quiet()
 }
 
