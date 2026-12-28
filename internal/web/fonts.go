@@ -32,7 +32,7 @@ const (
 // their sheet, and outlive it.
 func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 	detached := context.WithoutCancel(ctx)
-	return func(ref, sheet string) ([]byte, func() ([]byte, error)) {
+	return func(ref, sheet string, modifiers ui.RequestModifiers) ([]byte, func() ([]byte, error)) {
 		address := b.resolve(ref)
 		if address == "" {
 			return nil, func() ([]byte, error) {
@@ -43,6 +43,13 @@ func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 			sheet = b.base.String()
 		}
 
+		if modifiers.CrossOrigin != ui.CrossOriginNone || modifiers.Integrity != "" {
+			return nil, func() ([]byte, error) {
+				timed, cancel := context.WithTimeout(detached, fontTimeout)
+				defer cancel()
+				return b.loader.FontAs(timed, address, sheet, modifiers)
+			}
+		}
 		if held, ok := b.loader.HeldFont(detached, address); ok {
 			return held, nil
 		}
@@ -68,25 +75,60 @@ func (l *Loader) HeldFont(ctx context.Context, address string) ([]byte, bool) {
 // request names as where it comes from, and keeps it for the next page
 // when its answer is fresh.
 func (l *Loader) Font(ctx context.Context, address, sheet string) ([]byte, error) {
-	from, _ := url.Parse(sheet)
 	if _, err := url.Parse(address); err != nil {
 		return nil, err
 	}
 
 	key, keeps := l.fontKey(ctx, address)
-	ctx = fetch.Asking(netlog.As(ctx, bySheet, netlog.Font), identity.Request{Destination: identity.Font, Referrer: from})
-	answer, err := l.Client.Get(ctx, address, identity.Accept(identity.Font))
-	switch {
-	case err != nil:
+	answer, err := l.Client.Get(askingFont(ctx, sheet), address, identity.Accept(identity.Font))
+	if err != nil {
 		return nil, err
+	}
+	data, err := fontIn(answer)
+	if err != nil {
+		return nil, err
+	}
+
+	if keeps && answer.Hops == 0 {
+		l.Fonts.Put(key, answer.Header, data)
+	}
+	return data, nil
+}
+
+// FontAs is Font for a url() with a cross-origin() or an integrity(): another origin's
+// font is an error unless it shares it with the page (a *fetch.BlockedError), and so is
+// one that has none of the hashes. It is neither taken from the fonts a page before
+// brought, which were asked for otherwise, nor kept with them.
+func (l *Loader) FontAs(ctx context.Context, address, sheet string, modifiers ui.RequestModifiers) ([]byte, error) {
+	answer, err := l.shared(askingFont(ctx, sheet), address, identity.Accept(identity.Font), modifiers.CrossOrigin)
+	if err != nil {
+		return nil, err
+	}
+	data, err := fontIn(answer)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkIntegrity(modifiers.Integrity, data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// askingFont is ctx for the request of a font for the sheet at sheet.
+func askingFont(ctx context.Context, sheet string) context.Context {
+	from, _ := url.Parse(sheet)
+	recorded := netlog.As(ctx, bySheet, netlog.Font)
+
+	return fetch.Asking(recorded, identity.Request{Destination: identity.Font, Referrer: from})
+}
+
+// fontIn is the font answer holds, or why it holds none.
+func fontIn(answer *fetch.Answer) ([]byte, error) {
+	switch {
 	case !answer.OK():
 		return nil, fmt.Errorf("the server answered %d %s", answer.Status, http.StatusText(answer.Status))
 	case len(answer.Body) > maxFont:
 		return nil, errors.New("the font is over " + megabytes(maxFont))
-	}
-
-	if keeps && answer.Hops == 0 {
-		l.Fonts.Put(key, answer.Header, answer.Body)
 	}
 	return answer.Body, nil
 }
