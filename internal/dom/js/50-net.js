@@ -41,7 +41,8 @@ const joined = (chunks) => {
 class Blob {
   constructor(parts = [], options = {}) {
     define(this, { _bytes: joined(Array.from(parts, bytesOf)) });
-    this.type = String((options && options.type) || "").toLowerCase();
+    const type = String((options && options.type) || "");
+    this.type = /^[\x20-\x7e]*$/.test(type) ? asciiLower(type) : "";
   }
   get size() { return this._bytes.length; }
   text() { return Promise.resolve(utf8.decode(this._bytes)); }

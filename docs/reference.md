@@ -675,7 +675,8 @@ are in its HAR file.
   it; nothing for no `src`, `about:blank`, and any address that is not `http`, `https` or `blob:` (a `javascript:` or
   `data:` one runs and shows nothing, and the Console says so). A `blob:` address, made by a script with
   `URL.createObjectURL`, shows what the script gave it, by its type, as a document of the origin that made it: only
-  to a page of that origin, and until it is revoked or the document that made it goes. A tab keeps 256 MB of them. A page is shown with its sheets, pictures and
+  to a page of that origin, and until it is revoked or the document that made it goes. A tab keeps 256 MB of them. A
+  script's `fetch` and `XMLHttpRequest` read one by the same rule, by GET; a picture and a download do not yet. A page is shown with its sheets, pictures and
   fonts, a text as it was sent; a picture alone, a file to download and the other kinds are not, and nothing is
   saved from a frame's address. A script that sets `src` or `srcdoc`, or adds or removes the element, is followed.
 - **Scripts** of a frame's document run, in a JavaScript engine it shares only with the documents of its

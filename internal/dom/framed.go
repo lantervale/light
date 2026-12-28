@@ -118,6 +118,13 @@ func (f framedObjects) Keep(media string, data []byte) string {
 	f.r.onFrame(func() { address = f.o.Keep(media, data) })
 	return address
 }
+func (f framedObjects) Read(address string) (string, []byte, bool) {
+	var media string
+	var data []byte
+	var found bool
+	f.r.onFrame(func() { media, data, found = f.o.Read(address) })
+	return media, data, found
+}
 func (f framedObjects) Frames(address string) bool {
 	var may bool
 	f.r.onFrame(func() { may = f.o.Frames(address) })

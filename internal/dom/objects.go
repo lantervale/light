@@ -1,10 +1,16 @@
 package dom
 
 import (
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/light/pkg/fetch"
 )
 
 // objectScheme is the scheme of an address a script made.
@@ -15,6 +21,8 @@ const objectScheme = "blob"
 type Objects interface {
 	// Keep gives data, of that type, an address.
 	Keep(media string, data []byte) string
+	// Read is what address stands for, for the page to read, and its type.
+	Read(address string) (media string, data []byte, found bool)
 	// Frames reports whether an iframe may be on its way to address.
 	Frames(address string) bool
 	// Revoke has address stand for nothing but in frames, the iframes of
@@ -67,4 +75,44 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 	r.host.Objects.Revoke(address, naming)
 
 	return nothing()
+}
+
+var (
+	errNoObject  = errors.New("the address stands for nothing this page may read")
+	errObjectGet = errors.New("a blob: address is only read by GET")
+)
+
+// fetchObject answers a script's request for the blob: address to, with
+// what it stands for now: revoked before the answer comes, it is read all
+// the same.
+func (r *Runtime) fetchObject(id int, api string, to *url.URL, q Request) {
+	answer := r.objectAnswer(q)
+	r.waiting = append(r.waiting, func() { r.answer(id, api, to, answer) })
+}
+
+func (r *Runtime) objectAnswer(q Request) Response {
+	if q.Method != http.MethodGet {
+		return Response{Err: errObjectGet}
+	}
+	if r.host.Objects == nil {
+		return Response{Err: errNoObject}
+	}
+
+	media, data, found := r.host.Objects.Read(q.Address)
+	if !found {
+		return Response{Err: errNoObject}
+	}
+	if !strings.Contains(media, "/") {
+		media = ""
+	}
+	address, _, _ := strings.Cut(q.Address, "#")
+
+	return Response{
+		Status:     http.StatusOK,
+		StatusText: "OK",
+		Address:    address,
+		Header:     map[string]string{"Content-Type": media, "Content-Length": strconv.Itoa(len(data))},
+		Body:       data,
+		Kind:       string(fetch.Basic),
+	}
 }
