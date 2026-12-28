@@ -49,6 +49,8 @@ type Request struct {
 	// Referrer is the address the request says it comes from when it is
 	// not the page's: a sheet's, for its fonts.
 	Referrer *url.URL
+	// Policy is how much it says of that address.
+	Policy ReferrerPolicy
 	// User is whether an act of the user began a navigation: a click, an
 	// address typed, a form submitted.
 	User bool
@@ -164,24 +166,59 @@ func Trustworthy(u *url.URL) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// ReferrerPolicy is how much a request says of the address it comes from,
+// by the names of the Referrer Policy standard: "" is the one browsers have
+// unless told, strict-origin-when-cross-origin.
+type ReferrerPolicy string
+
+const (
+	NoReferrer              ReferrerPolicy = "no-referrer"
+	NoReferrerWhenDowngrade ReferrerPolicy = "no-referrer-when-downgrade"
+	ReferrerSameOrigin      ReferrerPolicy = "same-origin"
+	ReferrerOrigin          ReferrerPolicy = "origin"
+	ReferrerStrictOrigin    ReferrerPolicy = "strict-origin"
+	ReferrerOriginWhenCross ReferrerPolicy = "origin-when-cross-origin"
+	ReferrerStrictWhenCross ReferrerPolicy = "strict-origin-when-cross-origin"
+	ReferrerWhole           ReferrerPolicy = "unsafe-url"
+)
+
 // Referrer is what a request for to says of from, the address it comes
-// from, by the policy browsers have unless told
-// (strict-origin-when-cross-origin): the whole address without its
-// fragment and its user within an origin, the origin alone to another,
-// and nothing from https to http or from an address that is not of the
-// web.
-func Referrer(from, to *url.URL) string {
-	switch {
-	case !web(from) || to == nil:
+// from, by the policy browsers have unless told.
+func Referrer(from, to *url.URL) string { return ReferrerPolicy("").Referrer(from, to) }
+
+// Referrer is what a request for to says of from by the policy: the whole
+// address without its fragment and its user, its origin alone, or nothing.
+// An address that is not of the web is never said, and only origin,
+// origin-when-cross-origin and unsafe-url say anything of an https one to
+// an http one.
+func (p ReferrerPolicy) Referrer(from, to *url.URL) string {
+	if !web(from) || to == nil {
 		return ""
-	case from.Scheme == schemeHTTPS && to.Scheme != schemeHTTPS:
-		return ""
-	case !sameOrigin(from, to):
-		return from.Scheme + "://" + from.Host + "/"
 	}
+
+	origin := from.Scheme + "://" + from.Host + "/"
 	said := *from
 	said.User, said.Fragment, said.RawFragment = nil, "", ""
-	return said.String()
+	whole := said.String()
+
+	within := sameOrigin(from, to)
+	downgraded := from.Scheme == schemeHTTPS && to.Scheme != schemeHTTPS
+
+	switch {
+	case p == NoReferrer:
+		return ""
+	case p == ReferrerWhole:
+		return whole
+	case p == ReferrerOrigin, p == ReferrerOriginWhenCross && !within:
+		return origin
+	case downgraded && p != ReferrerOriginWhenCross, p == ReferrerSameOrigin && !within:
+		return ""
+	case p == ReferrerStrictOrigin:
+		return origin
+	case within, p == NoReferrerWhenDowngrade:
+		return whole
+	}
+	return origin
 }
 
 // Identity is what every request says of light and of its user.
@@ -217,7 +254,7 @@ func (i Identity) Apply(h http.Header, q *Request, trail []*url.URL) {
 	if from == nil {
 		from = q.Initiator
 	}
-	set(h, "Referer", Referrer(from, to))
+	set(h, "Referer", q.Policy.Referrer(from, to))
 	if !Trustworthy(to) {
 		for _, name := range []string{"Sec-Fetch-Dest", "Sec-Fetch-Mode", "Sec-Fetch-Site", "Sec-Fetch-User"} {
 			h.Del(name)
