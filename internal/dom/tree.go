@@ -577,7 +577,7 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 		scope:    scope,
 		shown: func(n *html.Node, pseudo string) bool {
 			if pseudo == modal {
-				return r.modals[n]
+				return slices.Contains(r.modals, n)
 			}
 			u := r.tree.Node(n)
 			if u == nil {

@@ -188,13 +188,22 @@ func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
 }
 
 func (r *Runtime) focus(n *ui.Node, a arguments) (any, error) {
-	if !r.connected(n) || !r.takesFocus(n) {
+	if !r.connected(n) || r.inert(n) || !r.takesFocus(n) {
 		return nothing()
 	}
+	give := r.doc.Focus
 	if a.flag(1) {
-		r.focusStill(n)
-	} else {
-		r.doc.Focus(n)
+		give = r.focusStill
+	}
+
+	r.focusing = nil
+	give(n)
+	if a.flag(2) && !r.doc.Focused(n) {
+		// ui gives it the focus once it was drawn: until then the page is
+		// told that it has it, and no other element does.
+		r.doc.Blur()
+		give(n)
+		r.focusing = n
 	}
 
 	return nothing()
@@ -245,7 +254,8 @@ func (r *Runtime) focusStill(n *ui.Node) {
 
 // blur takes the focus off n when n has it, to no element.
 func (r *Runtime) blur(n *ui.Node, _ arguments) (any, error) {
-	if r.doc.Focused(n) {
+	if r.doc.Focused(n) || r.focusing == n {
+		r.focusing = nil
 		r.doc.Blur()
 	}
 	return nothing()
@@ -261,7 +271,12 @@ func (r *Runtime) holder() *ui.Node {
 	return n
 }
 
-func (r *Runtime) active(arguments) (any, error) { return r.refOf(r.holder()), nil }
+func (r *Runtime) active(arguments) (any, error) {
+	if n := r.focusing; n != nil && r.connected(n) && r.holder() == nil {
+		return r.refOf(n), nil
+	}
+	return r.refOf(r.holder()), nil
+}
 
 // box is where n is in the page's view: left, top, width and height.
 func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {

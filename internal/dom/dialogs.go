@@ -1,13 +1,14 @@
 package dom
 
 import (
+	"slices"
+
 	"github.com/lantervale/ember/ui"
 	"golang.org/x/net/html"
 )
 
 // dialogOps are the operations of the page's dialogs (js/42-dialogs.js).
 func (r *Runtime) dialogOps() {
-	r.modals = map[*html.Node]bool{}
 	r.ops["setModal"] = r.of(r.setModal)
 }
 
@@ -19,19 +20,40 @@ func (r *Runtime) dialogOps() {
 // script, it is closed in ui at once, its focus trap with it, so the
 // focus the script gives back next lands outside the dialog.
 func (r *Runtime) setModal(n *html.Node, a arguments) (any, error) {
+	r.modals = slices.DeleteFunc(r.modals, func(open *html.Node) bool { return open == n })
 	if !a.flag(1) {
-		delete(r.modals, n)
 		r.unmodal(n)
 		if stillOpen := a.flag(2); stillOpen {
 			r.reshow(n)
 		}
 		return nothing()
 	}
-	r.modals[n] = true
+	r.modals = append(r.modals, n)
 	if shown := r.tree.Make(n); shown != nil {
 		r.doc.ShowModal(shown, ui.CallerCloses())
 	}
 	return nothing()
+}
+
+// inert reports whether n takes neither the pointer nor the focus: it, or
+// what holds it, has the inert attribute, or it is behind the modal dialog
+// opened last.
+func (r *Runtime) inert(n *ui.Node) bool {
+	var front *ui.Node
+	if len(r.modals) > 0 {
+		front = r.tree.Node(r.modals[len(r.modals)-1])
+	}
+
+	behind := front != nil
+	for at := n; at != nil; at = at.Parent() {
+		if _, set := at.Attr("inert"); set {
+			return true
+		}
+		if at == front {
+			return false
+		}
+	}
+	return behind
 }
 
 // unmodal closes in ui the dialog n the page's script closed, when ui
