@@ -1,9 +1,9 @@
 package dom
 
 import (
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // capture is the element a script gave the pointer to until its button
@@ -15,25 +15,25 @@ type capture struct {
 }
 
 // setCapture gives n the pointer, when its button is down in this page.
-func (r *Runtime) setCapture(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) setCapture(n *webdom.Node, _ arguments) (any, error) {
 	if r.press != nil && r.tree.Connected(n) {
 		r.capture.asked = r.tree.Node(n)
 	}
 	return nothing()
 }
 
-func (r *Runtime) releaseCapture(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) releaseCapture(n *webdom.Node, _ arguments) (any, error) {
 	if r.captures(n) {
 		r.capture.asked = nil
 	}
 	return nothing()
 }
 
-func (r *Runtime) hasCapture(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) hasCapture(n *webdom.Node, _ arguments) (any, error) {
 	return r.captures(n), nil
 }
 
-func (r *Runtime) captures(n *html.Node) bool {
+func (r *Runtime) captures(n *webdom.Node) bool {
 	asked := r.capture.asked
 	return asked != nil && r.nodeOf(asked) == n
 }

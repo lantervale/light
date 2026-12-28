@@ -3,7 +3,7 @@ package dom
 import (
 	"strconv"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // A node moves between the documents of kin as it does between a page
@@ -15,7 +15,7 @@ import (
 
 // keeper is the document of r's kin that keeps n, r itself for a node
 // of its own, or of a document that closed.
-func (r *Runtime) keeper(n *html.Node) *Runtime {
+func (r *Runtime) keeper(n *webdom.Node) *Runtime {
 	if kept := r.keeps[n]; kept != nil && kept != r && !kept.closed {
 		return kept
 	}
@@ -40,7 +40,7 @@ func (r *Runtime) askedByKin(name string, a arguments) (any, error) {
 // pageOr is the number of a node of a document a script made, and for
 // none what the page's document is told as: to its own script the
 // word, to a kin, whose page is another, the document's number.
-func (r *Runtime) pageOr(made *html.Node, word any) any {
+func (r *Runtime) pageOr(made *webdom.Node, word any) any {
 	switch {
 	case made != nil:
 		return r.ref(made)
@@ -52,7 +52,7 @@ func (r *Runtime) pageOr(made *html.Node, word any) any {
 
 // receive makes n and what is under it nodes r keeps, of its page until
 // they are put elsewhere.
-func (r *Runtime) receive(n *html.Node) {
+func (r *Runtime) receive(n *webdom.Node) {
 	if from := r.keeper(n); from != r {
 		r.receiveFrom(from, n)
 	}
@@ -62,15 +62,15 @@ func (r *Runtime) receive(n *html.Node) {
 // them: it lets go of what its ui showed of them, and what it knew of
 // them alone comes along, the prefixes they were written with and the
 // scripts among them that ran.
-func (r *Runtime) receiveFrom(from *Runtime, n *html.Node) {
-	prefixes := map[*html.Node]string{}
-	from.each(n, func(c *html.Node) {
+func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
+	prefixes := map[*webdom.Node]string{}
+	from.each(n, func(c *webdom.Node) {
 		if prefix := from.prefixOf(c); prefix != "" {
 			prefixes[c] = prefix
 		}
 	})
 	r.tree.Take(from.tree, n)
-	r.each(n, func(c *html.Node) {
+	r.each(n, func(c *webdom.Node) {
 		if from.ran[c] {
 			r.ran[c] = true
 		}
@@ -89,7 +89,7 @@ func (r *Runtime) receiveFrom(from *Runtime, n *html.Node) {
 // copiedFor is a copy of a node a kin keeps, of what it holds too when
 // deep, made for the document to, which r keeps: the kin copies it,
 // and the copy is r's from the start.
-func (r *Runtime) copiedFor(to, n *html.Node, deep bool) (any, error) {
+func (r *Runtime) copiedFor(to, n *webdom.Node, deep bool) (any, error) {
 	if r.made++; r.made > maxNodes {
 		return nil, errTooManyNodes
 	}

@@ -14,6 +14,7 @@ import (
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
 
 	"github.com/lantervale/light/internal/look"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const (
@@ -249,8 +250,8 @@ func options() []ui.DocumentOption {
 
 // linked reports whether n is a link to a sheet the page is shown with:
 // one with no href, or an empty one, links to nothing, as HTML has it.
-func linked(n *html.Node) bool {
-	sheet := n.DataAtom == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet")
+func linked(n *webdom.Node) bool {
+	sheet := webdom.AtomOf(n) == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet")
 	addressed := strings.TrimSpace(attr(n, "href")) != ""
 	return sheet && addressed && attr(n, "media") != "print"
 }
@@ -286,7 +287,7 @@ func build(tag string) *ui.Node {
 // skips reports whether an attribute of n stays off the element built
 // for it: those skipped, but a script's handlers and a link's href once
 // scripts run, and none on an element listed out of sight for them.
-func (b *builder) skips(n *html.Node, key string) bool {
+func (b *builder) skips(n *webdom.Node, key string) bool {
 	switch {
 	case b.tree == nil:
 		return skipped(key)
@@ -296,10 +297,10 @@ func (b *builder) skips(n *html.Node, key string) bool {
 		}
 		b.tree.handlers[key] = true
 		return false
-	case kept[n.DataAtom]:
+	case kept[webdom.AtomOf(n)]:
 		return false
-	case key == "href":
-		if n.DataAtom != atom.A {
+	case key == hrefAttr:
+		if webdom.AtomOf(n) != atom.A {
 			return true
 		}
 		if _, holds := CodeIn(attr(n, key)); holds {
@@ -315,7 +316,7 @@ func (b *builder) skips(n *html.Node, key string) bool {
 // a place in the page itself as any other, or saves it when n has a
 // download attribute, unless it is nothing light opens. A place in the
 // page is not saved.
-func (b *builder) link(a *ui.Node, n *html.Node) {
+func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	href := attr(n, "href")
 	if href == "" {
 		return
@@ -341,7 +342,7 @@ func (b *builder) link(a *ui.Node, n *html.Node) {
 // script's handler, autofocus, which would take the focus from light's own
 // window, and href, which link sets on an a alone.
 func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "href"
+	return strings.HasPrefix(key, "on") || key == "autofocus" || key == hrefAttr
 }
 
 // cut is text up to what is read of a page or a sheet.
@@ -357,16 +358,16 @@ func metaRefresh(page string, scripts bool) string {
 	if !namesRefresh(text) {
 		return ""
 	}
-	root, err := html.ParseWithOptions(strings.NewReader(text), html.ParseOptionEnableScripting(scripts))
+	root, err := webdom.Parse(text, scripts)
 	if err != nil {
 		return ""
 	}
-	var find func(n *html.Node) string
-	find = func(n *html.Node) string {
-		if n.DataAtom == atom.Meta && strings.EqualFold(attr(n, "http-equiv"), "refresh") {
+	var find func(n *webdom.Node) string
+	find = func(n *webdom.Node) string {
+		if webdom.AtomOf(n) == atom.Meta && strings.EqualFold(attr(n, "http-equiv"), "refresh") {
 			return attr(n, "content")
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			if content := find(c); content != "" {
 				return content
 			}

@@ -7,12 +7,11 @@ import (
 	"net/url"
 	"strings"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -49,7 +48,7 @@ func (r *Runtime) fired(n *ui.Node, kind string, init map[string]any) bool {
 
 // fire tells the page's scripts of an event at a node of the tree, the
 // window for nil.
-func (r *Runtime) fire(n *html.Node, kind string, init map[string]any) bool {
+func (r *Runtime) fire(n *webdom.Node, kind string, init map[string]any) bool {
 	var target any = "window"
 	if n != nil {
 		target = r.ref(n)
