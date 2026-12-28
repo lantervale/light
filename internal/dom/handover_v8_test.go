@@ -141,9 +141,9 @@ func (o objects) Read(string) (string, []byte, bool) {
 	o.where("objects read")
 	return "", nil, true
 }
-func (o objects) Frames(string) bool   { o.where("objects frames"); return true }
-func (o objects) Revoke(string, []any) { o.where("objects revoke") }
-func (o objects) Forget()              { o.where("objects forget") }
+func (o objects) Frames(string) bool         { o.where("objects frames"); return true }
+func (o objects) Revoke(string, []any, bool) { o.where("objects revoke") }
+func (o objects) Forget()                    { o.where("objects forget") }
 
 func TestEveryKindOfCallOfTheHostIsHandedToTheFrame(t *testing.T) {
 	host := reflect.TypeFor[dom.Host]()

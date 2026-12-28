@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,8 +27,9 @@ type Objects interface {
 	// Frames reports whether an iframe may be on its way to address.
 	Frames(address string) bool
 	// Revoke has address stand for nothing but in frames, the iframes of
-	// the page that name it, for those still on their way.
-	Revoke(address string, frames []any)
+	// the page that name it, and in its pictures when an img waits for it,
+	// for those still on their way.
+	Revoke(address string, frames []any, picture bool)
 	// Forget drops all the page gave, as it goes.
 	Forget()
 }
@@ -53,13 +55,17 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 		return nothing()
 	}
 	address := a.text(0)
+	waits := slices.ContainsFunc(r.images, func(n *html.Node) bool {
+		src, _ := attribute(n, "src")
+		return strings.TrimSpace(src) == address
+	})
 	if !r.host.Objects.Frames(address) {
-		r.host.Objects.Revoke(address, nil)
+		r.host.Objects.Revoke(address, nil, waits)
 		return nothing()
 	}
 
-	// A script gives a frame the address and revokes it in one go: the
-	// browser looks at the frame a little later.
+	// A script gives a frame or an img the address and revokes it in one go:
+	// the browser looks at them a little later.
 	var naming []any
 	walk(r.tree.Root(), func(n *html.Node) bool {
 		if n.Type != html.ElementNode || n.DataAtom != atom.Iframe {
@@ -72,7 +78,7 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 		}
 		return true
 	})
-	r.host.Objects.Revoke(address, naming)
+	r.host.Objects.Revoke(address, naming, waits)
 
 	return nothing()
 }
