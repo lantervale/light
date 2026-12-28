@@ -19,6 +19,7 @@ import (
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/fetch"
@@ -696,17 +697,38 @@ func (b *builder) attribute(n *html.Node, e *ui.Node, key, value string) {
 	}
 }
 
-func attr(n *html.Node, name string) string {
+func attr(n *webdom.Node, name string) string {
 	value, _ := lookup(n, name)
 	return value
 }
 
 // lookup is n's attribute name, and whether it has one.
-func lookup(n *html.Node, name string) (string, bool) {
-	for _, a := range n.Attr {
-		if a.Key == name && !Namespaced(a) {
-			return a.Val, true
+func lookup(n *webdom.Node, name string) (string, bool) {
+	for a := range webdom.AttributesOf(n) {
+		if a.Local() == name && readByHTML(a) {
+			return a.Value, true
 		}
 	}
 	return "", false
 }
+
+// readByHTML reports whether HTML's rules read an attribute: one of no namespace, or one of XML, XLink
+// or a declaration under its usual prefix, as HTML's parser knows it. Any other is one XML or a script
+// gave a namespace.
+func readByHTML(a webdom.Attribute) bool {
+	switch a.Namespace {
+	case "":
+		return true
+	case xmlAddress:
+		return a.Prefix == xmlPrefix
+	case xmlnsAddress:
+		return a.Prefix == xmlnsPrefix
+	case xlinkAddress:
+		return a.Prefix == xlinkPrefix
+	}
+
+	return false
+}
+
+// inHTML reports whether n is an element of HTML.
+func inHTML(n *webdom.Node) bool { return webdom.NamespaceOf(n) == webdom.NamespaceHTML }

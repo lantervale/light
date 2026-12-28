@@ -3,7 +3,7 @@ package web
 import (
 	"strings"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // XML reports whether the page was read by XML's rules: what its
@@ -16,10 +16,10 @@ func (t *Tree) Quirks() bool { return t.b.quirks }
 // Parsed is markup read as a whole HTML document of its own, for a
 // script: no script of it runs, so what its noscript elements hold is
 // read as elements.
-func (t *Tree) Parsed(markup string) *html.Node {
-	root, err := html.ParseWithOptions(strings.NewReader(cut(markup)), html.ParseOptionEnableScripting(false))
+func (t *Tree) Parsed(markup string) *webdom.Node {
+	root, err := webdom.Parse(cut(markup), false)
 	if err != nil {
-		return &html.Node{Type: html.DocumentNode}
+		return webdom.NewOfKind(webdom.KindDocument, "", "")
 	}
 	order, _ := writtenIn(cut(markup))
 	order.restore(root)
@@ -30,22 +30,25 @@ func (t *Tree) Parsed(markup string) *html.Node {
 // XMLScopeOf is what markup set as what n holds is read within: n's
 // namespace, the prefixes declared from it up, and HTML's entities
 // when its document has a doctype that gives them.
-func XMLScopeOf(n *html.Node) XMLScope {
+func XMLScopeOf(n *webdom.Node) XMLScope {
 	scope := XMLScope{Prefixes: map[string]string{}}
-	if n.Type == html.ElementNode {
-		scope.Default = NamespaceOf(n.Namespace)
+	if webdom.KindOf(n) == webdom.KindElement {
+		scope.Default = webdom.NamespaceOf(n)
 	}
 	top := n
-	for at := n; at != nil; at = at.Parent {
+	for at := n; at != nil; at = webdom.Parent(at) {
 		top = at
-		for _, a := range at.Attr {
-			if _, declared := scope.Prefixes[a.Key]; a.Namespace == xmlnsPrefix && !declared {
-				scope.Prefixes[a.Key] = a.Val
+		for a := range webdom.AttributesOf(at) {
+			if a.Namespace != xmlnsAddress || a.Prefix != xmlnsPrefix {
+				continue
+			}
+			if _, declared := scope.Prefixes[a.Local()]; !declared {
+				scope.Prefixes[a.Local()] = a.Value
 			}
 		}
 	}
-	for c := top.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.DoctypeNode && givesEntities(attr(c, doctypePublic)) {
+	for c := webdom.FirstChild(top); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) == webdom.KindDoctype && givesEntities(attr(c, doctypePublic)) {
 			scope.Entities = true
 		}
 	}
@@ -62,7 +65,7 @@ func givesEntities(public string) bool {
 // Unshow lets go of what ui has of n and leaves the rest of it as it
 // is: a node that left the page for a document a script made, which
 // shows nothing.
-func (t *Tree) Unshow(n *html.Node) {
+func (t *Tree) Unshow(n *webdom.Node) {
 	if u := t.shown[n]; u != nil {
 		delete(t.of, u)
 		delete(t.shown, n)

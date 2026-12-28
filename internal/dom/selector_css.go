@@ -423,7 +423,7 @@ func language(n *webdom.Node) string {
 		for a := range webdom.AttributesOf(at) {
 			switch {
 			case a.Local() != "lang" || !plain(a):
-			case a.Prefix == "xml":
+			case a.Prefix == xmlPrefix:
 				return a.Value
 			case a.Prefix == "":
 				spoken, said = a.Value, true
