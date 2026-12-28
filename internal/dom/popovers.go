@@ -1,6 +1,6 @@
 package dom
 
-import "golang.org/x/net/html"
+import "github.com/lantervale/light/internal/webdom"
 
 // popoverOps are the operations of the page's popovers (js/43-popovers.js).
 func (r *Runtime) popoverOps() {
@@ -10,7 +10,7 @@ func (r *Runtime) popoverOps() {
 }
 
 // popoverOpen reports whether ui shows n as an open popover.
-func (r *Runtime) popoverOpen(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) popoverOpen(n *webdom.Node, _ arguments) (any, error) {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return false, nil
@@ -20,7 +20,7 @@ func (r *Runtime) popoverOpen(n *html.Node, _ arguments) (any, error) {
 
 // showPopover shows n as a popover in ui's top layer, the second node, if
 // any, its invoker and implicit anchor.
-func (r *Runtime) showPopover(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) showPopover(n *webdom.Node, a arguments) (any, error) {
 	shown := r.tree.Make(n)
 	if shown == nil {
 		return nothing()
@@ -31,7 +31,7 @@ func (r *Runtime) showPopover(n *html.Node, a arguments) (any, error) {
 }
 
 // hidePopover hides the popover n in ui.
-func (r *Runtime) hidePopover(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) hidePopover(n *webdom.Node, _ arguments) (any, error) {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return nothing()
