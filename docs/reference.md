@@ -1640,6 +1640,9 @@ wpt.fyi reads), `raw.log` (every event, the screenshots of a failed reference te
 line a test, with its status and its subtests passed over all. No result fails the task yet: there is no list of
 expected results to compare with.
 
+A test that passed once and fails now is looked for in `tools/wpt/losses.md` first: it lists those already looked
+into and left so, each with its reason.
+
 `task wpt:triage` reads that report and says what to fix first (`tools/wpttriage`). Each failing test and subtest
 gets a cause: a missing API (`x.foo is not a function`, `Foo is not defined`, a member idlharness finds missing),
 another exception, a harness error, a timeout, a crash, a reference mismatch, a computed value or a value a CSS
