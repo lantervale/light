@@ -26,6 +26,9 @@ type viewMoves struct {
 	// and boxes what scrolls, the page included, as it last was.
 	within map[string]bool
 	boxes  map[*ui.Node]scrolledBox
+	// stirred are those a script moved since, which the page hears of
+	// though they are back where they were, as in Chrome.
+	stirred map[*ui.Node]bool
 }
 
 // scrolledBox is what scrolls as the page last heard of it: how far it
@@ -112,7 +115,7 @@ func (r *Runtime) scrollMoves() []scrollMove {
 	var moves []scrollMove
 	for _, n := range r.doc.Scrolled() {
 		was := r.moves.boxes[n]
-		moved := r.doc.Scroll(n) != was.at
+		moved := r.moves.stirred[n] || r.doc.Scroll(n) != was.at
 		if !moved && !was.ending {
 			continue
 		}
@@ -120,6 +123,20 @@ func (r *Runtime) scrollMoves() []scrollMove {
 	}
 
 	return moves
+}
+
+// scrollByScript has scroll move n's content, and notes that it did.
+func (r *Runtime) scrollByScript(n *ui.Node, scroll func()) {
+	was := r.doc.Scroll(n)
+	scroll()
+	if r.doc.Scroll(n) == was {
+		return
+	}
+
+	if r.moves.stirred == nil {
+		r.moves.stirred = map[*ui.Node]bool{}
+	}
+	r.moves.stirred[n] = true
 }
 
 // Scrolling reports whether a scroll in the page is not over.
@@ -183,6 +200,7 @@ func (r *Runtime) tellView() {
 // scroll is over.
 func (r *Runtime) tellScrolls() {
 	moves := r.scrollMoves()
+	clear(r.moves.stirred)
 	if len(moves) == 0 {
 		return
 	}
