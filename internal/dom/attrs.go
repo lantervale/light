@@ -1,13 +1,9 @@
 package dom
 
-import (
-	"golang.org/x/net/html"
-
-	"github.com/lantervale/light/internal/web"
-)
+import "github.com/lantervale/light/internal/webdom"
 
 // prefixOf is the prefix n was written with, or made with by a script.
-func (r *Runtime) prefixOf(n *html.Node) string {
+func (r *Runtime) prefixOf(n *webdom.Node) string {
 	if prefix, made := r.prefixes[n]; made {
 		return prefix
 	}
@@ -17,20 +13,21 @@ func (r *Runtime) prefixOf(n *html.Node) string {
 // written is the name of an element as HTML's markup writes it: its
 // local name for HTML's, SVG's and MathML's, with its prefix for any
 // other.
-func (r *Runtime) written(n *html.Node) string {
-	switch n.Namespace {
-	case "", "svg", "math":
-		return n.Data
+func (r *Runtime) written(n *webdom.Node) string {
+	name := webdom.TagName(n)
+	switch webdom.NamespaceOf(n) {
+	case webdom.NamespaceHTML, webdom.NamespaceSVG, webdom.NamespaceMathML:
+		return name
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
-		return prefix + ":" + n.Data
+		return prefix + ":" + name
 	}
-	return n.Data
+	return name
 }
 
 // stated has what ui keeps apart from n's attributes follow one that
 // was set: a field's value, a box's check.
-func (r *Runtime) stated(n *html.Node, name, value string) {
+func (r *Runtime) stated(n *webdom.Node, name, value string) {
 	u := r.tree.Node(n)
 	switch {
 	case u == nil:
@@ -46,13 +43,12 @@ func (r *Runtime) stated(n *html.Node, name, value string) {
 // written, value, namespace, prefix and local name, in the order they
 // were set, "own" is the value of one, "set" sets one, which keeps the prefix it had, "replace"
 // sets one under the prefix given, and "remove" takes one off.
-func (r *Runtime) attribute(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 	switch a.text(1) {
 	case "list":
-		out := make([][5]string, len(n.Attr))
-		for i, at := range n.Attr {
-			space, prefix, local := web.AttrName(at)
-			out[i] = [5]string{web.QualifiedAttr(at), at.Val, space, prefix, local}
+		out := [][5]string{}
+		for a := range webdom.AttributesOf(n) {
+			out = append(out, [5]string{a.Name, a.Value, a.Namespace, a.Prefix, a.Local()})
 		}
 		return out, nil
 	case "own":
