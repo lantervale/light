@@ -1592,15 +1592,14 @@ Three more options are a test runner's, so they are `light drive`'s alone and un
 
 `task wpt` runs a subset of the [web-platform-tests](https://web-platform-tests.org) against light, with
 their own runner (`wpt run`) driving light over WebDriver. The subset (`tools/wpt/subset.txt`) is the whole of
-`dom/`, `domxpath/`, `url/`, `domparsing/`, `IndexedDB/`, `cors/`, `console/`, `hr-time/`, `ai/translator/` and
+`dom/`, `domxpath/`, `url/`, `domparsing/`, `custom-elements/`, `IndexedDB/`, `cors/`, `console/`, `hr-time/`, `ai/translator/` and
 `ai/language_detection/`, most of `encoding/`
 and `html/syntax/`, parts of `html/semantics/`, `css/` and `fetch/api/`, and a few tests of `html/dom/` and
-`css/CSS2/`. Within those, a test is left out only when it needs what light does not have (workers, drawn shadow
-trees, `window.open`, audio and video, WebSockets, `document.write`, frames of `blob:` addresses,
-`Observable`, `OpaqueRange`, scrolling by script, touch and wheel input over WebDriver) or stops light: the file
-names each one under its reason, and what each directory takes and leaves out. The tests that need custom elements are
-still left out there, under the reason that light had none: it builds them since v0.2.11, and `custom-elements/` is
-fetched (`tools/wpt/sparse.txt`) for runs of that area alone.
+`css/CSS2/`. Within those, a test is left out only when it needs what light does not have (workers,
+`window.open`, audio and video, WebSockets, `document.write`, frames of `blob:` addresses, `Observable`,
+`OpaqueRange`, scrolling by script, touch and wheel input over WebDriver) or stops light: the file names each one
+under its reason, and what each directory takes and leaves out. A driven touch acts as the mouse, so a test that waits
+for a `touchend` never ends.
 
 ```sh
 task wpt                                          # the tests of tools/wpt/subset.txt
