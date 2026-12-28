@@ -56,7 +56,7 @@ func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 		return nil, func() ([]byte, error) {
 			timed, cancel := context.WithTimeout(detached, fontTimeout)
 			defer cancel()
-			return b.loader.Font(timed, address, sheet)
+			return b.loader.Font(timed, address, sheet, identity.ReferrerPolicy(modifiers.ReferrerPolicy))
 		}
 	}
 }
@@ -74,13 +74,13 @@ func (l *Loader) HeldFont(ctx context.Context, address string) ([]byte, bool) {
 // Font gets the font file at address for the sheet at sheet, which the
 // request names as where it comes from, and keeps it for the next page
 // when its answer is fresh.
-func (l *Loader) Font(ctx context.Context, address, sheet string) ([]byte, error) {
+func (l *Loader) Font(ctx context.Context, address, sheet string, policy identity.ReferrerPolicy) ([]byte, error) {
 	if _, err := url.Parse(address); err != nil {
 		return nil, err
 	}
 
 	key, keeps := l.fontKey(ctx, address)
-	answer, err := l.Client.Get(askingFont(ctx, sheet), address, identity.Accept(identity.Font))
+	answer, err := l.Client.Get(askingFont(ctx, sheet, policy), address, identity.Accept(identity.Font))
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,8 @@ func (l *Loader) Font(ctx context.Context, address, sheet string) ([]byte, error
 // one that has none of the hashes. It is neither taken from the fonts a page before
 // brought, which were asked for otherwise, nor kept with them.
 func (l *Loader) FontAs(ctx context.Context, address, sheet string, modifiers ui.RequestModifiers) ([]byte, error) {
-	answer, err := l.shared(askingFont(ctx, sheet), address, identity.Accept(identity.Font), modifiers.CrossOrigin)
+	asked := askingFont(ctx, sheet, identity.ReferrerPolicy(modifiers.ReferrerPolicy))
+	answer, err := l.shared(asked, address, identity.Accept(identity.Font), modifiers.CrossOrigin)
 	if err != nil {
 		return nil, err
 	}
@@ -114,12 +115,17 @@ func (l *Loader) FontAs(ctx context.Context, address, sheet string, modifiers ui
 	return data, nil
 }
 
-// askingFont is ctx for the request of a font for the sheet at sheet.
-func askingFont(ctx context.Context, sheet string) context.Context {
+// askingFont is ctx for the request of a font for the sheet at sheet, which
+// says by policy that it comes from there.
+func askingFont(ctx context.Context, sheet string, policy identity.ReferrerPolicy) context.Context {
 	from, _ := url.Parse(sheet)
 	recorded := netlog.As(ctx, bySheet, netlog.Font)
 
-	return fetch.Asking(recorded, identity.Request{Destination: identity.Font, Referrer: from})
+	return fetch.Asking(recorded, identity.Request{
+		Destination: identity.Font,
+		Referrer:    from,
+		Policy:      policy,
+	})
 }
 
 // fontIn is the font answer holds, or why it holds none.
