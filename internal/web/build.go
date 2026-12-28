@@ -19,6 +19,7 @@ import (
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/identity"
@@ -522,6 +523,9 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 		if b.loader.NoPictures {
 			return nil, errNoPictures
 		}
+		if blobs.Is(ref) {
+			return b.picturesMade(ref)
+		}
 		address := b.resolve(ref)
 		if address == "" {
 			return nil, fmt.Errorf("%q is no http or https address", ref)
@@ -533,6 +537,28 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 		}
 		return b.loader.PictureAs(timed, address, modifiers)
 	}
+}
+
+var errNotMade = errors.New("its blob: address stands for nothing this page may show")
+
+// picturesMade is the picture a script made, at its blob: address.
+func (b *builder) picturesMade(address string) ([]byte, error) {
+	if b.tree == nil {
+		return nil, errNotMade
+	}
+	made := b.tree.scriptPictures.Load()
+	if made == nil {
+		return nil, errNotMade
+	}
+
+	data, found := (*made)(address)
+	switch {
+	case !found:
+		return nil, errNotMade
+	case len(data) > maxPicture:
+		return nil, errPictureSize
+	}
+	return data, nil
 }
 
 // afresh has as many elements built again as a page is built up to, for

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -99,6 +100,9 @@ type Tree struct {
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
+	// scriptPictures gives the pictures the page's scripts made, by their blob:
+	// address (ShowMade).
+	scriptPictures atomic.Pointer[func(address string) ([]byte, bool)]
 	// linksCode is whether a link of the page was ever given a
 	// javascript: address.
 	linksCode bool
@@ -545,6 +549,10 @@ func (t *Tree) retext(n *html.Node) {
 		u.SetText(text.String())
 	}
 }
+
+// ShowMade has the page's pictures at a blob: address come from made, which
+// is called off the frame, from several goroutines.
+func (t *Tree) ShowMade(made func(address string) ([]byte, bool)) { t.scriptPictures.Store(&made) }
 
 // Connected reports whether n is in the page.
 func (t *Tree) Connected(n *html.Node) bool {

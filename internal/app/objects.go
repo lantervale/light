@@ -25,9 +25,26 @@ func (o objects) Read(address string) (string, []byte, bool) {
 
 func (o objects) Frames(address string) bool { return o.store.Frames(address) }
 
-func (o objects) Revoke(address string, shown []any) { o.store.Revoke(o.by, address, shown) }
+func (o objects) Revoke(address string, shown []any, picture bool) {
+	if picture {
+		shown = append(shown, blobs.Picture{})
+	}
+	o.store.Revoke(o.by, address, shown)
+}
 
 func (o objects) Forget() { o.store.Forget(o.by.Document) }
+
+// madeIn is what keeps what the scripts of page, of that origin, give an
+// address, and shows the page's pictures at one.
+func (session *session) madeIn(page *web.Page, origin string) objects {
+	kept := objects{store: &session.objects, by: blobs.Party{Document: page, Origin: origin}}
+	page.Tree.ShowMade(func(address string) ([]byte, bool) {
+		held, opened := kept.store.Open(kept.by, address, blobs.Picture{})
+		return held.Data, opened
+	})
+
+	return kept
+}
 
 // party is page, a document of set, as one that asks for a blob.
 func (set *framed) party(page *web.Page) blobs.Party {

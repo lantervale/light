@@ -573,13 +573,15 @@ func (l *Loader) shared(ctx context.Context, address, accept string, mode ui.Cro
 	return &result.Answer, nil
 }
 
+var errPictureSize = errors.New("the picture is over " + megabytes(maxPicture))
+
 // pictureIn is the picture answer holds, or why it holds none.
 func pictureIn(answer *fetch.Answer) ([]byte, error) {
 	switch {
 	case !answer.OK():
 		return nil, fmt.Errorf("the server answered %d %s", answer.Status, http.StatusText(answer.Status))
 	case len(answer.Body) > maxPicture:
-		return nil, errors.New("the picture is over " + megabytes(maxPicture))
+		return nil, errPictureSize
 	}
 	return answer.Body, nil
 }

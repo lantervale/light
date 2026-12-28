@@ -106,6 +106,22 @@ func TestAFrameThatWentElsewhereIsPromisedNothing(t *testing.T) {
 	assert.Zero(t, s.Size())
 }
 
+func TestThePicturesOfAPageOpenAnAddressOnceForAll(t *testing.T) {
+	var s blobs.Store
+	maker := party("a", site)
+
+	came := s.Keep(maker, page())
+	_, _ = s.Open(maker, came, blobs.Picture{})
+	s.Revoke(maker, came, []any{blobs.Picture{}})
+	assert.Zero(t, s.Size(), "the picture had come")
+
+	awaited := s.Keep(maker, page())
+	s.Revoke(maker, awaited, []any{blobs.Picture{}})
+	_, opened := s.Open(maker, awaited, blobs.Picture{})
+	assert.True(t, opened, "the picture was still to come")
+	assert.Zero(t, s.Size())
+}
+
 func TestAPictureIsForNoFrame(t *testing.T) {
 	var s blobs.Store
 	maker := party("a", site)

@@ -130,8 +130,8 @@ func (f framedObjects) Frames(address string) bool {
 	f.r.onFrame(func() { may = f.o.Frames(address) })
 	return may
 }
-func (f framedObjects) Revoke(address string, frames []any) {
-	f.r.onFrame(func() { f.o.Revoke(address, frames) })
+func (f framedObjects) Revoke(address string, frames []any, picture bool) {
+	f.r.onFrame(func() { f.o.Revoke(address, frames, picture) })
 }
 func (f framedObjects) Forget() { f.r.onFrame(f.o.Forget) }
 
