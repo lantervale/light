@@ -784,8 +784,8 @@ func (t *Tree) unset(n *webdom.Node, name string) {
 
 // make is the element of a tag: ui's, its element of that name for one
 // ui has none for, and an a that follows its href as it is when clicked.
-func (b *builder) make(tag string) *ui.Node {
-	e := build(tag)
+func (b *builder) make(namespace, tag string) *ui.Node {
+	e := build(namespace, tag)
 	switch tag {
 	case tagInput, tagButton:
 		b.submits(e)

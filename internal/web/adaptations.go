@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
 
@@ -272,14 +273,15 @@ func droppedNames() []string {
 	return names
 }
 
-// build is the ui element of an HTML tag, ui's element of that name for
-// one it has none for: an unknown or custom element, inline by default
+// build is the ui element of an HTML tag, and one of that namespace and name
+// for a tag ui has none for: an unknown or custom element, inline by default
 // and matched by a type selector of its name, as in a browser.
-func build(tag string) *ui.Node {
+func build(namespace, tag string) *ui.Node {
 	if element, ok := elements[tag]; ok {
 		return element()
 	}
-	return ui.Element(tag)
+
+	return dom.NewElementNS(namespace, tag)
 }
 
 // skips reports whether an attribute of n stays off the element built

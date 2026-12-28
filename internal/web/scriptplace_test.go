@@ -24,18 +24,18 @@ func scriptedPage(markup string) *web.Page {
 	return page
 }
 
-func assertStyle(t *testing.T, d *ui.Document, n *ui.Node, name, want string) {
+func assertWeight(t *testing.T, d *ui.Document, n *ui.Node, want string) {
 	t.Helper()
-	if got, _ := css.ComputedValue(d, n, name); got != want {
-		t.Errorf("%s of %s is %s, want %s", name, n.TagName(), got, want)
+	if got, _ := css.ComputedValue(d, n, "font-weight"); got != want {
+		t.Errorf("the weight of %s is %s, want %s", n.TagName(), got, want)
 	}
 }
 
 func TestAScriptCountsAmongItsSiblings(t *testing.T) {
 	d := scriptedPage(amongScripts).Doc
 
-	assertStyle(t, d, d.ByID("second"), "font-weight", "900")
-	assertStyle(t, d, d.ByID("after"), "font-weight", "800")
+	assertWeight(t, d, d.ByID("second"), "900")
+	assertWeight(t, d, d.ByID("after"), "800")
 }
 
 func TestAScriptStandsWhereThePageHasItAndIsNotDrawn(t *testing.T) {
@@ -62,11 +62,11 @@ func TestAScriptMovedStandsInItsNewPlace(t *testing.T) {
 
 	tree.Remove(first)
 	page.Doc.Layout(geom.V2(400, 400))
-	assertStyle(t, page.Doc, page.Doc.ByID("second"), "font-weight", "normal")
+	assertWeight(t, page.Doc, page.Doc.ByID("second"), "normal")
 
 	tree.Insert(box, first, box.FirstChild)
 	page.Doc.Layout(geom.V2(400, 400))
-	assertStyle(t, page.Doc, page.Doc.ByID("second"), "font-weight", "900")
+	assertWeight(t, page.Doc, page.Doc.ByID("second"), "900")
 }
 
 func TestWhatIsNeverDrawnStandsInItsPlaceWithScriptsAndWithout(t *testing.T) {

@@ -646,7 +646,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 	if n.DataAtom == atom.Canvas && n.Namespace == "" {
 		return b.canvas(n)
 	}
-	e := b.make(n.Data)
+	e := b.make(webdom.NamespaceOf(n), webdom.TagName(n))
 	if b.tree != nil {
 		b.count++
 		b.tree.keep(n, e)

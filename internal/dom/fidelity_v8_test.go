@@ -187,12 +187,12 @@ func TestAPageIsWrittenBackAsChromeWritesIt(t *testing.T) {
 	s.quiet()
 }
 
-func TestWhatUIShowsIsWhatItHasAnElementFor(t *testing.T) {
+func TestWhatUIShowsIsWhatAPageCanShow(t *testing.T) {
 	s := run(t, fidelity)
 	doc := s.page.Doc
-	for _, id := range []string{"data", "g", "foreign", "t", "without"} {
+	for _, id := range []string{"g", "foreign", "without"} {
 		if doc.ByID(id) != nil {
-			t.Errorf("ui shows #%s", id)
+			t.Errorf("ui holds #%s", id)
 		}
 	}
 	body := strings.Join(strings.Fields(wordsUnder(doc.Body())), " ")

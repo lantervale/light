@@ -23,7 +23,8 @@ func showing(n *ui.Node) string {
 	return strings.Join(parts, " ")
 }
 
-// wordsUnder is the text under n but the code of the scripts in it.
+// wordsUnder is the text a page can show under n: none of a script's, nor of what
+// is for a browser without scripts, frames or canvases.
 func wordsUnder(n *ui.Node) string {
 	var words strings.Builder
 	n.Walk(func(c *ui.Node) bool {
@@ -31,7 +32,12 @@ func wordsUnder(n *ui.Node) string {
 			words.WriteString(c.Text())
 		}
 
-		return c.TagName() != "script"
+		switch c.TagName() {
+		case "script", "style", "noscript", "template", "title", "iframe", "canvas":
+			return false
+		}
+
+		return true
 	})
 
 	return words.String()
