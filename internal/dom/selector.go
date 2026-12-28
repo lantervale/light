@@ -132,6 +132,9 @@ func previous(n *webdom.Node) *webdom.Node {
 	return nil
 }
 
+// xmlPrefix is the prefix of XML's own attributes: xml:lang.
+const xmlPrefix = "xml"
+
 // plain reports whether an attribute is one the parser of HTML writes: of no
 // namespace, or of one of its three with the usual prefix. Those of another
 // namespace, which XML or a script gave, nothing of HTML reads.
@@ -139,7 +142,7 @@ func plain(a webdom.Attribute) bool {
 	switch a.Prefix {
 	case "":
 		return a.Namespace == ""
-	case "xml":
+	case xmlPrefix:
 		return a.Namespace == "http://www.w3.org/XML/1998/namespace"
 	case "xmlns":
 		return a.Namespace == "http://www.w3.org/2000/xmlns/"
@@ -648,9 +651,9 @@ func step(text string) (int, int, bool) {
 
 // position is n's place from 1 among its siblings.
 func position(n *webdom.Node, last, typed bool) int {
-	step := func(c *webdom.Node) *webdom.Node { return webdom.PreviousSibling(c) }
+	step := webdom.PreviousSibling
 	if last {
-		step = func(c *webdom.Node) *webdom.Node { return webdom.NextSibling(c) }
+		step = webdom.NextSibling
 	}
 	at := 1
 	for c := step(n); c != nil; c = step(c) {

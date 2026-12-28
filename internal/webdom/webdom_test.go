@@ -105,6 +105,46 @@ func TestNodesArePlacedWhereTheyAreSaidToBe(t *testing.T) {
 	}
 }
 
+func TestANodePutBeforeItselfStaysWhereItIs(t *testing.T) {
+	parent := webdom.NewElementNS(webdom.NamespaceHTML, "table")
+	a := webdom.NewElementNS(webdom.NamespaceHTML, "a")
+	b := webdom.NewElementNS(webdom.NamespaceHTML, "b")
+	webdom.Append(parent, a)
+	webdom.Append(parent, b)
+
+	webdom.InsertBefore(parent, a, a)
+	if webdom.NextSibling(a) == a {
+		t.Fatal("the node is the one after itself")
+	}
+	webdom.InsertBefore(parent, b, b)
+
+	if got := line(parent); got != "a b | b a" {
+		t.Errorf("the table holds %s", got)
+	}
+}
+
+func TestAPageIsParsedWithItsScriptsRunningOrNot(t *testing.T) {
+	for _, scripts := range []bool{true, false} {
+		page, err := webdom.Parse(`<!DOCTYPE html><noscript><p>words</p></noscript>`, scripts)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		html := webdom.LastChild(page)
+		head := webdom.FirstChild(html)
+		if scripts {
+			held := webdom.FirstChild(webdom.FirstChild(head))
+			if !webdom.IsText(held) || webdom.Text(held) != "<p>words</p>" {
+				t.Errorf("with scripts, the noscript holds %q", webdom.Text(held))
+			}
+			continue
+		}
+		if got := line(webdom.LastChild(html)); got != "p | p" {
+			t.Errorf("without scripts, the body holds %s", got)
+		}
+	}
+}
+
 func TestANodeWithNoParentIsRemovedAsNothing(t *testing.T) {
 	alone := webdom.NewElementNS(webdom.NamespaceHTML, "p")
 
@@ -132,6 +172,7 @@ func TestAnElementOfHTMLIsKnownByItsAtom(t *testing.T) {
 	}{
 		{webdom.NamespaceHTML, "table", atom.Table}, {webdom.NamespaceHTML, "own-thing", 0},
 		{webdom.NamespaceSVG, "svg", atom.Svg}, {webdom.NamespaceSVG, "circle", 0}, {"", "table", 0},
+		{webdom.NamespaceSVG, "title", 0},
 	} {
 		if got := webdom.AtomOf(webdom.NewElementNS(c.space, c.tag)); got != c.want {
 			t.Errorf("%s of %q is the atom %v, want %v", c.tag, c.space, got, c.want)

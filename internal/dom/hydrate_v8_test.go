@@ -100,7 +100,7 @@ func TestReactTellsOfAPageThatIsNotItsServers(t *testing.T) {
 	if got := s.eval(`lazy.innerHTML`); !strings.HasSuffix(got, `<span>inside</span>`) {
 		t.Errorf("rendered again, the section holds %s", got)
 	}
-	if got := showing(s.byID("lazy")); got != "span" {
+	if got := showing(s.byID("lazy")); got != "svg span" {
 		t.Errorf("rendered again, the section shows %s", got)
 	}
 }
