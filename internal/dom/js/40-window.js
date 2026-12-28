@@ -280,6 +280,9 @@ Object.defineProperty(URL.prototype, "origin", { get() { return this[PARTS].orig
 // location is where the page is: setting it, or a part of it, goes
 // there, a place in the page itself (#…) without leaving it.
 let here = parseURL(host("address"));
+// placeIn is the address of a place in a page: an empty one is the page's
+// own with its "#", without which it would be loaded again.
+const placeIn = (url) => (url.hash ? url.href : url.href.split("#")[0] + "#");
 const go = (address, replace) => {
   const to = host("url", String(address), here.href);
   if (!to) throw new DOMException(`'${address}' is not a valid URL.`, "SyntaxError");
@@ -312,7 +315,8 @@ for (const part of ["href", "protocol", "host", "hostname", "port", "pathname", 
       if (part === "href") return go(value, false);
       if (part === "origin") return undefined;
       const changed = host("urlWith", here.href, part, String(value));
-      return changed ? go(changed.href, false) : undefined;
+      if (!changed) return undefined;
+      return go(part === "hash" ? placeIn(changed) : changed.href, false);
     },
     configurable: true, enumerable: true,
   });
