@@ -223,9 +223,10 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 	return within(n, other), nil
 }
 
-// above are the numbers scripts know n and the nodes above it by.
+// above is the last number given to a node, then the numbers scripts know
+// n and the nodes above it by.
 func (r *Runtime) above(n *html.Node, _ arguments) (any, error) {
-	var known []int
+	known := []int{r.last}
 	for ; n != nil; n = n.Parent {
 		if id := r.ids[n]; id != 0 {
 			known = append(known, id)
