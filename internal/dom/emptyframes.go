@@ -1,10 +1,10 @@
 package dom
 
 import (
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/ui"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/frames"
 )
 
@@ -12,13 +12,13 @@ import (
 // that name no document, nil for none. The page script tells them they
 // loaded before the script goes on, as a browser does, so one that then
 // sends a form to the frame, and listens, hears of the answer alone.
-func (r *Runtime) emptyFrames(n *html.Node) any {
-	if n.Type != html.ElementNode || !r.tree.Connected(n) || r.keeper(n) != r {
+func (r *Runtime) emptyFrames(n *webdom.Node) any {
+	if webdom.KindOf(n) != webdom.KindElement || !r.tree.Connected(n) || r.keeper(n) != r {
 		return nil
 	}
 
 	var empty []any
-	visit := func(c *html.Node) bool {
+	visit := func(c *webdom.Node) bool {
 		if !namesNoDocument(c) {
 			return true
 		}
@@ -42,8 +42,8 @@ func (r *Runtime) emptyFrames(n *html.Node) any {
 	return empty
 }
 
-func namesNoDocument(n *html.Node) bool {
-	if n.Type != html.ElementNode || n.DataAtom != atom.Iframe {
+func namesNoDocument(n *webdom.Node) bool {
+	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Iframe {
 		return false
 	}
 	src, _ := attribute(n, "src")

@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/cookies"
 )
 
@@ -28,7 +28,7 @@ func (r *Runtime) viewport(arguments) (any, error) {
 }
 
 // titleElement is the page's title element, nil for none.
-func (r *Runtime) titleElement() *html.Node { return element(r.head(), atom.Title) }
+func (r *Runtime) titleElement() *webdom.Node { return element(r.head(), atom.Title) }
 
 func (r *Runtime) titleNow() string {
 	if e := r.titleElement(); e != nil {
