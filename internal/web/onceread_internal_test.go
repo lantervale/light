@@ -91,7 +91,8 @@ func TestAttributesKeepTheOrderAPageWroteThemIn(t *testing.T) {
 	tree, err := html.Parse(strings.NewReader(page))
 	require.NoError(t, err)
 
-	writtenIn(page).restore(tree)
+	order, _ := writtenIn(page)
+	order.restore(tree)
 
 	var got strings.Builder
 	require.NoError(t, html.Render(&got, tree))
@@ -99,6 +100,8 @@ func TestAttributesKeepTheOrderAPageWroteThemIn(t *testing.T) {
 }
 
 func TestOnlyAnOrderTheParserChangesIsRemembered(t *testing.T) {
-	assert.Empty(t, writtenIn(`<a class="x" href="/a" title="A">a</a><b id="b">b</b><p title="p" id="p">`))
-	assert.Len(t, writtenIn(`<a href="/a" class="x">a</a>`), 1)
+	none, _ := writtenIn(`<a class="x" href="/a" title="A">a</a><b id="b">b</b><p title="p" id="p">`)
+	assert.Empty(t, none)
+	one, _ := writtenIn(`<a href="/a" class="x">a</a>`)
+	assert.Len(t, one, 1)
 }

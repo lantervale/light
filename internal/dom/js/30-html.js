@@ -99,14 +99,20 @@ const absolute = (reference) => {
 // the ids that name it are looked up.
 const treeOf = (node) => (shadowsMade ? node.getRootNode() : node.ownerDocument);
 
+// strayFields is whether the page's HTML has fields written in a form they
+// are not in, as one written straight in a table.
+const strayFields = host("strayFields");
 // formOwner is the form a listed control belongs to: the one its form
-// attribute names while it is in a document, else the form it is in.
+// attribute names while it is in a document, else the one it was written in,
+// else the form it is in.
 const formOwner = (control) => {
   const id = ownAttr(control, "form");
   if (id !== null && control.isConnected) {
     const named = id === "" ? null : treeOf(control).getElementById(id);
     return named instanceof HTMLFormElement ? named : null;
   }
+  const written = strayFields && wrap(host("formOf", control[REF]));
+  if (written) return written;
   const parent = control.parentElement;
   return parent ? parent.closest("form") : null;
 };
@@ -299,21 +305,23 @@ accessors(HTMLOptionElement.prototype, {
 });
 
 // owned are the controls whose form owner form is, in the order of its
-// tree: those it holds, and those a form attribute gives it from
-// elsewhere in its document. An image button is one of them only
-// when images says so.
-const owned = (form, images = false) => {
+// tree: those it holds, those a form attribute gives it from elsewhere in
+// its document, and those written in it. An image button is one of them
+// only when images says so.
+const fieldsFrom = (form) => {
+  if (strayFields) return form.getRootNode();
   const id = ownAttr(form, "id");
   const tree = id && form.isConnected ? treeOf(form) : null;
-  const far = tree && foundIn(tree, `[form="${CSS.escape(id)}"]`).length > 0;
-  return foundIn(far ? tree : form, listedControls)
-    .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
+  return tree && foundIn(tree, `[form="${CSS.escape(id)}"]`).length > 0 ? tree : form;
 };
+const owned = (form, images = false) =>
+  foundIn(fieldsFrom(form), listedControls)
+    .filter((n) => formOwner(n) === form && (images || !(n[TAG] === "input" && ownAttr(n, "type") === "image")));
 
 const controlsOf = (form) =>
   keptList(form, "elements", () => liveList(HTMLFormControlsCollection, () => owned(form)));
 const picturesOf = (form) => {
-  const own = () => foundIn(form, "img").filter((picture) => formOwner(picture) === form);
+  const own = () => foundIn(strayFields ? form.getRootNode() : form, "img").filter((picture) => formOwner(picture) === form);
   return keptList(form, "pictures", () => liveList(HTMLFormControlsCollection, own));
 };
 
