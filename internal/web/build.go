@@ -518,7 +518,7 @@ var errNoPictures = errors.New("light is set not to load pictures")
 // and outlive it.
 func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 	detached := context.WithoutCancel(ctx)
-	return func(ref string) ([]byte, error) {
+	return func(ref string, modifiers ui.RequestModifiers) ([]byte, error) {
 		if b.loader.NoPictures {
 			return nil, errNoPictures
 		}
@@ -528,7 +528,10 @@ func (b *builder) picture(ctx context.Context) ui.ImageFetcher {
 		}
 		timed, cancel := context.WithTimeout(detached, pictureTimeout)
 		defer cancel()
-		return b.loader.Picture(timed, address)
+		if modifiers == (ui.RequestModifiers{}) {
+			return b.loader.Picture(timed, address)
+		}
+		return b.loader.PictureAs(timed, address, modifiers)
 	}
 }
 
