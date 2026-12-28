@@ -64,6 +64,51 @@ func TestAnSvgAScriptChangesIsDrawnAgain(t *testing.T) {
 	s.quiet()
 }
 
+func TestAnSvgAScriptMakesIsDrawn(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<body style="margin: 0"><div id="host"></div><svg id="round" width="20" height="20"></svg>`, dom.Host{})
+	s.eval(`const make = (tag, attributes) => {
+			const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+			for (const name in attributes) made.setAttribute(name, attributes[name]);
+			return made;
+		};
+		const icon = make("svg", { id: "icon", viewBox: "0 0 24 24", width: "24", height: "24" });
+		icon.appendChild(make("path", { id: "shape", d: "M0 0h24v24z" }));
+		host.appendChild(icon);
+		round.appendChild(make("svg", { id: "inner", width: "5", height: "5" }))`)
+	s.layout()
+
+	if box := s.byID("icon").Box(); box.W != 24 || box.H != 24 || !strings.Contains(s.picture("icon"), `d="M0 0h24v24z"`) {
+		t.Errorf("the svg a script made is %v by %v: %s", box.W, box.H, s.picture("icon"))
+	}
+	s.frames("the one inside another drawn with it", func() bool {
+		return strings.Contains(s.picture("round"), `<svg id="inner"`)
+	})
+
+	s.eval(`shape.setAttribute("d", "M0 0h12v12z")`)
+	s.frames("the svg drawn again", func() bool { return strings.Contains(s.picture("icon"), `d="M0 0h12v12z"`) })
+	s.eval(`host.appendChild(icon.cloneNode(true)).id = "copy"`)
+	s.layout()
+	if box := s.byID("copy").Box(); box.W != 24 {
+		t.Errorf("a copy of it is %v wide", box.W)
+	}
+	s.quiet()
+}
+
+func TestTheConsoleShowsAnSvgElementByItsNameAndClasses(t *testing.T) {
+	s := run(t, `<svg id="icon" class="big  round"><path/></svg><p class=" lead ">words</p>`)
+
+	for _, c := range []struct{ expression, want string }{
+		{"icon", "<svg#icon.big.round>"},
+		{"icon.firstChild", "<path>"},
+		{`document.querySelector("p")`, "<p.lead>"},
+	} {
+		if got := s.eval(c.expression); got != c.want {
+			t.Errorf("%s is shown as %s, want %s", c.expression, got, c.want)
+		}
+	}
+}
+
 func TestAScriptReadsAndChangesThePictureAnImgChose(t *testing.T) {
 	var pixel bytes.Buffer
 	if err := png.Encode(&pixel, image.NewNRGBA(image.Rect(0, 0, 4, 4))); err != nil {
