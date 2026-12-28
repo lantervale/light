@@ -460,22 +460,22 @@ func (l *Loader) Picture(ctx context.Context, address string) ([]byte, error) {
 // none of the hashes of integrity(), or whose content integrity() may not read.
 // referrer-policy() is not heeded.
 func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.RequestModifiers) ([]byte, error) {
-	credentials := fetch.CredentialsSameOrigin
-	switch modifiers.CrossOrigin {
-	case ui.CrossOriginNone:
-		page := fetch.Policy{Origin: l.originOf(fetch.PageOf(ctx))}
-		if at, err := url.Parse(address); modifiers.Integrity != "" && (err != nil || !page.Same(at)) {
-			return nil, errUnreadIntegrity
-		}
+	if modifiers.CrossOrigin == ui.CrossOriginNone {
 		if modifiers.Integrity == "" {
 			return l.Picture(ctx, address)
 		}
-	case ui.CrossOriginAnonymous:
-	case ui.CrossOriginUseCredentials:
-		credentials = fetch.CredentialsInclude
+		page := fetch.Policy{Origin: l.originOf(fetch.PageOf(ctx))}
+		if at, err := url.Parse(address); err != nil || !page.Same(at) {
+			return nil, errUnreadIntegrity
+		}
 	}
 
-	data, err := l.sharedPicture(ctx, address, credentials)
+	asked := asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image)
+	answer, err := l.shared(asked, address, identity.Accept(identity.Image), modifiers.CrossOrigin)
+	if err != nil {
+		return nil, err
+	}
+	data, err := pictureIn(answer)
 	if err != nil {
 		return nil, err
 	}
@@ -497,13 +497,17 @@ func (l *Loader) originOf(page *url.URL) string {
 	return fetch.OriginOf(page)
 }
 
-// sharedPicture gets the picture at address as a script's fetch would, so that the
-// page may read it.
-func (l *Loader) sharedPicture(ctx context.Context, address string, credentials fetch.Credentials) ([]byte, error) {
+// shared gets what is at address as a script's fetch would, so that the page ctx is by
+// may read it: another origin's answer is a *fetch.BlockedError unless it shares it.
+func (l *Loader) shared(ctx context.Context, address, accept string, mode ui.CrossOrigin) (*fetch.Answer, error) {
+	credentials := fetch.CredentialsSameOrigin
+	if mode == ui.CrossOriginUseCredentials {
+		credentials = fetch.CredentialsInclude
+	}
 	call := fetch.Call{
 		Method:      http.MethodGet,
 		Address:     address,
-		Header:      http.Header{"Accept": {identity.Accept(identity.Image)}},
+		Header:      http.Header{"Accept": {accept}},
 		Page:        fetch.PageOf(ctx),
 		Mode:        fetch.ModeCORS,
 		Credentials: credentials,
@@ -513,11 +517,11 @@ func (l *Loader) sharedPicture(ctx context.Context, address string, credentials 
 		call.Top = l.Frame.Top
 	}
 
-	result, err := l.Client.Script(asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image), call)
+	result, err := l.Client.Script(ctx, call)
 	if err != nil {
 		return nil, err
 	}
-	return pictureIn(&result.Answer)
+	return &result.Answer, nil
 }
 
 // pictureIn is the picture answer holds, or why it holds none.
