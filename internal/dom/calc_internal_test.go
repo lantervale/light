@@ -3,6 +3,10 @@ package dom
 import "testing"
 
 func TestAComputedValueHasItsMathFunctionsWorkedOut(t *testing.T) {
+	fonts := fontSizes{
+		em:  func() float64 { return 32 },
+		rem: func() float64 { return 16 },
+	}
 	for _, c := range []struct{ name, value, want string }{
 		{"opacity", "exp(0)", "1"},
 		{"opacity", "calc(log(1) + 0.5)", "0.5"},
@@ -41,7 +45,7 @@ func TestAComputedValueHasItsMathFunctionsWorkedOut(t *testing.T) {
 		{"opacity", "progress(4em, 0px, 16rem)", "0.5"},
 		{"margin-left", "calc(1em + 1ex)", "calc(1em + 1ex)"},
 	} {
-		if got := worked(c.name, c.value, fontSizes{em: 32, rem: 16}); got != c.want {
+		if got := worked(c.name, c.value, fonts); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.value, got, c.want)
 		}
 	}

@@ -33,8 +33,27 @@ const (
 	unitS   = "s"
 )
 
-// fontSizes are the sizes in px em and rem stand for, 0 where unknown.
-type fontSizes struct{ em, rem float64 }
+// fontSizes give the sizes in px em and rem stand for, 0 where unknown. ui
+// works each out at a cost, so they are asked for once a value needs one.
+type fontSizes struct{ em, rem func() float64 }
+
+// of is the size in px that unit stands for, false for another unit and for
+// a size that is unknown.
+func (f fontSizes) of(unit string) (float64, bool) {
+	var size func() float64
+	switch unit {
+	case "em":
+		size = f.em
+	case "rem":
+		size = f.rem
+	}
+	if size == nil {
+		return 0, false
+	}
+	px := size()
+
+	return px, px > 0
+}
 
 // quantity is a number and its unit: "" for a number, px, %, deg or s,
 // the canonical unit of its kind.
@@ -343,11 +362,8 @@ func (p *calcParser) dimension() (quantity, error) {
 
 // canonical is v of unit in the canonical unit of its kind.
 func (p *calcParser) canonical(v float64, unit string) (quantity, error) {
-	switch {
-	case unit == "em" && p.fonts.em > 0:
-		return quantity{v * p.fonts.em, unitPx}, nil
-	case unit == "rem" && p.fonts.rem > 0:
-		return quantity{v * p.fonts.rem, unitPx}, nil
+	if size, known := p.fonts.of(unit); known {
+		return quantity{v * size, unitPx}, nil
 	}
 	switch unit {
 	case "", unitPx, unitDeg, unitS:
