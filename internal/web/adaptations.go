@@ -156,7 +156,8 @@ var adaptations = []adaptation{
 		name: "svg elements",
 		what: "An svg element in the page is one picture, ui's svg element holding what it holds as SVG: sized " +
 			"by its attributes, its viewBox and the rules naming it, currentColor the colour of its text, and " +
-			"drawn again the frame after a script changed it. The rules of the page do not reach the shapes " +
+			"drawn again the frame after a script changed it, and holding what it refers to elsewhere in the page: " +
+			"the symbol of a use, a gradient. The rules of the page do not reach the shapes " +
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
 	},
 
@@ -298,7 +299,7 @@ func (b *builder) skips(n *webdom.Node, key string) bool {
 		return false
 	case kept[webdom.AtomOf(n)]:
 		return false
-	case key == "href":
+	case key == hrefAttr:
 		if webdom.AtomOf(n) != atom.A {
 			return true
 		}
@@ -341,7 +342,7 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 // script's handler, autofocus, which would take the focus from light's own
 // window, and href, which link sets on an a alone.
 func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == "href"
+	return strings.HasPrefix(key, "on") || key == "autofocus" || key == hrefAttr
 }
 
 // cut is text up to what is read of a page or a sheet.

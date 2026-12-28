@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 //nolint:gochecknoglobals // how XML escapes text and attribute values
@@ -23,13 +23,13 @@ var (
 // else one made for it (ns1, ns2…). What is written stands alone, so
 // it starts in no namespace whatever n is in. prefix is the prefix an
 // element was written or made with.
-func MarkupXML(n *html.Node, outer bool, prefix func(*html.Node) string) string {
+func MarkupXML(n *webdom.Node, outer bool, prefix func(*webdom.Node) string) string {
 	w := xmlWriter{prefix: prefix, made: 1}
 	declared := declarations{xmlAddress: {xmlPrefix}}
 	if outer {
 		w.node(n, "", declared)
 	} else {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			w.node(c, "", declared)
 		}
 	}
@@ -38,7 +38,7 @@ func MarkupXML(n *html.Node, outer bool, prefix func(*html.Node) string) string 
 
 type xmlWriter struct {
 	out    strings.Builder
-	prefix func(*html.Node) string
+	prefix func(*webdom.Node) string
 	// made numbers the next prefix made for a namespace none names.
 	made int
 }
@@ -76,26 +76,22 @@ func (w *xmlWriter) generate(d declarations, space string) string {
 	return prefix
 }
 
-func (w *xmlWriter) node(n *html.Node, around string, declared declarations) {
-	switch n.Type { //nolint:exhaustive // the tree has no other
-	case html.TextNode:
-		if n.Namespace == CDATASection {
-			w.out.WriteString(cdataOpen + n.Data + "]]>")
-			return
+func (w *xmlWriter) node(n *webdom.Node, around string, declared declarations) {
+	switch webdom.KindOf(n) {
+	case webdom.KindText:
+		w.out.WriteString(xmlText.Replace(webdom.Text(n)))
+	case webdom.KindCDATA:
+		w.out.WriteString(cdataOpen + webdom.Text(n) + "]]>")
+	case webdom.KindInstruction:
+		w.out.WriteString("<?" + webdom.TagName(n))
+		if text := webdom.Text(n); text != "" {
+			w.out.WriteString(" " + text)
 		}
-		w.out.WriteString(xmlText.Replace(n.Data))
-	case html.CommentNode:
-		if n.Namespace == Instruction {
-			w.out.WriteString("<?" + InstructionTarget(n))
-			if n.Data != "" {
-				w.out.WriteString(" " + n.Data)
-			}
-			w.out.WriteString("?>")
-			return
-		}
-		w.out.WriteString("<!--" + n.Data + "-->")
-	case html.DoctypeNode:
-		w.out.WriteString("<!DOCTYPE " + n.Data)
+		w.out.WriteString("?>")
+	case webdom.KindComment:
+		w.out.WriteString("<!--" + webdom.Text(n) + "-->")
+	case webdom.KindDoctype:
+		w.out.WriteString("<!DOCTYPE " + webdom.TagName(n))
 		public, system := attr(n, doctypePublic), attr(n, doctypeSystem)
 		switch {
 		case public != "":
@@ -104,11 +100,11 @@ func (w *xmlWriter) node(n *html.Node, around string, declared declarations) {
 			w.out.WriteString(` SYSTEM "` + system + `"`)
 		}
 		w.out.WriteString(">")
-	case html.DocumentNode:
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+	case webdom.KindDocument:
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			w.node(c, around, declared)
 		}
-	case html.ElementNode:
+	case webdom.KindElement:
 		w.element(n, around, declared)
 	}
 }
@@ -122,30 +118,30 @@ func declares(space, prefix, local string) bool {
 
 // record takes the prefixes n declares into declared and local, and
 // tells the namespace n declares for names without a prefix.
-func record(n *html.Node, declared declarations, local map[string]string) (string, bool) {
+func record(n *webdom.Node, declared declarations, local map[string]string) (string, bool) {
 	fallback, has := "", false
-	for _, a := range n.Attr {
-		space, prefix, name := AttrName(a)
+	for a := range webdom.AttributesOf(n) {
+		space, prefix, name := a.Namespace, a.Prefix, a.Local()
 		switch {
 		case declares(space, prefix, name):
-			fallback, has = a.Val, true
-		case space != xmlnsAddress || a.Val == xmlAddress || slices.Contains(declared[a.Val], name):
+			fallback, has = a.Value, true
+		case space != xmlnsAddress || a.Value == xmlAddress || slices.Contains(declared[a.Value], name):
 		default:
-			declared[a.Val] = append(declared[a.Val], name)
-			local[name] = a.Val
+			declared[a.Value] = append(declared[a.Value], name)
+			local[name] = a.Value
 		}
 	}
 	return fallback, has
 }
 
-func (w *xmlWriter) element(n *html.Node, around string, declared declarations) {
+func (w *xmlWriter) element(n *webdom.Node, around string, declared declarations) {
 	declared = declared.copy()
 	local := map[string]string{}
 	fallback, has := record(n, declared, local)
-	space, name, ignore := NamespaceOf(n.Namespace), n.Data, has
+	space, name, ignore := webdom.NamespaceOf(n), webdom.TagName(n), has
 	if around == space {
 		if space == xmlAddress {
-			name = xmlPrefix + ":" + n.Data
+			name = xmlPrefix + ":" + webdom.TagName(n)
 		}
 		w.out.WriteString("<" + name)
 	} else {
@@ -153,15 +149,15 @@ func (w *xmlWriter) element(n *html.Node, around string, declared declarations) 
 	}
 	w.attributes(n, declared, local, ignore)
 	switch {
-	case space == xhtmlNamespace && n.FirstChild == nil && voidElements[n.Data]:
+	case space == webdom.NamespaceHTML && webdom.FirstChild(n) == nil && voidElements[webdom.TagName(n)]:
 		w.out.WriteString(" />")
 		return
-	case space != xhtmlNamespace && n.FirstChild == nil:
+	case space != webdom.NamespaceHTML && webdom.FirstChild(n) == nil:
 		w.out.WriteString("/>")
 		return
 	}
 	w.out.WriteString(">")
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		w.node(c, around, declared)
 	}
 	w.out.WriteString("</" + name + ">")
@@ -170,16 +166,16 @@ func (w *xmlWriter) element(n *html.Node, around string, declared declarations) 
 // start writes the start of an element whose namespace is not the one
 // around it: its name as it is written, the namespace what it holds is
 // in, and whether its own declaration of one is left out.
-func (w *xmlWriter) start(n *html.Node, around string, declared declarations, local map[string]string,
+func (w *xmlWriter) start(n *webdom.Node, around string, declared declarations, local map[string]string,
 	fallback string, has bool) (string, string, bool) {
-	space, prefix, name, ignore := NamespaceOf(n.Namespace), w.prefix(n), n.Data, false
+	space, prefix, name, ignore := webdom.NamespaceOf(n), w.prefix(n), webdom.TagName(n), false
 	candidate, found := declared.preferred(space, prefix)
 	if prefix == xmlnsPrefix {
 		candidate, found = xmlnsPrefix, true
 	}
 	switch {
 	case found:
-		name = candidate + ":" + n.Data
+		name = candidate + ":" + webdom.TagName(n)
 		if has && fallback != xmlAddress {
 			around = fallback
 		}
@@ -190,7 +186,7 @@ func (w *xmlWriter) start(n *html.Node, around string, declared declarations, lo
 		} else {
 			declared[space] = append(declared[space], prefix)
 		}
-		name = prefix + ":" + n.Data
+		name = prefix + ":" + webdom.TagName(n)
 		w.out.WriteString("<" + name + " xmlns:" + prefix + `="` + xmlValue.Replace(space) + `"`)
 		if has {
 			around = fallback
@@ -205,18 +201,18 @@ func (w *xmlWriter) start(n *html.Node, around string, declared declarations, lo
 	return name, around, ignore
 }
 
-func (w *xmlWriter) attributes(n *html.Node, declared declarations, local map[string]string, ignore bool) {
-	for _, a := range n.Attr {
-		space, prefix, name := AttrName(a)
+func (w *xmlWriter) attributes(n *webdom.Node, declared declarations, local map[string]string, ignore bool) {
+	for a := range webdom.AttributesOf(n) {
+		space, prefix, name := a.Namespace, a.Prefix, a.Local()
 		candidate := ""
 		switch {
 		case declares(space, prefix, name):
-			if ignore || a.Val == xmlAddress {
+			if ignore || a.Value == xmlAddress {
 				continue
 			}
 		case space == xmlnsAddress:
-			if kept, here := local[name]; a.Val == xmlAddress || (!here || kept != a.Val) &&
-				slices.Contains(declared[a.Val], name) {
+			if kept, here := local[name]; a.Value == xmlAddress || (!here || kept != a.Value) &&
+				slices.Contains(declared[a.Value], name) {
 				continue
 			}
 			candidate = declared.candidate(space, prefix)
@@ -231,7 +227,7 @@ func (w *xmlWriter) attributes(n *html.Node, declared declarations, local map[st
 		if candidate != "" {
 			w.out.WriteString(candidate + ":")
 		}
-		w.out.WriteString(name + `="` + xmlValue.Replace(a.Val) + `"`)
+		w.out.WriteString(name + `="` + xmlValue.Replace(a.Value) + `"`)
 	}
 }
 
@@ -252,9 +248,6 @@ var voidElements = map[string]bool{
 }
 
 // InstructionTarget is the target of a processing instruction.
-func InstructionTarget(n *html.Node) string {
-	if len(n.Attr) == 0 {
-		return ""
-	}
-	return n.Attr[0].Key
+func InstructionTarget(n *webdom.Node) string {
+	return webdom.TagName(n)
 }
