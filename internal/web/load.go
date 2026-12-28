@@ -482,9 +482,85 @@ func refresh(answer *fetch.Answer, scripts bool) (string, bool) {
 func (l *Loader) Picture(ctx context.Context, address string) ([]byte, error) {
 	answer, err := l.Client.Get(asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image), address,
 		identity.Accept(identity.Image))
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
+	}
+	return pictureIn(answer)
+}
+
+// PictureAs gets the picture at address for the page ctx is by, requested as a
+// url()'s modifiers ask: another origin's answer is an error where cross-origin()
+// asks for one it does not share (a *fetch.BlockedError), and so is one that has
+// none of the hashes of integrity(), or whose content integrity() may not read.
+// referrer-policy() is not heeded.
+func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.RequestModifiers) ([]byte, error) {
+	if modifiers.CrossOrigin == ui.CrossOriginNone {
+		if modifiers.Integrity == "" {
+			return l.Picture(ctx, address)
+		}
+		page := fetch.Policy{Origin: l.originOf(fetch.PageOf(ctx))}
+		if at, err := url.Parse(address); err != nil || !page.Same(at) {
+			return nil, errUnreadIntegrity
+		}
+	}
+
+	asked := asking(netlog.As(ctx, l.named(byPicture), netlog.Image), identity.Image)
+	answer, err := l.shared(asked, address, identity.Accept(identity.Image), modifiers.CrossOrigin)
+	if err != nil {
+		return nil, err
+	}
+	data, err := pictureIn(answer)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkIntegrity(modifiers.Integrity, data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// errUnreadIntegrity is why a picture of another origin is not drawn when only its
+// integrity() is asked for.
+var errUnreadIntegrity = errors.New("its integrity cannot be checked: another origin's picture needs a cross-origin()")
+
+// originOf is the origin of the page at page, "null" for a frame's that nothing shares.
+func (l *Loader) originOf(page *url.URL) string {
+	if l.Frame != nil && l.Frame.Opaque {
+		return fetch.OriginOf(nil)
+	}
+	return fetch.OriginOf(page)
+}
+
+// shared gets what is at address as a script's fetch would, so that the page ctx is by
+// may read it: another origin's answer is a *fetch.BlockedError unless it shares it.
+func (l *Loader) shared(ctx context.Context, address, accept string, mode ui.CrossOrigin) (*fetch.Answer, error) {
+	credentials := fetch.CredentialsSameOrigin
+	if mode == ui.CrossOriginUseCredentials {
+		credentials = fetch.CredentialsInclude
+	}
+	call := fetch.Call{
+		Method:      http.MethodGet,
+		Address:     address,
+		Header:      http.Header{"Accept": {accept}},
+		Page:        fetch.PageOf(ctx),
+		Mode:        fetch.ModeCORS,
+		Credentials: credentials,
+	}
+	if l.Frame != nil {
+		call.Opaque = l.Frame.Opaque
+		call.Top = l.Frame.Top
+	}
+
+	result, err := l.Client.Script(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	return &result.Answer, nil
+}
+
+// pictureIn is the picture answer holds, or why it holds none.
+func pictureIn(answer *fetch.Answer) ([]byte, error) {
+	switch {
 	case !answer.OK():
 		return nil, fmt.Errorf("the server answered %d %s", answer.Status, http.StatusText(answer.Status))
 	case len(answer.Body) > maxPicture:

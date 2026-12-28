@@ -139,7 +139,7 @@ func show(t *testing.T) *shown {
 	s.doc = ui.NewDocument(look.Default(),
 		css.CSS("html, body { height: 100%; } body { margin: 0; display: flex; flex-direction: column; }"+
 			" main { flex: 1; min-height: 0; }"), css.CSS(devtools.Sheet),
-		ui.FetchImages(func(name string) ([]byte, error) {
+		ui.FetchImages(func(name string, _ ui.RequestModifiers) ([]byte, error) {
 			if data, ok := s.served.get(name); ok {
 				return data, nil
 			}

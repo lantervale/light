@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"slices"
 
+	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/platform"
 
 	"github.com/lantervale/light/internal/dom"
@@ -73,6 +74,15 @@ func (s *Screen) navigator() dom.Navigator {
 func (s *Screen) around() dom.Window {
 	size, at := s.win.Size(), s.win.CurrentPosition()
 	return dom.Window{Width: size.X, Height: size.Y, X: at.X, Y: at.Y}
+}
+
+// monitor is the size of the screen the window is on, in points: the
+// window's own where no screen is known, as ember answers device-width.
+func (s *Screen) monitor() geom.Vec2 {
+	if size := s.win.ScreenSize(); size != (geom.Vec2{}) {
+		return size
+	}
+	return s.win.Size()
 }
 
 // ratio is how many pixels a pixel of a page is drawn with, at its zoom.

@@ -3,6 +3,8 @@ package dom
 import (
 	"runtime"
 
+	"github.com/lantervale/ember/geom"
+
 	"github.com/lantervale/light/pkg/identity"
 )
 
@@ -52,8 +54,22 @@ func (r *Runtime) around(arguments) (any, error) {
 		if r.host.Viewport != nil {
 			width, height = r.host.Viewport()
 		}
-		return []float32{width, height, 0, 0}, nil
+		return []float32{width, height, 0, 0, width, height}, nil
 	}
 	w := r.host.Window()
-	return []float32{w.Width, w.Height, w.X, w.Y}, nil
+	screen := r.screen()
+	if screen == (geom.Vec2{}) {
+		screen = geom.Vec2{X: w.Width, Y: w.Height}
+	}
+
+	return []float32{w.Width, w.Height, w.X, w.Y, screen.X, screen.Y}, nil
+}
+
+// screen is the size of the screen the page's window is on, in points, none
+// where it is not known.
+func (r *Runtime) screen() geom.Vec2 {
+	if r.host.Screen == nil {
+		return geom.Vec2{}
+	}
+	return r.host.Screen()
 }

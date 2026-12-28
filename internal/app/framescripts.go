@@ -550,6 +550,16 @@ func (s *Screen) startFrame(f *frame) {
 	rt.Start()
 }
 
+// unseen reports whether f has no box in its document.
+func (f *frame) unseen() bool {
+	if f.gone || f.in.Doc == nil {
+		return true
+	}
+	_, laid := f.in.Doc.BoxOf(f.node)
+
+	return !laid
+}
+
 // frameHost is what the scripts of the document f shows ask of the
 // screen: what the page's own ask (scriptHost), as a frame may. Its
 // origin, its cookies, its storage and what it may reach are f's, set
@@ -623,19 +633,14 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			}
 			return s.frameSize(f)
 		},
-		Unseen: func() bool {
-			if f.gone || f.in.Doc == nil {
-				return true
-			}
-			_, laid := f.in.Doc.BoxOf(f.node)
-			return !laid
-		},
+		Unseen:    f.unseen,
 		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Elsewhere: s.linksElsewhere,
 		Standing:  live.standing,
 		Navigator: s.navigator(),
 		Window:    s.around,
+		Screen:    s.monitor,
 		Ratio:     func() float32 { return s.ratio(1) },
 		Budget:    s.opts.ScriptBudget,
 		Slice:     s.config.ScriptSlice(),
