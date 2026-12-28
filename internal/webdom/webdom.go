@@ -174,6 +174,17 @@ func NewElementNS(namespace, name string) *Node {
 	return n
 }
 
+// NewParsedElement is NewElementNS as HTML's parser makes an element: known by
+// its atom in SVG and in MathML too (AtomOf).
+func NewParsedElement(namespace, name string) *Node {
+	n := NewElementNS(namespace, name)
+	if namespace == NamespaceSVG || namespace == NamespaceMathML {
+		n.DataAtom = atom.Lookup([]byte(name))
+	}
+
+	return n
+}
+
 // NewOfKind is a new node of a kind other than an element's: name is a
 // doctype's or a processing instruction's, text what the node says.
 func NewOfKind(kind Kind, name, text string) *Node {

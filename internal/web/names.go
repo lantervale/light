@@ -1,15 +1,16 @@
 package web
 
 import (
-	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // Prefixes are the prefixes elements were written or made with, by
 // element: the tree keeps an element under its local name.
-type Prefixes map[*html.Node]string
+type Prefixes map[*webdom.Node]string
 
 // AttrName is the name of an attribute as the DOM has it: its
 // namespace, "" for none, its prefix and its local name. The tree
@@ -46,16 +47,14 @@ func Namespaced(a html.Attribute) bool {
 
 // AttrNS is the attribute of n of a local name in a namespace, and
 // whether it has one.
-func (t *Tree) AttrNS(n *html.Node, space, local string) (string, bool) {
+func (t *Tree) AttrNS(n *webdom.Node, space, local string) (string, bool) {
 	if space == "" && local == "open" {
 		if u := t.shown[n]; u != nil {
 			return u.Attr(local)
 		}
 	}
-	if at := attrAt(n, space, local); at >= 0 {
-		return n.Attr[at].Val, true
-	}
-	return "", false
+
+	return webdom.AttrNS(n, space, local)
 }
 
 // QualifiedAttr is the name of an attribute as its markup writes it.
@@ -82,24 +81,23 @@ func NamedAttr(space, prefix, local, value string) html.Attribute {
 	return html.Attribute{Namespace: space, Key: prefix + ":" + local, Val: value}
 }
 
-func attrAt(n *html.Node, space, local string) int {
-	return slices.IndexFunc(n.Attr, func(a html.Attribute) bool {
-		in, _, name := AttrName(a)
-		return in == space && name == local
-	})
+// prefixed is the name an attribute of a namespace is written with: of none, a
+// local name alone.
+func prefixed(space, prefix, local string) string {
+	if space == "" || prefix == "" {
+		return local
+	}
+
+	return prefix + ":" + local
 }
 
 // SetAttrNS sets the attribute of n of a local name in a namespace,
 // which keeps the prefix it had, and what ui has of one that has no
 // namespace.
-func (t *Tree) SetAttrNS(n *html.Node, space, prefix, local, value string) {
+func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 	t.changes++
 	before := t.keysOf(n)
-	if at := attrAt(n, space, local); at < 0 {
-		n.Attr = append(n.Attr, NamedAttr(space, prefix, local, value))
-	} else {
-		n.Attr[at].Val = value
-	}
+	webdom.SetAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
 	t.redraw(n)
 	if u := t.shown[n]; u != nil && space == "" {
@@ -110,25 +108,22 @@ func (t *Tree) SetAttrNS(n *html.Node, space, prefix, local, value string) {
 
 // ReplaceAttrNS puts an attribute in the place of the one n has of its
 // local name in its namespace, under the prefix given.
-func (t *Tree) ReplaceAttrNS(n *html.Node, space, prefix, local, value string) {
+func (t *Tree) ReplaceAttrNS(n *webdom.Node, space, prefix, local, value string) {
 	t.changes++
 	before := t.keysOf(n)
-	if at := attrAt(n, space, local); at >= 0 {
-		n.Attr[at] = NamedAttr(space, prefix, local, value)
-	}
+	webdom.ReplaceAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
 	t.SetAttrNS(n, space, prefix, local, value)
 }
 
 // RemoveAttrNS takes the attribute of a local name in a namespace off
 // n, and off what ui has of it for one that has no namespace.
-func (t *Tree) RemoveAttrNS(n *html.Node, space, local string) {
-	at := attrAt(n, space, local)
-	if at < 0 {
+func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
+	if _, has := webdom.AttrNS(n, space, local); !has {
 		return
 	}
 	before := t.keysOf(n)
-	n.Attr = slices.Delete(n.Attr, at, at+1)
+	webdom.RemoveAttrNS(n, space, local)
 	t.changes++
 	t.renamed(n, before)
 	t.redraw(n)
