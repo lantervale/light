@@ -194,8 +194,9 @@ func against(base, reference string, u *url.URL) (*url.URL, error) {
 	if from.Opaque != "" && !u.IsAbs() && !strings.HasPrefix(reference, "#") {
 		return nil, nil //nolint:nilnil // no address, and no error to tell
 	}
+	placed := u.Fragment != ""
 	u = from.ResolveReference(u)
-	if !strings.Contains(reference, "#") {
+	if !placed {
 		u.Fragment, u.RawFragment = "", ""
 	}
 	return u, nil

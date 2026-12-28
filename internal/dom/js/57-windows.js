@@ -392,7 +392,7 @@ const kinPlace = (id) => {
     const to = host("url", String(address), here.href);
     if (!to) throw new DOMException(`'${address}' is not a valid URL.`, "SyntaxError");
     if (to.href.split("#")[0] === theirs.href.split("#")[0] && (to.hash || String(address).includes("#"))) {
-      return replace ? theirs.replace(to.href) : theirs.assign(to.href);
+      return replace ? theirs.replace(placeIn(to)) : theirs.assign(placeIn(to));
     }
     return host("window", "go", id, to.href, Boolean(replace));
   };
@@ -416,7 +416,7 @@ const kinPlace = (id) => {
       if (name === "href") steer(theirs, value, false);
       else if (typeof name === "string" && name !== "origin" && name in theirs) {
         const changed = host("urlWith", theirs.href, name, String(value));
-        if (changed) steer(theirs, changed.href, false);
+        if (changed) steer(theirs, name === "hash" ? placeIn(changed) : changed.href, false);
       } else return Reflect.set(theirs, name, value);
       return true;
     },
