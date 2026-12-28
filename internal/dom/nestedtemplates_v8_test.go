@@ -41,3 +41,30 @@ func TestATemplateKeepsWhatItsNestedTemplatesHold(t *testing.T) {
 	}
 	s.quiet()
 }
+
+func TestATemplateIsNotPutInWhatItHolds(t *testing.T) {
+	s := &scripted{t: t}
+	s.start(`<body><div id="round"><template id="outer"><template></template></template></div><script>
+		const outer = document.getElementById("outer"), nested = outer.content.firstChild;
+		const refused = (put) => { try { put(); return "let through"; } catch (error) { return error.name; } };
+		</script>`, dom.Host{})
+
+	for _, put := range []string{
+		`outer.content.append(outer)`,
+		`nested.content.append(outer)`,
+		`nested.content.append(round)`,
+		`outer.content.insertBefore(outer, nested)`,
+	} {
+		if got := s.eval(`refused(() => ` + put + `)`); got != "HierarchyRequestError" {
+			t.Errorf("%s is %s", put, got)
+		}
+	}
+	if got := s.eval(`refused(() => nested.content.append(outer.content))`); got != "HierarchyRequestError" {
+		t.Errorf("what a template holds, put in one of its own, is %s", got)
+	}
+	got := s.eval(`outer.append(outer.content), [outer.firstChild === nested, outer.content.childNodes.length].join()`)
+	if got != "true,0" {
+		t.Errorf("what it holds put under it is %s", got)
+	}
+	s.quiet()
+}

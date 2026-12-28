@@ -237,13 +237,24 @@ func (r *Runtime) above(n *webdom.Node, _ arguments) (any, error) {
 // holds that other and whether it has a parent: what an insertion asks
 // before it moves anything, in one call.
 func (r *Runtime) placing(n *webdom.Node, a arguments) (any, error) {
-	holds, err := r.contains(n, a)
-	if err != nil {
-		return nil, err
+	into, _ := r.node(a, 1) // nil for a node light does not know, which is in nothing
+	holds := false
+	for up := into; up != nil && !holds; up = r.outOf(up) {
+		holds = up == n
 	}
 	placed := webdom.Parent(n) != nil
 
 	return []any{holds, placed}, nil
+}
+
+// outOf is the node n is in, for what a template holds the template: a node put
+// in what it holds itself would be in no tree at all.
+func (r *Runtime) outOf(n *webdom.Node) *webdom.Node {
+	if parent := webdom.Parent(n); parent != nil {
+		return parent
+	}
+
+	return r.keeper(n).tree.TemplateOf(n)
 }
 
 // The bits compareDocumentPosition answers with.
@@ -816,13 +827,8 @@ func (r *Runtime) let(a arguments) (any, error) {
 // in, and stays with it.
 func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime {
 	outside := map[*webdom.Node]*Runtime{}
-	templates := map[*Runtime]map[*webdom.Node]*webdom.Node{}
 	for top, kept := range tops {
-		if webdom.KindOf(top) == webdom.KindDocument && templates[kept] == nil {
-			templates[kept] = kept.tree.Templates()
-		}
-
-		for template := templates[kept][top]; template != nil; template = templates[kept][top] {
+		for template := kept.tree.TemplateOf(top); template != nil; template = kept.tree.TemplateOf(top) {
 			top = lineage(template)[0]
 		}
 		if top != kept.tree.Root() {
