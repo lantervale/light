@@ -47,7 +47,11 @@ const systemTick = 16 * time.Millisecond
 func TestAPageTimerFiresInTheFrameAskedAtItsTime(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{
 		"/": typed("text/html", `<title>Timer</title><p id="log">none</p>
-			<script>function wait() { setTimeout(() => { document.getElementById("log").textContent = "fired" }, 1000) }</script>`),
+			<script>
+				function wait() {
+					setTimeout(() => { document.getElementById("log").textContent = "fired" }, 1000)
+				}
+			</script>`),
 	})
 	s := show(t)
 	s.visit(srv.URL + "/")
