@@ -20,8 +20,8 @@ engine-render, 28 December 2026). wpt.fyi runs Chrome on Linux, with other fonts
 does not settle a page of text.
 
 **That Chrome fails a page does not say that light draws it right.** So light's own difference stands beside Chrome's:
-a row where light is off by far more is to be looked at. light's figures are of 28 December 2026, on ember 0669974e.
-They are taken again when the pin moves.
+a row where light is off by far more is to be looked at. light's figures are of 28 December 2026, on ember
+f020bc75, and were the same on 0669974e. They are taken again when the pin moves.
 
 The two in bold were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since. Both reset their text by
 `all: initial`, and grew for the reason of `all-prop-initial-color` above: in a light built with the exact text on every
