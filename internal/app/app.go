@@ -577,8 +577,8 @@ func (s *Screen) picture(name string) ([]byte, error) {
 }
 
 func empty(n *ui.Node) {
-	for len(n.Children()) > 0 {
-		n.Remove(n.Children()[0])
+	for _, child := range n.Children() {
+		n.Remove(child)
 	}
 }
 

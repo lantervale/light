@@ -298,7 +298,13 @@ func (b *builder) skips(n *html.Node, key string) bool {
 	case kept[n.DataAtom]:
 		return false
 	case key == "href":
-		return n.DataAtom != atom.A
+		if n.DataAtom != atom.A {
+			return true
+		}
+		if _, holds := CodeIn(attr(n, key)); holds {
+			b.tree.linksCode = true
+		}
+		return false
 	}
 	return skipped(key)
 }

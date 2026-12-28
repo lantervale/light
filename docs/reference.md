@@ -855,7 +855,7 @@ of different origins share no object: what one knows of the other goes through l
   may send itself and the frames in it; its tab when it is of the tab's origin, or on a click of yours, and, in a
   sandbox, only as `allow-top-navigation` and `allow-top-navigation-by-user-activation` say; any other frame
   only when it is of its own origin and not sandboxed. Only to `http` and `https` addresses: a `javascript:`
-  address runs nothing. What is refused is a line of the Console.
+  address runs nothing here, only in a link (below). What is refused is a line of the Console.
 - **Storage and cookies**: `localStorage` and `sessionStorage` are kept by top-level site and origin. A frame
   of the tab's own site, with no other site between, has the site's own; any other frame has an area kept apart
   under the tab's site (in `storage.json`, under `framed`), which neither a visit to its own site nor the same
@@ -1147,7 +1147,10 @@ What runs: classic scripts, inline and `src`, in document order, with `defer` an
 `language`s the HTML Standard names JavaScript's; a script element a script puts in the page, fills with text or
 gives a `src` (its text runs at once, a `src` once fetched: in the order they were put in the page when `async` is
 set false, as each comes otherwise, and the page's `load` waits for them); modules (below);
-`on…` attributes; the
+`on…` attributes; the code of a `javascript:` link, after the click and as an act of yours when the click was, in the
+link's own document (what it gives back is dropped, where a browser shows a text as the page; it runs nothing typed in
+the address bar, opened in another tab or window by the keys held or the middle button, or with a `target` that is not
+its own window); the
 DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscript`, `template` and its content,
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
 and `outerHTML` written as browsers write them, selectors, forms' values), which a framework hydrates (tested with
@@ -1504,7 +1507,7 @@ actions and screenshots work.
 | Dismiss Alert, Accept Alert, Get and Send Alert Text | Yes, with the engine, over the dialog the session's window shows (see "What a page asks"); `no such alert` with none, `element not interactable` for a text sent to an `alert` or a `confirm`. A script run by Execute Script that opens one is answered null at once and goes on when the prompt is answered. Any other command that meets an open prompt handles it as `unhandledPromptBehavior` says (`dismiss and notify` by default, `dismiss`, `accept`, `accept and notify`, `ignore`), failing with `unexpected alert open` and the prompt's text in `data.text` where it notifies; Status, the session, timeouts and window commands leave it alone. |
 | Take Screenshot | The page's view, without light's header, as a PNG of one pixel a CSS pixel: an 800 by 600 view gives 800 by 600 pixels on a display of any scale, each the mean of the device pixels it covers, which is what reference tests compare. Taken from the window's own next frame, hidden or not. Not on light's own pages. |
 | Take Element Screenshot | The part of the element in the view, the same way. |
-| Get Element Shadow Root, Find From Shadow Root | `no such shadow root`: light has no shadow tree. |
+| Get Element Shadow Root, Find From Shadow Root | `no such shadow root`, for every element: a page's scripts have shadow trees (see "What works and what does not"), but the commands do not reach them. |
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
 | Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
 | Developer tools (light's own, below) | `POST` and `GET /session/{id}/light/devtools`. |

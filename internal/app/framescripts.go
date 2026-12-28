@@ -632,6 +632,8 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		},
 		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Elsewhere: s.linksElsewhere,
+		Standing:  live.standing,
 		Navigator: s.navigator(),
 		Window:    s.around,
 		Ratio:     func() float32 { return s.ratio(1) },

@@ -91,8 +91,8 @@ func (m *Menu) IsOpen() bool {
 // takes to stay within, and gives the first that can be chosen the focus,
 // so the arrows walk them.
 func (m *Menu) Open(at geom.Vec2, within geom.Rect, entries []Entry) {
-	for len(m.root.Children()) > 0 {
-		m.root.Remove(m.root.Children()[0])
+	for _, child := range m.root.Children() {
+		m.root.Remove(child)
 	}
 	height := float32(2*padding + 2)
 	var first *ui.Node

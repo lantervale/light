@@ -186,6 +186,14 @@ type Host struct {
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
+	// Elsewhere, when set, reports whether the keys held open a link in
+	// another tab or window: one of a javascript: address then runs
+	// nothing.
+	Elsewhere func() bool
+	// Standing, when set, gives what runs a link's code later with the
+	// right the page has now: a click of the reader's lends it to that
+	// one run.
+	Standing func() func(run func())
 	// Titled is told the title a script gave the page.
 	Titled func(title string)
 	// Wake, when set, is called from any goroutine when something landed
@@ -347,8 +355,8 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
-	// modals are the dialogs shown modal (dialogs.go).
-	modals map[*html.Node]bool
+	// modals are the dialogs shown modal, the last opened last (dialogs.go).
+	modals []*html.Node
 	// images are the imgs not yet told of their picture (images.go).
 	images []*html.Node
 	// loadedEmpty are the iframes told they loaded as they were put in
@@ -358,7 +366,10 @@ type Runtime struct {
 	heldForms map[*ui.Node]web.Submission
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
-	swept   time.Time
+	// focusing is the element a script gave the focus to that ui has not
+	// drawn yet, and so gives it to later.
+	focusing *ui.Node
+	swept    time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key

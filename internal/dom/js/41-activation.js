@@ -48,10 +48,8 @@ const activated = (node) => {
     dispatch(node, new Event("input", { bubbles: true, composed: true }));
     dispatch(node, new Event("change", { bubbles: true }));
   } else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
-  else if (!scripted.test(node.getAttribute("href"))) host("activate", node[REF]);
+  else if (node.ownerDocument === document) host("activate", node[REF]);
 };
-// light runs no javascript: address, and goes to none.
-const scripted = /^[\t\n\f\r ]*j[\t\n\r]*a[\t\n\r]*v[\t\n\r]*a[\t\n\r]*s[\t\n\r]*c[\t\n\r]*r[\t\n\r]*i[\t\n\r]*p[\t\n\r]*t[\t\n\r]*:/i;
 // endReaderClick ends what a reader's click held back: light sends the form right
 // after the click, unless a listener prevented it.
 const endReaderClick = (held, stands) => {

@@ -168,13 +168,8 @@ func TestAnExceptionListsTheCodesItCanCarry(t *testing.T) {
 	s.quiet()
 }
 
-func TestAClickAScriptSendsFollowsALinkButNoScriptedOne(t *testing.T) {
-	s := run(t, `<!DOCTYPE html><body><a id="a" href="/next">next</a><a id="j" href=" JavaScript:window.ran = 1">run</a>`)
-	s.eval(`document.getElementById("j").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-		document.getElementById("j").click()`)
-	if len(s.went) != 0 || s.eval(`String(window.ran)`) != "undefined" {
-		t.Errorf("a javascript: link went to %v and ran %s", s.went, s.eval(`String(window.ran)`))
-	}
+func TestAClickAScriptSendsFollowsALink(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><body><a id="a" href="/next">next</a>`)
 	s.eval(`document.getElementById("a").dispatchEvent(new MouseEvent("click"))`)
 	if len(s.went) != 1 || !strings.HasSuffix(s.went[0], "/next") {
 		t.Errorf("the link went to %v, want /next", s.went)
