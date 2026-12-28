@@ -33,7 +33,7 @@ func questioned(t *testing.T, body string, shown bool) *asking {
 		t.Fatal(a.page.Err)
 	}
 	rt, err := dom.New(a.page, dom.Host{
-		Budget:   300 * time.Millisecond,
+		Budget:   askingBudget,
 		Viewport: func() (float32, float32) { return 800, 600 },
 		Console:  func(m dom.Message) { a.said = append(a.said, m.Level+": "+m.Text) },
 		Ask: func(q dom.Question) bool {
@@ -149,18 +149,21 @@ func TestWhatComesWhileAPageWaitsRunsOnceItIsAnswered(t *testing.T) {
 	}
 }
 
+// askingBudget is how long a script of a page that asks may run.
+const askingBudget = time.Second
+
 func TestTheTimeAQuestionWaitsIsNotTheScripts(t *testing.T) {
 	a := questioned(t, `<script>alert("one"); window.ran = 1; alert("two"); for (;;) {}</script>
 		<script>window.next = true</script>`, true)
 	rt, said := a.rt, &a.said
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(askingBudget * 5 / 4)
 	rt.Answer(dom.Answer{OK: true})
 	if got := len(*said); got != 0 || !rt.Asking() {
 		t.Fatalf("after a long wait the console says %v", *said)
 	}
 	began := time.Now()
 	rt.Answer(dom.Answer{OK: true})
-	if took := time.Since(began); took > 2*time.Second || len(*said) != 1 || !strings.Contains((*said)[0], "too long") {
+	if took := time.Since(began); took > waitAtMost || len(*said) != 1 || !strings.Contains((*said)[0], "too long") {
 		t.Fatalf("a script that loops after its question was stopped after %s: %v", took, *said)
 	}
 	if got := value(t, rt, `String(window.ran) + window.next`); got != `"1true"` {

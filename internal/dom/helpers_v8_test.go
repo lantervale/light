@@ -100,7 +100,7 @@ func (s *scripted) startIn(markup string, host dom.Host, view func() (float32, f
 	host.Moved = func(how, to string) { s.went = append(s.went, how+" "+to) }
 	host.Viewport = view
 	if host.Budget == 0 {
-		host.Budget = waitAtMost
+		host.Budget = scriptAtMost
 	}
 	if host.Fetch == nil {
 		host.Fetch = s.fetch
@@ -181,6 +181,10 @@ func (s *scripted) frames(what string, held func() bool) {
 // waitAtMost is how long a test waits for what it waits on: a guard
 // against a hang, long enough for a machine at load 100.
 const waitAtMost = 30 * time.Second
+
+// scriptAtMost is how long a script of a test's page may run, by the clock:
+// on a busy machine a page of ten thousand nodes takes a minute of it.
+const scriptAtMost = 5 * time.Minute
 
 // said is the console, a line a message.
 func (s *scripted) said() string {

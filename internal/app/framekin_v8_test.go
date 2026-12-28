@@ -259,7 +259,7 @@ func TestAScriptThatNeverEndsIsStoppedWhicheverKinItRunsIn(t *testing.T) {
 			setTimeout(spin, 30);</script>` + ticking),
 		"site.test/fine": page(ticking),
 	})
-	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: 100 * time.Millisecond})
+	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: time.Second})
 	s.visit("https://site.test/")
 	s.running("", "spins", "fine")
 	s.until("the frame that spins was stopped", func() bool { return s.consoleSays(console.Error, "ran too long") })
