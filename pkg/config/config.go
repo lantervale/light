@@ -149,6 +149,22 @@ type Config struct {
 	// pages of the sites that brought them, 0 for none: memory against
 	// asking for a font again.
 	FontCache int `json:"font_cache_mb"`
+	// Preset is how much quality and care light trades for speed, one of
+	// Presets: it sets the values below when it is chosen (WithPreset),
+	// each of which a person may then move, and rules those that are no
+	// setting (ScriptSlice, SlowNotice).
+	Preset string `json:"preset"`
+	// InstantScrolls is whether the wheel and the keys scroll at once,
+	// in place of gliding.
+	InstantScrolls bool `json:"instant_scrolls"`
+	// RenderScale is the size light's windows are drawn at before they
+	// are stretched, in percent of the display's pixels: one of
+	// RenderScales.
+	RenderScale int `json:"render_scale"`
+	// ScriptMemory is how many megabytes the scripts of a page loaded
+	// from now on may use before they are stopped: one of
+	// ScriptMemories.
+	ScriptMemory int `json:"script_memory_mb"`
 	// Model is whether the language model that runs on this device is
 	// on: nothing of it is downloaded or started until it is. ModelID is
 	// the one chosen among those light knows (model.Known), "" for the
@@ -202,6 +218,9 @@ func Default() Config {
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 64,
 		MeasuredText: 16,
 		FontCache:    32,
+		Preset:       PresetBalanced,
+		RenderScale:  FullScale,
+		ScriptMemory: NormalScriptMemory,
 	}
 }
 
@@ -232,7 +251,7 @@ func (c Config) Valid() Config {
 	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
 	c.FontCache = within(c.FontCache, MinFontCache, MaxFontCache, d.FontCache)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
-	return c.validModel().validRecall().validTranslate()
+	return c.validPreset().validModel().validRecall().validTranslate()
 }
 
 // text is value trimmed, or fallback when nothing is left or it holds a

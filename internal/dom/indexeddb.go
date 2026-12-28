@@ -72,7 +72,7 @@ func (r *Runtime) wake() {
 // each entered apart so the microtasks of one run before the next: as
 // long as a frame's timers may, the rest left to the next frame.
 func (r *Runtime) pump() {
-	for end := time.Now().Add(frameBudget); !r.closed; {
+	for end := time.Now().Add(r.host.slice()); !r.closed; {
 		for _, e := range r.news() {
 			r.enter("idb", "told", eventOf(e))
 		}

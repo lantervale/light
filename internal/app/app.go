@@ -315,9 +315,9 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 		ui.Images(icons()),
 		ui.FetchImages(s.picture),
 		ui.RightDragSelects(),
-		ui.WheelScroll(p.config.ScrollFactor()),
 		ui.SystemFonts(),
 	)
+	s.drawAsSet()
 	s.build()
 	win.SetMenus(s.menus())
 	s.header()

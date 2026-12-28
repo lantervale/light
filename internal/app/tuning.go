@@ -72,9 +72,10 @@ func tunables() []tunable {
 	}}
 }
 
-// tuningBody is the Tuning page: each value a field that applies as it
-// changes, with what it does, what higher and lower do and the state of
-// the caches it bounds, then the other caches.
+// tuningBody is the Tuning page: the presets and the values they set;
+// each other value a field that applies as it changes, with what it
+// does, what higher and lower do and the state of the caches it bounds;
+// then the other caches.
 func tuningBody(s *Screen) []*ui.Node {
 	s.fields = nil
 	s.cacheLines = map[cacheKey]*ui.Node{}
@@ -88,6 +89,10 @@ func tuningBody(s *Screen) []*ui.Node {
 		html.H1(ui.Text(tuningTitle)),
 		html.P(ui.Class("hint"), ui.Text("Values that trade memory, quality or care for speed. Each applies as it "+
 			"changes, and is kept with the settings.")),
+	}
+	body = append(body, s.presetRow())
+	for _, value := range choosables() {
+		body = append(body, s.choiceRow(value))
 	}
 	for _, t := range tunables() {
 		row := s.tuningRow(t)

@@ -156,5 +156,11 @@ func (s *Screen) unslow(a *modal) {
 }
 
 // patience is how long the documents of a patient light are waited
-// for, the browser's own times unless the run was given others.
-func (s *Screen) patience() dom.Patience { return s.opts.Patience }
+// for: what the preset says, unless the run was given others.
+func (s *Screen) patience() dom.Patience {
+	waits := s.opts.Patience
+	if waits.Notice == 0 {
+		waits.Notice = s.config.SlowNotice()
+	}
+	return waits
+}

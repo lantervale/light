@@ -133,7 +133,8 @@ func TestEveryKindOfCallOfTheHostIsHandedToTheFrame(t *testing.T) {
 	host := reflect.TypeFor[dom.Host]()
 	handed := map[string]bool{"Cookies": true, "Windows": true, "Notifications": true}
 	plain := map[string]bool{"Navigator": true, "Sandboxed": true, "Budget": true, "Hold": true, "Kin": true,
-		"Patience": true, "Self": true, "InputQuota": true}
+		"Patience": true, "Self": true, "InputQuota": true,
+		"Slice": true, "Memory": true}
 	for i := range host.NumField() {
 		field := host.Field(i)
 		switch {

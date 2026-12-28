@@ -634,6 +634,8 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Window:    s.around,
 		Ratio:     func() float32 { return s.ratio(1) },
 		Budget:    s.opts.ScriptBudget,
+		Slice:     s.config.ScriptSlice(),
+		Memory:    uint64(s.config.ScriptMemory) << 20, //nolint:gosec // one of config.ScriptMemories
 		Origin:    func() string { return origin },
 		Sandboxed: dom.Sandboxed{Opaque: opaque, NoModals: !f.held.Asks()},
 		Windows:   &windows{s: s, set: set, by: f},

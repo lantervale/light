@@ -115,12 +115,20 @@ func (s *Screen) apply() {
 	css.KeepParsedSheets(c.SheetCache << 20)
 	keepMeasuredText(c.MeasuredText << 20)
 	if s.doc != nil {
-		s.doc.SetWheelScroll(c.ScrollFactor())
+		s.drawAsSet()
 	}
 	for _, session := range s.sessions {
 		session.log.SetLimit(c.Requests)
 		s.zoomPages(session)
 	}
+}
+
+// drawAsSet has the screen's Document, and the pages it shows, scroll
+// and draw as the settings say.
+func (s *Screen) drawAsSet() {
+	s.doc.SetWheelScroll(s.config.ScrollFactor())
+	s.doc.SetInstantScrolls(s.config.InstantScrolls)
+	s.doc.SetRenderScale(float32(s.config.RenderScale) / 100)
 }
 
 // shade draws the shown page dark when the settings say so, or the
