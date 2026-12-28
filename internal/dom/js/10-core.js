@@ -13,7 +13,8 @@ const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "
   "selectedEnds", "selectText", "selectNoText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
-  "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges"]);
+  "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges",
+  "keepObject", "revokeObject"]);
 // placeless are the operations that change the tree and leave every node
 // where it is: what is above a node, its parent, the parts of a document
 // stand after them.

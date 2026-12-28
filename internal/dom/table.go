@@ -23,6 +23,7 @@ func (r *Runtime) tableParts() []map[string]op {
 		r.elementOps(),
 		r.windowOps(),
 		r.otherOps(),
+		r.objectOps(),
 	}
 }
 
