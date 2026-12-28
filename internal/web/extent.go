@@ -1,6 +1,6 @@
 package web
 
-import "golang.org/x/net/html"
+import "github.com/lantervale/light/internal/webdom"
 
 // extent is how much of a page is built.
 type extent struct {
@@ -10,13 +10,13 @@ type extent struct {
 	// in is the element whose child was the first left out, of tree, nil
 	// for a page without scripts, and seen the changes of the tree cut
 	// was last found after.
-	in   *html.Node
+	in   *webdom.Node
 	tree *Tree
 	seen int
 }
 
 // stopped is told that the page is built up to a child of in.
-func (e *extent) stopped(in *html.Node, tree *Tree) {
+func (e *extent) stopped(in *webdom.Node, tree *Tree) {
 	e.cut = true
 	e.in, e.tree, e.seen = in, tree, -1
 }
@@ -39,10 +39,10 @@ func (e *extent) lacks() bool {
 
 // lacksIn reports whether ui has nothing of an element it would show, among
 // the children of n and of what n is in.
-func (t *Tree) lacksIn(n *html.Node) bool {
-	for ; n != nil && n != t.root; n = n.Parent {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			if c.Type == html.ElementNode && t.shown[c] == nil && t.drawn(c) {
+func (t *Tree) lacksIn(n *webdom.Node) bool {
+	for ; n != nil && n != t.root; n = webdom.Parent(n) {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+			if webdom.KindOf(c) == webdom.KindElement && t.shown[c] == nil && t.drawn(c) {
 				return true
 			}
 		}
