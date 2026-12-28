@@ -3,6 +3,7 @@
 package dom_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -17,9 +18,13 @@ func TestATimersDelayIsAWholeNumberOf32Bits(t *testing.T) {
 		t.Run(delay, func(t *testing.T) {
 			s := run(t, `<script>var fired = false; setTimeout(() => { fired = true; }, `+delay+`);</script>`)
 
-			now, at := s.rt.Next()
+			for range 3 {
+				time.Sleep(time.Millisecond)
+				s.rt.Frame()
+			}
+			_, _ = s.rt.Next()
 
-			assert.Equal(t, soon, now || !at.IsZero() && time.Until(at) < time.Second)
+			assert.Equal(t, strconv.FormatBool(soon), s.eval(`fired`))
 		})
 	}
 }
