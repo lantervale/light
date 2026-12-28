@@ -515,7 +515,7 @@ func (r *Runtime) inner(out *strings.Builder, n *webdom.Node) {
 }
 
 func (r *Runtime) write(out *strings.Builder, n *webdom.Node) {
-	switch webdom.KindOf(n) { //nolint:exhaustive // the tree has no other
+	switch webdom.KindOf(n) {
 	case webdom.KindText, webdom.KindCDATA:
 		if p := webdom.Parent(n); p != nil && ofHTML(p) && raw[webdom.TagName(p)] {
 			out.WriteString(webdom.Text(n))

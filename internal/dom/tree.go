@@ -180,9 +180,9 @@ func (r *Runtime) children(n *webdom.Node, a arguments) (any, error) {
 
 // child is the first child of n, or its last when asked for -1.
 func (r *Runtime) child(n *webdom.Node, a arguments) (any, error) {
-	c, step := webdom.FirstChild(n), func(c *webdom.Node) *webdom.Node { return webdom.NextSibling(c) }
+	c, step := webdom.FirstChild(n), webdom.NextSibling
 	if a.number(1) < 0 {
-		c, step = webdom.LastChild(n), func(c *webdom.Node) *webdom.Node { return webdom.PreviousSibling(c) }
+		c, step = webdom.LastChild(n), webdom.PreviousSibling
 	}
 	for ; c != nil; c = step(c) {
 		if !a.flag(2) || webdom.KindOf(c) == webdom.KindElement {
@@ -194,9 +194,9 @@ func (r *Runtime) child(n *webdom.Node, a arguments) (any, error) {
 
 // sibling is the node after n among its parent's, before it for -1.
 func (r *Runtime) sibling(n *webdom.Node, a arguments) (any, error) {
-	step := func(c *webdom.Node) *webdom.Node { return webdom.NextSibling(c) }
+	step := webdom.NextSibling
 	if a.number(1) < 0 {
-		step = func(c *webdom.Node) *webdom.Node { return webdom.PreviousSibling(c) }
+		step = webdom.PreviousSibling
 	}
 	for c := step(n); c != nil; c = step(c) {
 		if !a.flag(2) || webdom.KindOf(c) == webdom.KindElement {
