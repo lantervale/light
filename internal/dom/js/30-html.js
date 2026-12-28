@@ -19,7 +19,11 @@ class HTMLElement extends Element {
   get offsetTop() { return offsetFrom(this, 1); }
   get offsetParent() { return offsetParentOf(this); }
   get isContentEditable() { return false; }
-  focus(options) { host("focus", this[REF], Boolean(dictionary(options).preventScroll)); }
+  focus(options) {
+    const still = Boolean(dictionary(options).preventScroll);
+    const takes = this.matches(focusables) && !this.matches(":disabled");
+    host("focus", this[REF], still, takes);
+  }
   blur() { host("blur", this[REF]); }
   click() {
     if (this.matches(":disabled")) return;
@@ -183,12 +187,23 @@ class HTMLImageElement extends HTMLElement {
 const typedIn = new Set(["", "text", "search", "tel", "url", "email", "password", "number", "date", "time",
   "datetime-local", "month", "week", "range", "color"]);
 
+// trimmedAs is a field's value as its type has it: an address is given
+// without the spaces round it, and each of several without its own.
+const trimmedAs = (field, value) => {
+  if (field[TAG] !== "input") return value;
+  const type = String(ownAttr(field, "type")).toLowerCase();
+  if (type !== "email" && type !== "url") return value;
+
+  const trimmed = (text) => text.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, "");
+  if (type === "url" || ownAttr(field, "multiple") === null) return trimmed(value);
+  return value.split(",").map(trimmed).join(",");
+};
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
 const valued = {
   value: {
     get() {
-      if (!isFileField(this)) return host("value", this[REF]);
+      if (!isFileField(this)) return trimmedAs(this, host("value", this[REF]));
       const first = filesOf(this)[0];
       return first ? "C:\\fakepath\\" + first.name : "";
     },

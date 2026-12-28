@@ -355,7 +355,10 @@ type Runtime struct {
 	heldForms map[*ui.Node]web.Submission
 	// focused is the element that had the focus at the last frame.
 	focused *ui.Node
-	swept   time.Time
+	// focusing is the element a script gave the focus to that ui has not
+	// drawn yet, and so gives it to later.
+	focusing *ui.Node
+	swept    time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key

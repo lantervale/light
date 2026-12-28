@@ -22,6 +22,10 @@ const (
 // routes are the commands of the standard light answers, and its own.
 // Those it has no route for (print, the computed role and label, the
 // extensions of other standards) are unknown commands.
+// unreachedShadow is why the commands find no shadow root, though a page's
+// scripts have them.
+const unreachedShadow = "the commands do not reach the shadow trees of a page"
+
 func routes() []route {
 	return append(append(append(sessionRoutes(), elementRoutes()...), pageRoutes()...), lightRoutes()...)
 }
@@ -91,13 +95,13 @@ func elementRoutes() []route {
 		{post, inElement + "element", (*Server).findOne},
 		{post, inElement + "elements", func(s *Server, c *call) (any, error) { return s.find(c) }},
 		{get, inElement + "shadow", func(*Server, *call) (any, error) {
-			return nil, Errorf(NoSuchShadowRoot, "light has no shadow tree: no element has a shadow root")
+			return nil, Errorf(NoSuchShadowRoot, unreachedShadow)
 		}},
 		{post, inSession + "shadow/{shadow}/element", func(*Server, *call) (any, error) {
-			return nil, Errorf(NoSuchShadowRoot, "light has no shadow tree: no shadow root is known")
+			return nil, Errorf(NoSuchShadowRoot, unreachedShadow)
 		}},
 		{post, inSession + "shadow/{shadow}/elements", func(*Server, *call) (any, error) {
-			return nil, Errorf(NoSuchShadowRoot, "light has no shadow tree: no shadow root is known")
+			return nil, Errorf(NoSuchShadowRoot, unreachedShadow)
 		}},
 		{get, inElement + "selected", func(s *Server, c *call) (any, error) {
 			return s.browser.ElementSelected(c.ctx, of(c))
