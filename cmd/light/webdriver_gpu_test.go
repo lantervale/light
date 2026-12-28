@@ -36,6 +36,8 @@ func TestMain(m *testing.M) {
 type client struct {
 	t    *testing.T
 	base string
+	// process is the light it is a client of.
+	process *exec.Cmd
 }
 
 func (c *client) ask(method, path, body string) json.RawMessage {
@@ -136,7 +138,7 @@ func litWith(t *testing.T, args string, environ ...string) *client {
 		conn, failed := net.Dial("tcp", address)
 		if failed == nil {
 			_ = conn.Close()
-			c := &client{t: t, base: "http://" + address}
+			c := &client{t: t, base: "http://" + address, process: cmd}
 			var made struct {
 				SessionID string `json:"sessionId"`
 			}
