@@ -677,8 +677,8 @@ are in its HAR file.
   `data:` one runs and shows nothing, and the Console says so). A `blob:` address, made by a script with
   `URL.createObjectURL`, shows what the script gave it, by its type, as a document of the origin that made it: only
   to a page of that origin, and until it is revoked or the document that made it goes. A tab keeps 256 MB of them. A
-  script's `fetch` and `XMLHttpRequest` read one by the same rule, by GET; so do the pictures of an `img` and of a style. A
-  download does not yet. A page is shown with its sheets, pictures and
+  script's `fetch` and `XMLHttpRequest` read one by the same rule, by GET; so do the pictures of an `img` and of a style, and a
+  link with `download` saves it. A page is shown with its sheets, pictures and
   fonts, a text as it was sent; a picture alone, a file to download and the other kinds are not, and nothing is
   saved from a frame's address. A script that sets `src` or `srcdoc`, or adds or removes the element, is followed.
 - **Scripts** of a frame's document run, in a JavaScript engine it shares only with the documents of its
@@ -968,8 +968,10 @@ long" line.
 - An answer that is no page is shown by its kind: a picture alone on a dark page (PNG, JPEG, GIF, WebP, SVG, an
   ICO holding a PNG; a click switches between fitted and its own size), text kinds (CSS, JavaScript, JSON, XML,
   plain text…) as they were sent. The rest (PDF, archives, audio, video, fonts, AVIF…) is downloaded.
-- What light cannot show is downloaded, and so is a link with a `download` attribute, an answer sent as an
-  attachment, and what "Save link as…" and "Save image as…" name.
+- A link with a `download` attribute saves what is of the page's own origin, and a `blob:` or `data:` address; one to
+  another site is followed. A name the server gives wins over the link's. A script's click on such a link saves one
+  file for each click or key of the reader's, within 5 seconds; the Console names a file that was not saved.
+- What light cannot show is downloaded, and so is an answer sent as an attachment, and what "Save link as…" and "Save image as…" name.
 - A file goes to the downloads folder under a free name: light never writes over a file. It is written as
   `<name>.lightdownload` and takes its name once whole; a cancelled or failed download leaves nothing behind.
 - Every file saved is marked for the system as downloaded, by light and when: `com.apple.quarantine` on macOS, the

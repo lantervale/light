@@ -559,6 +559,15 @@ func (f *frame) unseen() bool {
 	return !laid
 }
 
+// sandboxed is what f's sandbox keeps its document from.
+func sandboxed(f *frame) dom.Sandboxed {
+	return dom.Sandboxed{
+		Opaque:      f.held.Opaque(),
+		NoModals:    !f.held.Asks(),
+		NoDownloads: f.held.On && !f.held.Downloads,
+	}
+}
+
 // frameHost is what the scripts of the document f shows ask of the
 // screen: what the page's own ask (scriptHost), as a frame may. Its
 // origin, its cookies, its storage and what it may reach are f's, set
@@ -636,6 +645,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Elsewhere: s.linksElsewhere,
+		Save:      func(address, name string) { s.saveIn(f, address, name) },
 		Standing:  live.standing,
 		Navigator: s.navigator(),
 		Window:    s.around,
@@ -645,7 +655,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Slice:     s.config.ScriptSlice(),
 		Memory:    uint64(s.config.ScriptMemory) << 20, //nolint:gosec // one of config.ScriptMemories
 		Origin:    func() string { return origin },
-		Sandboxed: dom.Sandboxed{Opaque: opaque, NoModals: !f.held.Asks()},
+		Sandboxed: sandboxed(f),
 		Windows:   &windows{s: s, set: set, by: f},
 		Loading:   func() bool { return set.loading(f) },
 		Kin:       live.kin, Self: f.id,

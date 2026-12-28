@@ -856,14 +856,15 @@ func (b *builder) live(a *ui.Node) {
 		return b.destination(href)
 	}
 	follow := func() {
+		href, _ := a.Attr("href")
+		if name, saved := a.Attr("download"); saved && !strings.HasPrefix(href, "#") {
+			if from := b.saving(href); from != "" {
+				b.links.Save(from, name)
+				return
+			}
+		}
 		to := address()
 		if to == "" {
-			return
-		}
-		if name, saved := a.Attr("download"); saved {
-			if href, _ := a.Attr("href"); !strings.HasPrefix(href, "#") {
-				b.links.Save(to, name)
-			}
 			return
 		}
 		target, _ := a.Attr("target")

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/lantervale/light/pkg/content"
 )
 
@@ -124,6 +126,8 @@ func TestAnAttachmentIsSavedUnderASafeName(t *testing.T) {
 		"nor a windows path":    {`attachment; filename="C:\\Users\\me\\a.txt"`, "https://s.test/x", "a.txt"},
 		"no leading dots":       {`attachment; filename="...bashrc"`, "https://s.test/x", "bashrc"},
 		"no control characters": {"attachment; filename=\"a\tb\x01.txt\"", "https://s.test/x", "ab.txt"},
+		"nor hidden ones":       {"attachment; filename*=UTF-8''a%E2%80%AEgnp.exe", "https://s.test/x", "agnp.exe"},
+		"nor a run of spaces":   {`attachment; filename="a.jpg       .exe"`, "https://s.test/x", "a.jpg .exe"},
 		"an extended name":      {`attachment; filename*=UTF-8''cl%C3%A9.txt`, "https://s.test/x", "clé.txt"},
 		"the address's name":    {"attachment", "https://s.test/files/archive.zip?dl=1", "archive.zip"},
 		"an escaped address":    {"", "https://s.test/files/my%20file.bin", "my file.bin"},
@@ -136,6 +140,24 @@ func TestAnAttachmentIsSavedUnderASafeName(t *testing.T) {
 	}
 	if !content.Attachment(`Attachment; filename="a"`) || content.Attachment("inline") || content.Attachment("") {
 		t.Error("Attachment misreads a disposition")
+	}
+}
+
+func TestADataAddressHoldsItsTypeAndItsData(t *testing.T) {
+	for address, want := range map[string]struct{ media, data string }{
+		"data:text/plain;base64,dGV4dA==":  {"text/plain", "text"},
+		"DATA:,a%20b#place":                {"text/plain", "a b"},
+		"data:;charset=utf-8,é":            {"text/plain;charset=utf-8", "é"},
+		"data:text/csv;base64,YSxi%0A Cg=": {"text/csv", "a,b\n"},
+	} {
+		media, data, held := content.Data(address)
+		assert.True(t, held, address)
+		assert.Equal(t, want.media, media, address)
+		assert.Equal(t, want.data, string(data), address)
+	}
+	for _, address := range []string{"https://s.test/data:,a", "data:text/plain", "data:;base64,*", "data:,%zz"} {
+		_, _, held := content.Data(address)
+		assert.False(t, held, address)
 	}
 }
 

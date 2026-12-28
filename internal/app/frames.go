@@ -516,8 +516,9 @@ func (s *Screen) frameLoader(f *frame) *web.Loader {
 	loader.Scripts, loader.Zoom = loader.Scripts && f.sandbox.Runs(), 0
 	loader.Frame = &web.Frame{
 		Top: f.set.top.Base, Chain: documents[:len(documents)-1], Opaque: f.sandbox.Opaque(),
-		NoForms: !f.sandbox.Submits(),
-		Admit:   func(header http.Header, at *url.URL) error { return frames.Allowed(header, at, above) },
+		NoDownloads: f.sandbox.On && !f.sandbox.Downloads,
+		NoForms:     !f.sandbox.Submits(),
+		Admit:       func(header http.Header, at *url.URL) error { return frames.Allowed(header, at, above) },
 	}
 	return &loader
 }
@@ -717,19 +718,11 @@ func (s *Screen) showIn(f *frame, page *web.Page) {
 // link opens in the frame its target names, f itself when it names
 // none, and a form is sent there.
 func (s *Screen) frameLinks(f *frame) web.Links {
-	said := f.set.session.said
 	return web.Links{
 		Open:  func(address string) { s.openFrom(f, address, "") },
 		Aimed: func(address, target string) bool { s.openFrom(f, address, target); return true },
 		Over:  s.point,
-		Save: func(address, name string) {
-			if !f.sandbox.Saves() {
-				said.Add(console.Line{Level: console.Error, Text: "Download is disallowed. The frame initiating or " +
-					"instantiating the download is sandboxed, but the flag 'allow-downloads' is not set."})
-				return
-			}
-			s.download(address, name)
-		},
+		Save:  func(address, name string) { s.saveIn(f, address, name) },
 		Post: func(sent web.Submission) {
 			if s.pops(f, sent.Target) {
 				s.fromPage(f.page.Address, func() { s.openTab(sent.Address, &sent) })

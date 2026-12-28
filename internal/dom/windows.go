@@ -102,6 +102,8 @@ type Sandboxed struct {
 	Opaque bool
 	// NoModals is one that may not ask the user anything.
 	NoModals bool
+	// NoDownloads is a frame that may save nothing.
+	NoDownloads bool
 }
 
 // alone is the windows of a page that is in no tab.

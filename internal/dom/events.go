@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -288,8 +289,8 @@ func (r *Runtime) follows(a *ui.Node, follow func()) {
 }
 
 // activated is what a click made by a script does: a link is followed,
-// or its code run.
-func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
+// its code run, or what it leads to saved.
+func (r *Runtime) activated(n *ui.Node, a arguments) (any, error) {
 	if r.tagOf(n) != "a" {
 		return nothing()
 	}
@@ -302,10 +303,25 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 		return nothing()
 	}
 
+	to := r.resolve(href)
+	if name, saves := n.Attr("download"); saves {
+		if to == "" || strings.HasPrefix(href, "#") {
+			return nothing()
+		}
+		by := web.Saver{
+			Base:        r.page.Base,
+			Opaque:      r.host.Sandboxed.Opaque,
+			NoDownloads: r.host.Sandboxed.NoDownloads,
+		}
+		if by.Saves(to) {
+			r.save(to, name, a.number(1))
+			return nothing()
+		}
+	}
+
 	if r.host.Navigate == nil {
 		return nothing()
 	}
-	to := r.resolve(href)
 	if to != "" && strings.HasSuffix(strings.TrimSpace(href), "#") {
 		to += "#"
 	}
@@ -314,6 +330,38 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 	}
 	return nothing()
 }
+
+// save saves what a link that a script clicked leads to. acted is which
+// act of the reader's was the last, below 0 when it is too long ago: each has
+// a script save one file, until light can ask (light#536).
+func (r *Runtime) save(address, name string, acted float64) {
+	if r.host.Save == nil {
+		return
+	}
+
+	why := ""
+	switch {
+	case acted < 0:
+		why = "a script may save a file only in the 5 seconds after a click or a key of yours"
+	case acted == r.savedBy:
+		why = "a script may save one file for each click or key of yours"
+	}
+	if why != "" {
+		file := address[:min(len(address), addressSaid)]
+		if name != "" {
+			file = fmt.Sprintf("%q (%s)", name, file)
+		}
+		r.say("warn", "The page did not save "+file+": "+why+". Chrome would save it, or ask.", "")
+		return
+	}
+
+	r.savedBy = acted
+	r.host.Save(address, name)
+}
+
+// addressSaid is how much of an address the console says: one can hold a
+// whole file.
+const addressSaid = 200
 
 // resolve is a reference of the page as an address, "" for none.
 func (r *Runtime) resolve(reference string) string {

@@ -320,16 +320,16 @@ func (b *builder) link(a *ui.Node, n *html.Node) {
 		return
 	}
 	a.SetAttr("href", href)
-	address := b.destination(href)
-	if address == "" {
+	name, saved := lookup(n, "download")
+	if saved && strings.HasPrefix(href, "#") {
 		return
 	}
+	address := b.destination(href)
 	follow := func() { b.open(address, attr(n, "target")) }
-	if name, saved := lookup(n, "download"); saved {
-		if strings.HasPrefix(href, "#") {
-			return
-		}
-		follow = func() { b.links.Save(address, name) }
+	if from := b.saving(href); saved && from != "" {
+		follow = func() { b.links.Save(from, name) }
+	} else if address == "" {
+		return
 	}
 	ui.OnClick(follow).Apply(a)
 	ui.OnPointerEnter(func() { b.links.Over(address) }).Apply(a)

@@ -156,6 +156,8 @@ type Frame struct {
 	// its requests carry and keep no cookie, and its forms say they
 	// come from "null". NoForms is one whose forms are not sent.
 	Opaque, NoForms bool
+	// NoDownloads is a frame whose sandbox lets it save nothing.
+	NoDownloads bool
 }
 
 // Notice is a small document of light's own that says text, for a
