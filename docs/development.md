@@ -92,9 +92,8 @@ its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `to
 the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.
 
 `task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
-second, its load (recorded until a second and a half after the load is complete, so that work on a timer
-counts on a fast build and a slow one alike), its tail (from there until thirty frames restyle nothing and end no request, fifteen
-seconds at most: the scripts and sheets still landing), its reload (the page loaded a second time in the same light,
+second, its load (recorded until three and a half seconds after the page is complete, on every page and build, so that
+what counts does not depend on when a late burst lands), its reload (the page loaded a second time in the same light,
 what the light kept of the first showing in its time to shown), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
 resize sweep of the window, typing in its first field, and on the devtools page a drag of the tools' split, then the
 scroll again with an element selected in the Inspector. Each scenario is a recording of the Performance tab ([over WebDriver](reference.md#webdriver)),
@@ -102,9 +101,11 @@ measured in milliseconds a frame for style, layout, paint, the GPU and garbage c
 percentile frame time, light's CPU per second over the scenario (from the recording's profile), kilobytes allocated a
 frame, as the mean (`alloc.kb`) and the median (`alloc.median.kb`), the elements restyled, how often the window was
 drawn again and for which of ember's reasons (`repaint.live`, `repaint.changed`, `repaint.input`…), and the frames
-drawn; the load adds the time to the page shown, the tail how long after the load was complete its last busy frame began (0 when none came
-after the load's recording). The load, tail and reload rows of a table made before 27 December 2026 do not compare
-with later ones: the load's recording ended with the load. A frame
+drawn. The load and the reload add the time to the page shown (`shown.ms`) and the tail (`tail.ms`): how long after the
+page was complete the last frame that restyled an element began, 0 when none came after. The run's log names a page
+that still restyled in the last half second of its recording. A report and the budgets keep the
+number of the rule loads are recorded by (`loadRule`, 2 today, none before 28 December 2026): the load and reload rows
+of two rules do not compare, and `-check` leaves them out and says so. A frame
 with a garbage collection in it can count some 5 MB, which moves the mean of a scenario at rest and not its median:
 read the two together. Every scenario runs three times (`-runs`), and the
 table prints each measure's median with its **spread**, the median absolute deviation across the runs as a share of
@@ -114,8 +115,13 @@ ran (both commits, the machine, the load average before and after, the corpus's 
 ```sh
 task bench                                            # every page and scenario, three runs
 task bench -- -pages wikipedia-home -scenarios rest,scroll -runs 5
+task bench:build -- -out /path/to/other/light         # in the other checkout: the light to compare with
 task bench -- -against /path/to/other/light           # the two lights alternate run by run; the table gives both and the change
 ```
+
+Build a light to compare with `task bench:build`, not `go build`. In a workspace Go names no commit for ember, so the
+task writes the one it builds with into the binary. The report reads it there and calls the ember of any other
+workspace build "not stamped". `light --version` names it too.
 
 Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
 Build nothing beside a run, and run one bench at a time.

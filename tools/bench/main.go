@@ -2,8 +2,9 @@
 // harness of ember#751: record builds the corpus with tools/replay,
 // ember's kit pages exported; run drives the scenarios and reports;
 // budgets sets the budgets from a report, and run -check holds a run to
-// them.
+// them. build builds a light that names the ember it was built with.
 //
+//	go run ./tools/bench build [-out .bench/light]
 //	go run ./tools/bench record [-corpus .bench/corpus] [-light .bench/light] [page...]
 //	go run ./tools/bench run [-check] [-budgets tools/bench/budgets.json] ...
 //	go run ./tools/bench budgets [-report .bench/report.json] [-out tools/bench/budgets.json]
@@ -38,6 +39,8 @@ func run(args []string) int {
 
 	var err error
 	switch args[0] {
+	case "build":
+		err = runBuild(ctx, args[1:])
 	case "record":
 		err = runRecord(ctx, args[1:])
 	case "run":
@@ -64,7 +67,8 @@ func run(args []string) int {
 var errOverBudget = errors.New("bench: over budget")
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
+	fmt.Fprintln(os.Stderr, "usage: bench build [-out BIN]")
+	fmt.Fprintln(os.Stderr, "       bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
 	fmt.Fprintln(os.Stderr, "       bench run [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-out FILE]"+
 		" [-pages a,b] [-scenarios a,b] [-fps N] [-check] [-budgets FILE]")
 	fmt.Fprintln(os.Stderr, "       bench budgets [-report FILE] [-out FILE]")
@@ -164,7 +168,7 @@ func runRun(ctx context.Context, args []string) error {
 // errOverBudget when a measure is over.
 func checkReport(report *Report, budgets *Budgets) error {
 	findings, unbudgeted := check(report, budgets)
-	if _, err := os.Stdout.WriteString("\n"); err != nil {
+	if _, err := os.Stdout.WriteString("\n" + ruleNote(report, budgets)); err != nil {
 		return err
 	}
 	if printCheck(os.Stdout, findings, unbudgeted) {

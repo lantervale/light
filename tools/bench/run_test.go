@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lantervale/light/internal/profiler"
 )
 
 func TestTwoBuildsAlternateWhichGoesFirst(t *testing.T) {
@@ -45,29 +47,59 @@ func TestALoadIsTriedAgainOnlyWhenThePageWasNotReached(t *testing.T) {
 	}
 }
 
-func TestALoadsRecordingStaysOpenForItsWindowAfterThePageIsComplete(t *testing.T) {
+func TestALoadIsRecordedForItsWholeWindowAndItsTailCountsFromThePageBeingComplete(t *testing.T) {
 	t.Parallel()
-	fake := &fakeDriver{}
+	fake := &fakeDriver{frames: []profiler.Frame{
+		{At: 10 * time.Millisecond, Took: 10 * time.Millisecond, Restyled: 40},
+		{At: 2100 * time.Millisecond, Took: 2 * time.Second},
+		{At: 3500 * time.Millisecond, Took: 1400 * time.Millisecond, Restyled: 2},
+	}}
 	server := httptest.NewServer(fake.handler())
 	defer server.Close()
 	s := &session{base: server.URL, id: "s1", client: server.Client()}
 
-	// The fake's recording is no recording to measure: only its times are read.
-	_, _ = loadRecorded(t.Context(), s, "https://a.test/")
-
-	if fake.completeAt.IsZero() || fake.stoppedAt.IsZero() {
-		t.Fatalf("complete at %v, stopped at %v: the load was not recorded", fake.completeAt, fake.stoppedAt)
+	m, err := loadRecorded(t.Context(), s, "https://a.test/")
+	if err != nil {
+		t.Fatal(err)
 	}
+
 	if open := fake.stoppedAt.Sub(fake.completeAt); open < loadWindow {
 		t.Errorf("the recording stopped %s after the page was complete, want %s at least", open, loadWindow)
 	}
+	sinceStart := ms(fake.completeAt.Sub(fake.startedAt))
+	if want := 2100 - sinceStart; m[MeasureTail] > want || m[MeasureTail] < want-500 {
+		t.Errorf("the tail is %.0f ms, want the %.0f ms to the last frame that restyled", m[MeasureTail], want)
+	}
+	if m[MeasureRestyled] != 42 {
+		t.Errorf("%v restyled, want the late burst counted with the load", m[MeasureRestyled])
+	}
+	if _, has := m[MeasureShown]; !has {
+		t.Error("the load has no time to shown")
+	}
 }
 
-func TestATailIsCountedFromTheLoadAndIsNoneWhenNothingCameAfterIt(t *testing.T) {
-	if got := tailAfterLoad(-1); got != 0 {
-		t.Errorf("no busy frame after the load's recording is a tail of %s, want none", got)
+func TestATailIsWhenTheLastFrameThatRestyledBeganAfterThePageWasComplete(t *testing.T) {
+	began := time.Date(2026, 12, 28, 3, 0, 0, 0, time.UTC)
+	complete := began.Add(time.Second)
+	restyle := func(from, to time.Duration) profiler.Frame {
+		return profiler.Frame{At: to, Took: to - from, Restyled: 1}
 	}
-	if got := tailAfterLoad(200 * time.Millisecond); got != loadWindow+200*time.Millisecond {
-		t.Errorf("a busy frame 200 ms into the tail is a tail of %s, want %s", got, loadWindow+200*time.Millisecond)
+	idle := profiler.Frame{At: 4 * time.Second, Took: time.Second}
+	early := restyle(0, time.Second)
+	late := restyle(3*time.Second, 4*time.Second)
+
+	for name, c := range map[string]struct {
+		frames []profiler.Frame
+		want   time.Duration
+	}{
+		"no frame":                 {nil, 0},
+		"a restyle before alone":   {[]profiler.Frame{restyle(0, 900*time.Millisecond)}, 0},
+		"a restyle, then an idle":  {[]profiler.Frame{restyle(2*time.Second, 3*time.Second), idle}, time.Second},
+		"a burst after a long gap": {[]profiler.Frame{early, late}, 2 * time.Second},
+	} {
+		rec := &profiler.Recording{Began: began, Frames: c.frames}
+		if got := tailOf(rec, complete); got != c.want {
+			t.Errorf("%s: a tail of %s, want %s", name, got, c.want)
+		}
 	}
 }

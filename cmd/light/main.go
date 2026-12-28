@@ -38,6 +38,9 @@ var (
 	version = "dev"
 	commit  = "dirty"
 	date    = "latest"
+	// ember is the commit of the workspace's ember this light was built
+	// with, which the bench's build gives (tools/bench).
+	ember = ""
 )
 
 // CLI is light's command line.
@@ -77,5 +80,5 @@ func newParser(cli *CLI, opts ...kong.Option) *kong.Kong {
 }
 
 func build() *globals.Build {
-	return &globals.Build{Name: name, Version: version, Commit: commit, Date: date}
+	return &globals.Build{Name: name, Version: version, Commit: commit, Date: date, Ember: ember}
 }

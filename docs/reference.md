@@ -475,7 +475,7 @@ clicked.
 - **A database's store** opens from the sidebar: a bar names it, its key path and its record count, and browses it by
   its primary key or by one of its indexes. Its table has the key, named by the key path, the record on one line, a
   column for each indexed field, and the size. It lists 50 records at a time ("Showing 50 of 124 records", Load 50
-  more), never all of a big store, the latest first when an index holds a date (a `Date`, or a text that begins as
+  more, after the last row), never all of a big store, the latest first when an index holds a date (a `Date`, or a text that begins as
   one), else in the order of the keys. The detail shows the record as JSON, its key path, the store's indexes and its
   indexed fields; Copy value takes the JSON, Copy as JSON the key and the record.
 - **The tool bar** filters the keys and values, whatever their case, or, in a store, the records whose key begins
@@ -1428,8 +1428,10 @@ What does not:
   It hears what the pointer comes over and leaves too (`pointerover`, `pointerenter`, `pointerout`, `pointerleave` and
   the mouse's own), when the pointer moves, leaves the window or comes back to it, and when the page moves under a
   still pointer: the frame after, or once a scroll is over. On macOS the pointer is in the active window alone, so a
-  page hears it leave when another app comes to the front. What is missing: the other buttons, double clicks, pointer
-  capture, and touch. A `mousedown` a script prevents still moves the focus and selects text.
+  page hears it leave when another app comes to the front. An element that captures the pointer
+  (`setPointerCapture()`) hears it until the button is up, wherever it is, and the click is then its own: no link
+  under it is followed. What is missing: the other buttons, double clicks, and touch. A `mousedown` a script prevents
+  still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or

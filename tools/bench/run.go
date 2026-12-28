@@ -52,12 +52,12 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 	if err = r.prepare(ctx); err != nil {
 		return nil, err
 	}
-	report := &Report{Provenance: Provenance{
+	report := &Report{LoadRule: loadRule, Provenance: Provenance{
 		At: time.Now(), Machine: machine(ctx), OS: runtime.GOOS, Arch: runtime.GOARCH, Go: runtime.Version(),
 		LoadBegin: loadAverage(ctx), HiddenFPS: r.hiddenFPS, Runs: r.runs, Builds: map[string]Build{},
 	}}
 	for name, bin := range r.builds() {
-		build, buildErr := buildOf(ctx, r.root, bin)
+		build, buildErr := buildOf(ctx, bin)
 		if buildErr != nil {
 			return nil, buildErr
 		}
@@ -305,22 +305,6 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 	if r.wants(ScenarioLoad) {
 		samples = append(samples, sample{tg.Name, ScenarioLoad, build, loaded})
 	}
-	tail, err := recorded(ctx, s, func() (measures, error) {
-		busy, quiet, waitErr := waitQuiet(ctx, s)
-		if waitErr != nil {
-			return nil, waitErr
-		}
-		if !quiet {
-			log.Printf("bench: %s did not go quiet within %s of its load", tg.Name, tailAtMost)
-		}
-		return measures{MeasureTail: ms(tailAfterLoad(busy))}, nil
-	})
-	if err != nil {
-		return samples, fmt.Errorf("%s: %w", ScenarioTail, err)
-	}
-	if r.wants(ScenarioTail) {
-		samples = append(samples, sample{tg.Name, ScenarioTail, build, tail})
-	}
 	if r.wants(ScenarioReload) {
 		reloaded, reloadErr := r.reload(ctx, s, tg)
 		if reloadErr != nil {
@@ -339,8 +323,7 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 		return samples, err
 	}
 	for _, name := range scenarioNames() {
-		if name == ScenarioLoad || name == ScenarioTail || name == ScenarioReload || !r.wants(name) ||
-			!scenarioFits(name, tg, field) {
+		if isLoad(name) || !r.wants(name) || !scenarioFits(name, tg, field) {
 			continue
 		}
 		got, scenarioErr := r.runOne(ctx, s, name)
@@ -358,46 +341,79 @@ func (r *runner) runTarget(ctx context.Context, s *session, tg target, build str
 const loadAttempts = 3
 
 // loadWindow is how long a load's recording stays open once the page is
-// complete. Work a timer brings then lands inside it on a fast light and
-// on a slow one alike (light#448).
-const loadWindow = 1500 * time.Millisecond
+// complete: the same time for every page and light, so that what counts
+// does not depend on when a burst of work lands. The last restyle seen
+// came 2.1 s after (GitHub, light#290) and the next event, a request that
+// restyles nothing, at about 5 s: the edge is midway, far from both.
+const loadWindow = 3500 * time.Millisecond
+
+// unsettled is how near the window's end a restyle says that the page had
+// not settled, so that its load may be cut short.
+const unsettled = 500 * time.Millisecond
+
+// loadTimes are what the bench's own clock saw of a load.
+type loadTimes struct {
+	shown    time.Duration
+	complete time.Time
+}
 
 // loadRecorded loads address within a recording that stays open for
-// loadWindow, and measures it with the time to the page shown.
+// loadWindow, and measures it with the time to the page shown and the
+// tail.
 func loadRecorded(ctx context.Context, s *session, address string) (measures, error) {
-	return recorded(ctx, s, func() (measures, error) {
-		return loadAndHold(ctx, s, address, loadWindow)
+	var times loadTimes
+	rec, m, err := recorded(ctx, s, func() error {
+		var loadErr error
+		times, loadErr = loadAndHold(ctx, s, address, loadWindow)
+		return loadErr
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	tail := tailOf(rec, times.complete)
+	if tail > loadWindow-unsettled {
+		log.Printf("bench: %s still restyled %s after its load, as its recording ended", address, tail)
+	}
+	m[MeasureShown] = ms(times.shown)
+	m[MeasureTail] = ms(tail)
+
+	return m, nil
 }
 
 // loadAndHold loads address, waits until the page is complete, then for
 // window more. The time to the page shown leaves both waits out.
-func loadAndHold(ctx context.Context, s *session, address string, window time.Duration) (measures, error) {
+func loadAndHold(ctx context.Context, s *session, address string, window time.Duration) (loadTimes, error) {
+	var times loadTimes
 	began := time.Now()
 	if err := s.Navigate(ctx, address); err != nil {
-		return nil, err
+		return times, err
 	}
-	shown := ms(time.Since(began))
+	times.shown = time.Since(began)
 
 	if err := s.WaitComplete(ctx); err != nil {
-		return nil, err
+		return times, err
 	}
-	if err := pause(ctx, window); err != nil {
-		return nil, err
-	}
+	times.complete = time.Now()
 
-	return measures{MeasureShown: shown}, nil
+	return times, pause(ctx, window)
 }
 
-// tailAfterLoad is how long after the page was complete its last busy
-// frame began, busy being that frame's place in the tail's recording,
-// which starts as the load's ends: 0 when none came after the load's.
-func tailAfterLoad(busy time.Duration) time.Duration {
-	if busy < 0 {
-		return 0
+// tailOf is how long after the page was complete the last frame that
+// restyled an element began, 0 when none came after. A frame's At is when
+// its costs were read, as the next frame begins, which may be seconds
+// later on a page at rest: Took before it is when the frame began. Light
+// runs on the bench's machine, so the recording's clock is the bench's.
+func tailOf(rec *profiler.Recording, complete time.Time) time.Duration {
+	var last time.Duration
+	for _, f := range rec.Frames {
+		if f.Restyled > 0 {
+			last = f.At - f.Took
+		}
 	}
+	tail := rec.Began.Add(last).Sub(complete)
 
-	return loadWindow + busy
+	return max(tail, 0)
 }
 
 // isNotReached reports whether err is light saying a page was not
@@ -407,9 +423,8 @@ func isNotReached(err error) bool {
 }
 
 // reload loads the page a second time in the same light, as a visitor
-// coming back to a page or going on to another of its site does, and
-// waits for its tail: what the light kept of the first load shows in
-// the time to shown.
+// coming back to a page or going on to another of its site does: what
+// the light kept of the first load shows in the time to shown.
 func (r *runner) reload(ctx context.Context, s *session, tg target) (measures, error) {
 	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
 	defer cancel()
@@ -417,16 +432,8 @@ func (r *runner) reload(ctx context.Context, s *session, tg target) (measures, e
 	if err := s.Navigate(ctx, "about:blank"); err != nil {
 		return nil, err
 	}
-	reloaded, err := loadRecorded(ctx, s, tg.URL)
-	if err != nil {
-		return nil, err
-	}
-	_, err = recorded(ctx, s, func() (measures, error) {
-		_, _, waitErr := waitQuiet(ctx, s)
-		return measures{}, waitErr
-	})
 
-	return reloaded, err
+	return loadRecorded(ctx, s, tg.URL)
 }
 
 // runOne records one scenario within its time.
@@ -438,9 +445,11 @@ func (r *runner) runOne(ctx context.Context, s *session, name string) (measures,
 		return nil, err
 	}
 
-	return recorded(ctx, s, func() (measures, error) {
-		return nil, runScenario(ctx, s, name)
+	_, got, err := recorded(ctx, s, func() error {
+		return runScenario(ctx, s, name)
 	})
+
+	return got, err
 }
 
 // wants reports whether the run includes the scenario: every one unless
@@ -458,34 +467,28 @@ func (r *runner) wants(scenario string) bool {
 	return false
 }
 
-// recorded runs do within a recording of the frames and measures it,
-// adding what do measured itself.
-func recorded(ctx context.Context, s *session, do func() (measures, error)) (measures, error) {
+// recorded runs do within a recording of the frames, and answers the
+// recording with its measures.
+func recorded(ctx context.Context, s *session, do func() error) (*profiler.Recording, measures, error) {
 	if err := s.StartRecording(ctx, "frames"); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	own, doErr := do()
+	doErr := do()
 	data, stopErr := s.StopRecording(ctx)
 	if doErr != nil {
-		return nil, doErr
+		return nil, nil, doErr
 	}
 	if stopErr != nil {
-		return nil, stopErr
+		return nil, nil, stopErr
 	}
 
 	rec, cpu, err := profiler.Open(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	m, err := measureRecording(rec, cpu)
-	if err != nil {
-		return nil, err
-	}
-	for name, v := range own {
-		m[name] = v
-	}
 
-	return m, nil
+	return rec, m, err
 }
 
 // startLightLogging is startLight with light's output written to w.

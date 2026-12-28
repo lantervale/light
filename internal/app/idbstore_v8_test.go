@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lantervale/light/pkg/config"
 )
 
 // notesSite is a site whose page keeps a thousand notes in a store
@@ -98,6 +100,45 @@ func TestAStoreOfAThousandRecordsOpensAtOnceWithFiftyTheLatestFirst(t *testing.T
 	d.clickOn("#dt-storage-by-primary")
 	if byKey := d.rowsOf("storage-idb-notes-db-notes"); len(byKey) != 50 || byKey[0] != "dt-storage-record-n0000" {
 		t.Fatalf("by its primary key the store lists %d records from %v", len(byKey), byKey[:1])
+	}
+	d.clean()
+}
+
+func TestLoadMoreStandsAfterTheLastRowOfATableThatScrollsBothWays(t *testing.T) {
+	d := drive(t)
+	d.configure(func(c *config.Config) {
+		*c = c.WithWidth("storage-idb-notes-db-notes.key", 1500)
+	})
+	openStorage(t, d, notesSite(t)+"/")
+	d.clickOn("#dt-storage-side-idb-notes-db-notes")
+	scrolled := d.doc.ByID("dt-storage-table")
+	table := d.doc.ByID("dt-table-storage-idb-notes-db-notes")
+	boxes, _ := d.doc.BoxesOf(scrolled)
+	if boxes.Scrollable.X <= boxes.Padding.W || boxes.Scrollable.Y <= boxes.Padding.H {
+		t.Fatalf("the table holds %v in %v: it should scroll both ways", boxes.Scrollable, boxes.Padding)
+	}
+
+	more := d.doc.ByID("dt-storage-more")
+	if more.Parent() != scrolled {
+		t.Fatal("Load 50 more is not in what the table scrolls")
+	}
+	rows := table.Children()
+	last, _ := d.doc.BoxOf(rows[len(rows)-1])
+	foot, _ := d.doc.BoxOf(more)
+	if foot.Y < last.Y+last.H-0.5 {
+		t.Fatalf("Load 50 more stands at %v, not after the last row at %v", foot, last)
+	}
+
+	d.clickOn("#dt-storage-more-load")
+
+	loaded := d.rowsOf("storage-idb-notes-db-notes")
+	if len(loaded) != 100 {
+		t.Fatalf("a click on Load 50 more leaves %d records", len(loaded))
+	}
+	view, _ := d.doc.BoxOf(scrolled)
+	next, _ := d.doc.BoxOf(d.doc.ByID("dt-storage-record-n0949"))
+	if next.Y < view.Y || next.Y+next.H > view.Y+view.H {
+		t.Errorf("the first record loaded is at %v, out of the table's view %v", next, view)
 	}
 	d.clean()
 }

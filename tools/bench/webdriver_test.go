@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lantervale/light/internal/profiler"
 )
 
 // fakeDriver answers the WebDriver commands the bench sends as light's
@@ -17,9 +19,12 @@ type fakeDriver struct {
 	navigated []string
 	scripts   []string
 	level     string
-	// completeAt is when the page was said to be complete, stoppedAt when
-	// the recording was stopped.
-	completeAt, stoppedAt time.Time
+	// frames are those of the recording it answers, which is no recording
+	// without them.
+	frames []profiler.Frame
+	// startedAt and stoppedAt are when the recording was, completeAt when
+	// the page was said to be complete.
+	startedAt, completeAt, stoppedAt time.Time
 }
 
 func (f *fakeDriver) handler() http.Handler {
@@ -68,11 +73,17 @@ func (f *fakeDriver) handler() http.Handler {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.level = body.Level
+		f.startedAt = time.Now()
 		answer(w, nil)
 	})
 	mux.HandleFunc("DELETE /session/s1/light/recording", func(w http.ResponseWriter, _ *http.Request) {
 		f.stoppedAt = time.Now()
-		answer(w, base64.StdEncoding.EncodeToString([]byte("pprof")))
+		data := []byte("pprof")
+		if f.frames != nil {
+			rec := &profiler.Recording{Began: f.startedAt, Frames: f.frames}
+			data, _ = profiler.Save(nil, rec)
+		}
+		answer(w, base64.StdEncoding.EncodeToString(data))
 	})
 	mux.HandleFunc("DELETE /session/s1", func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, nil)

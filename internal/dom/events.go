@@ -17,11 +17,12 @@ import (
 
 // activation is the last click scripts were told of: what was clicked,
 // whether a script prevented what the click does, and whether one
-// held the form it submits. focus is the element scripts left the focus
-// on.
+// held the form it submits. One of a pointer that was captured is the
+// captor's alone: what is under it is not activated. focus is the element
+// scripts left the focus on.
 type activation struct {
-	target, focus   *ui.Node
-	prevented, held bool
+	target, focus             *ui.Node
+	prevented, held, captured bool
 }
 
 // Fire tells the page's scripts of an event at n, the window for nil:
@@ -110,6 +111,9 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 			return
 		}
 		r.send(form, submitter)
+		return
+	}
+	if r.activation.captured {
 		return
 	}
 	r.waiting = append(r.waiting, func() {
@@ -265,6 +269,9 @@ func (r *Runtime) activate(a *ui.Node, follow func()) {
 		if !clicked.prevented {
 			follow()
 		}
+		return
+	}
+	if r.activation.captured {
 		return
 	}
 	r.waiting = append(r.waiting, func() {
