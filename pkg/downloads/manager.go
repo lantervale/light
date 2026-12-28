@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"mime"
 	"net/http"
 	"os"
@@ -111,6 +112,7 @@ func (m *Manager) replace(id int, path, media string, data []byte) error {
 		err = closed
 	}
 	if err == nil {
+		mark(file.Name())
 		err = os.Rename(file.Name(), path)
 	}
 	if err != nil {
@@ -236,12 +238,22 @@ func (m *Manager) receive(id int, name, media string, total int64, from io.Reade
 		err = closed
 	}
 	if err == nil {
+		mark(file.Name())
 		err = m.finish(id, dir, file.Name(), name)
 	}
 	if err != nil {
 		return errors.Join(err, os.Remove(file.Name()))
 	}
 	return nil
+}
+
+// mark has the system know that the whole file at written came from the web,
+// before it has the name the person sees. Some disks keep no such mark: the
+// file is saved all the same, and the log says so.
+func mark(written string) {
+	if err := markAsOfTheWeb(written, time.Now()); err != nil {
+		log.Printf("light: a saved file is not marked as downloaded: %v", err)
+	}
 }
 
 // create makes the temporary file of the first free name after name: one
