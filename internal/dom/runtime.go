@@ -268,6 +268,7 @@ type Host struct {
 
 // Runtime is one page's scripts and what they see of the page.
 type Runtime struct {
+	probe layoutProbe
 	// nextTimer is when, on the page's clock, the next timer or frame
 	// callback is due, -1 for none (tick in js/40-window.js).
 	nextTimer float64
@@ -524,6 +525,9 @@ func (r *Runtime) call(args []any) (any, error) {
 		return nil, fmt.Errorf("light: no operation %q", name)
 	}
 	r.sheets.asked(name)
+	if mutates[name] || restyles[name] {
+		r.probe.wrote[name]++
+	}
 	r.asked = name
 	return do(arguments(args[1:]))
 }

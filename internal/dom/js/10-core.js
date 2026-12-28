@@ -2,7 +2,12 @@
 // part of a single function, run once per page before its scripts: what
 // it declares is local to it, and only what it sets on globalThis shows.
 // host is the one way into light: host(op, ...args), plain values only.
-const light = globalThis.__light;
+const lightAsked = globalThis.__light;
+const light = (...args) => {
+  const answer = lightAsked(...args);
+  if (lightAsked("probeLaid") > 0) lightAsked("probeSay", String(args[0]), new Error().stack || "");
+  return answer;
+};
 delete globalThis.__light;
 const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:

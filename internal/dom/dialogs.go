@@ -9,6 +9,7 @@ import (
 
 // dialogOps are the operations of the page's dialogs (js/42-dialogs.js).
 func (r *Runtime) dialogOps() {
+	r.probeOps()
 	r.ops["setModal"] = r.of(r.setModal)
 }
 

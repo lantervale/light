@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"golang.org/x/net/html"
@@ -697,6 +698,8 @@ func (r *Runtime) layOutAround() {
 // page as it shows; a sheet an @import names is taken once it came, since
 // a browser runs no script before it.
 func (r *Runtime) layout() {
+	began := time.Now()
+	defer func() { r.probe.ms += float64(time.Since(began).Microseconds()) / 1000 }()
 	r.layOutAround()
 
 	var size geom.Vec2
