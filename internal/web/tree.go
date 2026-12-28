@@ -554,6 +554,17 @@ func (t *Tree) retext(n *html.Node) {
 // is called off the frame, from several goroutines.
 func (t *Tree) ShowMade(made func(address string) ([]byte, bool)) { t.scriptPictures.Store(&made) }
 
+// InTemplate reports whether top, the last node above another, is what a
+// template holds.
+func (t *Tree) InTemplate(top *html.Node) bool {
+	for _, content := range t.contents {
+		if content == top {
+			return true
+		}
+	}
+	return false
+}
+
 // Connected reports whether n is in the page.
 func (t *Tree) Connected(n *html.Node) bool {
 	for ; n != nil; n = n.Parent {

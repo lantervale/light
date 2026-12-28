@@ -33,9 +33,9 @@ func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
 }
 
 // imageState is how far the img n has its picture: none when it names
-// none, unseen when ui will not ask for it (a lazy img out of the page),
-// loading until ui has it, then ready, or broken when ui could not
-// fetch or read it.
+// none, unseen when ui will not ask for it (a lazy img out of the page, and
+// any of another document than the page's, which loads nothing), loading
+// until ui has it, then ready, or broken when ui could not fetch or read it.
 func (r *Runtime) imageState(n *html.Node) string {
 	address := r.pictureOf(n)
 	if address == "" && !namesAPicture(n) {
@@ -43,7 +43,7 @@ func (r *Runtime) imageState(n *html.Node) string {
 	}
 
 	connected := r.tree.Connected(n)
-	if !connected && (lazy(n) || address == "") {
+	if !connected && (lazy(n) || address == "" || r.elsewhere(n)) {
 		return imageUnseen
 	}
 	if address == "" {
@@ -114,17 +114,50 @@ func densityOf(n *html.Node, address string) float32 {
 	}
 	for _, of := range sets {
 		set, _ := attribute(of, "srcset")
-		_, after, found := strings.Cut(set, address)
-		if !found {
-			continue
-		}
-		descriptor, _, _ := strings.Cut(after, ",")
-		times, dense := strings.CutSuffix(strings.TrimSpace(descriptor), "x")
-		if density, err := strconv.ParseFloat(times, 32); dense && err == nil && density > 0 {
-			return float32(density)
+		if density, listed := listedDensity(set, address); listed {
+			return density
 		}
 	}
 	return 1
+}
+
+// elsewhere reports whether n is of no document that loads anything: one a
+// script made, by a parser or by hand, or what a template holds. Pages read
+// markup they do not trust there.
+func (r *Runtime) elsewhere(n *html.Node) bool {
+	return r.home(n) != nil || r.tree.InTemplate(lineage(n)[0])
+}
+
+// htmlSpaces are the characters HTML takes for a space.
+const htmlSpaces = " \t\n\f\r"
+
+// listedDensity is the density the srcset set gives the picture at address,
+// 1 for one it lists without, and whether it lists it.
+func listedDensity(set, address string) (float32, bool) {
+	for set = strings.TrimLeft(set, htmlSpaces+","); set != ""; set = strings.TrimLeft(set, htmlSpaces+",") {
+		end := strings.IndexAny(set, htmlSpaces)
+		if end < 0 {
+			end = len(set)
+		}
+		url, descriptor := set[:end], ""
+		set = set[end:]
+		if bare := strings.TrimRight(url, ","); bare != url {
+			url = bare
+		} else {
+			descriptor, set, _ = strings.Cut(set, ",")
+		}
+		if url != address {
+			continue
+		}
+
+		times, dense := strings.CutSuffix(strings.TrimSpace(descriptor), "x")
+		density, err := strconv.ParseFloat(times, 32)
+		if !dense || err != nil || density <= 0 {
+			return 1, true
+		}
+		return float32(density), true
+	}
+	return 1, false
 }
 
 // namesAPicture reports whether the img n names a picture: by its src
