@@ -546,6 +546,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
 		Elsewhere: s.linksElsewhere,
+		Save:      func(address, name string) { s.saveShown(tab, address, name) },
 		Standing:  live.standing,
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),

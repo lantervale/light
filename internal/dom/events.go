@@ -288,8 +288,8 @@ func (r *Runtime) follows(a *ui.Node, follow func()) {
 }
 
 // activated is what a click made by a script does: a link is followed,
-// or its code run.
-func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
+// its code run, or what it leads to saved.
+func (r *Runtime) activated(n *ui.Node, a arguments) (any, error) {
 	if r.tagOf(n) != "a" {
 		return nothing()
 	}
@@ -302,10 +302,17 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 		return nothing()
 	}
 
+	to := r.resolve(href)
+	if name, saves := n.Attr("download"); saves {
+		if to != "" && !strings.HasPrefix(href, "#") {
+			r.save(to, name, a.flag(1))
+		}
+		return nothing()
+	}
+
 	if r.host.Navigate == nil {
 		return nothing()
 	}
-	to := r.resolve(href)
 	if to != "" && strings.HasSuffix(strings.TrimSpace(href), "#") {
 		to += "#"
 	}
@@ -313,6 +320,20 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 		r.host.Navigate(to, false)
 	}
 	return nothing()
+}
+
+// save saves what a link that a script clicked leads to. active is whether
+// the reader has just acted on the page: one that saves files by itself is
+// refused.
+func (r *Runtime) save(address, name string, active bool) {
+	if r.host.Save == nil {
+		return
+	}
+	if !active {
+		r.say("warn", "A script's download was not saved: a page may save a file only right after a click or a key.", "")
+		return
+	}
+	r.host.Save(address, name)
 }
 
 // resolve is a reference of the page as an address, "" for none.

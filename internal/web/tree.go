@@ -15,6 +15,7 @@ import (
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/identity"
 )
 
@@ -852,6 +853,9 @@ func (b *builder) live(a *ui.Node) {
 		href, _ := a.Attr("href")
 		if href == "" {
 			return ""
+		}
+		if _, saved := a.Attr("download"); saved && blobs.Is(href) {
+			return strings.TrimSpace(href)
 		}
 		return b.destination(href)
 	}

@@ -139,7 +139,8 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 		ctx = files.OpenedBy(ctx, s.from)
 	}
 	session.loads[address] = l
-	links := web.Links{Open: s.followed, Over: s.point, Save: s.download, Unsent: session.unsent,
+	links := web.Links{Open: s.followed, Over: s.point, Unsent: session.unsent,
+		Save:  func(address, name string) { s.saveShown(tab, address, name) },
 		Aimed: func(address, target string) bool { return s.targeted(tab, address, target, nil) },
 		Post: func(sent web.Submission) {
 			if !s.targeted(tab, sent.Address, sent.Target, &sent) {

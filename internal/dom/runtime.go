@@ -187,6 +187,9 @@ type Host struct {
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
+	// Save, when set, saves what is at address under name, "" for none: a
+	// link with a download attribute that a script clicked.
+	Save func(address, name string)
 	// Elsewhere, when set, reports whether the keys held open a link in
 	// another tab or window: one of a javascript: address then runs
 	// nothing.

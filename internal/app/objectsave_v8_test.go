@@ -1,0 +1,117 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its sessions
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// savingPage is a page whose button runs script, with two frames of the
+// same, one in a sandbox that lets it save and one that does not.
+func savingPage(t *testing.T, script string) *shown {
+	t.Helper()
+	const kept = `<style>* { margin: 0 } button, a { display: block; height: 20px }</style><script>
+		const made = (text, type = "text/plain") => URL.createObjectURL(new Blob([text], { type }));
+		const saves = (href, download) => {
+			const link = Object.assign(document.createElement("a"), { href, download });
+			link.click();
+		};</script>`
+	body := kept + `<button id="do" onclick="` + script + `">save</button><a id="link" download="linked.txt">link</a>
+		<script>document.getElementById("link").href = made("linked");</script>`
+	_, transport := framingOf(t, map[string]answer{
+		"site.test/": page(body + `<iframe id="boxed" sandbox="allow-scripts" src="/in"></iframe>
+			<iframe id="open" sandbox="allow-scripts allow-downloads" src="/in"></iframe>`),
+		"site.test/in":        page(body),
+		"site.test/paper.txt": typed("text/plain", "paper"),
+	})
+	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
+	s.visit("https://site.test/")
+	s.running("", "boxed", "open")
+	s.quiet()
+	return s
+}
+
+// savedFiles are the names and the texts of what was saved.
+func (s *shown) savedFiles() map[string]string {
+	s.t.Helper()
+	s.until("the downloads ended", func() bool { return s.saves.Active() == 0 })
+	saved := map[string]string{}
+	for _, item := range s.saves.Items() {
+		data, err := os.ReadFile(item.Path)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		saved[filepath.Base(item.Path)] = string(data)
+	}
+	return saved
+}
+
+func TestAScriptSavesWhatALinkLeadsToAfterAClick(t *testing.T) {
+	for name, c := range map[string]struct {
+		script string
+		want   map[string]string
+	}{
+		"what it made": {"saves(made('text'), 'notes.txt')", map[string]string{"notes.txt": "text"}},
+		"revoked right after": {
+			"const u = made('text'); saves(u, 'notes.txt'); URL.revokeObjectURL(u)",
+			map[string]string{"notes.txt": "text"},
+		},
+		"without a name":      {"saves(made('{}', 'application/json'), '')", map[string]string{"download.json": "{}"}},
+		"a name with folders": {"saves(made('text'), '../../notes.txt')", map[string]string{"notes.txt": "text"}},
+		"on the web":          {"saves('/paper.txt', 'mine.txt')", map[string]string{"mine.txt": "paper"}},
+		"revoked before":      {"const u = made('text'); URL.revokeObjectURL(u); saves(u, 'notes.txt')", map[string]string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := savingPage(t, c.script)
+
+			s.clickAt(s.inPage("do"))
+			for range 5 {
+				s.frame()
+			}
+
+			assert.Equal(t, c.want, s.savedFiles())
+			assert.Equal(t, "https://site.test/", s.browser.Tab().Current(), "the page stays")
+		})
+	}
+}
+
+func TestAPageSavesNothingByItself(t *testing.T) {
+	s := savingPage(t, "")
+
+	s.within("", `saves(made("text"), "notes.txt")`)
+	s.within("", `saves("/paper.txt", "paper.txt")`)
+	for range 5 {
+		s.frame()
+	}
+
+	assert.Empty(t, s.savedFiles())
+	assert.Contains(t, s.said(), "only right after a click or a key")
+	assert.Equal(t, "https://site.test/", s.browser.Tab().Current())
+}
+
+func TestTheReaderSavesWhatAScriptMade(t *testing.T) {
+	s := savingPage(t, "")
+
+	s.clickAt(s.inPage("link"))
+
+	assert.Equal(t, map[string]string{"linked.txt": "linked"}, s.savedFiles())
+}
+
+func TestAFrameSavesOnlyWhatItsSandboxLetsIt(t *testing.T) {
+	s := savingPage(t, "saves(made('text'), 'notes.txt')")
+
+	for _, id := range []string{"do", "link"} {
+		s.clickAt(s.inFrame(s.frameAt("boxed"), id))
+	}
+	assert.Empty(t, s.savedFiles())
+	assert.Contains(t, s.said(), "allow-downloads")
+
+	for _, id := range []string{"do", "link"} {
+		s.clickAt(s.inFrame(s.frameAt("open"), id))
+	}
+	assert.Equal(t, map[string]string{"notes.txt": "text", "linked.txt": "linked"}, s.savedFiles())
+}
