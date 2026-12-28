@@ -96,3 +96,55 @@ func TestAPictureForADenserScreenHasItsSizeInPx(t *testing.T) {
 
 	assert.Equal(t, "12,6", s.eval(`[twice.naturalWidth, twice.naturalHeight].join()`))
 }
+
+// Pages read markup they do not trust in such documents: nothing there may
+// reach out.
+func TestAnImageOfNoPageLoadsNothing(t *testing.T) {
+	for name, img := range map[string]string{
+		"parsed":       `new DOMParser().parseFromString("<img>", "text/html").images[0]`,
+		"made by hand": `document.implementation.createHTMLDocument().createElement("img")`,
+		"held by a template": `Object.assign(document.createElement("template"), { innerHTML: "<b><img></b>" })
+			.content.querySelector("img")`,
+		"adopted by one": `document.implementation.createHTMLDocument().adoptNode(new Image())`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<script>var seen = [];</script>`)
+
+			s.eval(`(() => {
+				const img = window.held = ` + img + `;
+				img.onload = () => seen.push("load");
+				img.onerror = () => seen.push("error");
+				img.src = "` + wide + `";
+				seen.push(img.naturalWidth, img.complete);
+			})(); 0`)
+			for range 10 {
+				s.rt.Frame()
+				s.layout()
+			}
+
+			assert.Equal(t, "0,true", s.eval(`seen.join()`))
+		})
+	}
+}
+
+func TestADensityIsThatOfTheWholeAddress(t *testing.T) {
+	address := strings.ReplaceAll(wide, " ", "%20")
+	for name, c := range map[string]struct{ set, want string }{
+		"its own":                 {address + " 2x", "12"},
+		"after one it is part of": {"x" + address + " 0.1x, " + address + " 2x", "12"},
+		"of none":                 {address, "24"},
+		"of none, before others":  {address + ", other.png 0.1x", "24"},
+		"with spaces":             {" ,\n " + address + "  4x ,", "6"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<img id="i" srcset="`+c.set+`">`)
+
+			s.frames("the picture came", func() bool {
+				s.layout()
+				return s.eval(`i.naturalWidth`) != "0"
+			})
+
+			assert.Equal(t, c.want, s.eval(`i.naturalWidth`))
+		})
+	}
+}
