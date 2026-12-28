@@ -5,6 +5,7 @@ package content
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/xml"
 	"fmt"
@@ -219,6 +220,43 @@ func Attachment(disposition string) bool {
 	return strings.EqualFold(strings.TrimSpace(kind), "attachment")
 }
 
+// NamesFile reports whether a Content-Disposition header asks for the answer
+// to be saved under a name of its own.
+func NamesFile(disposition string) bool {
+	_, params, err := mime.ParseMediaType(disposition)
+	return err == nil && Attachment(disposition) && safe(params["filename"]) != ""
+}
+
+// Data is what a data: address holds, and its type; false for another
+// address, and for one that is not well written.
+func Data(address string) (string, []byte, bool) {
+	const scheme = "data:"
+	if len(address) < len(scheme) || !strings.EqualFold(address[:len(scheme)], scheme) {
+		return "", nil, false
+	}
+	address, _, _ = strings.Cut(address[len(scheme):], "#")
+	media, written, held := strings.Cut(address, ",")
+	if !held {
+		return "", nil, false
+	}
+	text, err := url.PathUnescape(written)
+	if err != nil {
+		return "", nil, false
+	}
+
+	media, encoded := strings.CutSuffix(strings.TrimSpace(media), ";base64")
+	if media == "" || strings.HasPrefix(media, ";") {
+		media = plainText + media
+	}
+	if !encoded {
+		return media, []byte(text), true
+	}
+	text = strings.Join(strings.Fields(strings.TrimRight(text, "= ")), "")
+	data, err := base64.RawStdEncoding.DecodeString(text)
+
+	return media, data, err == nil
+}
+
 // unnamed is the file name of an answer nothing names.
 const unnamed = "download"
 
@@ -302,13 +340,19 @@ func safe(name string) string {
 		name = name[i+1:]
 	}
 	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || strings.ContainsRune(unseen, r) {
 			return -1
 		}
 		return r
 	}, name)
-	return strings.TrimSpace(strings.TrimLeft(name, ". "))
+	name = strings.Join(strings.Fields(name), " ")
+
+	return strings.TrimLeft(name, ". ")
 }
+
+// unseen are the characters without a width that no file name needs. The one
+// that joins the parts of an emoji is none of them.
+const unseen = "\u200b\u2060\ufeff"
 
 // FreeName is name, or name with the first number in brackets before its
 // extension that taken does not report: "map.png", "map (1).png"….

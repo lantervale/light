@@ -516,8 +516,9 @@ func (s *Screen) frameLoader(f *frame) *web.Loader {
 	loader.Scripts, loader.Zoom = loader.Scripts && f.sandbox.Runs(), 0
 	loader.Frame = &web.Frame{
 		Top: f.set.top.Base, Chain: documents[:len(documents)-1], Opaque: f.sandbox.Opaque(),
-		NoForms: !f.sandbox.Submits(),
-		Admit:   func(header http.Header, at *url.URL) error { return frames.Allowed(header, at, above) },
+		NoDownloads: f.sandbox.On && !f.sandbox.Downloads,
+		NoForms:     !f.sandbox.Submits(),
+		Admit:       func(header http.Header, at *url.URL) error { return frames.Allowed(header, at, above) },
 	}
 	return &loader
 }

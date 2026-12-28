@@ -27,6 +27,10 @@ func savingPage(t *testing.T, script string) *shown {
 			<iframe id="open" sandbox="allow-scripts allow-downloads" src="/in"></iframe>`),
 		"site.test/in":        page(body),
 		"site.test/paper.txt": typed("text/plain", "paper"),
+		"site.test/named": {body: "paper", header: map[string]string{
+			"Content-Type": "text/plain", "Content-Disposition": `attachment; filename="theirs.txt"`,
+		}},
+		"other.test/": page("<p>another site"),
 	})
 	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
 	s.visit("https://site.test/")
@@ -63,6 +67,11 @@ func TestAScriptSavesWhatALinkLeadsToAfterAClick(t *testing.T) {
 		"without a name":      {"saves(made('{}', 'application/json'), '')", map[string]string{"download.json": "{}"}},
 		"a name with folders": {"saves(made('text'), '../../notes.txt')", map[string]string{"notes.txt": "text"}},
 		"on the web":          {"saves('/paper.txt', 'mine.txt')", map[string]string{"mine.txt": "paper"}},
+		"that holds its data": {
+			"saves('data:text/plain;base64,dGV4dA==', 'notes.txt')",
+			map[string]string{"notes.txt": "text"},
+		},
+		"named by the server": {"saves('/named', 'mine.txt')", map[string]string{"theirs.txt": "paper"}},
 		"revoked before":      {"const u = made('text'); URL.revokeObjectURL(u); saves(u, 'notes.txt')", map[string]string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -76,6 +85,49 @@ func TestAScriptSavesWhatALinkLeadsToAfterAClick(t *testing.T) {
 			assert.Equal(t, c.want, s.savedFiles())
 			assert.Equal(t, "https://site.test/", s.browser.Tab().Current(), "the page stays")
 		})
+	}
+}
+
+func TestOneClickSavesOneFile(t *testing.T) {
+	s := savingPage(t, "for (let i = 0; i < 500; i++) saves(made('text ' + i), i + '.txt')")
+
+	s.clickAt(s.inPage("do"))
+	for range 5 {
+		s.frame()
+	}
+	assert.Equal(t, map[string]string{"0.txt": "text 0"}, s.savedFiles())
+	assert.Contains(t, s.said(), `The page did not save "1.txt" (blob:https://site.test/`)
+	assert.Contains(t, s.said(), "one file for each click or key")
+
+	s.clickAt(s.inPage("do"))
+	for range 5 {
+		s.frame()
+	}
+	assert.Equal(t, map[string]string{"0.txt": "text 0", "0 (1).txt": "text 0"}, s.savedFiles(), "each click saves one")
+}
+
+func TestALinkToAnotherSiteIsFollowedNotSaved(t *testing.T) {
+	s := savingPage(t, "saves('https://other.test/', 'theirs.txt')")
+
+	s.clickAt(s.inPage("do"))
+	s.until("the other site came", func() bool { return s.browser.Tab().Current() == "https://other.test/" })
+
+	assert.Empty(t, s.savedFiles())
+}
+
+func TestASandboxWithoutDownloadsIsRefusedWhereverTheLinkLeads(t *testing.T) {
+	for _, address := range []string{"/paper.txt", "https://other.test/", "data:,text"} {
+		s := savingPage(t, "saves('"+address+"', 'notes.txt')")
+		boxed := s.frameAt("boxed")
+
+		s.clickAt(s.inFrame(boxed, "do"))
+		for range 5 {
+			s.frame()
+		}
+
+		assert.Empty(t, s.savedFiles(), address)
+		assert.Equal(t, "https://site.test/in", boxed.page.Address, address)
+		assert.Contains(t, s.said(), "allow-downloads", address)
 	}
 }
 

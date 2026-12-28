@@ -48,7 +48,7 @@ const activated = (node) => {
     dispatch(node, new Event("input", { bubbles: true, composed: true }));
     dispatch(node, new Event("change", { bubbles: true }));
   } else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
-  else if (node.ownerDocument === document) host("activate", node[REF], activeNow());
+  else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? activatedAt : -1);
 };
 // endReaderClick ends what a reader's click held back: light sends the form right
 // after the click, unless a listener prevented it.

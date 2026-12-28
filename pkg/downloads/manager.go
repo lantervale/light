@@ -211,7 +211,7 @@ func (m *Manager) fetch(ctx context.Context, id int) error {
 	}
 	_, media := content.Of(stream.Header.Get("Content-Type"), stream.Peek(512), stream.Address)
 	disposition := stream.Header.Get("Content-Disposition")
-	if item.suggested != "" {
+	if item.suggested != "" && !content.NamesFile(disposition) {
 		disposition = mime.FormatMediaType("attachment", map[string]string{"filename": item.suggested})
 	}
 	return m.receive(id, content.SaveName(disposition, stream.Address, media), media, stream.Length, stream)

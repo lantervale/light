@@ -53,12 +53,14 @@ func (session *session) madeIn(page *web.Page, origin string) objects {
 // saveFrom saves what address gives for page, a document of set, under
 // name: what a script of it made, or what is on the web.
 func (s *Screen) saveFrom(set *framed, page *web.Page, address, name string) {
-	if !blobs.Is(address) {
+	media, data, found := content.Data(address)
+	made := blobs.Blob{Type: media, Data: data}
+	if blobs.Is(address) {
+		made, found = set.session.objects.Read(set.party(page), address)
+	} else if !found {
 		s.download(address, name)
 		return
 	}
-
-	made, found := set.session.objects.Read(set.party(page), address)
 	if !found {
 		set.session.said.Add(console.Line{
 			Level: console.Error,

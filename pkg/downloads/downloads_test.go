@@ -130,7 +130,7 @@ func TestADownloadNeverWritesOverAFileNorOutOfItsFolder(t *testing.T) {
 	first := ended(t, m, m.Start(t.Context(), srv.URL+"/paper.pdf", ""))
 	second := ended(t, m, m.Start(t.Context(), srv.URL+"/paper.pdf", ""))
 	named := ended(t, m, m.Start(t.Context(), srv.URL+"/paper.pdf", "../../notes"))
-	report := ended(t, m, m.Start(t.Context(), srv.URL+"/report", ""))
+	report := ended(t, m, m.Start(t.Context(), srv.URL+"/report", "mine.csv"))
 	got := fmt.Sprint(first.Name, ", ", second.Name, ", ", named.Name, ", ", report.Name)
 	if got != "paper (1).pdf, paper (2).pdf, notes.pdf, q3 figures.csv" {
 		t.Fatalf("saved as %s", got)

@@ -365,6 +365,9 @@ type Runtime struct {
 	// loose are the tops of the trees that are nowhere and that a template's
 	// document made (images.go).
 	loose map[*html.Node]bool
+	// savedBy is the act of the reader by which a script last saved a file
+	// (events.go).
+	savedBy float64
 	// modals are the dialogs shown modal, the last opened last (dialogs.go).
 	modals []*html.Node
 	// images are the imgs not yet told of their picture (images.go).
