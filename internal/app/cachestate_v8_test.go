@@ -44,7 +44,7 @@ func (d *driven) says(selector string, words ...string) {
 func TestTheTuningPageShowsWhatEachCacheHolds(t *testing.T) {
 	d := caching(t)
 
-	d.says("#tune-sheet-cache-state", "Holds ", ", of at most 16 MB. ", " hit", " miss", " drop")
+	d.says("#tune-sheet-cache-state", "Holds ", ", of at most 64 MB. ", " hit", " miss", " drop")
 	d.says("#tune-font-cache-state", "Holds 0 entries, of at most 32 MB. ")
 	d.says("#tune-measured-text-state", " documents: holds ", ", of at most 16 MB each. ")
 	for _, state := range d.cacheStates() {
@@ -68,7 +68,7 @@ func TestEachCacheIsEmptiedByItsButton(t *testing.T) {
 
 	d.clickOn("#tune-sheet-cache-empty")
 
-	d.says("#tune-sheet-cache-state", "Holds 0 entries, of at most 16 MB. ")
+	d.says("#tune-sheet-cache-state", "Holds 0 entries, of at most 64 MB. ")
 	if state := d.stateOf(cacheKey{name: textKept}); state.Entries == 0 {
 		t.Error("emptying the sheets emptied the measured text too")
 	}
