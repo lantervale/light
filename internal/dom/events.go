@@ -442,7 +442,10 @@ func (r *Runtime) fetch(a arguments) (any, error) {
 	}
 	to, err := url.Parse(q.Address)
 	switch {
-	case err != nil || (!onWeb(to) && (to.Scheme == objectScheme || originOf(to) != r.origin())):
+	case err == nil && to.Scheme == objectScheme:
+		r.fetchObject(id, api, to, q)
+		return nothing()
+	case err != nil || (!onWeb(to) && originOf(to) != r.origin()):
 		fail("light fetches http:// and https:// addresses only")
 		return nothing()
 	case q.Keepalive && len(q.Body) > maxKept:

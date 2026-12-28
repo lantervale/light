@@ -18,6 +18,11 @@ func (o objects) Keep(media string, data []byte) string {
 	return o.store.Keep(o.by, blobs.Blob{Type: media, Data: data})
 }
 
+func (o objects) Read(address string) (string, []byte, bool) {
+	held, found := o.store.Read(o.by, address)
+	return held.Type, held.Data, found
+}
+
 func (o objects) Frames(address string) bool { return o.store.Frames(address) }
 
 func (o objects) Revoke(address string, shown []any) { o.store.Revoke(o.by, address, shown) }

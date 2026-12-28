@@ -104,6 +104,19 @@ func (s *Store) Open(by Party, address string, frame any) (Blob, bool) {
 	return e.blob, true
 }
 
+// Read is the blob at address for the document by to read now: none for a
+// document of another origin, nor for an address that was revoked.
+func (s *Store) Read(by Party, address string) (Blob, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e := s.held[plain(address)]
+	if e == nil || e.revoked || !e.owner.lets(by) {
+		return Blob{}, false
+	}
+	return e.blob, true
+}
+
 // Settled drops what is still promised to frame, which has gone where its
 // element asked.
 func (s *Store) Settled(frame any) {

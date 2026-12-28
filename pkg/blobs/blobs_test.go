@@ -47,10 +47,13 @@ func TestOnlyItsOriginOpensABlob(t *testing.T) {
 			address := s.Keep(c.maker, page())
 
 			got, opened := s.Open(c.asker, address+"#there", "frame")
+			read, found := s.Read(c.asker, address+"#there")
 
 			assert.Equal(t, c.want, opened)
+			assert.Equal(t, c.want, found)
 			if c.want {
 				assert.Equal(t, page(), got)
+				assert.Equal(t, page(), read)
 			}
 		})
 	}
@@ -66,6 +69,8 @@ func TestARevokedAddressServesOnlyTheFramesThatNamedIt(t *testing.T) {
 	assert.True(t, opened, "another origin revoked it")
 
 	s.Revoke(maker, address, []any{"named"})
+	_, found := s.Read(maker, address)
+	assert.False(t, found, "a script that reads it after")
 	_, opened = s.Open(maker, address, "later")
 	assert.False(t, opened, "a frame that names it after")
 	_, opened = s.Open(maker, address, "named")
