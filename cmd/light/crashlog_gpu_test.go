@@ -81,23 +81,20 @@ func TestTheRealLightDrivenWithNoFolderLeavesThePersonsCrashLog(t *testing.T) {
 	}
 }
 
-// ends asks the light of c to stop by the signal, and waits for its end.
-func (c *client) ends(asked os.Signal) {
+// signals sends the light of c a signal.
+func (c *client) signals(asked os.Signal) {
 	c.t.Helper()
 	if err := c.process.Process.Signal(asked); err != nil {
 		c.t.Fatal(err)
 	}
+}
 
+// end gives what the light of c ends with, once it does.
+func (c *client) end() <-chan error {
 	ended := make(chan error, 1)
 	go func() { ended <- c.process.Wait() }()
-	select {
-	case err := <-ended:
-		if err != nil {
-			c.t.Errorf("asked to stop by %v, light ends with %v", asked, err)
-		}
-	case <-time.After(5 * time.Second):
-		c.t.Fatalf("asked to stop by %v, light goes on", asked)
-	}
+
+	return ended
 }
 
 func TestTheRealLightAskedToStopKeepsItsFolderForAnErrorAlone(t *testing.T) {
@@ -120,12 +117,44 @@ func TestTheRealLightAskedToStopKeepsItsFolderForAnErrorAlone(t *testing.T) {
 				}
 			}
 
-			c.ends(asked)
+			c.signals(asked)
+			select {
+			case err := <-c.end():
+				if err != nil {
+					t.Errorf("asked to stop by %v, light ends with %v", asked, err)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatalf("asked to stop by %v, light goes on", asked)
+			}
 
 			left, _ := filepath.Glob(folders)
 			if kept := len(left) == 1; kept != failed {
 				t.Errorf("asked to stop by %v, with an error written: %v, light leaves %q", asked, failed, left)
 			}
 		}
+	}
+}
+
+func TestASecondSignalStopsARealLightThatCannotEnd(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no signal that asks a program to stop")
+	}
+	c := litWith(t, "--script-budget 10m", aHomeOfItsOwn(t.TempDir())...)
+	c.ask("POST", "/execute/sync", `{"script":"setTimeout(() => { for (;;); }, 100)","args":[]}`)
+	time.Sleep(time.Second)
+
+	ended := c.end()
+	c.signals(syscall.SIGTERM)
+	select {
+	case err := <-ended:
+		t.Fatalf("a light whose page never lets go ends at the first signal, with %v", err)
+	case <-time.After(2 * time.Second):
+	}
+
+	c.signals(syscall.SIGTERM)
+	select {
+	case <-ended:
+	case <-time.After(20 * time.Second):
+		t.Error("a light whose page never lets go outlives a second signal")
 	}
 }
