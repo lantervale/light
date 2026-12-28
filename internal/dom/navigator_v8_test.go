@@ -16,8 +16,17 @@ func TestTheNavigatorSaysWhatLightIsTold(t *testing.T) {
 	s := &scripted{t: t, answers: map[string]dom.Response{}}
 	s.start(`<p>page</p>`, dom.Host{
 		Navigator: dom.Navigator{Platform: "Win32", Languages: []string{"fr-FR", "fr", "en"}, Cores: 6, Driven: true},
-		Window:    func() dom.Window { return dom.Window{Width: 1024, Height: 680, X: 40, Y: 60} },
-		Ratio:     func() float32 { return 2 },
+		Window: func() dom.Window {
+			return dom.Window{
+				Width:        1024,
+				Height:       680,
+				X:            40,
+				Y:            60,
+				ScreenWidth:  1080,
+				ScreenHeight: 1920,
+			}
+		},
+		Ratio: func() float32 { return 2 },
 	})
 	for _, c := range []struct{ what, expression, want string }{
 		{"userAgent", `navigator.userAgent`, "light/test"},
@@ -36,9 +45,9 @@ func TestTheNavigatorSaysWhatLightIsTold(t *testing.T) {
 			navigator.mimeTypes.namedItem("application/pdf")].join()`, "0,,"},
 		{"what light has not", `[navigator.pdfViewerEnabled, navigator.javaEnabled(), navigator.maxTouchPoints,
 			navigator.doNotTrack].join()`, "false,false,0,"},
-		{"the screen is the window", `[screen.width, screen.height, screen.availWidth, screen.availHeight,
+		{"the screen the window is on", `[screen.width, screen.height, screen.availWidth, screen.availHeight,
 			screen.colorDepth, screen.pixelDepth, screen.orientation.type].join()`,
-			"1024,680,1024,680,24,24,landscape-primary"},
+			"1080,1920,1080,1920,24,24,portrait-primary"},
 		{"the window", `[outerWidth, outerHeight, innerWidth, innerHeight, screenX, screenY, screenLeft, screenTop,
 			devicePixelRatio].join()`, "1024,680,800,600,40,60,40,60,2"},
 	} {

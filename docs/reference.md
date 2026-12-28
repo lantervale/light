@@ -643,8 +643,8 @@ Scripts read the same: `navigator.userAgent`, `appVersion` (the User-Agent after
 ember's automation server (`EMBER_AUTOMATION`), a capture with its scripted input (`EMBER_CAPTURE…`), a hidden
 window (`EMBER_HIDDEN`) or WebDriver (`light drive`).
 
-light is not told its monitor's size, so `screen.width`, `height`, `availWidth` and `availHeight` are the window's,
-as `outerWidth` and `outerHeight`; `screenX` and `screenY` are where the window is, `innerWidth` and `innerHeight`
+`screen.width` and `height` are those of the screen the window is on, as `device-width` in a style, and `availWidth` and
+`availHeight` the same, as light is not told what the system keeps of it. `outerWidth` and `outerHeight` are the window's; `screenX` and `screenY` are where the window is, `innerWidth` and `innerHeight`
 the page's view, and `devicePixelRatio` the pixels a pixel of the page is drawn with (the display's scale times the
 zoom). `visualViewport` is that view too, at a `scale` of 1, as light does not pinch a page. `Date` and `Intl` use the
 system's time zone.

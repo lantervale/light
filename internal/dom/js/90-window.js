@@ -106,14 +106,14 @@ define(window, {
   setTimeout, clearTimeout, setInterval, clearInterval: clearTimeout, requestAnimationFrame, cancelAnimationFrame,
   queueMicrotask, requestIdleCallback, cancelIdleCallback: clearTimeout, setImmediate: undefined,
   history, navigator, performance, crypto, customElements, CSS, structuredClone,
-  // light is not told its monitor's size: the screen scripts read is
-  // the window itself, the part of it light knows.
+  // The screen is the one light's window is on, as device-width has it in
+  // a page's styles. What the system keeps of it is not known.
   screen: {
-    get width() { return host("around")[0]; }, get height() { return host("around")[1]; },
-    get availWidth() { return host("around")[0]; }, get availHeight() { return host("around")[1]; },
+    get width() { return host("around")[4]; }, get height() { return host("around")[5]; },
+    get availWidth() { return host("around")[4]; }, get availHeight() { return host("around")[5]; },
     colorDepth: 24, pixelDepth: 24,
     orientation: {
-      get type() { const [width, height] = host("around"); return width >= height ? "landscape-primary" : "portrait-primary"; },
+      get type() { const [, , , , width, height] = host("around"); return width >= height ? "landscape-primary" : "portrait-primary"; },
       angle: 0, addEventListener() {}, removeEventListener() {},
     },
   },
