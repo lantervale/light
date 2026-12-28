@@ -21,9 +21,6 @@ import (
 type scriptsOf struct {
 	inOrder []*turn
 	waited  int
-	// forced are the script elements whose async is true while their
-	// attribute says nothing: those a script made, until async is set.
-	forced map[*webdom.Node]bool
 	// running is the script element whose script runs.
 	running *webdom.Node
 	// batches counts the insertions under way of more than one node, a
@@ -71,7 +68,7 @@ func childText(n *webdom.Node) string {
 // was about to, one out of the page, one with nothing to run or of a
 // type that is no script's.
 func (r *Runtime) prepare(n *webdom.Node) {
-	if r.closed || !isScript(n) || r.ran[n] {
+	if r.closed || !isScript(n) || r.records.about(n).ran {
 		return
 	}
 	if r.scripts.batches > 0 {
@@ -89,13 +86,13 @@ func (r *Runtime) prepare(n *webdom.Node) {
 	if kind == "" {
 		return
 	}
-	r.ran[n] = true
+	r.neverRuns(n)
 	_, fallback := attribute(n, "nomodule")
 	if kind == web.ClassicScript && fallback {
 		return
 	}
 	_, async := attribute(n, "async")
-	ordered := !async && !r.scripts.forced[n]
+	ordered := !async && !r.records.about(n).forced
 	address := ""
 	if external {
 		if address = r.resolve(src); strings.Trim(src, " \t\n\f\r") == "" || address == "" {
@@ -140,11 +137,19 @@ func (r *Runtime) prepare(n *webdom.Node) {
 	}
 }
 
+// neverRuns notes that the script element n ran, or is not to run at all: it
+// does not from then on, wherever it is put.
+func (r *Runtime) neverRuns(n *webdom.Node) { r.note(n, func(k *record) { k.ran = true }) }
+
+// force has the async of the script element n be true while its attribute says
+// nothing, as for one a script made, until async is set.
+func (r *Runtime) force(n *webdom.Node, on bool) { r.note(n, func(k *record) { k.forced = on }) }
+
 // ours reports whether the script element n is still of the page's
 // document: one moved to another document once prepared runs in
 // neither, nor here once that document closed.
 func (r *Runtime) ours(n *webdom.Node) bool {
-	kept := r.keeps[n]
+	kept := r.records.about(n).keeper
 	return (kept == nil || kept == r) && r.home(n) == nil
 }
 
@@ -190,11 +195,11 @@ func (r *Runtime) ranDynamic(t *turn) {
 // was forced.
 func (r *Runtime) async(n *webdom.Node, a arguments) (any, error) {
 	if a.flag(1) {
-		delete(r.scripts.forced, n)
+		r.force(n, false)
 		return nothing()
 	}
 	_, set := attribute(n, "async")
-	return set || r.scripts.forced[n], nil
+	return set || r.records.about(n).forced, nil
 }
 
 // parsedScripts are the script elements the parser prepared: those that are
@@ -213,7 +218,7 @@ func (r *Runtime) parsedScripts() map[*webdom.Node]bool {
 	walk(r.tree.Root(), func(n *webdom.Node) bool {
 		if isScript(n) && !prepared[n] {
 			if _, async := attribute(n, "async"); !async {
-				r.scripts.forced[n] = true
+				r.force(n, true)
 			}
 		}
 		return true
@@ -227,7 +232,7 @@ func (r *Runtime) scriptAttr(n *webdom.Node, name string, had bool) {
 	switch {
 	case !isScript(n):
 	case name == "async":
-		delete(r.scripts.forced, n)
+		r.force(n, false)
 	case !had && (name == "src" && ofHTML(n) || name == "href" && ofSVG(n)):
 		r.prepare(n)
 	}

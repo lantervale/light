@@ -1,0 +1,90 @@
+package dom
+
+import (
+	"testing"
+
+	"github.com/lantervale/light/internal/webdom"
+)
+
+// kinOfTwo are two documents that share what they know of nodes.
+func kinOfTwo() (*Runtime, *Runtime) {
+	shared := newNumbers()
+
+	return &Runtime{handles: newHandles(shared)}, &Runtime{handles: newHandles(shared)}
+}
+
+func TestANodeNothingIsKnownOfHasNoRecord(t *testing.T) {
+	r, _ := kinOfTwo()
+	n := webdom.NewElementNS(webdom.NamespaceHTML, "script")
+
+	r.note(n, func(k *record) { k.loose = false })
+	if len(r.records) != 0 {
+		t.Error("a note that says nothing is kept")
+	}
+
+	number := r.ref(n)
+	r.force(n, true)
+	r.release(number)
+	if len(r.records) != 1 || !r.records.about(n).forced || r.number(n) != 0 {
+		t.Errorf("a node no script holds any more is known as %+v", r.records.about(n))
+	}
+
+	r.force(n, false)
+	if len(r.records) != 0 {
+		t.Errorf("with its last note gone a node is known as %+v", r.records.about(n))
+	}
+}
+
+func TestANodeHasOneNumberForAKin(t *testing.T) {
+	first, second := kinOfTwo()
+	text := webdom.NewOfKind(webdom.KindText, "", "words")
+	element := webdom.NewElementNS(webdom.NamespaceHTML, "p")
+
+	number := first.ref(text)
+
+	if number >= 0 || second.ref(text) != number {
+		t.Errorf("a text is %d to one, %d to its kin", number, second.ref(text))
+	}
+	if first.ref(element) <= 0 || first.ref(nil) != 0 {
+		t.Errorf("an element is %d, none is %d", first.ref(element), first.ref(nil))
+	}
+	if second.keeper(text) != first {
+		t.Error("the node is kept by the one that asked for its number last")
+	}
+}
+
+func TestADocumentOfOnesScriptsIsNoDocumentOfItsKins(t *testing.T) {
+	first, second := kinOfTwo()
+	document := webdom.NewOfKind(webdom.KindDocument, "", "")
+	inside := webdom.NewElementNS(webdom.NamespaceHTML, "p")
+
+	first.note(document, func(k *record) { k.document = &made{xml: true} })
+	first.note(inside, func(k *record) { k.owner = document })
+
+	if first.documentOf(document) == nil || first.ownerOf(inside) != document {
+		t.Error("the one whose script made the document does not know it")
+	}
+	if second.documentOf(document) != nil || second.ownerOf(inside) != nil {
+		t.Error("its kin takes the document for one of its own scripts'")
+	}
+}
+
+func TestWhatOneAloneKnewGoesWithItAndTheRestStays(t *testing.T) {
+	first, second := kinOfTwo()
+	held := webdom.NewElementNS(webdom.NamespaceHTML, "script")
+	alone := webdom.NewElementNS(webdom.NamespaceHTML, "script")
+	others := webdom.NewElementNS(webdom.NamespaceHTML, "script")
+	first.ref(held)
+	first.neverRuns(held)
+	first.neverRuns(alone)
+	second.neverRuns(others)
+
+	first.unnoted()
+
+	if !second.records.about(held).ran || !second.records.about(others).ran {
+		t.Error("what a kin holds, or knew itself, was let go of")
+	}
+	if _, known := second.records[alone]; known {
+		t.Error("what the one that closed knew alone stays")
+	}
+}

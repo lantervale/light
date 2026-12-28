@@ -41,16 +41,16 @@ const (
 // home is the document a script made that n is of, n itself for such
 // a document, nil for a node of the page.
 func (r *Runtime) home(n *webdom.Node) *webdom.Node {
-	if r.docs[n] != nil {
+	if r.documentOf(n) != nil {
 		return n
 	}
-	return r.owners[n]
+	return r.ownerOf(n)
 }
 
 // xmlOf reports whether n is of a document read by XML's rules.
 func (r *Runtime) xmlOf(n *webdom.Node) bool {
 	if d := r.home(n); d != nil {
-		return r.docs[d].xml
+		return r.documentOf(d).xml
 	}
 	return r.tree.XML()
 }
@@ -70,21 +70,19 @@ func (r *Runtime) each(n *webdom.Node, visit func(*webdom.Node)) {
 // made, of the page for nil. What ui had of them is let go of: a
 // document a script made shows nothing.
 func (r *Runtime) adopt(n, to *webdom.Node) {
-	delete(r.loose, n)
+	r.note(n, func(k *record) { k.loose = false })
 	r.each(n, func(c *webdom.Node) {
-		if to == nil {
-			delete(r.owners, c)
-			return
+		r.note(c, func(k *record) { k.owner = to })
+		if to != nil {
+			r.tree.Unshow(c)
 		}
-		r.owners[c] = to
-		r.tree.Unshow(c)
 	})
 }
 
 // own makes n a node of the document the argument at names, when it
 // names one a script made.
 func (r *Runtime) own(n *webdom.Node, a arguments, at int) int {
-	if d := r.nodes[int(a.number(at))]; d != nil && r.docs[d] != nil {
+	if d := r.nodes[int(a.number(at))]; d != nil && r.documentOf(d) != nil {
 		r.adopt(n, d)
 	}
 	return r.ref(n)
@@ -96,17 +94,19 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 	count := 0
 	r.each(root, func(c *webdom.Node) {
 		count++
-		if c != root {
-			r.owners[c] = root
-		}
-		if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
-			r.ran[c] = true
-		}
+		r.note(c, func(k *record) {
+			if c != root {
+				k.owner = root
+			}
+			if webdom.AtomOf(c) == atom.Script {
+				k.ran = true
+			}
+		})
 	})
 	if r.made += count; r.made > maxNodes {
 		return 0, errTooManyNodes
 	}
-	r.docs[root] = &what
+	r.note(root, func(k *record) { k.document = &what })
 	return r.ref(root), nil
 }
 
@@ -149,13 +149,13 @@ func (r *Runtime) documents(a arguments) (any, error) {
 func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error) {
 	switch what {
 	case "owner":
-		return r.pageOr(r.owners[n], 0), nil
+		return r.pageOr(r.ownerOf(n), 0), nil
 	case "xml":
 		return r.xmlOf(n), nil
 	case "prefix":
 		return r.prefixOf(n), nil
 	case "info":
-		if d := r.docs[n]; d != nil {
+		if d := r.documentOf(n); d != nil {
 			return []any{d.media, d.xml, d.address, "", d.quirks}, nil
 		}
 		return []any{r.page.Media, r.tree.XML(), r.page.Address, r.page.Encoding, r.tree.Quirks()}, nil
@@ -172,7 +172,7 @@ func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error)
 			return nil, missing
 		}
 		to := n
-		if r.docs[n] == nil {
+		if r.documentOf(n) == nil {
 			to = nil
 		}
 		r.receive(child)
@@ -240,7 +240,7 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 		if err != nil {
 			return []any{0, err.Error()}, nil //nolint:nilerr // told to the script, which decides
 		}
-		maps.Copy(r.prefixes, prefixes)
+		r.prefixed(maps.All(prefixes))
 		root = func(string) *webdom.Node { return read }
 	}
 	parsed := root(source)
@@ -258,7 +258,7 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 // a document a script made, of the kind n is.
 func (r *Runtime) cloned(n *webdom.Node, deep bool) (any, error) {
 	what := made{media: r.page.Media, xml: r.tree.XML(), quirks: r.tree.Quirks()}
-	if d := r.docs[n]; d != nil {
+	if d := r.documentOf(n); d != nil {
 		what = *d
 	}
 	root := webdom.NewOfKind(webdom.KindDocument, "", "")
@@ -330,12 +330,12 @@ func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) 
 		if err != nil {
 			return nil, errors.New("SyntaxError: " + err.Error())
 		}
-		maps.Copy(r.prefixes, prefixes)
+		r.prefixed(maps.All(prefixes))
 		nodes = read
 		for _, c := range nodes {
 			r.each(c, func(c *webdom.Node) {
-				if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
-					r.ran[c] = true
+				if webdom.AtomOf(c) == atom.Script {
+					r.neverRuns(c)
 				}
 			})
 		}
