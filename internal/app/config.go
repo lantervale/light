@@ -123,12 +123,24 @@ func (s *Screen) apply() {
 	}
 }
 
-// drawAsSet has the screen's Document, and the pages it shows, scroll
-// and draw as the settings say.
+// drawAsSet has the screen's Document, and the pages it shows, scroll,
+// draw and play their pictures as the settings say.
 func (s *Screen) drawAsSet() {
 	s.doc.SetWheelScroll(s.config.ScrollFactor())
 	s.doc.SetInstantScrolls(s.config.InstantScrolls)
 	s.doc.SetRenderScale(float32(s.config.RenderScale) / 100)
+	s.doc.SetAnimatedPictures(picturePlay(s.config))
+}
+
+func picturePlay(c config.Config) ui.PicturePlay {
+	switch c.AnimatedPictures {
+	case config.PlayOnce:
+		return ui.PlayOnce
+	case config.PlayNever:
+		return ui.PlayNever
+	default:
+		return ui.PlayNormally
+	}
 }
 
 // shade draws the shown page dark when the settings say so, or the

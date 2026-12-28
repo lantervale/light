@@ -161,6 +161,9 @@ type Config struct {
 	// are stretched, in percent of the display's pixels: one of
 	// RenderScales.
 	RenderScale int `json:"render_scale"`
+	// AnimatedPictures is how the animated pictures of the pages play:
+	// one of PicturePlays.
+	AnimatedPictures string `json:"animated_pictures"`
 	// ScriptMemory is how many megabytes the scripts of a page loaded
 	// from now on may use before they are stopped: one of
 	// ScriptMemories.
@@ -221,6 +224,8 @@ func Default() Config {
 		Preset:       PresetBalanced,
 		RenderScale:  FullScale,
 		ScriptMemory: NormalScriptMemory,
+
+		AnimatedPictures: PlayNormally,
 	}
 }
 
