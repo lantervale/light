@@ -34,7 +34,7 @@ func tunables() []tunable {
 		id:    "tune-sheet-cache",
 		label: "Stylesheet cache",
 		unit:  "MB",
-		does: "The stylesheets light keeps parsed for every page, by the size of their text: a sheet read " +
+		does: "The stylesheets light keeps parsed for every page, by the memory they take: a sheet read " +
 			"lately, on this site or another, is not parsed again.",
 		higher: "Higher: more sheets skip parsing when a page is loaded again or shares its sheets, for more " +
 			"memory.",

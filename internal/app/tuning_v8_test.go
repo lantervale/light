@@ -19,8 +19,8 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	d.begin("{}")
 	d.open("light://tuning")
 	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
-	if limit, _ := css.KeptSheets(); limit != 16<<20 {
-		t.Fatalf("light keeps %d bytes of sheets parsed at first, not 16 MB", limit)
+	if limit, _ := css.KeptSheets(); limit != 64<<20 {
+		t.Fatalf("light keeps %d bytes of sheets parsed at first, not 64 MB", limit)
 	}
 
 	row := d.text("/{s}/element/" + d.find("#tune-sheet-cache-row") + "/text")
@@ -46,7 +46,7 @@ func TestTheStylesheetCacheIsTunedOnItsPageAndKept(t *testing.T) {
 	if err != nil || kept.SheetCache != 4 {
 		t.Fatalf("the file holds %d MB, %v", kept.SheetCache, err)
 	}
-	css.KeepParsedSheets(16 << 20)
+	css.KeepParsedSheets(64 << 20)
 }
 
 func TestTheFontCacheIsTunedOnItsPageAndKept(t *testing.T) {

@@ -135,10 +135,11 @@ type Config struct {
 	// (<table>.<column>, <tab>.<pane>); one not there has its own. Width
 	// reads one, WithWidth sets one.
 	ToolsWidths string `json:"tools_widths"`
-	// SheetCache is how many megabytes of stylesheet text the sheets
-	// kept parsed for every page may hold (css.KeepParsedSheets), 0 for
-	// none: memory against parsing a sheet seen before again.
-	SheetCache int `json:"sheet_cache_mb"`
+	// SheetCache is how many megabytes of memory the sheets kept parsed
+	// for every page may take (css.KeepParsedSheets), 0 for none: memory
+	// against parsing a sheet seen before again. A file's sheet_cache_mb
+	// counted their text instead, a few times less, and is left unread.
+	SheetCache int `json:"parsed_sheets_mb"`
 	// MeasuredText is how many megabytes of text, measured in its fonts,
 	// each page loaded from now on keeps across its layouts
 	// (ui.KeepMeasuredText), 0 for none: memory a page against shaping
@@ -198,7 +199,7 @@ func Default() Config {
 	return Config{
 		StartPage: tabs.Home, SearchEngine: search.Default, KeepHistory: true, HistoryLimit: 2000, Zoom: 100,
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
-		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
+		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 64,
 		MeasuredText: 16,
 		FontCache:    32,
 	}

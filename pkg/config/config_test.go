@@ -16,7 +16,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 	want := config.Config{
 		StartPage: tabs.Home, SearchEngine: search.DuckDuckGo, KeepHistory: true, HistoryLimit: 2000, Zoom: 100,
 		Pictures: true, Timeout: 30, Redirects: 10, MetaRefresh: true, Requests: 1000,
-		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 16,
+		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 64,
 		MeasuredText: 16,
 		FontCache:    32,
 	}
@@ -211,13 +211,13 @@ func TestAPagesCategoryIsKeptADayUntilSetOtherwiseAndNotAtAllAtZero(t *testing.T
 	}
 }
 
-func TestTheStylesheetCacheIsSixteenMegabytesUnlessSetWithinItsBounds(t *testing.T) {
-	older, err := config.Decode([]byte(`{"zoom": 120}`))
-	if err != nil || older.SheetCache != 16 {
+func TestTheStylesheetCacheIsSixtyFourMegabytesUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120, "sheet_cache_mb": 16}`))
+	if err != nil || older.SheetCache != 64 {
 		t.Fatalf("a file written before the setting reads %d, %v", older.SheetCache, err)
 	}
-	for set, want := range map[int]int{0: 0, 64: 64, config.MaxSheetCache: config.MaxSheetCache, -1: 16,
-		config.MaxSheetCache + 1: 16} {
+	for set, want := range map[int]int{0: 0, 16: 16, config.MaxSheetCache: config.MaxSheetCache, -1: 64,
+		config.MaxSheetCache + 1: 64} {
 		c := config.Default()
 		c.SheetCache = set
 		if got := c.Valid().SheetCache; got != want {
