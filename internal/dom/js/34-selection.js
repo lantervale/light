@@ -17,25 +17,22 @@ const rangeBetween = (anchor, anchorAt, focus, focusAt) => {
   return { backward, range: liveRange(state, Object.create(Range.prototype)) };
 };
 
-// textEnds are the first and the last place in the text a range holds,
-// null when it holds no text.
-const textEnds = (state) => {
-  const { sn, so, en, eo } = state;
-  let first = sn instanceof Text ? [sn, so] : null;
-  let last = en instanceof Text ? [en, eo] : null;
-
-  if (!first || !last) {
-    const stop = kidAt(en, eo) || followingIn(en, null, true);
-    let node = kidAt(sn, so) || followingIn(sn, null, true);
-    for (; node && node !== stop; node = followingIn(node, null)) {
-      if (!(node instanceof Text)) continue;
-      first = first || [node, 0];
-      if (!(en instanceof Text)) last = [node, node.length];
-    }
+// textEnds are the first and the last place a range holds in text that is
+// drawn, null when it holds none: a script's text is not.
+const textEnds = ({ sn, so, en, eo }) => {
+  const texts = sn instanceof Text ? [sn] : [];
+  const stop = kidAt(en, eo) || followingIn(en, null, true);
+  const within = sn === en && sn instanceof Text;
+  let node = within ? null : kidAt(sn, so) || followingIn(sn, null, true);
+  for (; node && node !== stop; node = followingIn(node, null)) {
+    if (node instanceof Text) texts.push(node);
   }
 
+  const drawn = (text) => host("drawn", text[REF]);
+  const first = texts.find(drawn);
   if (!first) return null;
-  return [first, last || [first[0], first[0].length]];
+  const last = texts.findLast(drawn);
+  return [[first, first === sn ? so : 0], [last, last === en ? eo : last.length]];
 };
 
 // tellSelection has light select what the picked range holds.
