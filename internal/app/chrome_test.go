@@ -29,7 +29,7 @@ func (s *shown) box(id string) geom.Rect {
 	if n == nil {
 		s.t.Fatalf("no element %q", id)
 	}
-	return n.Box()
+	return s.doc.BorderBox(n)
 }
 
 func (s *shown) command(k input.Key) {
@@ -97,7 +97,7 @@ func TestTabsShrinkAsTheyMultiply(t *testing.T) {
 		t.Fatalf("the + is at %v, want after the last tab (%v) and before the tab list's button (%v)", add, last, all)
 	}
 	face := s.doc.ByID("tab-0").Children()[0].Children()
-	name, closer := face[len(face)-2].Box(), s.box("close-0")
+	name, closer := s.doc.BorderBox(face[len(face)-2]), s.box("close-0")
 	if name.X+name.W > closer.X || closer.X+closer.W > first.X+first.W {
 		t.Fatalf("the tab's name runs to %v, its × stands at %v, in a tab ending at %v", name.X+name.W, closer,
 			first.X+first.W)

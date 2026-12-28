@@ -150,7 +150,7 @@ func (s *Screen) followComplete() {
 	if step != 0 && held {
 		s.stepOffer(step)
 	}
-	stage, field := s.view.Parent().Box(), s.field.Box()
+	stage, field := s.doc.BorderBox(s.view.Parent()), s.doc.BorderBox(s.field)
 	if style := fmt.Sprintf("left: %gpx; width: %gpx", field.X-stage.X, field.W); c.root.Style() != style {
 		css.SetStyle(c.root, style)
 	}
@@ -188,7 +188,7 @@ func (s *Screen) pointedOffer(in *input.State) bool {
 // offerAt is the row under at, -1 for none.
 func (s *Screen) offerAt(at geom.Vec2) int {
 	for i, row := range s.completing.root.Children() {
-		if row.Box().Contains(at) {
+		if s.doc.BorderBox(row).Contains(at) {
 			return i
 		}
 	}

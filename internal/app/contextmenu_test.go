@@ -35,7 +35,7 @@ func TestARightClickOnThePageOffersItsMoves(t *testing.T) {
 		"[Back Forward (off) Reload - Save page as… "+tools+"]"; got != want {
 		t.Fatalf("the page's menu is %s, want %s", got, want)
 	}
-	if box := s.menu.Node().Box(); box.X != at.X || box.Y != at.Y {
+	if box := s.doc.BorderBox(s.menu.Node()); box.X != at.X || box.Y != at.Y {
 		t.Errorf("the menu is at %v, the pointer at %v", box, at)
 	}
 	s.clean()
@@ -44,7 +44,7 @@ func TestARightClickOnThePageOffersItsMoves(t *testing.T) {
 	if s.menu.IsOpen() {
 		t.Fatal("the menu stays open after a choice")
 	}
-	s.rightClickAt(s.node("page").Children()[0].Box().Center())
+	s.rightClickAt(s.doc.BorderBox(s.node("page").Children()[0]).Center())
 	if got, want := labels(s.entries()),
 		"[Back Forward (off) Reload - Save page as… (off) "+tools+"]"; got != want {
 		t.Fatalf("a page of light's own offers %s, want %s", got, want)
@@ -260,7 +260,7 @@ func TestTheMenuStaysInTheWindowAndClosesWhenThingsMove(t *testing.T) {
 	s.visit(srv.URL + "/")
 	size := s.win.Size()
 	s.rightClickAt(geom.V2(size.X-4, size.Y-4))
-	if box := s.menu.Node().Box(); box.X+box.W > size.X || box.Y+box.H > size.Y {
+	if box := s.doc.BorderBox(s.menu.Node()); box.X+box.W > size.X || box.Y+box.H > size.Y {
 		t.Fatalf("the menu is at %v in a window of %v", box, size)
 	}
 	s.in.AddWheel(geom.V2(0, 1))
@@ -288,8 +288,8 @@ func TestAChoiceInTheMenuClicksNothingOfThePageUnderIt(t *testing.T) {
 	s.visit(srv.URL + "/")
 	link := s.inPage("vault")
 	s.rightClickAt(link.Sub(geom.V2(20, 40)))
-	if !s.menu.Node().Box().Contains(link) {
-		t.Fatalf("the menu at %v does not cover the link at %v", s.menu.Node().Box(), link)
+	if !s.doc.BorderBox(s.menu.Node()).Contains(link) {
+		t.Fatalf("the menu at %v does not cover the link at %v", s.doc.BorderBox(s.menu.Node()), link)
 	}
 	s.clickAt(link)
 	s.at(srv.URL + "/")

@@ -31,7 +31,7 @@ func fallenBack(t *testing.T, doc *ui.Document, like *ui.Node, text string) floa
 			span.SetAttr("lang", lang)
 		}
 		d.Body().Append(span)
-		return func() float32 { d.Layout(geom.V2(800, 200)); return span.Box().W }
+		return func() float32 { d.Layout(geom.V2(800, 200)); return d.BorderBox(span).W }
 	}
 	alone := width()()
 	fallen := width(ui.SystemFonts())
@@ -62,7 +62,7 @@ func TestATabNamedInAScriptOfNoEngineFaceDrawsItsLetters(t *testing.T) {
 			want := fallenBack(t, s.doc, name, c.title)
 			var got float32
 			drawn := func() bool {
-				got = name.Box().W
+				got = s.doc.BorderBox(name).W
 				return math.Abs(float64(got-want)) < 0.5
 			}
 			if s.framesUntil(drawn) {

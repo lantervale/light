@@ -122,7 +122,7 @@ func TestTheMenuHangsFromItsButtonAndListsWhatLightDoes(t *testing.T) {
 	if got := s.rows(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("the menu lists\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	card, notch := s.box("app-menu"), s.choices.Children()[0].Box()
+	card, notch := s.box("app-menu"), s.doc.BorderBox(s.choices.Children()[0])
 	if centre := notch.Center().X; centre < button.X || centre > button.X+button.W || card.Y < button.Y+button.H ||
 		card.X+card.W > bar.X+bar.W {
 		t.Fatalf("the menu %v, its notch %v, does not hang from its button %v", card, notch, button)

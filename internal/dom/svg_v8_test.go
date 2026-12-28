@@ -46,14 +46,15 @@ func TestAnSvgAScriptChangesIsDrawnAgain(t *testing.T) {
 			strings.Contains(got, `viewBox="0 0 12 12"`)
 	})
 	s.layout()
-	if box := s.byID("icon").Box(); box.W != 60 || box.H != 60 {
+	if box := s.page.Doc.BorderBox(s.byID("icon")); box.W != 60 || box.H != 60 {
 		t.Errorf("the svg is %v by %v, want 60 by 60", box.W, box.H)
 	}
 	s.eval(`shape.remove();
 		host.innerHTML = '<svg id="made" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>'`)
 	s.frames("the shape gone", func() bool { return !strings.Contains(s.picture("icon"), "<path") })
 	s.layout()
-	if box := s.byID("made").Box(); box.W != 16 || box.H != 16 || !strings.Contains(s.picture("made"), "<rect") {
+	box := s.page.Doc.BorderBox(s.byID("made"))
+	if box.W != 16 || box.H != 16 || !strings.Contains(s.picture("made"), "<rect") {
 		t.Errorf("the svg a script wrote is %v by %v: %s", box.W, box.H, s.picture("made"))
 	}
 	if got := s.eval(
@@ -78,7 +79,8 @@ func TestAnSvgAScriptMakesIsDrawn(t *testing.T) {
 		round.appendChild(make("svg", { id: "inner", width: "5", height: "5" }))`)
 	s.layout()
 
-	if box := s.byID("icon").Box(); box.W != 24 || box.H != 24 || !strings.Contains(s.picture("icon"), `d="M0 0h24v24z"`) {
+	box := s.page.Doc.BorderBox(s.byID("icon"))
+	if box.W != 24 || box.H != 24 || !strings.Contains(s.picture("icon"), `d="M0 0h24v24z"`) {
 		t.Errorf("the svg a script made is %v by %v: %s", box.W, box.H, s.picture("icon"))
 	}
 	s.frames("the one inside another drawn with it", func() bool {
@@ -89,7 +91,7 @@ func TestAnSvgAScriptMakesIsDrawn(t *testing.T) {
 	s.frames("the svg drawn again", func() bool { return strings.Contains(s.picture("icon"), `d="M0 0h12v12z"`) })
 	s.eval(`host.appendChild(icon.cloneNode(true)).id = "copy"`)
 	s.layout()
-	if box := s.byID("copy").Box(); box.W != 24 {
+	if box := s.page.Doc.BorderBox(s.byID("copy")); box.W != 24 {
 		t.Errorf("a copy of it is %v wide", box.W)
 	}
 	s.quiet()

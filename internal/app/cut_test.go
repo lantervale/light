@@ -39,7 +39,7 @@ func TestALongPageIsShownToItsEnd(t *testing.T) {
 	last := s.shownPage().Doc.ByID("last")
 	require.NotNil(t, last)
 	assert.Equal(t, "the end", last.Text())
-	assert.Positive(t, last.Box().H)
+	assert.Positive(t, s.shownPage().Doc.BorderBox(last).H)
 	assert.Nil(t, s.doc.ByID("cut"))
 }
 

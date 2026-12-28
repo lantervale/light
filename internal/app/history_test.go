@@ -88,8 +88,9 @@ func TestAVisitToASiteWithNoIconKeepsItsTitleInLineWithTheOthers(t *testing.T) {
 	s.frame()
 	rows := s.node("history-list").Children()
 	bare, guide := rows[1].Children(), rows[2].Children()
-	if bare[2].Text() != "Bare" || bare[2].Box().X != guide[2].Box().X {
-		t.Fatalf("%q starts at %v, %q at %v", bare[2].Text(), bare[2].Box().X, guide[2].Text(), guide[2].Box().X)
+	short, long := s.doc.BorderBox(bare[2]), s.doc.BorderBox(guide[2])
+	if bare[2].Text() != "Bare" || short.X != long.X {
+		t.Fatalf("%q starts at %v, %q at %v", bare[2].Text(), short.X, guide[2].Text(), long.X)
 	}
 	s.clean()
 }
