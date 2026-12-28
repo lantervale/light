@@ -678,6 +678,14 @@ func (r *Runtime) closest(n *html.Node, a arguments) (any, error) {
 	return 0, nil
 }
 
+// formOf is the form a field was written in, for one that is not in it.
+func (r *Runtime) formOf(n *html.Node, _ arguments) (any, error) {
+	return r.ref(r.tree.FormOf(n)), nil
+}
+
+// strayFields reports whether the page has such fields.
+func (r *Runtime) strayFields(arguments) (any, error) { return r.tree.Strays(), nil }
+
 func (r *Runtime) byID(a arguments) (any, error) {
 	return r.ref(r.tree.ByID(a.text(0))), nil
 }

@@ -355,6 +355,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Parsed)
 	b := newBuilder(l, answer.URL, links)
 	b.preloads = preloadsOf(ctx)
+	b.strays = page.strays
 	if page.references != nil {
 		b.references = page.references
 	}
@@ -421,13 +422,11 @@ func (l *Loader) parse(page *Page, answer *fetch.Answer) (*html.Node, Prefixes, 
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()
-	root, err := html.ParseWithOptions(strings.NewReader(cut(page.Source)), html.ParseOptionEnableScripting(l.Scripts))
+	root, strays, err := parsePage(cut(page.Source), l.Scripts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	if l.Scripts {
-		writtenIn(cut(page.Source)).restore(root)
-	}
+	page.strays = strays
 	return root, nil, nil
 }
 

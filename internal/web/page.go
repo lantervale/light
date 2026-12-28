@@ -74,6 +74,8 @@ type Page struct {
 	pictures *pictureWatch
 	// references is where the page's references are read from.
 	references *references
+	// strays are the fields its parser gave a form they are not in.
+	strays strayFields
 	// extent is how much of it was built, nil for a page that is no
 	// Document.
 	extent *extent

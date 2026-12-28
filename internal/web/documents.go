@@ -21,7 +21,8 @@ func (t *Tree) Parsed(markup string) *html.Node {
 	if err != nil {
 		return &html.Node{Type: html.DocumentNode}
 	}
-	writtenIn(cut(markup)).restore(root)
+	order, _ := writtenIn(cut(markup))
+	order.restore(root)
 	t.apart(root)
 	return root
 }

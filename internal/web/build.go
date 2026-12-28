@@ -156,7 +156,7 @@ var elements = map[string]func(...ui.Arg) *ui.Node{
 	"blockquote": emberhtml.Blockquote,
 	"figure":     emberhtml.Figure,
 	"figcaption": emberhtml.Figcaption,
-	"form":       emberhtml.Form,
+	tagForm:      emberhtml.Form,
 	"fieldset":   emberhtml.Fieldset,
 	"legend":     emberhtml.Legend,
 	"address":    emberhtml.Address,
@@ -228,6 +228,7 @@ type builder struct {
 	// links to is read from.
 	base       *url.URL
 	references *references
+	strays     strayFields
 	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
@@ -646,6 +647,9 @@ func (b *builder) attributes(n *html.Node, e *ui.Node) {
 
 	for _, a := range n.Attr {
 		b.attribute(n, e, a.Key, a.Val)
+	}
+	if name, value := b.nameStray(n); name != "" {
+		e.SetAttr(name, value)
 	}
 }
 

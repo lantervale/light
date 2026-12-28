@@ -188,7 +188,7 @@ func (t *Tree) Fragment(markup, within string) []*html.Node {
 	if err != nil {
 		return nil
 	}
-	order := writtenIn(markup)
+	order, _ := writtenIn(markup)
 	for _, n := range nodes {
 		order.restore(n)
 		t.apart(n)
@@ -233,23 +233,27 @@ func sorted(attributes []html.Attribute) bool {
 }
 
 // writtenIn reads the start tags of markup for the order of their
-// attributes, where it is not the one the parser gives them.
-func writtenIn(markup string) attributeOrder {
+// attributes, where it is not the one the parser gives them, and for how
+// many fields are written in each form.
+func writtenIn(markup string) (attributeOrder, []int) {
 	if !strings.Contains(markup, "<") {
-		return nil
+		return nil, nil
 	}
-	order := attributeOrder{}
+	order, met := attributeOrder{}, tags{}
 	token := html.Token{}
 	for z := html.NewTokenizer(strings.NewReader(markup)); ; {
 		kind := z.Next()
 		if kind == html.ErrorToken {
-			return order
+			return order, met.fields
 		}
-		if kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+		ends := kind == html.EndTagToken
+		if !ends && kind != html.StartTagToken && kind != html.SelfClosingTagToken {
 			continue
 		}
 		name, more := z.TagName()
-		if !more || !formatting[atom.Lookup(name)] {
+		tag := atom.Lookup(name)
+		met.met(tag, ends)
+		if ends || !more || !formatting[tag] {
 			continue
 		}
 		token.Data, token.Attr = string(name), token.Attr[:0]
@@ -589,6 +593,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 		before = child.NextSibling
 	}
 	t.Remove(child)
+	t.settleStrays(child)
 	parent.InsertBefore(child, before)
 	t.changes++
 	t.redraw(parent)
@@ -727,6 +732,7 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 	if u := t.shown[n]; u != nil {
 		t.b.attribute(n, u, name, value)
 	}
+	t.restray(n, name)
 	t.rehold(n)
 }
 
@@ -738,6 +744,7 @@ func (t *Tree) RemoveAttr(n *html.Node, name string) {
 	t.renamed(n, before)
 	t.redraw(n)
 	t.unset(n, name)
+	t.restray(n, name)
 	t.rehold(n)
 }
 

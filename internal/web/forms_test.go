@@ -157,10 +157,15 @@ func TestEachButtonOfAConsentPageSendsItsOwnForm(t *testing.T) {
 }
 
 func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(`<form method="post" action="/save"><input name="q" id="q"><input name="r">
-			<button id="go">Go</button></form>`))
+		page := `<form method="post" action="/save"><input name="q" id="q"><input name="r">
+			<button id="go">Go</button></form>`
+		if r.URL.Path == "/table" {
+			page = `<table><form method="post" action="/save"><tr><td><input name="q" id="q"><input name="r"></td></tr>
+				<tr><td><button id="go">Go</button></td></tr></form></table>`
+		}
+		_, _ = w.Write([]byte(page))
 	}))
 	t.Cleanup(srv.Close)
 	for _, c := range []struct {
@@ -174,17 +179,19 @@ func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
 			s.in.SetKey(input.KeyEnter, false)
 		}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			s := show(t)
-			doc := s.visit(srv.URL + "/")
-			s.click(doc.ByID("q"))
-			c.send(s, doc)
-			for range 5 {
-				s.frame()
-			}
-			if want := []string{srv.URL + "/save"}; !slices.Equal(s.posted, want) {
-				t.Fatalf("the form was posted to %q", s.posted)
-			}
-		})
+		for _, written := range []string{"/", "/table"} {
+			t.Run(c.name+written, func(t *testing.T) {
+				s := show(t)
+				doc := s.visit(srv.URL + written)
+				s.click(doc.ByID("q"))
+				c.send(s, doc)
+				for range 5 {
+					s.frame()
+				}
+				if want := []string{srv.URL + "/save"}; !slices.Equal(s.posted, want) {
+					t.Fatalf("the form was posted to %q", s.posted)
+				}
+			})
+		}
 	}
 }
