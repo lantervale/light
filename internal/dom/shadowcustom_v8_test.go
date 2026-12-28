@@ -56,9 +56,9 @@ func TestAHostIsNotPutInItsOwnShadowTree(t *testing.T) {
 			t.Errorf("put(%s) is %s", refused, got)
 		}
 	}
-	got := s.eval(`put(deep, free) + " " + (free.getRootNode() === deep) + " " + put(root, deep.firstChild)`)
-	if got != "let through true let through" {
-		t.Errorf("a node of the page put in the shadow trees is %s", got)
+	put := s.eval(`put(deep, free) + " " + (free.getRootNode() === deep) + " " + put(root, deep.firstChild)`)
+	if put != "let through true let through" {
+		t.Errorf("a node of the page put in the shadow trees is %s", put)
 	}
 	if got := s.eval(`[root.host === outer, outer.isConnected, free.isConnected].join()`); got != "true,true,true" {
 		t.Errorf("after it all the host says %s", got)
