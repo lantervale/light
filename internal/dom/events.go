@@ -19,10 +19,12 @@ import (
 // whether a script prevented what the click does, and whether one
 // held the form it submits. One of a pointer that was captured is the
 // captor's alone: what is under it is not activated. focus is the element
-// scripts left the focus on.
+// scripts left the focus on, and standing what runs a link's code with
+// the right of the click.
 type activation struct {
 	target, focus             *ui.Node
 	prevented, held, captured bool
+	standing                  func(run func())
 }
 
 // Fire tells the page's scripts of an event at n, the window for nil:
@@ -253,8 +255,12 @@ func (r *Runtime) keyed(key, code string, held Keys) bool {
 // anything else (the keyboard) is told to them first, at the next
 // frame.
 func (r *Runtime) activate(a *ui.Node, follow func()) {
+	r.follows(a, r.following(a, follow))
+}
+
+func (r *Runtime) follows(a *ui.Node, follow func()) {
 	if !r.asking.script && r.withheld() {
-		r.asking.queued = append(r.asking.queued, func() { r.activate(a, follow) })
+		r.asking.queued = append(r.asking.queued, func() { r.follows(a, follow) })
 		return
 	}
 	if r.closed {
@@ -281,12 +287,24 @@ func (r *Runtime) activate(a *ui.Node, follow func()) {
 	})
 }
 
-// activated is what a click made by a script does: a link is followed.
+// activated is what a click made by a script does: a link is followed,
+// or its code run.
 func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
-	if r.tagOf(n) != "a" || r.host.Navigate == nil {
+	if r.tagOf(n) != "a" {
 		return nothing()
 	}
+
 	href, _ := n.Attr("href")
+	if code, holds := web.CodeIn(href); holds {
+		if r.sends("", false) {
+			r.runLink(n, code, r.standing())
+		}
+		return nothing()
+	}
+
+	if r.host.Navigate == nil {
+		return nothing()
+	}
 	to := r.resolve(href)
 	if to != "" && strings.HasSuffix(strings.TrimSpace(href), "#") {
 		to += "#"

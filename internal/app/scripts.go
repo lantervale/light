@@ -409,6 +409,17 @@ func (live *running) act(tell func()) {
 	live.acting = false
 }
 
+// standing is how to run later what is asked for now: as the player's
+// act too when the scripts are being told of one.
+func (live *running) standing() func(run func()) {
+	if live.acting {
+		return live.act
+	}
+	return plainly
+}
+
+func plainly(run func()) { run() }
+
 // pagePoint is the place at of the window in the points of live's
 // page, which its zoom scales.
 func pagePoint(live *running, at geom.Vec2) dom.Point {
@@ -533,6 +544,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			return s.pageSize(live.page)
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Elsewhere: s.linksElsewhere,
+		Standing:  live.standing,
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
 		Window:    s.around,

@@ -99,6 +99,9 @@ type Tree struct {
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
+	// linksCode is whether a link of the page was ever given a
+	// javascript: address.
+	linksCode bool
 	// xml is a page read by XML's rules (documents.go), and prefixes
 	// what its elements were written with.
 	xml      bool
@@ -109,9 +112,12 @@ type Tree struct {
 }
 
 // Scripted reports whether the page has anything for a script engine to
-// run: a script, or a handler on an element.
+// run: a script, a handler on an element, or a link that holds code.
 func (p *Page) Scripted() bool {
-	return p.Tree != nil && (len(p.Scripts) > 0 || len(p.Tree.handlers) > 0)
+	if p.Tree == nil {
+		return false
+	}
+	return len(p.Scripts) > 0 || len(p.Tree.handlers) > 0 || p.Tree.linksCode
 }
 
 // Handled reports whether an element of the page was ever given the

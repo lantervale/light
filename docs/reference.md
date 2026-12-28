@@ -853,7 +853,7 @@ of different origins share no object: what one knows of the other goes through l
   may send itself and the frames in it; its tab when it is of the tab's origin, or on a click of yours, and, in a
   sandbox, only as `allow-top-navigation` and `allow-top-navigation-by-user-activation` say; any other frame
   only when it is of its own origin and not sandboxed. Only to `http` and `https` addresses: a `javascript:`
-  address runs nothing. What is refused is a line of the Console.
+  address runs nothing here, only in a link (below). What is refused is a line of the Console.
 - **Storage and cookies**: `localStorage` and `sessionStorage` are kept by top-level site and origin. A frame
   of the tab's own site, with no other site between, has the site's own; any other frame has an area kept apart
   under the tab's site (in `storage.json`, under `framed`), which neither a visit to its own site nor the same
@@ -1145,7 +1145,10 @@ What runs: classic scripts, inline and `src`, in document order, with `defer` an
 `language`s the HTML Standard names JavaScript's; a script element a script puts in the page, fills with text or
 gives a `src` (its text runs at once, a `src` once fetched: in the order they were put in the page when `async` is
 set false, as each comes otherwise, and the page's `load` waits for them); modules (below);
-`on…` attributes; the
+`on…` attributes; the code of a `javascript:` link, after the click and as an act of yours when the click was, in the
+link's own document (what it gives back is dropped, where a browser shows a text as the page; it runs nothing typed in
+the address bar, opened in another tab or window by the keys held or the middle button, or with a `target` that is not
+its own window); the
 DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscript`, `template` and its content,
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
 and `outerHTML` written as browsers write them, selectors, forms' values), which a framework hydrates (tested with

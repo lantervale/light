@@ -191,7 +191,7 @@ func (r *Runtime) clicked(n *ui.Node, at Point, held Keys) bool {
 	prevented := r.Fire(n, "click", click)
 
 	r.byKey = nil
-	r.activation = activation{target: n, prevented: prevented}
+	r.activation = activation{target: n, prevented: prevented, standing: r.standing()}
 	if form, pressed := r.submitted(n); form != nil && !prevented {
 		r.activation.held = r.Fire(form, submit, r.by(pressed))
 	}
