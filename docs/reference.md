@@ -1405,8 +1405,10 @@ What does not:
   It hears what the pointer comes over and leaves too (`pointerover`, `pointerenter`, `pointerout`, `pointerleave` and
   the mouse's own), when the pointer moves, leaves the window or comes back to it, and when the page moves under a
   still pointer: the frame after, or once a scroll is over. On macOS the pointer is in the active window alone, so a
-  page hears it leave when another app comes to the front. What is missing: the other buttons, double clicks, pointer
-  capture, and touch. A `mousedown` a script prevents still moves the focus and selects text.
+  page hears it leave when another app comes to the front. An element that captures the pointer
+  (`setPointerCapture()`) hears it until the button is up, wherever it is, and the click is then its own: no link
+  under it is followed. What is missing: the other buttons, double clicks, and touch. A `mousedown` a script prevents
+  still moves the focus and selects text.
 - **Where a mouse event happened**: once one was sent, its `pageX` and `pageY` keep the place where it happened, even
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or

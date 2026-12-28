@@ -1292,11 +1292,29 @@ class Element extends Node {
   get shadowRoot() { return shadowOf(this); }
   animate(keyframes, options) { return animateElement(this, keyframes, options); }
   getAnimations() { return animationsOf(this); }
-  setPointerCapture() {}
-  releasePointerCapture() {}
-  hasPointerCapture() { return false; }
+  setPointerCapture(pointerId) {
+    heldPointer(arguments);
+    if (!this.isConnected) throw new DOMException("The element is not in the page.", "InvalidStateError");
+    host("setCapture", this[REF]);
+  }
+  releasePointerCapture(pointerId) {
+    heldPointer(arguments);
+    host("releaseCapture", this[REF]);
+  }
+  hasPointerCapture(pointerId) {
+    return isMouse(arguments) && host("hasCapture", this[REF]);
+  }
   requestFullscreen() { return Promise.reject(new TypeError("light has no fullscreen")); }
 }
+// isMouse is whether a method of a pointer's capture is asked of the
+// mouse, the one pointer there is.
+const isMouse = (args) => {
+  if (!args.length) throw new TypeError("A pointer is named by its pointerId.");
+  return (args[0] | 0) === 1;
+};
+const heldPointer = (args) => {
+  if (!isMouse(args)) throw new DOMException("No active pointer has this pointerId.", "NotFoundError");
+};
 // viewRoot is the element that answers for the window's view, its size and
 // its scroll: the body in quirks mode, where the html element scrolls
 // nothing.

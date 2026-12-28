@@ -29,11 +29,11 @@ func (r *Runtime) HearsHover() bool {
 // the page's elements: what it left since it was last told, innermost
 // first, then what it came over, outermost first.
 func (r *Runtime) Hover(n *ui.Node, at Point, held Keys) {
-	if !r.HearsHover() {
+	if !r.HearsHover() && !r.captureTurns() {
 		return
 	}
 	r.toldOver = chainOf(n)
-	r.whenFree(func() { r.hover(n, at, held) })
+	r.whenFree(func() { r.follow(n, at, held) })
 }
 
 // ToldOver reports whether n, nil for none, is what the page was last
