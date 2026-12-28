@@ -55,6 +55,8 @@ func TestAFormAnswersByItsFields(t *testing.T) {
 		"not by a name never asked":            {`const field = added("was"); field.name = "is"; [form.was, form.is === field].join()`, ",true"},
 		"a name it had, another field has now": {`const old = added("was"); form.was; old.name = "is"; const field = added("was"); form.was === field`, "true"},
 		"no list methods":                      {`["item" in form, "namedItem" in form].join()`, "false,false"},
+		"a property a field hides is written":  {`[strictly("form.action = '/there'; form.id = 'g'; Object.assign(form, { target: '_top' })"), form.getAttribute("action"), form.getAttribute("id"), form.action === at("second")].join()`, "taken,/there,g,true"},
+		"before what light never reads":        {`["prefix", "before", "slot", "part", "children"].map((name) => { const field = added(name); return form[name] === field; }).join()`, "true,true,true,true,true"},
 		"a property is still written":          {`document.body.append(Object.assign(document.createElement("form"), { action: "/there" })); document.forms[1].getAttribute("action")`, "/there"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -66,7 +68,7 @@ func TestAFormAnswersByItsFields(t *testing.T) {
 // What light itself does with a form is not the field's to change.
 func TestAFieldsNameHidesNothingFromLight(t *testing.T) {
 	s := run(t, `<form id="f"><input name="noValidate"><input name="elements" value="kept"><input name="length">
-		<input name="reset"><input name="requestSubmit"><input name="need" required>
+		<input name="reset"><input name="requestSubmit"><input name="prefix"><input name="style"><input name="need" required>
 		<button id="again" type="reset">again</button><button id="send">send</button></form>
 		<script>const form = document.getElementById("f"); const heard = [];
 		for (const kind of ["submit", "reset", "invalid"]) {
@@ -80,6 +82,9 @@ func TestAFieldsNameHidesNothingFromLight(t *testing.T) {
 	assert.Equal(t, "reset,invalid,submit", s.eval(`heard.join()`))
 	assert.Equal(t, "kept", s.eval(`new FormData(form).get("elements")`))
 	assert.Equal(t, "true", s.eval(`HTMLFormElement.prototype.checkValidity.call(form)`))
+	assert.Equal(t, "form,FORM,2px", s.eval(`form.setAttribute("style", "margin-top: 2px");
+		[document.evaluate("name(//form)", document, null, XPathResult.STRING_TYPE).stringValue, form.tagName,
+			form.attributeStyleMap.get("margin-top")].join()`))
 }
 
 func TestAFormIsOneObject(t *testing.T) {

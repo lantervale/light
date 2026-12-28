@@ -321,9 +321,11 @@ const picturesOf = (form) => {
 // its pictures, before what it has itself, and by the names it was asked for
 // one under, as long as that one is its own.
 //
-// ofAnyNode are the names no field hides, though a browser lets it: light
-// itself reads them of any node.
-const ofAnyNode = (name) => name !== "id" && name in Element.prototype;
+// ofAnyNode are the names no field hides, though a browser lets it: those
+// of every element, which light itself reads of any node, but the ones
+// it never does.
+const unread = new Set(["id", "prefix", "before", "after", "slot", "part", "children"]);
+const ofAnyNode = (name) => name in Element.prototype && !unread.has(name);
 const askedNames = new WeakMap();
 const heldNow = (form, name) => {
   const controls = listState(controlsOf(form));
@@ -380,8 +382,9 @@ const formHandler = {
     return i >= 0 ? undefined : Reflect.getOwnPropertyDescriptor(target, key);
   },
   set(target, key, value, receiver) {
-    if (listIndex(key) >= 0 || shownField(target, key) !== undefined) return false;
-    return Reflect.set(target, key, value, receiver);
+    // A field hides a property from a read alone: writing it still does what
+    // it does, and one the form lacks is refused as it is defined.
+    return listIndex(key) < 0 && Reflect.set(target, key, value, receiver);
   },
   defineProperty(target, key, descriptor) {
     if (listIndex(key) >= 0 || shownField(target, key) !== undefined) return false;
