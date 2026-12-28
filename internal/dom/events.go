@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -330,7 +331,12 @@ func (r *Runtime) save(address, name string, active bool) {
 		return
 	}
 	if !active {
-		r.say("warn", "A script's download was not saved: a page may save a file only right after a click or a key.", "")
+		file := address
+		if name != "" {
+			file = fmt.Sprintf("%q (%s)", name, address)
+		}
+		r.say("warn", "The page did not save "+file+": a script may save a file only in the 5 seconds after a click "+
+			"or a key of yours. Chrome would save it, or ask.", "")
 		return
 	}
 	r.host.Save(address, name)

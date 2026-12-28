@@ -89,7 +89,9 @@ func TestAPageSavesNothingByItself(t *testing.T) {
 	}
 
 	assert.Empty(t, s.savedFiles())
-	assert.Contains(t, s.said(), "only right after a click or a key")
+	assert.Contains(t, s.said(), `The page did not save "notes.txt" (blob:https://site.test/`)
+	assert.Contains(t, s.said(), `The page did not save "paper.txt" (https://site.test/paper.txt)`)
+	assert.Contains(t, s.said(), "only in the 5 seconds after a click or a key")
 	assert.Equal(t, "https://site.test/", s.browser.Tab().Current())
 }
 
