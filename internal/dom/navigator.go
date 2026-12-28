@@ -20,10 +20,11 @@ type Navigator struct {
 	Driven bool
 }
 
-// Window is the window around a page's view: its size and its place on
-// the screen, in points.
+// Window is the window around a page's view: its size, its place on the
+// screen and that screen's size, in points.
 type Window struct {
-	Width, Height, X, Y float32
+	Width, Height, X, Y       float32
+	ScreenWidth, ScreenHeight float32
 }
 
 func (r *Runtime) navigator(arguments) (any, error) {
@@ -52,8 +53,8 @@ func (r *Runtime) around(arguments) (any, error) {
 		if r.host.Viewport != nil {
 			width, height = r.host.Viewport()
 		}
-		return []float32{width, height, 0, 0}, nil
+		return []float32{width, height, 0, 0, width, height}, nil
 	}
 	w := r.host.Window()
-	return []float32{w.Width, w.Height, w.X, w.Y}, nil
+	return []float32{w.Width, w.Height, w.X, w.Y, w.ScreenWidth, w.ScreenHeight}, nil
 }

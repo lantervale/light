@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/geom"
+
 	"github.com/lantervale/light/pkg/identity"
 )
 
@@ -101,5 +103,32 @@ func TestScriptsAreToldWhenLightIsDriven(t *testing.T) {
 	s.visit(site.URL + "/")
 	if got, err := s.evaluate(`navigator.webdriver`); err != nil || got != "true" {
 		t.Errorf("driven, navigator.webdriver is %q (%v)", got, err)
+	}
+}
+
+func TestAPagesScriptsQueriesAndStylesReadTheSameScreen(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+			@media (device-width: 1920px) and (device-height: 1080px) { p { color: rgb(1, 2, 3) } }
+			@media (device-width: 1080px) and (device-height: 1920px) { p { color: rgb(4, 5, 6) } }
+		</style><p id="p">page</p><script>
+			const read = () => {
+				const queried = matchMedia(`+"`(device-width: ${screen.width}px) and (device-height: ${screen.height}px)`"+`);
+				return [screen.width, screen.height, queried.matches, getComputedStyle(p).color].join(" ");
+			};
+		</script>`)})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	s.until("the page's scripts run", func() bool { return s.session().scripts != nil })
+
+	for size, want := range map[geom.Vec2]string{
+		geom.V2(1920, 1080): `"1920 1080 true rgb(1, 2, 3)"`,
+		geom.V2(1080, 1920): `"1080 1920 true rgb(4, 5, 6)"`,
+	} {
+		s.win.SyncScreenSize(size)
+		s.frame()
+
+		if got := s.pageSays(`read()`); got != want {
+			t.Errorf("on a screen of %v the page reads %s, want %s", size, got, want)
+		}
 	}
 }
