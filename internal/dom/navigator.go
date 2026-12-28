@@ -3,6 +3,8 @@ package dom
 import (
 	"runtime"
 
+	"github.com/lantervale/ember/geom"
+
 	"github.com/lantervale/light/pkg/identity"
 )
 
@@ -20,11 +22,10 @@ type Navigator struct {
 	Driven bool
 }
 
-// Window is the window around a page's view: its size, its place on the
-// screen and that screen's size, in points.
+// Window is the window around a page's view: its size and its place on
+// the screen, in points.
 type Window struct {
-	Width, Height, X, Y       float32
-	ScreenWidth, ScreenHeight float32
+	Width, Height, X, Y float32
 }
 
 func (r *Runtime) navigator(arguments) (any, error) {
@@ -56,5 +57,19 @@ func (r *Runtime) around(arguments) (any, error) {
 		return []float32{width, height, 0, 0, width, height}, nil
 	}
 	w := r.host.Window()
-	return []float32{w.Width, w.Height, w.X, w.Y, w.ScreenWidth, w.ScreenHeight}, nil
+	screen := r.screen()
+	if screen == (geom.Vec2{}) {
+		screen = geom.Vec2{X: w.Width, Y: w.Height}
+	}
+
+	return []float32{w.Width, w.Height, w.X, w.Y, screen.X, screen.Y}, nil
+}
+
+// screen is the size of the screen the page's window is on, in points, none
+// where it is not known.
+func (r *Runtime) screen() geom.Vec2 {
+	if r.host.Screen == nil {
+		return geom.Vec2{}
+	}
+	return r.host.Screen()
 }

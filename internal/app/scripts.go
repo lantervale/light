@@ -549,6 +549,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Titled:    func(string) { later(s.showTabs) },
 		Navigator: s.navigator(),
 		Window:    s.around,
+		Screen:    s.monitor,
 		Ratio:     func() float32 { return s.ratio(live.page.Doc.Zoom()) },
 		Budget:    s.opts.ScriptBudget,
 		Slice:     s.config.ScriptSlice(),

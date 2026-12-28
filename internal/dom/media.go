@@ -45,10 +45,8 @@ func (r *Runtime) medium() css.Media {
 	if contrast := r.doc.Contrast(); contrast != ui.ContrastNoPreference {
 		medium.Contrast = contrast.String()
 	}
-	if r.host.Window != nil {
-		window := r.host.Window()
-		medium.ScreenWidth, medium.ScreenHeight = window.ScreenWidth, window.ScreenHeight
-	}
+	screen := r.screen()
+	medium.ScreenWidth, medium.ScreenHeight = screen.X, screen.Y
 
 	return medium
 }

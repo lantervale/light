@@ -69,24 +69,20 @@ func (s *Screen) navigator() dom.Navigator {
 	}
 }
 
-// around is the window around a page, for its scripts: its size, its place
-// and the screen it is on, in points; the window itself where no screen is
-// known, as ember answers device-width.
+// around is the window around a page, for its scripts: its size and its
+// place, in points.
 func (s *Screen) around() dom.Window {
 	size, at := s.win.Size(), s.win.CurrentPosition()
-	screen := s.win.ScreenSize()
-	if screen == (geom.Vec2{}) {
-		screen = size
-	}
+	return dom.Window{Width: size.X, Height: size.Y, X: at.X, Y: at.Y}
+}
 
-	return dom.Window{
-		Width:        size.X,
-		Height:       size.Y,
-		X:            at.X,
-		Y:            at.Y,
-		ScreenWidth:  screen.X,
-		ScreenHeight: screen.Y,
+// monitor is the size of the screen the window is on, in points: the
+// window's own where no screen is known, as ember answers device-width.
+func (s *Screen) monitor() geom.Vec2 {
+	if size := s.win.ScreenSize(); size != (geom.Vec2{}) {
+		return size
 	}
+	return s.win.Size()
 }
 
 // ratio is how many pixels a pixel of a page is drawn with, at its zoom.

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/geom"
+
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/pkg/identity"
 )
@@ -16,17 +18,9 @@ func TestTheNavigatorSaysWhatLightIsTold(t *testing.T) {
 	s := &scripted{t: t, answers: map[string]dom.Response{}}
 	s.start(`<p>page</p>`, dom.Host{
 		Navigator: dom.Navigator{Platform: "Win32", Languages: []string{"fr-FR", "fr", "en"}, Cores: 6, Driven: true},
-		Window: func() dom.Window {
-			return dom.Window{
-				Width:        1024,
-				Height:       680,
-				X:            40,
-				Y:            60,
-				ScreenWidth:  1080,
-				ScreenHeight: 1920,
-			}
-		},
-		Ratio: func() float32 { return 2 },
+		Window:    func() dom.Window { return dom.Window{Width: 1024, Height: 680, X: 40, Y: 60} },
+		Screen:    func() geom.Vec2 { return geom.V2(1080, 1920) },
+		Ratio:     func() float32 { return 2 },
 	})
 	for _, c := range []struct{ what, expression, want string }{
 		{"userAgent", `navigator.userAgent`, "light/test"},
