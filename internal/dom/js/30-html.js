@@ -152,19 +152,26 @@ for (const part of ["protocol", "host", "hostname", "port", "pathname", "search"
 }
 accessors(HTMLAnchorElement.prototype, { text: { get() { return this.textContent; }, set(v) { this.textContent = v; } } });
 
+// imageSide is a side of an img in px: as it is laid out, else as its
+// attribute says, else its picture's own.
+const imageSide = (img, name, at) => {
+  const sizes = host("imageSizes", img[REF]);
+  if (sizes[at] >= 0) return Math.round(sizes[at]);
+  return parseInt(ownAttr(img, name), 10) || Math.round(sizes[at + 2]);
+};
 class HTMLImageElement extends HTMLElement {
   get complete() { return host("imageState", this[REF]) !== "loading"; }
-  get naturalWidth() { return this.offsetWidth; }
-  get naturalHeight() { return this.offsetHeight; }
-  get width() { return this.offsetWidth || Number(this.getAttribute("width")) || 0; }
+  get naturalWidth() { return Math.round(host("imageSizes", this[REF])[2]); }
+  get naturalHeight() { return Math.round(host("imageSizes", this[REF])[3]); }
+  get width() { return imageSide(this, "width", 0); }
   set width(value) { this.setAttribute("width", value); }
-  get height() { return this.offsetHeight || Number(this.getAttribute("height")) || 0; }
+  get height() { return imageSide(this, "height", 1); }
   set height(value) { this.setAttribute("height", value); }
   get currentSrc() { return absolute(host("shownSrc", this[REF])); }
   decode() {
     const state = host("imageState", this[REF]);
     const undecodable = () => new DOMException("The source image cannot be decoded.", "EncodingError");
-    // ui fetches no picture of an img it does not lay out: such an img's is taken as decoded.
+    // The picture of a lazy img out of the page is not asked for: it is taken as decoded.
     if (state === "ready" || state === "unseen") return Promise.resolve();
     if (state !== "loading") return Promise.reject(undecodable());
 

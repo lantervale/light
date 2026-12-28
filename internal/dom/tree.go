@@ -373,6 +373,7 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
 	}
+	delete(r.loose, child)
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
 	if moved := a.flag(3); moved {
@@ -390,7 +391,7 @@ func (r *Runtime) settle(entered []*html.Node) {
 }
 
 func (r *Runtime) remove(n *html.Node, _ arguments) (any, error) {
-	r.tree.Remove(n)
+	r.takeOut(n)
 	return nothing()
 }
 
@@ -401,6 +402,9 @@ func (r *Runtime) clone(n *html.Node, a arguments) (any, error) {
 	c := r.copyOf(n, a.flag(1))
 	if d := r.home(n); d != nil {
 		r.adopt(c, d)
+	}
+	if r.templated(n) {
+		r.loosen(c)
 	}
 	return r.ref(c), nil
 }
@@ -482,7 +486,7 @@ func (r *Runtime) setText(n *html.Node, a arguments) (any, error) {
 // empty takes out what n holds, and lets go of what no script holds.
 func (r *Runtime) empty(n *html.Node) {
 	for c := n.LastChild; c != nil; c = n.LastChild {
-		r.tree.Remove(c)
+		r.takeOut(c)
 		r.forget(c)
 	}
 }
@@ -782,6 +786,7 @@ func (r *Runtime) forget(top *html.Node) {
 	drop := func(n *html.Node) bool {
 		delete(r.ran, n)
 		delete(r.owners, n)
+		delete(r.loose, n)
 		delete(r.docs, n)
 		delete(r.prefixes, n)
 		if content := r.tree.Content(n); content != nil {
