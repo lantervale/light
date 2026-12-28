@@ -16,6 +16,7 @@ import (
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
@@ -521,6 +522,10 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Cookies: s.jar.Page(live.address),
 		Storage: func(area string) dom.Storage { return s.storageIn(session, "", originOf(live.page.Address), area) },
 		Bases:   s.pageDatabases(live),
+		Objects: objects{
+			store: &session.objects,
+			by:    blobs.Party{Document: live.page, Origin: frames.Origin(live.page.Base)},
+		},
 		Windows: &windows{s: s, set: s.framesOf(tab, live.page)},
 		Kin:     live.kin, Self: topWindow,
 		Loading: func() bool { return s.framesOf(tab, live.page).loading(nil) },

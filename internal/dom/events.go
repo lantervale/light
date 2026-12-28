@@ -415,7 +415,7 @@ func (r *Runtime) fetch(a arguments) (any, error) {
 	}
 	to, err := url.Parse(q.Address)
 	switch {
-	case err != nil || (!onWeb(to) && originOf(to) != r.origin()):
+	case err != nil || (!onWeb(to) && (to.Scheme == objectScheme || originOf(to) != r.origin())):
 		fail("light fetches http:// and https:// addresses only")
 		return nothing()
 	case q.Keepalive && len(q.Body) > maxKept:
@@ -500,7 +500,7 @@ func (r *Runtime) answer(id int, api string, asked *url.URL, answer Response) {
 // is written in for one that has none of its own.
 func (r *Runtime) located() *url.URL {
 	u, err := url.Parse(r.page.Address)
-	if err != nil || r.page.Address == "about:srcdoc" {
+	if err != nil || r.page.Address == "about:srcdoc" || u.Scheme == objectScheme {
 		return r.page.Base
 	}
 	return u

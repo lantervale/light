@@ -27,6 +27,9 @@ func (r *Runtime) framed(h Host) Host {
 	if h.Windows != nil {
 		h.Windows = framedWindows{r, h.Windows}
 	}
+	if h.Objects != nil {
+		h.Objects = framedObjects{r, h.Objects}
+	}
 	if h.Notifications != nil {
 		h.Notifications = r.framedNotifications(*h.Notifications)
 	}
@@ -104,6 +107,21 @@ func (f framedCookies) Enabled() bool {
 	f.r.onFrame(func() { enabled = f.c.Enabled() })
 	return enabled
 }
+
+type framedObjects struct {
+	r *Runtime
+	o Objects
+}
+
+func (f framedObjects) Keep(media string, data []byte) string {
+	var address string
+	f.r.onFrame(func() { address = f.o.Keep(media, data) })
+	return address
+}
+func (f framedObjects) Revoke(address string, frames []any) {
+	f.r.onFrame(func() { f.o.Revoke(address, frames) })
+}
+func (f framedObjects) Forget() { f.r.onFrame(f.o.Forget) }
 
 type framedWindows struct {
 	r *Runtime
