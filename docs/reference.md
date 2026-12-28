@@ -1041,7 +1041,7 @@ over all of these.
   `noscript` holds is shown, as with JavaScript off. A font a script loads (Typekit…) is then replaced by the next
   family of its list.
 - **Fonts**: a page that names no `font-family` is drawn in Times, as in Chrome, and `serif`, `sans-serif` and
-  `monospace` in Chrome's faces: `Times`, `Helvetica` and `Courier` on macOS; `Times New Roman`, `Arial` and
+  `monospace` in Chrome's faces: `Times`, `Helvetica` and `Menlo` on macOS; `Times New Roman`, `Arial` and
   `Consolas` on Windows; on Linux the first the machine has of `Times New Roman`, `Liberation Serif`, `Tinos` and
   `DejaVu Serif`, of `Arial`, `Liberation Sans`, `Arimo` and `DejaVu Sans`, and of `Courier New`, `Liberation
   Mono`, `Cousine` and `DejaVu Sans Mono`; else ember's own face. A page's `@font-face` fonts are fetched when its text first needs them, TrueType, OpenType, WOFF and

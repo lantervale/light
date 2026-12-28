@@ -355,7 +355,7 @@ func familyText(families []string) string {
 
 func TestThePageFamiliesAreChromesByTheNamesEachSystemKnowsThem(t *testing.T) {
 	for system, want := range map[string][4]string{
-		"darwin":  {"Times", "Helvetica", "Courier", "Times"},
+		"darwin":  {"Times", "Helvetica", "Menlo", "Times"},
 		"windows": {"Times New Roman", "Arial", "Consolas", "Times New Roman"},
 		"linux":   {"Times New Roman", "Arial", "Courier New", "Times New Roman"},
 	} {

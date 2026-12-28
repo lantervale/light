@@ -41,7 +41,7 @@ func pageFamilies(system string) ui.Families {
 		return ui.Families{
 			Serif:     []string{"Times"},
 			SansSerif: []string{"Helvetica"},
-			Monospace: []string{"Courier"},
+			Monospace: []string{"Menlo"},
 			Initial:   []string{"Times"},
 		}
 	case "windows":
@@ -126,7 +126,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "page face",
-		what: "serif, sans-serif and monospace are drawn in Chrome's faces, Times, Helvetica and Courier on " +
+		what: "serif, sans-serif and monospace are drawn in Chrome's faces, Times, Helvetica and Menlo on " +
 			"macOS, and a page that names no font-family in Times, as in Chrome (ui.GenericFamilies), where a " +
 			"ui Document's own are the engine's faces.",
 		option: ui.GenericFamilies(pageFamilies(runtime.GOOS)),
