@@ -18,6 +18,9 @@ const (
 // Report is one run of the bench: what it ran with, the corpus it ran
 // on, and the results by target, scenario and build.
 type Report struct {
+	// LoadRule is the rule the loads were recorded by, 0 in a report made
+	// before the rules had numbers.
+	LoadRule   int         `json:"loadRule"`
 	Provenance Provenance  `json:"provenance"`
 	Corpus     CorpusState `json:"corpus"`
 	Results    []Result    `json:"results"`
@@ -25,6 +28,11 @@ type Report struct {
 	// "target, scenario, build, run: why"; their results lack that run.
 	Failures []string `json:"failures,omitempty"`
 }
+
+// loadRule numbers how a load is recorded, its row and the reload's; it
+// goes up when that changes, as the rows of two rules do not compare. 2 is
+// the fixed loadWindow from the page being complete.
+const loadRule = 2
 
 // CorpusState is the corpus a run measured: its recordings' checksums,
 // and which differ from the committed list, the gate machine's.
@@ -144,6 +152,8 @@ func markdown(r *Report) string {
 	} else {
 		b.WriteString("- corpus: the committed one\n")
 	}
+	fmt.Fprintf(&b, "- loads recorded by rule %d: the load and reload rows compare with those of the same rule only\n",
+		r.LoadRule)
 	b.WriteString("\nSpread is the median absolute deviation over the median, across runs." +
 		" A budget tighter than it is noise.\n")
 	if len(r.Failures) > 0 {
