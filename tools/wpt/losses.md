@@ -24,8 +24,8 @@ a row where light is off by far more is to be looked at. light's figures are of 
 They are taken again when the pin moves.
 
 The two in bold were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since. Both reset their text by
-`all: initial`, so they most likely grew for the reason of `all-prop-initial-color` above: the exact text of
-`light drive`, not a fault of drawing.
+`all: initial`, and grew for the reason of `all-prop-initial-color` above: in a light built with the exact text on every
+element, both are 66 pixels off again, by 64, and `all-prop-initial-color` passes.
 
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
