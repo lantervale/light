@@ -940,6 +940,9 @@ long" line.
   attachment, and what "Save link as…" and "Save image as…" name.
 - A file goes to the downloads folder under a free name: light never writes over a file. It is written as
   `<name>.lightdownload` and takes its name once whole; a cancelled or failed download leaves nothing behind.
+- Every file saved is marked for the system as downloaded, by light and when: `com.apple.quarantine` on macOS, the
+  `Zone.Identifier` stream on Windows, nothing on Linux, as in Chrome. The address it came from is not kept there. A
+  disk that keeps no such mark has the file without it, and light's log says so.
 - "Save page as…" (Cmd+S) asks where through the system's Save dialog, which offers the page's title as the name
   and the downloads folder as the place. The page is written there, over a file of that name once the dialog has
   asked about it, and is listed with the downloads. A cancel saves nothing, and so does a run with no dialog to show
