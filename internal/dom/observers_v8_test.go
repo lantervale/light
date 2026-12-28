@@ -2,10 +2,7 @@
 
 package dom_test
 
-import (
-	"fmt"
-	"testing"
-)
+import "testing"
 
 // observedPage is a page whose scripts say what observers are told: told
 // runs a change with one observer for each target and options it is given,
@@ -100,31 +97,29 @@ func TestObserversAreToldOfWhatTheyWatchAndOfWhatLeftIt(t *testing.T) {
 	}
 }
 
-func TestARemovalAsksLightTheSameForOneObserverAsForMany(t *testing.T) {
-	const removals = `(() => {
+func TestObserversWalkNoNodesByThePagesContains(t *testing.T) {
+	const script = `(() => {
 		const list = document.createElement("ul");
 		for (let i = 0; i < 20; i++) list.append(document.createElement("li"));
 		mid.append(list);
-		for (const target of [%s]) new MutationObserver(() => {}).observe(target, { childList: true, subtree: true });
-		counted();
-		while (list.firstChild) list.removeChild(list.firstChild);
-		return counted();
-	})()`
-	asked := func(targets string) string {
-		t.Helper()
-		s := run(t, observedPage)
-		if err := s.rt.CountAsked("counted"); err != nil {
-			t.Fatal(err)
+
+		let walks = 0;
+		for (const prototype of [Node.prototype, Document.prototype]) {
+			const contains = prototype.contains;
+			prototype.contains = function (other) { walks++; return contains.call(this, other); };
 		}
-		got := s.eval(fmt.Sprintf(removals, targets))
-		s.quiet()
-		return got
-	}
 
-	one := asked(`document, outer`)
-	many := asked(`document, outer, document, outer, document.body, mid, document, document`)
+		const everything = { childList: true, subtree: true };
+		const records = told(() => { while (list.firstChild) list.removeChild(list.firstChild); },
+			[document, everything], [outer, everything], [document.body, everything], [mid, everything]);
+		return walks + " walks, " + records.split(/; | [|] /).length + " records";
+	})()`
+	s := run(t, observedPage)
 
-	if one == "0" || many != one {
-		t.Errorf("20 removals ask light %s times for two observers, %s for eight", one, many)
+	got := s.eval(script)
+
+	if want := "0 walks, 80 records"; got != want {
+		t.Errorf("20 removals under four observers take %s, want %s", got, want)
 	}
+	s.quiet()
 }
