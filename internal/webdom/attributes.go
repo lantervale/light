@@ -46,11 +46,11 @@ func attributeOf(a html.Attribute) Attribute {
 	case "":
 		return Attribute{Name: a.Key, Value: a.Val}
 	case xmlPrefix:
-		return Attribute{Namespace: xmlAddress, Prefix: xmlPrefix, Name: xmlPrefix + ":" + a.Key, Value: a.Val}
+		return Attribute{Namespace: xmlAddress, Prefix: xmlPrefix, Name: qualified(xmlPrefix, a.Key), Value: a.Val}
 	case xmlnsPrefix:
-		return Attribute{Namespace: xmlnsAddress, Prefix: xmlnsPrefix, Name: xmlnsPrefix + ":" + a.Key, Value: a.Val}
+		return Attribute{Namespace: xmlnsAddress, Prefix: xmlnsPrefix, Name: qualified(xmlnsPrefix, a.Key), Value: a.Val}
 	case xlinkPrefix:
-		return Attribute{Namespace: xlinkAddress, Prefix: xlinkPrefix, Name: xlinkPrefix + ":" + a.Key, Value: a.Val}
+		return Attribute{Namespace: xlinkAddress, Prefix: xlinkPrefix, Name: qualified(xlinkPrefix, a.Key), Value: a.Val}
 	}
 	prefix, _, prefixed := strings.Cut(a.Key, ":")
 	if !prefixed {
@@ -58,6 +58,33 @@ func attributeOf(a html.Attribute) Attribute {
 	}
 
 	return Attribute{Namespace: a.Namespace, Prefix: prefix, Name: a.Key, Value: a.Val}
+}
+
+// splitNames are the names HTML's parser splits at their colon, whole again, by
+// their two parts: nearly all there are, so that reading them allocates nothing.
+//
+//nolint:gochecknoglobals // a constant table
+var splitNames = map[[2]string]string{
+	{xlinkPrefix, "actuate"}: "xlink:actuate",
+	{xlinkPrefix, "arcrole"}: "xlink:arcrole",
+	{xlinkPrefix, "href"}:    "xlink:href",
+	{xlinkPrefix, "role"}:    "xlink:role",
+	{xlinkPrefix, "show"}:    "xlink:show",
+	{xlinkPrefix, "title"}:   "xlink:title",
+	{xlinkPrefix, "type"}:    "xlink:type",
+	{xmlPrefix, "base"}:      "xml:base",
+	{xmlPrefix, "lang"}:      "xml:lang",
+	{xmlPrefix, "space"}:     "xml:space",
+	{xmlnsPrefix, "xlink"}:   "xmlns:xlink",
+}
+
+// qualified is a name with its prefix.
+func qualified(prefix, local string) string {
+	if name, split := splitNames[[2]string{prefix, local}]; split {
+		return name
+	}
+
+	return prefix + ":" + local
 }
 
 // keptAs is an attribute as the node keeps it (attributeOf).
@@ -157,9 +184,10 @@ func RemoveAttr(n *Node, name string) {
 
 // SetAttrNS gives the attribute of n of a namespace, "" for none, and of the
 // local name in name a value. One it had keeps the prefix it was written with.
+// Of no namespace, a name is local whole, a colon in it too.
 func SetAttrNS(n *Node, namespace, name, value string) {
 	local := name
-	if _, after, prefixed := strings.Cut(name, ":"); prefixed {
+	if _, after, prefixed := strings.Cut(name, ":"); prefixed && namespace != "" {
 		local = after
 	}
 	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return named(a, namespace, local) })

@@ -122,8 +122,10 @@ func kept(namespace string) string {
 	return namespace
 }
 
-// AtomOf is the number HTML's parser knows an element of HTML by, and an svg
-// element; 0 for one it does not know, and for a node that is no element.
+// AtomOf is the number HTML's parser knows an element by; 0 for one it does not
+// know, and for a node that is no element. The parser gives one to a title or an
+// a of SVG too, where NewElementNS knows those of HTML alone, and svg: ask for
+// NamespaceOf as well where an element of HTML is meant.
 func AtomOf(n *Node) atom.Atom {
 	if n.Type != html.ElementNode {
 		return 0
@@ -203,8 +205,12 @@ func NewOfKind(kind Kind, name, text string) *Node {
 func Append(parent, child *Node) { InsertBefore(parent, child, nil) }
 
 // InsertBefore puts child in parent before another of its children, last for
-// nil, out of where it was.
+// nil, out of where it was. Before itself, it is put before what follows it, as
+// the DOM has it.
 func InsertBefore(parent, child, before *Node) {
+	if before == child {
+		before = child.NextSibling
+	}
 	Remove(child)
 	parent.InsertBefore(child, before)
 }
