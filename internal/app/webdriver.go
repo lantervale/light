@@ -71,6 +71,10 @@ type Driver struct {
 	jobs     chan *job
 	current  *job
 	closed   chan struct{}
+	// ended is closed once light is asked to end, and unasked stops
+	// waiting for that.
+	ended   <-chan struct{}
+	unasked func() bool
 
 	// tab is the session's current window, nil once it closed; frame its
 	// current frame, nil for the page itself; handles the names the tabs
@@ -93,7 +97,8 @@ type Driver struct {
 
 // Drive serves WebDriver at address, an address of this machine alone,
 // for the windows of p, which is from then on driven: its pages'
-// scripts read navigator.webdriver as true.
+// scripts read navigator.webdriver as true. Light ends once ctx does, as
+// when its last window closes.
 func Drive(ctx context.Context, p *Profile, address string) (*Driver, error) {
 	listener, err := webdriver.Listen(ctx, address)
 	if err != nil {
@@ -101,7 +106,8 @@ func Drive(ctx context.Context, p *Profile, address string) (*Driver, error) {
 	}
 	p.opts.Driven = true
 	d := &Driver{p: p, listener: listener, jobs: make(chan *job, jobsWaiting), closed: make(chan struct{}),
-		handles: map[*tabs.Tab]string{}}
+		ended: ctx.Done(), handles: map[*tabs.Tab]string{}}
+	d.unasked = context.AfterFunc(ctx, p.wake)
 	d.capture = d.captured
 	d.server = &http.Server{Handler: webdriver.New(d, d.about()), ReadHeaderTimeout: headerWait}
 	go func() {
@@ -123,6 +129,7 @@ func (d *Driver) Close() error {
 	default:
 	}
 	close(d.closed)
+	d.unasked()
 	return d.server.Close()
 }
 
@@ -140,8 +147,15 @@ func platformName(system string) string {
 }
 
 // Update runs the commands that wait, each a step a frame: one that
-// ends lets the next begin in the same frame.
-func (d *Driver) Update(world.Frame) {
+// ends lets the next begin in the same frame. None runs once light is
+// asked to end.
+func (d *Driver) Update(frame world.Frame) {
+	select {
+	case <-d.ended:
+		frame.Quit()
+		return
+	default:
+	}
 	for {
 		if d.current == nil {
 			select {
