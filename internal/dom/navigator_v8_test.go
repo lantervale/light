@@ -26,7 +26,7 @@ func TestTheNavigatorSaysWhatLightIsTold(t *testing.T) {
 				ScreenHeight: 1920,
 			}
 		},
-		Ratio:     func() float32 { return 2 },
+		Ratio: func() float32 { return 2 },
 	})
 	for _, c := range []struct{ what, expression, want string }{
 		{"userAgent", `navigator.userAgent`, "light/test"},
