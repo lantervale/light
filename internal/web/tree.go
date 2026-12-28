@@ -186,7 +186,7 @@ func (t *Tree) Content(n *html.Node) *html.Node { return t.contents[n] }
 // or in HTML's for "".
 func (t *Tree) Element(tag, namespace string) *html.Node {
 	n := &html.Node{Type: html.ElementNode, Data: tag, Namespace: namespace}
-	if namespace == "" {
+	if namespace == "" || namespace == svgNamespace && tag == svgNamespace {
 		n.DataAtom = atom.Lookup([]byte(tag))
 	}
 	if n.DataAtom == atom.Template {

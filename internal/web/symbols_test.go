@@ -111,3 +111,25 @@ func TestAnIconFollowsItsSymbol(t *testing.T) {
 		t.Errorf("once its symbol has that name the icon is drawn as %s", got)
 	}
 }
+
+func TestAnSvgAScriptMakesIsDrawn(t *testing.T) {
+	loader := &web.Loader{Frame: &web.Frame{}, Scripts: true}
+	page := loader.Local("https://site.test/", `<div id="box"></div>`, web.Links{})
+	tree := page.Tree
+	made := tree.Element("svg", "svg")
+	path := tree.Element("path", "svg")
+
+	tree.SetAttr(made, "id", "icon")
+	tree.SetAttr(path, "d", "M0 0h16v16H0z")
+	tree.Insert(made, path, nil)
+	tree.Insert(tree.ByID("box"), made, nil)
+	tree.Redraw()
+
+	icon := page.Doc.ByID("icon")
+	if icon == nil {
+		t.Fatal("an svg that a script made is not shown")
+	}
+	if got := icon.Markup(); !strings.Contains(got, `d="M0 0h16v16H0z"`) {
+		t.Errorf("an svg that a script made is drawn as %q", got)
+	}
+}
