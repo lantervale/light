@@ -246,17 +246,23 @@ const ownerRef = (node) => {
 
 // isAbove reports whether node is other or above it. Asked again of the
 // same other while no node changed its place, as each observer does of the
-// place of one change, it is answered from what lies above other.
-let lineage = { ref: 0, places: -1, refs: null };
+// place of one change, it is answered from what lies above other. A node
+// that had no number when that was listed, beyond last, is asked of light.
+let lineage = { ref: 0, places: -1, refs: null, last: 0 };
 const isAbove = (node, other) => {
   const ref = other[REF];
   if (bag.mixed) return host("contains", node[REF], ref);
   if (lineage.ref !== ref || lineage.places !== bag.places) {
-    lineage = { ref, places: bag.places, refs: null };
+    lineage = { ref, places: bag.places, refs: null, last: 0 };
     treeRead();
     return host("contains", node[REF], ref);
   }
-  if (lineage.refs === null) lineage.refs = new Set(host("above", ref));
+  if (lineage.refs === null) {
+    const [last, ...refs] = host("above", ref);
+    lineage.refs = new Set(refs);
+    lineage.last = last;
+  }
+  if (Math.abs(node[REF]) > lineage.last) return host("contains", node[REF], ref);
   return lineage.refs.has(node[REF]);
 };
 
