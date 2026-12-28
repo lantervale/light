@@ -556,7 +556,7 @@ const firing = (path, event, after) => {
 
 class IDBVersionChangeEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.oldVersion = Number(init.oldVersion) || 0;
     this.newVersion = init.newVersion === undefined || init.newVersion === null ? null : Number(init.newVersion);
   }

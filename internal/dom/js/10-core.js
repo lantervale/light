@@ -141,6 +141,12 @@ const dictionary = (given) => {
   if (typeof given !== "object" && typeof given !== "function") throw new TypeError("A dictionary is an object.");
   return given;
 };
+// eventInit is the dictionary an event is made with, of all that its class
+// was given: with nothing at all, not even undefined, it has no type.
+const eventInit = (given, all) => {
+  if (all.length === 0) throw new TypeError("An event needs a type.");
+  return dictionary(given);
+};
 const trustedOf = Object.getOwnPropertyDescriptor({ get isTrusted() { return eventState(this).trusted; } }, "isTrusted");
 trustedOf.configurable = false;
 // trusted marks an event as light's own, not a script's.
@@ -204,7 +210,7 @@ define(Event.prototype, { NONE, CAPTURING_PHASE: CAPTURING, AT_TARGET, BUBBLING_
 
 class CustomEvent extends Event {
   constructor(type, init) {
-    super(type, init);
+    super(type, init = eventInit(init, arguments));
     eventStates.get(this).detail = dictionary(init).detail === undefined ? null : init.detail;
   }
   get detail() { return eventState(this).detail; }
@@ -223,7 +229,7 @@ const aView = (view) => {
 };
 class UIEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.view = aView(init.view);
     this.detail = init.detail || 0;
   }
@@ -254,7 +260,7 @@ const paddingEdge = (target) => {
 };
 class MouseEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     modifiers(this, init);
     for (const key of ["clientX", "clientY", "screenX", "screenY", "button", "buttons", "movementX", "movementY"]) {
       this[key] = Number(init[key]) || 0;
@@ -281,7 +287,7 @@ class MouseEvent extends UIEvent {
 }
 class PointerEvent extends MouseEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.pointerId = Number(init.pointerId) || 0;
     this.pointerType = String(init.pointerType ?? "");
     this.isPrimary = Boolean(init.isPrimary);
@@ -301,7 +307,7 @@ const keyCodeOf = (key) => {
 };
 class KeyboardEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     modifiers(this, init);
     this.key = init.key || "";
     this.code = init.code || "";
@@ -322,7 +328,7 @@ class KeyboardEvent extends UIEvent {
 }
 class InputEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? null : init.data;
     this.inputType = init.inputType || "";
     this.isComposing = false;
@@ -330,32 +336,36 @@ class InputEvent extends UIEvent {
 }
 class FocusEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.relatedTarget = init.relatedTarget || null;
   }
 }
 class SubmitEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
-    this.submitter = init.submitter || null;
+    super(type, init = eventInit(init, arguments));
+    const { submitter = null } = init;
+    if (submitter !== null && !(submitter instanceof HTMLElement)) {
+      throw new TypeError("The submitter of a SubmitEvent is an HTMLElement.");
+    }
+    this.submitter = submitter;
   }
 }
 class PopStateEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.state = init.state === undefined ? null : init.state;
   }
 }
 class HashChangeEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.oldURL = init.oldURL || "";
     this.newURL = init.newURL || "";
   }
 }
 class ErrorEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.message = init.message || "";
     this.filename = init.filename || "";
     this.lineno = init.lineno || 0;
@@ -365,14 +375,14 @@ class ErrorEvent extends Event {
 }
 class PromiseRejectionEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.promise = init.promise;
     this.reason = init.reason;
   }
 }
 class ProgressEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.lengthComputable = Boolean(init.lengthComputable);
     this.loaded = init.loaded || 0;
     this.total = init.total || 0;
@@ -383,7 +393,7 @@ class MediaQueryListEvent extends Event {
   #matches;
 
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.#media = init.media === undefined ? "" : String(init.media);
     this.#matches = Boolean(init.matches);
   }
@@ -393,7 +403,7 @@ class MediaQueryListEvent extends Event {
 class StorageEvent extends Event {}
 class MessageEvent extends Event {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? null : init.data;
     this.origin = init.origin === undefined ? "" : String(init.origin);
     this.lastEventId = init.lastEventId === undefined ? "" : String(init.lastEventId);
@@ -440,7 +450,7 @@ class AnimationEvent extends Event {
 }
 class WheelEvent extends MouseEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     for (const key of ["deltaX", "deltaY", "deltaZ"]) this[key] = Number(init[key]) || 0;
     this.deltaMode = init.deltaMode >>> 0;
   }
@@ -451,7 +461,7 @@ class DragEvent extends MouseEvent {}
 class ClipboardEvent extends Event {}
 class CompositionEvent extends UIEvent {
   constructor(type, init) {
-    super(type, init = dictionary(init));
+    super(type, init = eventInit(init, arguments));
     this.data = init.data === undefined ? "" : String(init.data);
   }
 }
