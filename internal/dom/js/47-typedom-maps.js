@@ -43,6 +43,17 @@ const imageProperties = new Set([
   "background-image", "border-image-source", "list-style-image", "mask-image", "shape-outside", "content", "cursor",
 ]);
 
+// numberless are the properties that take a number for which Typed OM has
+// no object: one is refused.
+const numberless = new Set(["grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end"]);
+
+// plainlyRead are those that take the object and give back none: what a map
+// reads of them is a CSSStyleValue of the property's own.
+const plainlyRead = new Set([
+  ...numberless, "border-image-outset", "border-image-slice", "border-image-width", "column-rule-width",
+  "row-rule-width", "text-decoration-inset",
+]);
+
 // shorthands are the properties that stand for several: their value
 // is no object but a CSSStyleValue of their own.
 const shorthands = new Set([
@@ -250,7 +261,7 @@ const reified = (property, text) => {
   if (shorthands.has(property) && !wide) return opaqueValue(trimmed, property);
   if (singleIdentifier.test(trimmed) && !colourName(property, trimmed)) return new CSSKeywordValue(trimmed.toLowerCase());
 
-  const numeric = numericOrNull(trimmed);
+  const numeric = plainlyRead.has(property) ? null : numericOrNull(trimmed);
   if (numeric !== null && isUnitlessLength(property, numeric)) return new CSSUnitValue(0, "px");
   if (numeric !== null) return numeric;
   if (property === "transform") {
@@ -299,7 +310,9 @@ const valueText = (property, value) => {
   if (value instanceof CSSUnparsedValue || isCustomProperty(property)) return text;
 
   if (value instanceof CSSNumericValue) {
-    if (!takes(property, probeText(value))) throw new TypeError(`${property} does not take ${text}.`);
+    if (numberless.has(property) || !takes(property, probeText(value))) {
+      throw new TypeError(`${property} does not take ${text}.`);
+    }
     if (takes(property, text)) return text;
     if (value instanceof CSSUnitValue && takes(property, `calc(${text})`)) return `calc(${text})`;
     if (value instanceof CSSMathValue) return text;
