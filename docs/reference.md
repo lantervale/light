@@ -1145,9 +1145,10 @@ What runs: classic scripts, inline and `src`, in document order, with `defer` an
 `language`s the HTML Standard names JavaScript's; a script element a script puts in the page, fills with text or
 gives a `src` (its text runs at once, a `src` once fetched: in the order they were put in the page when `async` is
 set false, as each comes otherwise, and the page's `load` waits for them); modules (below);
-`on…` attributes; the code of a `javascript:` link, after the click, in the link's own document (what it gives back
-is dropped, where a browser shows a text as the page; it runs nothing typed in the address bar, opened in another
-tab or window by the keys held or the middle button, or with a `target` that is not its own window); the
+`on…` attributes; the code of a `javascript:` link, after the click and as an act of yours when the click was, in the
+link's own document (what it gives back is dropped, where a browser shows a text as the page; it runs nothing typed in
+the address bar, opened in another tab or window by the keys held or the middle button, or with a `target` that is not
+its own window); the
 DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscript`, `template` and its content,
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
 and `outerHTML` written as browsers write them, selectors, forms' values), which a framework hydrates (tested with

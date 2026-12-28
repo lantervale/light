@@ -190,6 +190,10 @@ type Host struct {
 	// another tab or window: one of a javascript: address then runs
 	// nothing.
 	Elsewhere func() bool
+	// Standing, when set, gives what runs a link's code later with the
+	// right the page has now: a click of the reader's lends it to that
+	// one run.
+	Standing func() func(run func())
 	// Titled is told the title a script gave the page.
 	Titled func(title string)
 	// Wake, when set, is called from any goroutine when something landed

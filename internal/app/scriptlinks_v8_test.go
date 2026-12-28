@@ -3,6 +3,7 @@
 package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its frames
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/lantervale/ember/input"
@@ -105,5 +106,86 @@ func TestAPageClicksALinkOfCodeInAFrameOfItsOwnSite(t *testing.T) {
 	})
 	if got := s.pageText("said"); got != "-" {
 		t.Errorf("the page says %q", got)
+	}
+}
+
+func TestTheCodeOfALinkIsTheReadersDoingOnlyAfterHisClick(t *testing.T) {
+	const (
+		top   = "https://site.test/"
+		away  = "https://third.test/away"
+		sends = `top.location='` + away + `'`
+	)
+	_, transport := framingOf(t, map[string]answer{
+		"site.test/": page(`<title>Top</title><body style="margin:0">
+			<iframe id="other" src="https://other.test/links" width="300"></iframe>` + noted),
+		"other.test/links": page(`<body style="margin:0">
+			<a id="code" href="javascript:` + sends + `">run</a>
+			<a id="handler" href="#x" onclick="` + sends + `; return false">run</a>
+			<a id="through" href="#x" onclick="document.getElementById('code').click(); return false">run</a>
+			<a id="after" href="javascript:setTimeout(() => { ` + sends + ` })">run</a>`),
+		"third.test/away": page(`<p>away</p>`),
+	})
+	s := showWith(t, Options{Transport: transport, Downloads: t.TempDir()})
+
+	click := func(id string) func() {
+		return func() { s.clickAt(s.inFrame(s.frameAt("other"), id)) }
+	}
+	script := func(code string) func() {
+		return func() { s.within("other", code) }
+	}
+	for _, c := range []struct {
+		name string
+		act  func()
+		goes bool
+	}{
+		{"a click on the link", click("code"), true},
+		{"a click whose handler does the same", click("handler"), true},
+		{"a click whose handler clicks the link", click("through"), true},
+		{"what the code does later", click("after"), false},
+		{"a script's click()", script(`document.getElementById("code").click()`), false},
+		{"an address a script gives the link", script(`Object.assign(document.getElementById("handler"), {
+			onclick: null,
+			href: document.getElementById("code").href,
+		}).click()`), false},
+	} {
+		s.visit(top)
+		s.running("", "other")
+		s.session().said.Clear()
+
+		c.act()
+		if c.goes {
+			s.until(c.name+": the tab left its page", func() bool { return s.browser.Tab().Current() == away })
+			continue
+		}
+
+		s.until(c.name+": the tab was refused", func() bool { return strings.Contains(s.said(), "Unsafe attempt") })
+		if got := s.browser.Tab().Current(); got != top {
+			t.Errorf("%s: the tab went to %s", c.name, got)
+		}
+	}
+}
+
+func TestAClickLendsItsRightToOneRunOnly(t *testing.T) {
+	s := codeLinks(t)
+	live := s.session().scripts
+
+	run := live.standing()
+	run(func() {
+		if live.acting {
+			t.Error("what a script does is the reader's")
+		}
+	})
+
+	live.act(func() { run = live.standing() })
+	if live.acting {
+		t.Error("the page still acts for the reader after his click")
+	}
+	run(func() {
+		if !live.acting {
+			t.Error("what the click left to run is not the reader's")
+		}
+	})
+	if live.acting {
+		t.Error("the page still acts for the reader after that one run")
 	}
 }

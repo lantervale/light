@@ -19,10 +19,12 @@ import (
 // whether a script prevented what the click does, and whether one
 // held the form it submits. One of a pointer that was captured is the
 // captor's alone: what is under it is not activated. focus is the element
-// scripts left the focus on.
+// scripts left the focus on, and standing what runs a link's code with
+// the right of the click.
 type activation struct {
 	target, focus             *ui.Node
 	prevented, held, captured bool
+	standing                  func(run func())
 }
 
 // Fire tells the page's scripts of an event at n, the window for nil:
@@ -295,7 +297,7 @@ func (r *Runtime) activated(n *ui.Node, _ arguments) (any, error) {
 	href, _ := n.Attr("href")
 	if code, holds := web.CodeIn(href); holds {
 		if r.sends("", false) {
-			r.runLink(n, code)
+			r.runLink(n, code, r.standing())
 		}
 		return nothing()
 	}

@@ -628,8 +628,10 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			_, laid := f.in.Doc.BoxOf(f.node)
 			return !laid
 		},
-		Held:  func() *dom.Holder { return s.holder(f) },
-		Hears: func() bool { return live.keyboard && s.hearing() }, Elsewhere: s.linksElsewhere,
+		Held:      func() *dom.Holder { return s.holder(f) },
+		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Elsewhere: s.linksElsewhere,
+		Standing:  live.standing,
 		Navigator: s.navigator(),
 		Window:    s.around,
 		Ratio:     func() float32 { return s.ratio(1) },
@@ -650,8 +652,6 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			within.top = frames.Site(set.top.Base)
 		}
 		host.Broadcast = func(name string, m dom.Posted) { s.broadcast(live, within, name, m) }
-	}
-	if !opaque {
 		host.Cookies = s.jar.Frame(live.address, set.top.Base, f.crossed())
 	}
 	return host
