@@ -119,6 +119,21 @@ func TestAnAttributeIsReplacedWhereItStandsUnderAnotherPrefix(t *testing.T) {
 	}
 }
 
+func TestAttributesAreGivenWholeInAnotherOrder(t *testing.T) {
+	use := webdom.FirstChild(parsed(t, `<svg><use id="a" xlink:href="#b" class="k"></use></svg>`))
+	backwards := slices.Collect(webdom.AttributesOf(use))
+	slices.Reverse(backwards)
+
+	webdom.SetAttributes(use, backwards)
+
+	if got := slices.Collect(webdom.AttributesOf(use)); !slices.Equal(got, backwards) {
+		t.Errorf("the attributes are\n     %v\nwant %v", got, backwards)
+	}
+	if value, has := webdom.AttrNS(use, xlink, "href"); !has || value != "#b" {
+		t.Errorf("the link is %q, %v", value, has)
+	}
+}
+
 func TestANodeThatIsNoElementHasNoAttributes(t *testing.T) {
 	for _, kind := range []webdom.Kind{webdom.KindInstruction, webdom.KindText, webdom.KindDocument} {
 		n := webdom.NewOfKind(kind, "name", "text")
