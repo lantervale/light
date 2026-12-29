@@ -65,6 +65,7 @@ var knownCaches = map[cacheKey]known{
 	{"gradient ramps", true}:    {"ramps", "Gradient colours", "colours between two stops", "#f2c98a"},
 	{"fonts", true}:             {"fonts", "Fonts", "fonts that sites brought", "#f0b8c4"},
 	{"gradient pictures", true}: {"pictures", "Gradient pictures", "gradients already drawn", "#a9dfe0"},
+	{"pages left", true}:        {"left", "Pages you left", "pages that Back shows at once", "#b5cdb0"},
 	{"glyph atlas", true}:       {"own", "Letters of light", "the window itself", "#d8d4c8"},
 }
 

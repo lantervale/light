@@ -24,21 +24,31 @@ type leftPage struct {
 func (s *Screen) boundLeft() {
 	s.followLeft()
 
+	pages := s.letGoOfLeft(s.leftPagesLimit())
+	s.letGoOfAnswers(pages)
+}
+
+// letGoOfLeft lets go of pages left, the oldest first, while they and the answers of forms hold more
+// than most, and gives what the pages hold then.
+func (s *Screen) letGoOfLeft(most int64) int64 {
 	pages, answers := int64(0), s.answersWeight()
 	for _, left := range s.leftPages {
 		pages += left.weight
 	}
+
 	for _, oldest := range slices.Clone(s.leftPages) {
-		if pages+answers <= s.leftPagesLimit() {
-			return
+		if pages+answers <= most {
+			break
 		}
 		if s.oneOfItsKind(oldest.page) {
 			continue
 		}
 		pages -= oldest.weight
 		s.letGo(oldest.page)
+		s.left.drops++
 	}
-	s.letGoOfAnswers(pages)
+
+	return pages
 }
 
 // followLeft brings leftPages, the oldest first, to what the tabs hold and show now.

@@ -514,6 +514,9 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   frames counted with it. The cross or a second click closes it; its edge is a divider (`caches.detail`).
 - **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
   draw, and the pages look the same.
+- **Pages you left** are those kept for Back and Forward: a page reused is one a step back or forward found there. Its bin
+  lets go of them, and Back fetches them again, but not of a page with a field you filled in, nor of the answer of a
+  form you sent, which fetching would not give back.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
   the way to [Tuning](#tuning), where their limits are set.
 - **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
