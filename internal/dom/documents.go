@@ -76,8 +76,6 @@ func (r *Runtime) adopt(n, to *webdom.Node) {
 	r.note(n, func(k *nodeRecord) { k.loose = false })
 	r.each(n, func(c *webdom.Node) {
 		r.note(c, func(k *nodeRecord) { k.keeper, k.owner = r, to })
-		if to != nil {
-		}
 	})
 }
 

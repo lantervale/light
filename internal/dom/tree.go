@@ -456,7 +456,7 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	if prefix := r.prefixOf(n); prefix != "" {
 		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
-	if r.records.about(n).ran {
+	if about(n).ran {
 		r.neverRuns(c)
 	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
@@ -885,7 +885,7 @@ func (r *Runtime) forget(top *webdom.Node) {
 		return
 	}
 	drop := func(n *webdom.Node) bool {
-		r.records.drop(n)
+		drop(n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}
@@ -901,7 +901,7 @@ func (r *Runtime) forget(top *webdom.Node) {
 func (r *Runtime) ownWithin(document *webdom.Node) int {
 	count := 0
 	r.each(document, func(n *webdom.Node) {
-		if known := r.records.about(n); known.owner == document && known.number == 0 {
+		if known := about(n); known.owner == document && known.number == 0 {
 			count++
 		}
 	})

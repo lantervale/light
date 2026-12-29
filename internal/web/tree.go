@@ -345,11 +345,11 @@ func (t *Tree) hearKeys(page *webdom.Node) {
 }
 
 // Make is Node for one a script may not have put in the page yet: what light hangs on
-// its elements is there.
+// the element n is there.
 func (t *Tree) Make(n *webdom.Node) *ui.Node {
 	shown := t.Node(n)
 	if shown != nil {
-		t.b.hangAll(n)
+		t.b.hang(n)
 	}
 
 	return shown
@@ -360,7 +360,7 @@ func (t *Tree) Forget(n *webdom.Node) {
 	if content := webdom.ContentOf(n); content != nil {
 		delete(t.templates, content)
 	}
-	delete(t.b.held, n)
+	t.b.release(n)
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of
@@ -373,6 +373,7 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 	each = func(c *webdom.Node) {
 		content := webdom.ContentOf(c)
 		from.Forget(c)
+		t.b.takeOver(c)
 		if content != nil {
 			t.GiveContent(c)
 			each(content)

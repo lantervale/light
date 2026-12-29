@@ -161,7 +161,7 @@ func (r *Runtime) templated(n *webdom.Node) bool {
 	for webdom.Parent(n) != nil {
 		n = webdom.Parent(n)
 	}
-	return r.records.about(n).loose || n != r.tree.Root() && r.tree.InTemplate(n)
+	return about(n).loose || n != r.tree.Root() && r.tree.InTemplate(n)
 }
 
 // takeOut takes n out of its parent, and keeps that a template's document

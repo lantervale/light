@@ -5,7 +5,6 @@ import (
 
 	"golang.org/x/net/html/atom"
 
-	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -18,7 +17,7 @@ import (
 
 // builderOf is the builder of the page n was last hung for.
 func builderOf(n *webdom.Node) *builder {
-	b, _ := dom.RefOf(n).(*builder)
+	b, _ := webdom.PageOf(n).(*builder)
 
 	return b
 }
@@ -57,7 +56,7 @@ func (b *builder) hang(n *webdom.Node) {
 	name := webdom.TagName(n)
 	switch name {
 	case "a", tagButton, tagForm, tagInput, tagSelect, tagTextarea, webdom.Iframe:
-		dom.SetRef(n, b)
+		webdom.SetPage(n, b)
 	default:
 		return
 	}
@@ -67,6 +66,18 @@ func (b *builder) hang(n *webdom.Node) {
 	}
 	if was == nil {
 		b.hangAnew(n, name)
+	}
+}
+
+// takeOver has n, which comes from another page and is in none yet, ask this one from now
+// on. An iframe is counted among a page's when it is put in it.
+func (b *builder) takeOver(n *webdom.Node) {
+	switch {
+	case builderOf(n) == nil:
+	case webdom.IsHTML(n, webdom.Iframe):
+		webdom.SetPage(n, nil)
+	default:
+		webdom.SetPage(n, b)
 	}
 }
 
