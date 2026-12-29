@@ -133,8 +133,8 @@ func TestTheNetworkBarSavesItsRequestsAsAHARFileOfTheDownloads(t *testing.T) {
 	s.answered()
 
 	button := s.node("dt-har")
-	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.Tag().String() != "button" {
-		t.Fatalf("the button is a %s named %q", button.Tag(), label)
+	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.TagName() != "button" {
+		t.Fatalf("the button is a %s named %q", button.TagName(), label)
 	}
 	requests := len(s.session().log.Rows())
 	s.click("dt-har")

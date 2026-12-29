@@ -274,14 +274,7 @@ func (s *Screen) followPanel() {
 }
 
 // focusedIn reports whether n or an element in it has the focus.
-func (s *Screen) focusedIn(n *ui.Node) bool {
-	found := false
-	n.Walk(func(n *ui.Node) bool {
-		found = found || s.doc.Focused(n)
-		return !found
-	})
-	return found
-}
+func (s *Screen) focusedIn(n *ui.Node) bool { return s.focusIn(n) != nil }
 
 // hang places card, a card of the stage whose notch is notch from its
 // right edge, so the notch points at the middle of from, an element of
@@ -293,7 +286,7 @@ func (s *Screen) hang(card, from *ui.Node, notch float32) {
 		return
 	}
 	style := fmt.Sprintf("right: %gpx", max(stage.X+stage.W-anchor.Center().X-notch, 0))
-	if card.Style() != style {
+	if shown, _ := card.Attr("style"); shown != style {
 		css.SetStyle(card, style)
 	}
 }

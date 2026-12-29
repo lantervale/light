@@ -29,7 +29,7 @@ func hourly() func() time.Time {
 func (s *shown) visits() []string {
 	s.t.Helper()
 	var out []string
-	s.node("history-list").Walk(func(n *ui.Node) bool {
+	for n := range s.node("history-list").Descendants() {
 		if n.HasClass("visit") {
 			var cells []string
 			for _, c := range n.Children() {
@@ -38,10 +38,8 @@ func (s *shown) visits() []string {
 				}
 			}
 			out = append(out, strings.Join(cells, " | "))
-			return false
 		}
-		return true
-	})
+	}
 	return out
 }
 

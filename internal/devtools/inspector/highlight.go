@@ -176,7 +176,7 @@ func (in *Inspector) labelled(n *ui.Node, border geom.Rect) string {
 	if n.ID() != "" {
 		b.WriteString("#" + n.ID())
 	}
-	for _, class := range n.Classes() {
+	for _, class := range classesOf(n) {
 		b.WriteString("." + class)
 	}
 	return cut(b.String(), 60) + "  " + number(border.W) + " × " + number(border.H)
@@ -191,7 +191,7 @@ func placed(r geom.Rect) string {
 func px(v float32) string { return strconv.FormatFloat(float64(v), 'f', -1, 32) + "px" }
 
 func restyle(n *ui.Node, style string) {
-	if n.Style() != style {
+	if styleOf(n) != style {
 		css.SetStyle(n, style)
 	}
 }

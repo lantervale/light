@@ -50,7 +50,7 @@ func (in *Inspector) shownOf(n *ui.Node) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%p", n)
 	for at := n; at != nil; at = at.Parent() {
-		b.WriteString(" #" + at.ID() + " ." + strings.Join(at.Classes(), " ") + " ;" + at.Style())
+		b.WriteString(" #" + at.ID() + " ." + strings.Join(classesOf(at), " ") + " ;" + styleOf(at))
 		for _, a := range at.Attrs() {
 			b.WriteString(" " + a.Name + "=" + a.Value)
 		}

@@ -132,7 +132,7 @@ func (d *driven) toward(left, right *ui.Node) int {
 func (d *driven) walkColumns(view string) int {
 	d.t.Helper()
 	var found []*ui.Node
-	d.doc.ByID("devtools").Walk(func(n *ui.Node) bool {
+	walk(d.doc.ByID("devtools"), func(n *ui.Node) bool {
 		for _, class := range heads {
 			if n.HasClass(class) {
 				if _, ok := d.doc.BoxOf(n); ok {

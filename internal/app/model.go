@@ -337,10 +337,7 @@ func (s *Screen) showModel(status model.Status) {
 	on := s.modelOn()
 	class, word := s.standing(status)
 	if on {
-		for _, old := range slices.Clone(c.robot.Classes()) {
-			c.robot.RemoveClass(old)
-		}
-		c.robot.AddClass(class)
+		c.robot.SetAttr("class", class)
 		c.robot.SetAttr("aria-label", modelName+": "+strings.ToLower(word))
 		c.dot.SetAttr("src", "robot-"+class+".svg")
 		c.state.SetText(word)
@@ -393,12 +390,9 @@ func (p *Profile) redrawModel() {
 func (s *Screen) fillCard() {
 	c := &s.card
 	focused := ""
-	c.root.Walk(func(n *ui.Node) bool {
-		if s.doc.Focused(n) {
-			focused = n.ID()
-		}
-		return focused == ""
-	})
+	if n := s.focusIn(c.root); n != nil {
+		focused = n.ID()
+	}
 	empty(c.root)
 	status := s.opts.Model.Status()
 	on := s.modelOn()

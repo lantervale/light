@@ -12,7 +12,6 @@ import (
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
-	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/model"
@@ -92,12 +91,11 @@ func (s *shown) nothingOfTheModel() {
 			s.t.Errorf("with the model off the screen has #%s", id)
 		}
 	}
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if src, _ := n.Attr("src"); strings.Contains(src, "robot") && s.doc.ByID("model-title") == nil {
 			s.t.Errorf("with the model off the screen shows %s in %s", src, n.Parent().ID())
 		}
-		return true
-	})
+	}
 }
 
 func TestALightGivenNoModelShowsNothingOfOne(t *testing.T) {
@@ -345,8 +343,8 @@ func TestTheMarkInTheHeaderSaysWhatTheModelDoes(t *testing.T) {
 		s.frame()
 		robot := s.node("robot")
 		if label, _ := robot.Attr("aria-label"); label != "Model on this device: "+strings.ToLower(want[1]) ||
-			!robot.HasClass(want[0]) || len(robot.Classes()) != 1 {
-			t.Errorf("%v: the mark says %q with the classes %v", state, label, robot.Classes())
+			!robot.HasClass(want[0]) || len(strings.Fields(attr(robot, "class"))) != 1 {
+			t.Errorf("%v: the mark says %q with the classes %v", state, label, attr(robot, "class"))
 		}
 		shapes[src(s.node("robot-dot"))] = true
 		s.click("menu")

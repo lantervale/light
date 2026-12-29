@@ -24,12 +24,11 @@ func TestAPagesTextIsSelectedAndCopiedAndTheAddressBarKeepsItsOwn(t *testing.T) 
 	s := show(t)
 	page := s.visit(srv.URL + "/vaults")
 	var text *ui.Node
-	page.Body().Walk(func(n *ui.Node) bool {
+	for n := range page.Body().Descendants() {
 		if n.IsText() && text == nil {
 			text = n
 		}
-		return true
-	})
+	}
 	if text == nil {
 		t.Fatal("the page has no text")
 	}
