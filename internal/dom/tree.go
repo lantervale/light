@@ -94,7 +94,7 @@ func inside(root, u *ui.Node) bool {
 
 // connected reports whether what u shows is in the page.
 func (r *Runtime) connected(u *ui.Node) bool {
-	n := r.tree.Of(u)
+	n := u
 	return n != nil && r.tree.Connected(n)
 }
 

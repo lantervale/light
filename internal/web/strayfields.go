@@ -224,19 +224,6 @@ func topOf(n *webdom.Node) *webdom.Node {
 	return n
 }
 
-// nameStray is what has ui find the form of a stray field: a form attribute on
-// what it has of the field, and an id on what it has of the form. The
-// page's scripts read the tree, and see neither.
-func (b *builder) nameStray(n *webdom.Node) (string, string) {
-	if id := b.strays.ids[n]; id != "" && attr(n, "id") == "" {
-		return "id", id
-	}
-	if form := b.strays.of(n); form != nil {
-		return tagForm, b.strays.ids[form]
-	}
-	return "", ""
-}
-
 // FormOf is the form a stray field of the page was written in, nil for any
 // other element.
 func (t *Tree) FormOf(n *webdom.Node) *webdom.Node { return t.b.strays.of(n) }
@@ -256,32 +243,14 @@ func (t *Tree) settleStrays(n *webdom.Node) {
 			continue
 		}
 		delete(t.b.strays.form, field)
-		if _, says := lookup(field, tagForm); !says && t.shown[field] != nil {
-			t.shown[field].RemoveAttr(tagForm)
-		}
 	}
 }
 
-// restray follows a script that changed the attribute name of n: a field
-// that says its form is no stray, nor once it says none any more, and a form
-// with stray fields is named to ui by the id it now has.
+// restray follows a script that changed the attribute name of n: a field that says
+// its form is no stray, nor once it says none any more.
 func (t *Tree) restray(n *webdom.Node, name string) {
-	strays := t.b.strays
-	switch {
-	case name == tagForm:
-		delete(strays.form, n)
-	case name == "id" && strays.ids[n] != "":
-		strays.ids[n] = strays.named(n)
-		t.nameAgain(n)
-		for field := range strays.form {
-			t.nameAgain(field)
-		}
-	}
-}
-
-func (t *Tree) nameAgain(n *webdom.Node) {
-	if name, value := t.b.nameStray(n); name != "" && t.shown[n] != nil {
-		t.shown[n].SetAttr(name, value)
+	if name == tagForm {
+		delete(t.b.strays.form, n)
 	}
 }
 

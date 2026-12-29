@@ -11,7 +11,6 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -52,9 +51,6 @@ type Tree struct {
 	doc *ui.Document
 	// root is the document node of the tree.
 	root *webdom.Node
-	// shown is what ui has of a node, and of the node of what ui has.
-	shown map[*webdom.Node]*ui.Node
-	of    map[*ui.Node]*webdom.Node
 	// changes counts what changed the tree (Changes).
 	changes int
 	// templates are the template elements by what they hold.
@@ -147,23 +143,18 @@ func (t *Tree) Unshown() bool { return t.unshown }
 // attributes changed.
 func (t *Tree) Changes() int { return t.changes }
 
-// Node is what ui has of n, nil for a node it has nothing of yet.
-func (t *Tree) Node(n *webdom.Node) *ui.Node { return t.shown[n] }
-
-// Of is the node of the tree that u is ui's element or text of, nil
-// for one that is none's.
-func (t *Tree) Of(u *ui.Node) *webdom.Node { return t.of[u] }
-
-// Tag is the name the page gave u's element, a text node's "".
-func (t *Tree) Tag(u *ui.Node) string {
-	switch n := t.of[u]; {
-	case u.IsText():
-		return ""
-	case n != nil:
-		return webdom.TagName(n)
+// Node is n as ui shows it, nil for a document, and for any node of a page light shows
+// as text.
+func (t *Tree) Node(n *webdom.Node) *ui.Node {
+	if n == nil || t.unshown || webdom.KindOf(n) == webdom.KindDocument {
+		return nil
 	}
-	return u.TagName()
+
+	return n
 }
+
+// Tag is the name of the element u, a text's "".
+func (t *Tree) Tag(u *ui.Node) string { return webdom.TagName(u) }
 
 // Content is what a template element holds, nil for another element.
 func (t *Tree) Content(n *webdom.Node) *webdom.Node { return webdom.ContentOf(n) }
@@ -323,125 +314,26 @@ func (t *Tree) apart(n *webdom.Node) {
 	}
 }
 
-// bind makes root the tree of doc, whose elements are built from it.
+// bind makes root the tree of doc, which shows it.
 func (t *Tree) bind(root *webdom.Node, doc *ui.Document) {
 	t.root, t.doc = root, doc
 	t.apart(root)
-	t.settleTop()
-	t.hearKeys(doc.Body())
-	t.hearSelection(doc.Body())
+	t.b.hangAll(root)
+	t.hearKeys(root)
+	t.hearSelection(root)
 }
 
-// page is the page's html element, nil for a page left without one.
-func (t *Tree) page() *webdom.Node {
-	for c := webdom.FirstChild(t.root); c != nil; c = webdom.NextSibling(c) {
-		if webdom.KindOf(c) == webdom.KindElement {
-			return c
-		}
-	}
-
-	return nil
-}
-
-// settleTop has ui's html and body be those of the page, which a script
-// may have replaced.
-func (t *Tree) settleTop() {
-	if t.unshown {
-		return
-	}
-
-	top := t.page()
-	var body *webdom.Node
-	if top != nil {
-		body = bodyOf(top)
-	}
-
-	if t.become(t.doc.HTML(), top) && top != nil {
-		t.fillTop(top, body)
-	}
-	if t.become(t.doc.Body(), body) && body != nil {
-		t.b.afresh()
-		t.b.children(body, t.doc.Body())
-	}
-}
-
-// bodyOf is the first body among the children of a page's html element, nil
-// for none.
-func bodyOf(top *webdom.Node) *webdom.Node {
-	for c := webdom.FirstChild(top); c != nil; c = webdom.NextSibling(c) {
-		if webdom.AtomOf(c) == atom.Body {
-			return c
-		}
-	}
-
-	return nil
-}
-
-// fillTop has ui's html hold what the page's html element holds beside its
-// body: its head before it, and what stands after.
-func (t *Tree) fillTop(top, body *webdom.Node) {
-	t.b.afresh()
-
-	before := t.doc.Body()
-	for c := webdom.FirstChild(top); c != nil; c = webdom.NextSibling(c) {
-		if c == body {
-			before = nil
-			continue
-		}
-
-		if u := t.made(c); u != nil {
-			place(t.doc.HTML(), u, before)
-		}
-	}
-}
-
-// become makes u, one of the elements ui always has, that of n, nil for
-// none, in the place of the one it was of; it reports whether it was
-// another's.
-func (t *Tree) become(u *ui.Node, n *webdom.Node) bool {
-	was := t.of[u]
-	if was == n {
-		return false
-	}
-
-	if was != nil {
-		t.leaveTop(u, was)
-	}
-	if n != nil {
-		t.keep(n, u)
-		t.b.attributes(n, u)
-	}
-
-	return true
-}
-
-// leaveTop takes off u what it had of was: its attributes, and the nodes
-// was holds.
-func (t *Tree) leaveTop(u *ui.Node, was *webdom.Node) {
-	for a := range webdom.AttributesOf(was) {
-		t.unset(was, a.Name)
-	}
-	for _, c := range u.Children() {
-		if t.of[c] != nil && c != t.doc.Body() {
-			c.Remove()
-		}
-	}
-
-	delete(t.shown, was)
-	delete(t.of, u)
-}
-
-func (t *Tree) hearSelection(body *ui.Node) {
+func (t *Tree) hearSelection(page *webdom.Node) {
 	ui.OnSelectionChange(func() {
 		if t.Selected != nil {
 			t.Selected()
 		}
-	}).Apply(body)
+	}).Apply(page)
 }
 
 // hearKeys has Pressed told of each key pressed in the page before ui
 // acts on it, and keeps ui from acting on the keys it says to.
-func (t *Tree) hearKeys(body *ui.Node) {
+func (t *Tree) hearKeys(page *webdom.Node) {
 	ui.OnKey(func(e ui.Event) {
 		if t.Pressed == nil {
 			return
@@ -449,83 +341,22 @@ func (t *Tree) hearKeys(body *ui.Node) {
 		if t.Pressed(e) {
 			e.PreventDefault()
 		}
-	}).Apply(body)
+	}).Apply(page)
 }
 
-func (t *Tree) keep(n *webdom.Node, u *ui.Node) *ui.Node {
-	t.shown[n], t.of[u] = u, n
-	return u
-}
-
-// drawn reports whether ui has n among the nodes of its parent's, be it one that
-// shows nothing.
-func (t *Tree) drawn(n *webdom.Node) bool {
-	if t.unshown {
-		return false
-	}
-
-	switch webdom.KindOf(n) { //nolint:exhaustive // the others are in any tree as they are
-	case webdom.KindElement:
-		name := webdom.AtomOf(n)
-		return name != atom.Html && name != atom.Body
-	case webdom.KindDocument:
-		return false
-	}
-
-	return true
-}
-
-// undrawn reports whether n is an element of HTML that ui holds in its place and
-// never draws, as a browser.
-func undrawn(n *webdom.Node) bool {
-	return undrawnKinds[webdom.AtomOf(n)] && inHTML(n)
-}
-
-//nolint:gochecknoglobals,exhaustive // the elements never drawn, not every element there is
-var undrawnKinds = map[atom.Atom]bool{
-	atom.Base: true, atom.Head: true, atom.Link: true, atom.Meta: true, atom.Script: true, atom.Style: true,
-	atom.Template: true, atom.Title: true,
-}
-
-// holds reports whether ui shows the children of n under what it has
-// of n.
-func (t *Tree) holds(n *webdom.Node) bool {
-	if webdom.KindOf(n) != webdom.KindElement {
-		return false
-	}
-
-	return t.drawn(n) || t.shown[n] == t.doc.Body() || t.shown[n] == t.doc.HTML()
-}
-
-// Make is what ui has of n, made with what n holds the first time: nil
-// for a node ui has nothing for.
+// Make is Node for one a script may not have put in the page yet: what light hangs on
+// its elements is there.
 func (t *Tree) Make(n *webdom.Node) *ui.Node {
-	t.b.afresh()
-	return t.made(n)
+	shown := t.Node(n)
+	if shown != nil {
+		t.b.hangAll(n)
+	}
+
+	return shown
 }
 
-// made is what ui has of n, made within the elements a page is built
-// up to.
-func (t *Tree) made(n *webdom.Node) *ui.Node {
-	if u := t.shown[n]; u != nil || !t.drawn(n) {
-		return u
-	}
-	if webdom.KindOf(n) != webdom.KindElement {
-		return t.keep(n, copied(n))
-	}
-	if undrawn(n) {
-		return t.inPlace(n)
-	}
-	return t.b.element(n)
-}
-
-// Forget lets go of what ui has of n, a node that left the page for
-// good.
+// Forget lets go of what light knows of n, a node that left the page for good.
 func (t *Tree) Forget(n *webdom.Node) {
-	if u := t.shown[n]; u != nil {
-		delete(t.of, u)
-		delete(t.shown, n)
-	}
 	if content := webdom.ContentOf(n); content != nil {
 		delete(t.templates, content)
 	}
@@ -551,38 +382,6 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 		}
 	}
 	each(n)
-}
-
-// copiedKinds are ui's kinds of the nodes that are no elements, by the door's.
-//
-//nolint:gochecknoglobals // a constant table
-var copiedKinds = map[webdom.Kind]dom.Kind{
-	webdom.KindText:        dom.KindText,
-	webdom.KindCDATA:       dom.KindCDATA,
-	webdom.KindComment:     dom.KindComment,
-	webdom.KindDoctype:     dom.KindDoctype,
-	webdom.KindInstruction: dom.KindInstruction,
-}
-
-// copied is a node of ui's that is what n is, a text, a comment or another that is no
-// element: only texts show, and only they are among a node's Children.
-func copied(n *webdom.Node) *ui.Node {
-	return dom.NewOfKind(copiedKinds[webdom.KindOf(n)], webdom.TagName(n), webdom.Text(n))
-}
-
-// inPlace is what ui has of n, an element it never draws, with what n holds in it. It
-// does not count among those a page is built up to.
-func (t *Tree) inPlace(n *webdom.Node) *ui.Node {
-	u := t.keep(n, undrawnElement(webdom.TagName(n)))
-	t.b.attributes(n, u)
-
-	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-		if held := t.made(c); held != nil {
-			u.Append(held)
-		}
-	}
-
-	return u
 }
 
 // ShowMade has the page's pictures at a blob: address come from made, which
@@ -622,10 +421,9 @@ func (t *Tree) enter(n *webdom.Node, entered []*webdom.Node) []*webdom.Node {
 	return entered
 }
 
-// Insert puts child in parent before one of its children, at its end
-// for nil, and in what ui has of parent when that holds its children. It
-// answers the elements that entered the page with it and that its scripts
-// are told of: those to run among them.
+// Insert puts child in parent before one of its children, at its end for nil. It
+// answers the elements that entered the page with it and that its scripts are told
+// of: those to run among them.
 func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 	if before == child {
 		before = webdom.NextSibling(child)
@@ -634,65 +432,31 @@ func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 	t.settleStrays(child)
 	webdom.InsertBefore(parent, child, before)
 	t.changes++
-	if into := t.shown[parent]; into != nil && t.holds(parent) {
-		if u := t.Make(child); u != nil {
-			place(into, u, t.next(into, webdom.NextSibling(child)))
-		}
-	}
 	t.rehold(parent)
 	if !t.Connected(parent) {
 		return nil
 	}
-	if t.atTop(parent) {
-		t.settleTop()
+
+	if !t.unshown {
+		t.b.hangAll(child)
 	}
 	t.entered(child)
 	t.settleBase()
+
 	return t.enter(child, nil)
 }
 
-// atTop reports whether n holds the page's html element, or its body.
-func (t *Tree) atTop(n *webdom.Node) bool { return n == t.root || webdom.Parent(n) == t.root }
-
-// next is what ui has of the first of n and the nodes after it that stands in into, nil
-// for none: what goes before n goes before it.
-func (t *Tree) next(into *ui.Node, n *webdom.Node) *ui.Node {
-	for ; n != nil; n = webdom.NextSibling(n) {
-		if after := t.shown[n]; after != nil && after.Parent() == into {
-			return after
-		}
-	}
-
-	return nil
-}
-
-// place puts child in parent before one of its children, at its end
-// for none.
-func place(parent, child, before *ui.Node) {
-	if before == nil {
-		parent.Append(child)
-		return
-	}
-	parent.InsertBefore(child, before)
-}
-
-// Remove takes child out of its parent, and out of what ui shows.
+// Remove takes child out of its parent.
 func (t *Tree) Remove(child *webdom.Node) {
 	parent := webdom.Parent(child)
 	if parent == nil {
 		return
 	}
-	if u := t.shown[child]; u != nil && u.Parent() != nil && u != t.doc.Body() {
-		u.Remove()
-	}
-	connected := t.Connected(parent)
-	if connected {
+	if t.Connected(parent) {
 		t.left(child)
 	}
+
 	webdom.Remove(child)
-	if connected && t.atTop(parent) {
-		t.settleTop()
-	}
 	t.changes++
 	t.settleBase()
 	t.rehold(parent)
@@ -703,81 +467,33 @@ func (t *Tree) SetData(n *webdom.Node, data string) {
 	webdom.SetText(n, data)
 	t.changes++
 	parent := webdom.Parent(n)
-	if u := t.shown[n]; u != nil {
-		u.SetText(data)
-	}
 	if parent != nil {
 		t.rehold(parent)
 	}
 }
 
-// Attr is n's attribute as its markup writes its name (xlink:href), and whether it has one. What ui sets
-// itself as the page is used, a details' open, is read from it.
-func (t *Tree) Attr(n *webdom.Node, name string) (string, bool) {
-	if name == "open" {
-		if u := t.shown[n]; u != nil {
-			return u.Attr(name)
-		}
-	}
+// Attr is n's attribute as its markup writes its name (xlink:href), and whether it has one.
+func (t *Tree) Attr(n *webdom.Node, name string) (string, bool) { return webdom.Attr(n, name) }
 
-	return webdom.Attr(n, name)
-}
-
-// SetAttr sets an attribute of n, and of what ui has of it.
+// SetAttr sets an attribute of n.
 func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 	t.changes++
 	before := t.keysOf(n)
 	webdom.SetAttr(n, name, value)
 	t.renamed(n, before)
-	if u := t.shown[n]; u != nil {
-		t.b.attribute(n, u, name, value)
-	}
+	t.b.heed(n, name, value)
 	t.restray(n, name)
 	t.rehold(n)
 }
 
-// RemoveAttr takes an attribute off n, and off what ui has of it.
+// RemoveAttr takes an attribute off n.
 func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 	t.changes++
 	before := t.keysOf(n)
 	webdom.RemoveAttr(n, name)
 	t.renamed(n, before)
-	t.unset(n, name)
 	t.restray(n, name)
 	t.rehold(n)
-}
-
-// unset takes an attribute n lost off what ui has of it.
-func (t *Tree) unset(n *webdom.Node, name string) {
-	if u := t.shown[n]; u != nil {
-		u.RemoveAttr(name)
-	}
-}
-
-// make is the element of a tag: ui's, its element of that name for one
-// ui has none for, and an a that follows its href as it is when clicked.
-func (b *builder) make(namespace, tag string) *ui.Node {
-	e := build(namespace, tag)
-	if namespace != webdom.NamespaceHTML {
-		return e
-	}
-
-	switch tag {
-	case tagInput, tagButton:
-		b.submits(e)
-	case tagForm:
-		b.sent(e)
-	}
-	if b.tree == nil {
-		return e
-	}
-	switch tag {
-	case "a":
-		b.live(e)
-	case atom.Input.String(), atom.Textarea.String(), atom.Select.String():
-		b.heard(e)
-	}
-	return e
 }
 
 // Keys are the modifier keys held with a key or a click.
@@ -788,8 +504,9 @@ type Keys struct{ Ctrl, Shift, Alt, Meta bool }
 // textarea, is theirs before ui submits its form, so a keydown they
 // prevent keeps it unsent; Enter alone in a textarea, before ui breaks
 // its line, so a search box sends its form on Enter.
-func (b *builder) heard(field *ui.Node) {
+func heard(field *ui.Node) {
 	ui.OnKey(func(e ui.Event) {
+		b := builderOf(field)
 		if e.Key != input.KeyEnter && e.Key != input.KeyPadEnter || b.tree.Heard == nil {
 			return
 		}
@@ -808,6 +525,7 @@ func (b *builder) heard(field *ui.Node) {
 		name  string
 	}{{ui.EventInput, atom.Input.String()}, {ui.EventChange, "change"}, {ui.EventSubmit, "submit"}} {
 		ui.On(field, told.event, func() {
+			b := builderOf(field)
 			if b.tree.Heard != nil {
 				b.tree.Heard(field, told.name, Keys{})
 			}
@@ -817,15 +535,16 @@ func (b *builder) heard(field *ui.Node) {
 
 // live makes a, an a element, a link to whatever its href is when it is
 // clicked or pointed at.
-func (b *builder) live(a *ui.Node) {
+func live(a *ui.Node) {
 	address := func() string {
 		href, _ := a.Attr("href")
 		if href == "" {
 			return ""
 		}
-		return b.destination(href)
+		return builderOf(a).destination(href)
 	}
 	follow := func() {
+		b := builderOf(a)
 		href, _ := a.Attr("href")
 		if name, saved := a.Attr("download"); saved && !strings.HasPrefix(href, "#") {
 			if from := b.saving(href); from != "" {
@@ -841,14 +560,14 @@ func (b *builder) live(a *ui.Node) {
 		b.open(to, target)
 	}
 	ui.OnClick(func() {
-		if b.tree.Activate != nil {
+		if b := builderOf(a); b.tree.Activate != nil {
 			b.tree.Activate(a, follow)
 			return
 		}
 		follow()
 	}).Apply(a)
-	ui.OnPointerEnter(func() { b.links.Over(address()) }).Apply(a)
-	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(a)
+	ui.OnPointerEnter(func() { builderOf(a).links.Over(address()) }).Apply(a)
+	ui.OnPointerLeave(func() { builderOf(a).links.Over("") }).Apply(a)
 }
 
 // The kinds of script elements that are scripts.

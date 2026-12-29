@@ -184,7 +184,7 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 // shows one for an element ui made itself, nil for none.
 func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
-		if n := r.tree.Of(u); n != nil {
+		if n := u; n != nil {
 			return n
 		}
 	}

@@ -148,16 +148,15 @@ func (t *Tree) rehold(n *webdom.Node) {
 	if !t.b.quirks {
 		return
 	}
-	if cell := cellOf(n); cell != nil && t.shown[cell] != nil {
-		t.b.hold(cell, t.shown[cell])
+	if cell := cellOf(n); cell != nil {
+		t.b.hold(cell)
 	}
 }
 
-// hold keeps the pictures of a table cell, which ui shows as shown, on one
-// line in a page in quirks mode: the cell is then as wide as all of them.
+// hold keeps the pictures of a table cell on one line in a page in quirks mode: the cell is then as wide as all of them.
 // A cell with a width of its own, or with anything but pictures, wraps as
 // any other.
-func (b *builder) hold(cell *webdom.Node, shown *ui.Node) {
+func (b *builder) hold(cell *webdom.Node) {
 	if !b.quirks || !isCell(cell) {
 		return
 	}
@@ -169,14 +168,14 @@ func (b *builder) hold(cell *webdom.Node, shown *ui.Node) {
 
 	if holds {
 		b.held[cell] = struct{}{}
-		ui.SetStyled(shown, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
+		ui.SetStyled(cell, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
 		return
 	}
 	delete(b.held, cell)
-	ui.SetStyled(shown, wrapping(style.WhiteSpace(style.RevertLayer)))
+	ui.SetStyled(cell, wrapping(style.WhiteSpace(style.RevertLayer)))
 	if own, styled := lookup(cell, "style"); styled {
 		// Written after it, the cell's own style wins over the revert.
-		shown.SetAttr("style", own)
+		cell.SetAttr("style", own)
 	}
 }
 

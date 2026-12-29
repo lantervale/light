@@ -77,7 +77,6 @@ func (r *Runtime) adopt(n, to *webdom.Node) {
 	r.each(n, func(c *webdom.Node) {
 		r.note(c, func(k *nodeRecord) { k.keeper, k.owner = r, to })
 		if to != nil {
-			r.tree.Unshow(c)
 		}
 	})
 }

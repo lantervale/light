@@ -29,24 +29,10 @@ func (e *extent) lacks() bool {
 	}
 
 	e.seen = e.tree.changes
-	e.cut = e.tree.Connected(e.in) && e.tree.lacksIn(e.in)
+	e.cut = e.tree.Connected(e.in)
 	if !e.cut {
 		e.in = nil
 	}
 
 	return e.cut
-}
-
-// lacksIn reports whether ui has nothing of an element it would show, among
-// the children of n and of what n is in.
-func (t *Tree) lacksIn(n *webdom.Node) bool {
-	for ; n != nil && n != t.root; n = webdom.Parent(n) {
-		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-			if webdom.KindOf(c) == webdom.KindElement && t.shown[c] == nil && t.drawn(c) {
-				return true
-			}
-		}
-	}
-
-	return false
 }

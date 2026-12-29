@@ -64,8 +64,9 @@ type Submission struct {
 // submitter of its form when clicked, for ui submits the form next and
 // sent sends it. The page's scripts, when they run, are asked in its place
 // (Tree.Submit) and hear Enter in a field themselves (Tree.Heard).
-func (b *builder) submits(control *ui.Node) {
+func submits(control *ui.Node) {
 	ui.OnClick(func() {
+		b := builderOf(control)
 		form := SubmittedBy(control)
 		switch {
 		case form == nil:
@@ -80,8 +81,9 @@ func (b *builder) submits(control *ui.Node) {
 // sent has form sent once ui submitted it: by a click on its submit
 // button, Enter in its field, the button or the form alone as HTML's
 // implicit submission has it, once its fields are valid.
-func (b *builder) sent(form *ui.Node) {
+func sent(form *ui.Node) {
 	ui.OnSubmit(func() {
+		b := builderOf(form)
 		submitter := b.pressed
 		b.pressed = nil
 		if b.scripted() {
@@ -257,6 +259,11 @@ func kindOf(control *ui.Node) string {
 // FormOf is the form control is of, nil for none: the one its form
 // attribute names by its id, else the one it is in.
 func FormOf(control *ui.Node) *ui.Node {
+	if b := builderOf(control); b != nil {
+		if form := b.strays.of(control); form != nil {
+			return form
+		}
+	}
 	if id, named := control.Attr("form"); named {
 		var form *ui.Node
 		top(control).Walk(func(n *ui.Node) bool {

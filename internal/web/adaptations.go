@@ -10,7 +10,6 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
-	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
 
@@ -258,45 +257,12 @@ func linked(n *webdom.Node) bool {
 	return sheet && addressed && attr(n, "media") != "print"
 }
 
-// build is the ui element of an HTML tag, and one of that namespace and name
-// for a tag ui has none for: an unknown or custom element, inline by default
-// and matched by a type selector of its name, as in a browser. An a of SVG is
-// none of HTML's.
-func build(namespace, tag string) *ui.Node {
-	if element, ok := elements[tag]; ok && namespace == webdom.NamespaceHTML {
-		return element()
-	}
-
-	return dom.NewElementNS(namespace, tag)
-}
-
-// skips reports whether an attribute of n stays off the element built
-// for it: a script's handler alone, in a page whose scripts do not run.
-func (b *builder) skips(n *webdom.Node, key string) bool {
-	switch {
-	case b.tree == nil:
-		return strings.HasPrefix(key, "on")
-	case strings.HasPrefix(key, "on"):
-		if b.tree.handlers == nil {
-			b.tree.handlers = map[string]bool{}
-		}
-		b.tree.handlers[key] = true
-		return false
-	case key == hrefAttr && webdom.AtomOf(n) == atom.A:
-		if _, holds := CodeIn(attr(n, key)); holds {
-			b.tree.linksCode = true
-		}
-	}
-
-	return false
-}
-
-// link makes a, an a element built from n, a link to its href: the href
+// link makes n, an a element, a link to its href: the href
 // :link matches by, and a click that opens it from the page's address,
 // a place in the page itself as any other, or saves it when n has a
 // download attribute, unless it is nothing light opens. A place in the
 // page is not saved.
-func (b *builder) link(a *ui.Node, n *webdom.Node) {
+func (b *builder) link(n *webdom.Node) {
 	href := attr(n, "href")
 	if href == "" {
 		return
@@ -312,9 +278,9 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	} else if address == "" {
 		return
 	}
-	ui.OnClick(follow).Apply(a)
-	ui.OnPointerEnter(func() { b.links.Over(address) }).Apply(a)
-	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(a)
+	ui.OnClick(follow).Apply(n)
+	ui.OnPointerEnter(func() { b.links.Over(address) }).Apply(n)
+	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(n)
 }
 
 // cut is text up to what is read of a page or a sheet.

@@ -1,8 +1,6 @@
 package web
 
 import (
-	"github.com/lantervale/ember/dom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -13,12 +11,6 @@ type Prefixes map[*webdom.Node]string
 // AttrNS is the attribute of n of a local name in a namespace, and
 // whether it has one.
 func (t *Tree) AttrNS(n *webdom.Node, space, local string) (string, bool) {
-	if space == "" && local == "open" {
-		if u := t.shown[n]; u != nil {
-			return u.Attr(local)
-		}
-	}
-
 	return webdom.AttrNS(n, space, local)
 }
 
@@ -39,12 +31,8 @@ func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 	before := t.keysOf(n)
 	webdom.SetAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
-	if u := t.shown[n]; u != nil {
-		if space == "" {
-			t.b.attribute(n, u, local, value)
-		} else {
-			t.b.spaced(u, space, prefixed(space, prefix, local), value)
-		}
+	if space == "" {
+		t.b.heed(n, local, value)
 	}
 	t.rehold(n)
 }
@@ -56,9 +44,6 @@ func (t *Tree) ReplaceAttrNS(n *webdom.Node, space, prefix, local, value string)
 	before := t.keysOf(n)
 	webdom.ReplaceAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
-	if u := t.shown[n]; u != nil && space != "" {
-		dom.RemoveAttrNS(u, space, local)
-	}
 	t.SetAttrNS(n, space, prefix, local, value)
 }
 
@@ -72,11 +57,6 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	webdom.RemoveAttrNS(n, space, local)
 	t.changes++
 	t.renamed(n, before)
-	if space == "" {
-		t.unset(n, local)
-	} else if u := t.shown[n]; u != nil {
-		dom.RemoveAttrNS(u, space, local)
-	}
 	t.rehold(n)
 }
 

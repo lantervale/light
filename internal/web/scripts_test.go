@@ -252,7 +252,7 @@ func TestALinkScriptsMadeOpensWhereItSaysThen(t *testing.T) {
 	for _, n := range tree.Fragment("save", "a") {
 		tree.Insert(link, n, nil)
 	}
-	tree.Insert(tree.Of(doc.ByID("into")), link, nil)
+	tree.Insert(doc.ByID("into"), link, nil)
 	made := tree.Node(link)
 	if made == nil || made.Parent() != doc.ByID("into") || made.Text() != "save" {
 		t.Fatalf("the link made shows as %v", made)

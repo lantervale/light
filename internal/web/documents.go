@@ -61,13 +61,3 @@ func givesEntities(public string) bool {
 	return strings.HasPrefix(public, "-//W3C//DTD XHTML ") || strings.HasPrefix(public, "-//W3C//DTD MathML ") ||
 		strings.HasPrefix(public, "-//WAPFORUM//DTD XHTML Mobile ")
 }
-
-// Unshow lets go of what ui has of n and leaves the rest of it as it
-// is: a node that left the page for a document a script made, which
-// shows nothing.
-func (t *Tree) Unshow(n *webdom.Node) {
-	if u := t.shown[n]; u != nil {
-		delete(t.of, u)
-		delete(t.shown, n)
-	}
-}
