@@ -21,9 +21,10 @@ func (r *Runtime) pressed(e ui.Event) bool {
 	}
 	held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
 	told, prevented := false, false
+	r.carried = false
 	r.whenFree(func() { told, prevented = r.clickedByKey(e, held) })
-	if told {
-		return prevented
+	if told || r.carried {
+		return prevented || r.carried
 	}
 
 	name, silent := named(e.Key)

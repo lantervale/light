@@ -311,16 +311,19 @@ const calls = {
   permission: permissionAnswered,
   noteClicked,
   // event fires an event at a node, the window or the document, and
-  // says whether its default was prevented.
+  // says whether ember must leave its default: it was prevented, or
+  // acted on here (carries).
   event(ref, type, init) {
     const target = targetOf(ref);
     if (!target) return false;
     if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
-    checking = Boolean(init && init.checks);
+    const event = eventOf(type, init || {});
+    const outer = carrying;
+    carrying = Boolean(init && init.carries);
     try {
-      return !dispatch(target, eventOf(type, init || {}));
+      return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
-      checking = false;
+      carrying = outer;
     }
   },
   // sendForm sends a form as its reader asked.
@@ -386,6 +389,10 @@ const calls = {
   script(ref) { document.currentScript = wrap(ref); },
   // declareShadows gives the page the shadow roots its markup declares.
   declareShadows() { declareShadows(document); },
+  // cameOpen tells of the details the page's markup has open, and uiWrote of an attribute ember
+  // wrote.
+  cameOpen() { cameOpen([document]); },
+  uiWrote,
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;
@@ -393,6 +400,7 @@ const calls = {
     if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
     if (state === "complete") {
       dispatch(window, new Event("load"));
+      host("refill");
       dispatch(window, new PageTransitionEvent("pageshow"));
     }
   },

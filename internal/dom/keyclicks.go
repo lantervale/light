@@ -17,7 +17,7 @@ const (
 
 // clicksBy is how the keys click an element that has the focus, as a
 // browser has them: Enter as it goes down, Space as it comes up.
-type clicksBy struct{ enter, space, checks bool }
+type clicksBy struct{ enter, space bool }
 
 func keysClicking(n *ui.Node) clicksBy {
 	kind, _ := n.Attr("type")
@@ -32,7 +32,7 @@ func keysClicking(n *ui.Node) clicksBy {
 		case "button", submit, reset, "image":
 			return clicksBy{enter: true, space: true}
 		case checkbox, radios:
-			return clicksBy{space: true, checks: true}
+			return clicksBy{space: true}
 		}
 	}
 
@@ -103,21 +103,17 @@ func (r *Runtime) spaced(n *ui.Node, by clicksBy, held Keys) bool {
 	if moved := r.keyTarget() != n; prevented || moved {
 		return true
 	}
-	if by.checks {
-		click := with(held, keyboard())
-		click["checks"] = true
-		r.fired(n, "click", click)
-		return true
-	}
-
 	return !by.space || r.keyClicked(n, held)
 }
 
 // keyClicked tells the scripts of a key's click on n and of the submit it
-// makes, and reports whether they prevented either. ui acts on the key
-// next: what it then asks of n is of this click.
+// makes, and reports whether ui must leave the key: they prevented either, or
+// acted on the click themselves. Else ui acts on the key next: what it then
+// asks of n is of this click.
 func (r *Runtime) keyClicked(n *ui.Node, held Keys) bool {
-	if r.fired(n, "click", with(held, keyboard())) {
+	click := with(held, keyboard())
+	click[carries] = true
+	if r.fired(n, "click", click) {
 		return true
 	}
 	if form, pressed := r.submitted(n); form != nil && r.fired(form, submit, r.by(pressed)) {

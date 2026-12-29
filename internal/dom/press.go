@@ -1,6 +1,10 @@
 package dom
 
-import "github.com/lantervale/ember/ui"
+import (
+	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
+)
 
 // Point is a place of the page's view.
 type Point struct{ X, Y float32 }
@@ -137,14 +141,34 @@ func (r *Runtime) aimed(n *ui.Node) *ui.Node {
 // and the click they make with the press. A link under it is then
 // followed only if no script prevented the click; Frame forgets it, so
 // Release comes after Frame in the frame of the click. It reports
-// whether a script prevented the click.
+// whether ui must leave the click, and has it do so: a script prevented
+// it, or the page acts on it itself, once its reader has answered where
+// a script asks one something.
 func (r *Runtime) Release(n *ui.Node, at Point, held Keys) bool {
-	prevented := false
-	r.whenFree(func() { prevented = r.up(n, at, held) })
-	return prevented
+	left, inTime := false, true
+	r.carried = false
+	r.whenFree(func() { left = r.up(n, at, held, inTime) })
+	inTime = false
+
+	left = left || r.carried
+	if left {
+		r.doc.PreventClick()
+	}
+	return left
 }
 
-func (r *Runtime) up(n *ui.Node, at Point, held Keys) bool {
+// carries is what a click carries that the page may act on itself (js/41-activation.js).
+const carries = "carries"
+
+// carry is told that the page acts on a click itself, before any of its listeners runs: one
+// may ask its reader something, and ui goes on meanwhile.
+func (r *Runtime) carry(arguments) (any, error) {
+	r.carried = true
+	return nothing()
+}
+
+// up is the release, told inTime where ui has not acted on it yet.
+func (r *Runtime) up(n *ui.Node, at Point, held Keys, inTime bool) bool {
 	ended := r.press
 	if ended == nil {
 		return false
@@ -163,11 +187,11 @@ func (r *Runtime) up(n *ui.Node, at Point, held Keys) bool {
 	}
 
 	if captor == nil {
-		return r.clicked(holdingBoth(ended.on, n), at, held)
+		return r.clicked(holdingBoth(ended.on, n), at, held, inTime)
 	}
 	r.capture.asked = nil
 	r.follow(n, at, held)
-	prevented := r.clicked(captor, at, held)
+	prevented := r.clicked(captor, at, held, false)
 	r.activation.captured = true
 	return prevented
 }
@@ -179,15 +203,17 @@ func (r *Runtime) Click(n *ui.Node, x, y float32, held Keys) bool {
 	return r.Release(n, at, held)
 }
 
-// clicked tells the page of a click on n, nil or gone from it for none.
-func (r *Runtime) clicked(n *ui.Node, at Point, held Keys) bool {
-	if n == nil || !r.connected(n) {
+// clicked tells the page of a click on n, nil or gone from it for none: a control that is
+// disabled hears none, and a fieldset that is does.
+func (r *Runtime) clicked(n *ui.Node, at Point, held Keys, inTime bool) bool {
+	if n == nil || !r.connected(n) || disabled(n, matcher{}) && !webdom.IsHTML(n, fieldset) {
 		return false
 	}
 
 	click := pointerAt(at, held)
 	click["detail"] = 1
 	click["isPrimary"] = false
+	click[carries] = inTime
 	prevented := r.Fire(n, "click", click)
 
 	r.byKey = nil

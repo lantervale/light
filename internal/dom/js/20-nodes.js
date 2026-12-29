@@ -128,6 +128,12 @@ const madeElement = (answer) => {
   return node;
 };
 const wrapAll = (refs) => nodeList(refs.map(wrap));
+// fragmentOf are the nodes markup makes as the children of an element of that name.
+const fragmentOf = (markup, ...within) => {
+  const nodes = wrapAll(host("fragment", markup, ...within));
+  if (mayOpen(markup)) cameOpen(nodes);
+  return nodes;
+};
 // kidsOf are the children of a node now, foundIn the elements under it
 // a selector matches: arrays, for light's own code.
 const kidsOf = (node) => host("children", node[REF], false).map(wrap);
@@ -311,8 +317,10 @@ const parentRef = (node) => {
 
 // nodeCopy is a copy of node, whatever a page's class makes of cloneNode.
 const nodeCopy = (node, deep) => {
-  const copy = host("clone", node[REF], deep);
-  return clonableShadows ? withShadowsOf(node, copy, deep) : wrap(copy);
+  const ref = host("clone", node[REF], deep);
+  const copy = clonableShadows ? withShadowsOf(node, ref, deep) : wrap(ref);
+  if (openMet) cameOpen([copy]);
+  return copy;
 };
 
 class Node extends EventTarget {
@@ -573,7 +581,8 @@ const insert = (parent, child, before, replaced = null) => {
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
   const choice = choiceBefore(parent, child);
-  const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
+  const found = host("insert", into, ref, before ? before[REF] : 0, movedWithin, groupMet);
+  const entered = found ? found.map(wrap) : [];
   if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
   customEntered([child]);
@@ -583,10 +592,11 @@ const insert = (parent, child, before, replaced = null) => {
       previousSibling: child.previousSibling, nextSibling: child.nextSibling,
     });
   }
-  if (frames) emptyFrames.push(...frames);
+  for (const frame of entered) if (!(frame instanceof HTMLDetailsElement)) emptyFrames.push(frame[REF]);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
   if (choice) choiceAfter(choice);
+  for (const details of entered) if (details instanceof HTMLDetailsElement) joinsGroup(details);
   return child;
 };
 const detach = (child) => {
@@ -1192,6 +1202,7 @@ const writeMarkup = (element, markup, { declares = false } = {}) => {
   customLeft(leaving);
   customWrittenIn(element);
   childrenMoved(element);
+  if (mayOpen(markup)) cameOpen([element instanceof HTMLTemplateElement ? element.content : element].flatMap(kidsOf));
 
   if (!watching) return;
   observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
@@ -1229,6 +1240,7 @@ class Element extends Node {
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
     const watched = observes(this, name);
     const oldValue = watching || watched ? this.getAttribute(name) : null;
+    const wasOpen = isOpen(this);
     host("setAttr", this[REF], name, String(value));
     if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
@@ -1238,6 +1250,7 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
+    openTurned(this, name, wasOpen);
     slotAttributeChanged(this, name);
   }
   toggleAttribute(name, force) {
@@ -1264,7 +1277,7 @@ class Element extends Node {
     if (!parent) return;
     const next = this.nextSibling;
     const within = parent instanceof Element ? parent : null;
-    const nodes = wrapAll(host("fragment", String(markup), within ? within.localName : "div", within ? within[REF] : 0));
+    const nodes = fragmentOf(String(markup), within ? within.localName : "div", within ? within[REF] : 0);
     detach(this);
     for (const node of nodes) insert(parent, node, next);
   }
@@ -1283,7 +1296,7 @@ class Element extends Node {
     const within = inside ? this : this.parentNode;
     const fragment = document.createDocumentFragment();
     const element = within instanceof Element;
-    for (const node of wrapAll(host("fragment", String(markup), element ? within.localName : "div", element ? within[REF] : 0))) {
+    for (const node of fragmentOf(String(markup), element ? within.localName : "div", element ? within[REF] : 0)) {
       fragment.appendChild(node);
     }
     this.insertAdjacentElement(where, fragment);
