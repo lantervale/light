@@ -322,7 +322,7 @@ class HTMLSelectElement extends HTMLElement {
     this.selectedIndex = itemsOf(this.options).findIndex((o) => o.value === String(value));
   }
   item(i) { return this.options.item(i); }
-  add(option, before) { this.insertBefore(option, before instanceof Node ? before : null); }
+  add(option, before = null) { this.options.add(option, before); }
 }
 accessors(HTMLSelectElement.prototype, { form: formOf });
 define(HTMLSelectElement.prototype, valuedMethods);

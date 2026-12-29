@@ -97,13 +97,6 @@ func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) selected(n *ui.Node, _ arguments) (any, error) { return r.doc.Selected(n), nil }
-
-func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetSelected(n, int(a.number(1)))
-	return nothing()
-}
-
 // chosen are the options a select has chosen, by their places: of a list each, else the one.
 func (r *Runtime) chosen(n *ui.Node, _ arguments) (any, error) {
 	chosen := r.doc.SelectedOptions(n)

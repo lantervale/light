@@ -10,7 +10,7 @@ const window = globalThis;
 // (15-collections.js).
 const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
   "holdsAny", "elementCount", "unnumber",
-  "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
+  "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "chosen", "selectedText",
   "selectedEnds", "selectText", "selectNoText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
