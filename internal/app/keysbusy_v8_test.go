@@ -39,8 +39,11 @@ func heardWhile(t *testing.T, id string, k input.Key, stop string, busy time.Dur
 	for end := time.Now().Add(busy / 4); time.Now().Before(end); {
 		s.frame()
 	}
-	if text := map[input.Key]rune{input.KeySpace: ' ', input.KeyA: 'a'}[k]; text != 0 {
-		s.in.AddText(text)
+	if k == input.KeySpace {
+		s.in.AddText(' ')
+	}
+	if k == input.KeyA {
+		s.in.AddText('a')
 	}
 	s.press(k)
 	s.frame()
