@@ -8,19 +8,21 @@ type extent struct {
 	last *webdom.Node
 	// most is how many elements it was read up to, 0 where its text ran out first.
 	most int
+	// text is how many bytes of its text were read, where that ran out first, else 0.
+	text int
 	// told is set once the reader closed what said so.
 	told bool
 }
 
-// textRanOut notes that the text of the page under root was cut, at maxBytes: what was
-// read of it ends before most elements, but where last says that it does not.
-func (e *extent) textRanOut(root *webdom.Node) {
+// textRanOut notes that no more than so many bytes of the page under root were read: that
+// ends before most elements, but where last says that it does not.
+func (e *extent) textRanOut(root *webdom.Node, bytes int) {
 	if e.last != nil {
 		return
 	}
 
 	eachElement(root, func(n *webdom.Node) { e.last = n })
-	e.most = 0
+	e.most, e.text = 0, bytes
 }
 
 // lacks reports whether the page's end is missing where it stood: a script may have

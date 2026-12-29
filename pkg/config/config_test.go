@@ -20,6 +20,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		MeasuredText: 16,
 		FontCache:    32,
 		PageElements: 200_000,
+		PageText:     4,
 		LeftPages:    256,
 		Preset:       config.PresetBalanced,
 		RenderScale:  100,
@@ -264,6 +265,26 @@ func TestAPageIsReadUpToTwoHundredThousandElementsUnlessSetWithinItsBounds(t *te
 		c.PageElements = set
 		if got := c.Valid().PageElements; got != want {
 			t.Errorf("%d elements are kept as %d", set, got)
+		}
+	}
+}
+
+func TestAPagesTextIsReadUpToFourMegabytesUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.PageText != 4 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.PageText, err)
+	}
+	for set, want := range map[int]int{
+		config.MinPageText:     config.MinPageText,
+		32:                     32,
+		config.MaxPageText:     config.MaxPageText,
+		config.MinPageText - 1: 4,
+		config.MaxPageText + 1: 4,
+	} {
+		c := config.Default()
+		c.PageText = set
+		if got := c.Valid().PageText; got != want {
+			t.Errorf("%d megabytes are kept as %d", set, got)
 		}
 	}
 }
