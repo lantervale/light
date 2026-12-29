@@ -97,7 +97,7 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 
 		return func() {
 			if was != has(n, name) || name == "size" {
-				r.choosesOne(list)
+				r.choosesOne(list, n)
 			}
 		}
 	}

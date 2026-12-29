@@ -67,6 +67,29 @@ func TestAnOptionChosenByHandKeepsItsChoice(t *testing.T) {
 				b.disabled = false`,
 			want: "b",
 		},
+		"one enabled of a list nobody touched": {
+			options: `<option disabled>a<option disabled>b<option disabled>c`,
+			script:  `b.disabled = false`,
+			want:    "b",
+		},
+		"its group enabled": {
+			options: `<optgroup id=g disabled><option>a<option>b</optgroup>`,
+			script:  `g.disabled = false`,
+			want:    "a",
+		},
+		"one that is disabled out": {
+			options: `<option disabled>a<option>b`,
+			script: `a.remove();
+				said.push(a.selected)`,
+			want: "false,b",
+		},
+		"one that is disabled, into another select": {
+			options: `<option disabled>a<option>b`,
+			script: `const q = document.createElement("select");
+				q.append(b, a);
+				said.push(q.value)`,
+			want: "b",
+		},
 		"a group enabled": {
 			options: "<optgroup id=g disabled><option>a<option>b",
 			script: `s.selectedIndex = -1;

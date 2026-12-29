@@ -158,7 +158,7 @@ func (r *Runtime) leavesChosen(o *webdom.Node, _ arguments) (any, error) {
 		return nothing()
 	case has(o, selectedMark) || about(list).byHand:
 		return r.chosenOptions()(o), nil
-	case showsAll(list) || !firstOffered(o, list):
+	case showsAll(list) || !mayBeChosen(o) || !firstOffered(o, list):
 		return false, nil
 	}
 
@@ -244,11 +244,23 @@ func listAsked(n *webdom.Node, name string) *webdom.Node {
 }
 
 // choosesOne has a select that is no list, or no longer one, choose its first option where it has
-// none chosen.
-func (r *Runtime) choosesOne(list *webdom.Node) {
-	if about(list).byHand && !showsAll(list) && len(r.doc.SelectedOptions(list)) == 0 {
+// none chosen, once changed did: the select itself, or an option or a group of it. One that goes
+// by its markup has one chosen where another option could be before.
+func (r *Runtime) choosesOne(list, changed *webdom.Node) {
+	if showsAll(list) || changed != list && !about(list).byHand && offersBeside(list, changed) {
+		return
+	}
+	if len(r.doc.SelectedOptions(list)) == 0 {
 		r.chooses(list, nil)
 	}
+}
+
+// offersBeside reports whether a select has an option that may be chosen by itself, but for
+// changed and those in it.
+func offersBeside(list, changed *webdom.Node) bool {
+	return slices.ContainsFunc(optionsOf(list), func(o *webdom.Node) bool {
+		return o != changed && webdom.Parent(o) != changed && mayBeChosen(o)
+	})
 }
 
 func mayBeChosen(o *webdom.Node) bool {
