@@ -22,18 +22,25 @@ func TestAPagePreventsAPressOnASummary(t *testing.T) {
 	}{
 		{"no answer", ``, []bool{true, false, true}},
 		{"prevented on the summary", `s.onclick = (e) => e.preventDefault()`, []bool{false, false, false}},
-		{"prevented above it", `document.addEventListener("click", (e) => e.preventDefault())`, []bool{false, false, false}},
+		{
+			"prevented above it", `document.addEventListener("click", (e) => e.preventDefault())`,
+			[]bool{false, false, false},
+		},
 		{
 			"prevented, and turned by the page", `s.onclick = (e) => { e.preventDefault(); d.open = !d.open; }`,
 			[]bool{true, false, true},
 		},
 		{"turned by the page too", `s.onclick = () => { d.open = !d.open; }`, []bool{false, false, false}},
-		{"prevented once", `s.addEventListener("click", (e) => e.preventDefault(), { once: true })`, []bool{false, true, false}},
+		{
+			"prevented once", `s.addEventListener("click", (e) => e.preventDefault(), { once: true })`,
+			[]bool{false, true, false},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "text/html")
-				_, _ = fmt.Fprintf(w, `<!DOCTYPE html><title>Prevented</title><style>body { margin: 0 } summary { height: 20px }</style>
+				_, _ = fmt.Fprintf(w, `<!DOCTYPE html><title>Prevented</title>
+					<style>body { margin: 0 } summary { height: 20px }</style>
 					<body><details id="d"><summary id="s"><b>more</b></summary><p>inside</p></details><script>%s</script>`, c.answer)
 			}))
 			defer srv.Close()
@@ -175,7 +182,8 @@ func TestAPersonsPressOnEachControlIsToldAndPreventedAsInChrome(t *testing.T) {
 		},
 		{
 			"reset prevented", "x",
-			`<form id=f><input id=t value=a><button id=x type=reset onclick='event.preventDefault()'>go</button></form><script>t.value='b'</script>`,
+			`<form id=f><input id=t value=a><button id=x type=reset onclick='event.preventDefault()'>go</button></form>` +
+				`<script>t.value='b'</script>`,
 			"click@x[t=b] | t=b",
 		},
 		{
@@ -225,8 +233,9 @@ func TestAPersonsPressOnEachControlIsToldAndPreventedAsInChrome(t *testing.T) {
 			d.open(srv.URL)
 
 			var at [2]int
-			answer := d.ok("POST", "/{s}/execute/sync", `{"script":"const box = document.getElementById(arguments[0]).getBoundingClientRect();`+
-				`return [Math.round(box.x + Math.min(12, box.width / 2)), Math.round(box.y + box.height / 2)]","args":["`+c.press+`"]}`)
+			where := `const box = document.getElementById(arguments[0]).getBoundingClientRect();` +
+				`return [Math.round(box.x + Math.min(12, box.width / 2)), Math.round(box.y + box.height / 2)]`
+			answer := d.ok("POST", "/{s}/execute/sync", `{"script":"`+where+`","args":["`+c.press+`"]}`)
 			require.NoError(t, json.Unmarshal([]byte(answer), &at))
 			d.point(at, at)
 			for range 4 {
@@ -234,7 +243,9 @@ func TestAPersonsPressOnEachControlIsToldAndPreventedAsInChrome(t *testing.T) {
 			}
 
 			var got string
-			answer = d.ok("POST", "/{s}/execute/sync", `{"script":"return heard.join(' ') + ' | ' + state() + (document.querySelector(':user-invalid') ? ' invalid' : '')","args":[]}`)
+			told := `const invalid = document.querySelector(':user-invalid') ? ' invalid' : '';` +
+				`return heard.join(' ') + ' | ' + state() + invalid`
+			answer = d.ok("POST", "/{s}/execute/sync", `{"script":"`+told+`","args":[]}`)
 			require.NoError(t, json.Unmarshal([]byte(answer), &got))
 			assert.Equal(t, c.want, got)
 		})
