@@ -9,6 +9,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // names checks that the document answers a name with the element named,
@@ -100,7 +101,7 @@ func TestTheBaseIsTheFirstWithAnAddress(t *testing.T) {
 	tree.Remove(box)
 	based(t, tree, "their parent removed", "")
 
-	tree.Insert(tree.Root().LastChild, box, nil)
+	tree.Insert(webdom.LastChild(tree.Root()), box, nil)
 	based(t, tree, "their parent put back", "a")
 }
 
@@ -119,7 +120,7 @@ func TestABaseAddedToAPageThatHadNoneIsFound(t *testing.T) {
 
 // firstNamed is the first element of the page the document answers a
 // name for, as the standard says it, found by reading the page.
-func firstNamed(tree *web.Tree, n *html.Node, name string) *html.Node {
+func firstNamed(tree *web.Tree, n *webdom.Node, name string) *webdom.Node {
 	own, _ := tree.Attr(n, "name")
 	id, _ := tree.Attr(n, "id")
 	byName := slices.Contains([]string{"form", "img", "object", "iframe"}, n.Data) && own == name
@@ -127,7 +128,7 @@ func firstNamed(tree *web.Tree, n *html.Node, name string) *html.Node {
 	if byName || byID {
 		return n
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		if found := firstNamed(tree, c, name); found != nil {
 			return found
 		}
@@ -137,12 +138,12 @@ func firstNamed(tree *web.Tree, n *html.Node, name string) *html.Node {
 
 // holdsFrame reports whether n or an element under it is an iframe of
 // that name, found by reading the page.
-func holdsFrame(tree *web.Tree, n *html.Node, name string) bool {
+func holdsFrame(tree *web.Tree, n *webdom.Node, name string) bool {
 	own, _ := tree.Attr(n, "name")
 	if n.Data == "iframe" && own == name {
 		return true
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		if holdsFrame(tree, c, name) {
 			return true
 		}
@@ -178,12 +179,12 @@ func TestTheNamesFollowAnyChange(t *testing.T) {
 	tree := treeOf(`<div data-n="top"></div>`)
 	top := called(t, tree, "top")
 	tags := []string{"form", "img", "object", "iframe", "p"}
-	nodes := []*html.Node{top}
+	nodes := []*webdom.Node{top}
 	for i := range elements {
 		nodes = append(nodes, tree.Element(tags[i%len(tags)], ""))
 	}
-	inside := func(n, of *html.Node) bool {
-		for ; n != nil; n = n.Parent {
+	inside := func(n, of *webdom.Node) bool {
+		for ; n != nil; n = webdom.Parent(n) {
 			if n == of {
 				return true
 			}
@@ -204,7 +205,7 @@ func TestTheNamesFollowAnyChange(t *testing.T) {
 		default:
 			into := nodes[random.IntN(len(nodes))]
 			if !inside(into, n) {
-				tree.Insert(into, n, into.FirstChild)
+				tree.Insert(into, n, webdom.FirstChild(into))
 			}
 		}
 		for i := range known {

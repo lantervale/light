@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/content"
 )
 
@@ -88,12 +89,12 @@ func TestADocumentOfXMLThatIsNoPageKeepsItsTreeForScripts(t *testing.T) {
 			t.Fatalf("%s has a tree read as XML for scripts: %t, from %v", path, tree != nil, page.Base)
 		}
 		entry := tree.byID("e")
-		if entry == nil || entry.Data != "entry" || entry.Namespace != "urn:a" || entry.Parent.Data != "feed" ||
-			entry.Parent.Parent != tree.Root() {
+		if entry == nil || entry.Data != "entry" || entry.Namespace != "urn:a" || webdom.Parent(entry).Data != "feed" ||
+			webdom.Parent(webdom.Parent(entry)) != tree.Root() {
 			t.Fatalf("%s: the tree holds %v", path, entry)
 		}
 		added := tree.Element("more", "")
-		if entered := tree.Insert(entry.Parent, added, nil); len(entered) != 0 || tree.Node(added) != nil ||
+		if entered := tree.Insert(webdom.Parent(entry), added, nil); len(entered) != 0 || tree.Node(added) != nil ||
 			!tree.Connected(added) {
 			t.Errorf("%s: an element put in the tree is shown, or is not in it", path)
 		}

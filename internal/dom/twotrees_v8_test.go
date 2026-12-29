@@ -30,16 +30,16 @@ type trees struct {
 	after string
 }
 
-func (c *trees) differf(kind string, n *html.Node, format string, args ...any) {
+func (c *trees) differf(kind string, n *webdom.Node, format string, args ...any) {
 	if _, known := c.apart[kind]; known {
 		return
 	}
 	where := "<" + n.Data + ">"
-	if n.Type == html.TextNode {
+	if webdom.IsText(n) {
 		where = "text " + strconv.Quote(n.Data)
 	}
-	if n.Parent != nil {
-		where += " in <" + n.Parent.Data + ">"
+	if webdom.Parent(n) != nil {
+		where += " in <" + webdom.Parent(n).Data + ">"
 	}
 
 	c.apart[kind] = fmt.Sprintf("%s: %s, after %s", where, fmt.Sprintf(format, args...), c.after)
@@ -56,7 +56,7 @@ func (c *trees) compare(after string) {
 // same one, whatever holds it.
 func (c *trees) order() {
 	tree := c.s.page.Tree
-	places := map[*html.Node]int{}
+	places := map[*webdom.Node]int{}
 	for n := range tree.Root().Descendants() {
 		places[n] = len(places)
 	}
@@ -77,9 +77,9 @@ func (c *trees) order() {
 }
 
 // under looks at the elements of the page that n holds.
-func (c *trees) under(n *html.Node) {
-	for k := n.FirstChild; k != nil; k = k.NextSibling {
-		if k.Type != html.ElementNode {
+func (c *trees) under(n *webdom.Node) {
+	for k := webdom.FirstChild(n); k != nil; k = webdom.NextSibling(k) {
+		if webdom.KindOf(k) != webdom.KindElement {
 			continue
 		}
 
@@ -87,7 +87,7 @@ func (c *trees) under(n *html.Node) {
 	}
 }
 
-func (c *trees) element(n *html.Node) {
+func (c *trees) element(n *webdom.Node) {
 	tree := c.s.page.Tree
 	u := tree.Node(n)
 	if u == nil {
@@ -108,7 +108,7 @@ func (c *trees) element(n *html.Node) {
 
 // attributes compares those of n with those of ui's element, each by its namespace and its
 // name as written.
-func (c *trees) attributes(n *html.Node, u *ui.Node) {
+func (c *trees) attributes(n *webdom.Node, u *ui.Node) {
 	type key struct{ namespace, name string }
 
 	written := map[key]string{}
@@ -134,16 +134,16 @@ func (c *trees) attributes(n *html.Node, u *ui.Node) {
 
 // children compares what n holds, but its comments, with what ui's element
 // holds: the same nodes, in the same order.
-func (c *trees) children(n *html.Node, u *ui.Node) {
+func (c *trees) children(n *webdom.Node, u *ui.Node) {
 	tree := c.s.page.Tree
 	var want []*ui.Node
-	for k := n.FirstChild; k != nil; k = k.NextSibling {
-		if k.Type != html.ElementNode && k.Type != html.TextNode {
+	for k := webdom.FirstChild(n); k != nil; k = webdom.NextSibling(k) {
+		if webdom.KindOf(k) != webdom.KindElement && !webdom.IsText(k) {
 			continue
 		}
 
 		shown := tree.Node(k)
-		if k.Type == html.TextNode {
+		if webdom.IsText(k) {
 			c.text(k, shown)
 		}
 		if shown != nil {
@@ -168,10 +168,10 @@ func (c *trees) children(n *html.Node, u *ui.Node) {
 	}
 }
 
-func (c *trees) text(k *html.Node, shown *ui.Node) {
+func (c *trees) text(k *webdom.Node, shown *ui.Node) {
 	switch {
 	case shown == nil:
-		c.differf("text left out of "+k.Parent.Data, k, "ui has none")
+		c.differf("text left out of "+webdom.Parent(k).Data, k, "ui has none")
 	case shown.Text() != k.Data:
 		c.differf("text changed", k, "ui's is %q", shown.Text())
 	}

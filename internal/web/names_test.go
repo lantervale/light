@@ -5,9 +5,11 @@ import (
 	"testing"
 
 	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
-func noPrefix(*html.Node) string { return "" }
+func noPrefix(*webdom.Node) string { return "" }
 
 func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 	root, prefixes, err := ParseXML(`<p:r xmlns:p="urn:p" xmlns="urn:d" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
@@ -15,7 +17,7 @@ func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := root.FirstChild
+	r := webdom.FirstChild(root)
 	var got []string
 	for _, a := range r.Attr {
 		space, prefix, local := AttrName(a)
@@ -33,7 +35,7 @@ func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the attributes are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	c, e := r.FirstChild, r.LastChild
+	c, e := webdom.FirstChild(r), webdom.LastChild(r)
 	if prefixes[r] != "p" || prefixes[c] != "" || prefixes[e] != "p" || r.Data != "r" || r.Namespace != "urn:p" ||
 		c.Namespace != "urn:d" {
 		t.Errorf("the prefixes are %q %q %q, the root %s in %s, c in %s", prefixes[r], prefixes[c], prefixes[e], r.Data,
@@ -82,17 +84,17 @@ func TestXMLIsWrittenWithThePrefixesItsNamespacesNeed(t *testing.T) {
 		if want == "" {
 			want = c.source
 		}
-		if got := MarkupXML(root, false, func(n *html.Node) string { return prefixes[n] }); got != want {
+		if got := MarkupXML(root, false, func(n *webdom.Node) string { return prefixes[n] }); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, want)
 		}
 	}
-	made := &html.Node{Type: html.ElementNode, Data: "root", Namespace: "uri1", Attr: []html.Attribute{
+	made := &webdom.Node{Type: webdom.KindElement, Data: "root", Namespace: "uri1", Attr: []html.Attribute{
 		NamedAttr("http://www.w3.org/2000/xmlns/", "xmlns", "p", "uri2"), NamedAttr("uri3", "p", "a", "1"),
 		NamedAttr("uri3", "", "b", "2"), NamedAttr("uri4", "q", "c", "3"),
 	}}
-	child := &html.Node{Type: html.ElementNode, Data: "child", Namespace: "uri5"}
+	child := &webdom.Node{Type: webdom.KindElement, Data: "child", Namespace: "uri5"}
 	made.AppendChild(child)
-	prefixed := func(*html.Node) string { return "p" }
+	prefixed := func(*webdom.Node) string { return "p" }
 	want := `<ns1:root xmlns:ns1="uri1" xmlns:p="uri2" xmlns:ns2="uri3" ns2:a="1" ns2:b="2" xmlns:ns3="uri4" ns3:c="3">` +
 		`<p:child xmlns:p="uri5"/></ns1:root>`
 	if got := MarkupXML(made, true, prefixed); got != want {

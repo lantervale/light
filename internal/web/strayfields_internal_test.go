@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
@@ -61,7 +63,7 @@ func TestEachFormWithoutAnIDIsNamedApart(t *testing.T) {
 	require.NoError(t, err)
 
 	var names []string
-	firstUnder(root, func(n *html.Node) bool {
+	firstUnder(root, func(n *webdom.Node) bool {
 		if strays.ids[n] != "" {
 			n.Attr = nil
 			strays.ids[n] = strays.named(n)

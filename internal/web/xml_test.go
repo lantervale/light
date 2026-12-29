@@ -14,29 +14,29 @@ import (
 // shape is a tree written so a test reads it: an element as
 // <namespace|name attributes>, a text in quotes, a CDATA section in
 // brackets, a comment as <!-- -->, an instruction as <?target data?>.
-func shape(n *html.Node) string {
+func shape(n *webdom.Node) string {
 	var out strings.Builder
-	var write func(n *html.Node)
-	write = func(n *html.Node) {
-		switch n.Type { //nolint:exhaustive // the tree has no other
-		case html.TextNode:
+	var write func(n *webdom.Node)
+	write = func(n *webdom.Node) {
+		switch webdom.KindOf(n) { //nolint:exhaustive // the tree has no other
+		case webdom.KindText:
 			if n.Namespace == CDATASection {
 				out.WriteString("[" + n.Data + "]")
 				return
 			}
 			out.WriteString(`"` + n.Data + `"`)
 			return
-		case html.CommentNode:
+		case webdom.KindComment:
 			if n.Namespace == Instruction {
 				out.WriteString("<?" + InstructionTarget(n) + " " + n.Data + "?>")
 				return
 			}
 			out.WriteString("<!--" + n.Data + "-->")
 			return
-		case html.DoctypeNode:
+		case webdom.KindDoctype:
 			out.WriteString("<!" + n.Data + " " + attr(n, doctypePublic) + " " + attr(n, doctypeSystem) + ">")
 			return
-		case html.ElementNode:
+		case webdom.KindElement:
 			out.WriteString("<")
 			if n.Namespace != "" {
 				out.WriteString(n.Namespace + "|")
@@ -47,10 +47,10 @@ func shape(n *html.Node) string {
 			}
 			out.WriteString(">")
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			write(c)
 		}
-		if n.Type == html.ElementNode {
+		if webdom.KindOf(n) == webdom.KindElement {
 			out.WriteString("</>")
 		}
 	}
@@ -127,15 +127,15 @@ func TestTheElementsOfXHTMLAreThoseHTMLIsReadInto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	top := root.FirstChild
-	body := top.LastChild
-	if top.DataAtom != atom.Html || top.FirstChild.DataAtom != atom.Head || body.DataAtom != atom.Body {
-		t.Fatalf("html, head and body are %v, %v, %v", top.DataAtom, top.FirstChild.DataAtom, body.DataAtom)
+	top := webdom.FirstChild(root)
+	body := webdom.LastChild(top)
+	if webdom.AtomOf(top) != atom.Html || webdom.AtomOf(webdom.FirstChild(top)) != atom.Head || webdom.AtomOf(body) != atom.Body {
+		t.Fatalf("html, head and body are %v, %v, %v", webdom.AtomOf(top), webdom.AtomOf(webdom.FirstChild(top)), webdom.AtomOf(body))
 	}
-	if upper, other := body.FirstChild, body.LastChild; upper.DataAtom != 0 || other.DataAtom != 0 ||
-		body.FirstChild.NextSibling.DataAtom != atom.Svg {
-		t.Fatalf("DIV is %v, svg %v, another namespace's div %v", upper.DataAtom, body.FirstChild.NextSibling.DataAtom,
-			other.DataAtom)
+	if upper, other := webdom.FirstChild(body), webdom.LastChild(body); webdom.AtomOf(upper) != 0 || webdom.AtomOf(other) != 0 ||
+		webdom.AtomOf(webdom.NextSibling(webdom.FirstChild(body))) != atom.Svg {
+		t.Fatalf("DIV is %v, svg %v, another namespace's div %v", webdom.AtomOf(upper), webdom.AtomOf(webdom.NextSibling(webdom.FirstChild(body))),
+			webdom.AtomOf(other))
 	}
 	if got := titleOf(root); got != "T" {
 		t.Fatalf("the title is %q", got)
@@ -201,7 +201,7 @@ func TestAnXMLDocumentIsDecodedByItsMarkItsHeaderThenItsDeclaration(t *testing.T
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if got := root.FirstChild.FirstChild.Data; got != c.want {
+		if got := webdom.FirstChild(webdom.FirstChild(root)).Data; got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -217,7 +217,7 @@ func TestAFragmentOfXMLIsReadWithinItsElement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	holder := &html.Node{Type: html.DocumentNode}
+	holder := &webdom.Node{Type: webdom.KindDocument}
 	for _, n := range nodes {
 		holder.AppendChild(n)
 	}
@@ -251,7 +251,7 @@ func TestATreeIsWrittenBackAsXML(t *testing.T) {
 		}
 	}
 	root, _, _ := ParseXML(`<r xmlns="urn:r"><a><b/>text</a></r>`)
-	a := root.FirstChild.FirstChild
+	a := webdom.FirstChild(webdom.FirstChild(root))
 	if got := MarkupXML(a, true, noPrefix); got != `<a xmlns="urn:r"><b/>text</a>` {
 		t.Errorf("an element written alone is written %s, without its namespace", got)
 	}

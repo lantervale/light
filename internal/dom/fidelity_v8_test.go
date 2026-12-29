@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // fidelity is a page with what ui shows nothing of among what it
@@ -28,10 +30,10 @@ var fidelityInChrome string
 // line: what scripts must see. An element's attributes are by name,
 // since the parser sorts those of some (a, b, i…) where a browser and
 // light keep them as written, which Chrome's own writing checks.
-func outline(out *strings.Builder, n *html.Node, depth int) {
+func outline(out *strings.Builder, n *webdom.Node, depth int) {
 	pad := strings.Repeat(" ", max(depth, 0))
-	switch n.Type { //nolint:exhaustive // a document's children are these
-	case html.ElementNode:
+	switch webdom.KindOf(n) { //nolint:exhaustive // a document's children are these
+	case webdom.KindElement:
 		attributes := make([]string, len(n.Attr))
 		for i, a := range n.Attr {
 			name := a.Key
@@ -42,14 +44,14 @@ func outline(out *strings.Builder, n *html.Node, depth int) {
 		}
 		slices.Sort(attributes)
 		out.WriteString(pad + "<" + n.Data + strings.Join(attributes, "") + ">\n")
-	case html.TextNode:
+	case webdom.KindText:
 		out.WriteString(pad + "#text " + quoted(n.Data) + "\n")
-	case html.CommentNode:
+	case webdom.KindComment:
 		out.WriteString(pad + "#comment " + quoted(n.Data) + "\n")
-	case html.DoctypeNode:
+	case webdom.KindDoctype:
 		out.WriteString(pad + "#doctype " + n.Data + "\n")
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		outline(out, c, depth+1)
 	}
 }
