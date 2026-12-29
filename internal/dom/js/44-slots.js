@@ -179,6 +179,17 @@ const retargeted = (target, viewer) => {
   return seen;
 };
 
+// sourceSeen is the element that an event came of, given as its source: what hides it from the one
+// that is told, and from the document once the event was sent.
+const sourceSeen = (event, source) => (source !== null && eventStates.get(event).went
+  ? retargeted(source, event.currentTarget || document) : source);
+// eventSource is the source that a script gives an event it makes, null for none.
+const eventSource = (given) => {
+  const source = given.source === undefined ? null : given.source;
+  if (source !== null && !(source instanceof Element)) throw new TypeError("The source of an event is an Element.");
+  return source;
+};
+
 const isClosedRoot = (node) => node instanceof ShadowRoot && node.mode === "closed";
 
 // aboveOnPath is where an event goes after node: the slot that takes it,

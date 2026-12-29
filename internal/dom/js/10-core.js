@@ -166,7 +166,7 @@ class Event {
     eventStates.set(this, {
       type: String(type), bubbles: Boolean(init.bubbles), cancelable: Boolean(init.cancelable),
       composed: Boolean(init.composed), target: null, currentTarget: null, phase: NONE, prevented: false,
-      trusted: false, time: now(), stopped: false, halted: false, path: [], sent: false, passive: false, made: true,
+      trusted: false, time: now(), stopped: false, halted: false, path: [], sent: false, went: false, passive: false, made: true,
     });
     Object.defineProperty(this, "isTrusted", trustedOf);
   }
@@ -598,7 +598,7 @@ const forgetHandler = (target, type) => {
   const set = handlers.get(target);
   if (set) delete set[type];
 };
-const handled = ["abort", "blur", "change", "click", "close", "contextmenu", "dblclick", "error", "focus",
+const handled = ["abort", "blur", "change", "click", "close", "command", "contextmenu", "dblclick", "error", "focus",
   "focusin", "focusout", "formdata", "input", "invalid", "keydown", "keypress", "keyup", "load", "mousedown", "mouseenter",
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
   "pointerover", "pointerenter", "pointerout", "pointerleave", "gotpointercapture", "lostpointercapture", "reset", "resize", "scroll", "scrollend", "select", "selectionchange", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
@@ -707,7 +707,7 @@ const sendUp = (path, event) => {
 // then back up when it bubbles. It reports whether its default stands.
 const dispatch = (target, event) => {
   const state = eventStates.get(event);
-  state.sent = true;
+  state.sent = state.went = true;
   if (event instanceof MouseEvent) state.scrolled = host("viewKept");
   const steps = state.steps = shadowsMade && target instanceof Node ? shadowPath(target, event) : null;
   state.target = steps && steps.length === 0 ? null : target;

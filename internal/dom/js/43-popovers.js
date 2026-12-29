@@ -4,14 +4,16 @@
 // toggles.
 class ToggleEvent extends Event {
   #states;
+  #source;
   constructor(type, init) {
     const given = eventInit(init, arguments);
     super(type, given);
     this.#states = [given.oldState, given.newState].map((state) => (state === undefined ? "" : String(state)));
-    this.source = given.source || null;
+    this.#source = eventSource(given);
   }
   get oldState() { return this.#states[0]; }
   get newState() { return this.#states[1]; }
+  get source() { return sourceSeen(this, this.#source); }
 }
 
 // popoverKindOf is the state element's popover attribute puts it in:

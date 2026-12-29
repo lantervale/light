@@ -150,7 +150,7 @@ define(window, {
   VisualViewport,
   Window, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent, KeyboardEvent, InputEvent, FocusEvent,
   SubmitEvent, FormDataEvent, FileList, DataTransfer, DataTransferItem, DataTransferItemList, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
-  MessageEvent, ToggleEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
+  MessageEvent, ToggleEvent, CommandEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
   Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
   ...svgFilterInterfaces,
