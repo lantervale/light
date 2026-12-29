@@ -24,10 +24,10 @@ func (s *Screen) offerFocus(set *framed) {
 	}
 
 	for _, f := range set.all {
-		if f.offered == f.page || !f.ready() {
+		if f.offered || !f.ready() {
 			continue
 		}
-		f.offered = f.page
+		f.offered = true
 		if f.ofItsPage() && f.focusAsked() {
 			set.focusOffered = true
 			s.giveKeys(set, f.run)
