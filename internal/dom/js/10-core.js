@@ -8,7 +8,7 @@ const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
-const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
+const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
   "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
   "selectedEnds", "selectText", "selectNoText",
   "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",

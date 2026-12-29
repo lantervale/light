@@ -72,6 +72,29 @@ const nodeNamed = (ref, name) => {
   return node;
 };
 
+// TREE_MATES are the objects of the nodes in a tree out of the page, on each of
+// them: a script that holds one holds all, with what it put on them, as in a
+// browser. They are as the last sweep found them. An object made since for a
+// node of the tree holds them too, but for a text's.
+const TREE_MATES = Symbol("treeMates");
+const withItsMates = (ref, name) => {
+  if (name[0] !== "~") return nodeNamed(ref, name);
+  const space = name.indexOf(" ");
+  const node = nodeNamed(ref, name.slice(space + 1));
+  const kept = wrappers.get(Number(name.slice(1, space)));
+  const mate = kept instanceof WeakRef ? kept.deref() : kept;
+  if (mate) node[TREE_MATES] = mate[TREE_MATES];
+  return node;
+};
+// movedAgain are the nodes of such trees that a script has moved since: they
+// are held as those of the page until the next sweep.
+const movedAgain = [];
+const moves = (node, ref) => {
+  if (node[TREE_MATES] === undefined) return;
+  wrappers.set(ref, node);
+  movedAgain.push(node);
+};
+
 const wrap = (ref) => {
   if (!ref) return null;
   let node = wrappers.get(ref);
@@ -83,7 +106,7 @@ const wrap = (ref) => {
       return node;
     }
   }
-  node = ref < 0 && !bag.mixed ? new Text(token, ref) : nodeNamed(ref, host("tag", ref));
+  node = ref < 0 && !bag.mixed ? new Text(token, ref) : withItsMates(ref, host("tag", ref));
   wrappers.set(ref, node);
   if (node instanceof HTMLElement) upgrade(node);
   return node;
@@ -532,6 +555,7 @@ const insert = (parent, child, before, replaced = null) => {
     return child;
   }
   if (placed) detach(child);
+  if (!placed) moves(child, ref);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
   const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
@@ -552,6 +576,7 @@ const insert = (parent, child, before, replaced = null) => {
 const detach = (child) => {
   const keeps = bag.mixed && keptBy(child);
   if (keeps) return keeps.detach(child);
+  moves(child, child[REF]);
   if (shownDialogs.length > 0) {
     dialogsLeaving(child);
   }

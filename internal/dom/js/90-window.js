@@ -242,27 +242,51 @@ const readerSends = (form, init) => {
 };
 const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? document : wrap(ref));
 
-// sweep lets go of the objects of nodes that left the page: one that no
-// script holds any more is light's to forget.
+// mate has the objects of the nodes of a tree out of the page, by their
+// numbers, hold each other (TREE_MATES), and lets go of them. moved is whether a
+// node may have moved since the last sweep, at the state of the trees matedAsOf.
+let matedAsOf = -1;
+const mate = (refs, moved) => {
+  const mates = [];
+  let fresh = moved;
+  for (const ref of refs) {
+    const kept = wrappers.get(ref);
+    const weak = kept instanceof WeakRef;
+    const node = weak ? kept.deref() : kept;
+    if (!node) continue;
+    mates.push(node);
+    if (weak) continue;
+    wrappers.set(ref, new WeakRef(node));
+    fresh = true;
+  }
+  if (fresh) for (const node of mates) node[TREE_MATES] = mates;
+};
+
+// sweep lets go of the objects of nodes that left the page: those of a tree
+// that no script holds a node of any more are light's to forget.
 const sweep = () => {
   const [detached, attached] = host("handles");
-  for (const ref of detached) {
-    const node = wrappers.get(ref);
-    if (node && !(node instanceof WeakRef)) wrappers.set(ref, new WeakRef(node));
-  }
+  const moved = matedAsOf !== bag.places;
+  const before = movedAgain.map((node) => [node, node[TREE_MATES]]);
+  for (const refs of detached) mate(refs, moved);
   for (const ref of attached) {
     const node = wrappers.get(ref);
     if (node instanceof WeakRef) {
       const alive = node.deref();
-      if (alive) wrappers.set(ref, alive);
+      if (!alive) continue;
+      wrappers.set(ref, alive);
+      alive[TREE_MATES] = undefined;
     }
   }
+  for (const [node, mates] of before) if (node[TREE_MATES] === mates) node[TREE_MATES] = undefined;
+  movedAgain.length = 0;
   const dead = [];
   for (const [ref, node] of wrappers) {
     if (node instanceof WeakRef && node.deref() === undefined) dead.push(ref);
   }
   for (const ref of dead) wrappers.delete(ref);
   if (dead.length) host("release", dead);
+  matedAsOf = bag.places;
   return wrappers.size;
 };
 
