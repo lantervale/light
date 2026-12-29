@@ -248,8 +248,10 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   before. A page of light's own and a page the tab already has show at once, as before.
 - **What a tab keeps.** The pages a tab left stay with it, so that Back and Forward show them at once, where they were
   left. All those a window's tabs left hold about 256 MB together at most, by their elements and their text: past
-  that, the one left the longest ago is let go of, and fetched again when the tab comes back to it. A page whose
-  scripts ran is always fetched again.
+  that, the one left the longest ago is let go of, and fetched again when the tab comes back to it, scrolled to
+  where it was. One with a field you filled in, or that answered a form sent with a POST, stays as long as its tab: it
+  would not come back the same. A page whose scripts ran is always fetched again, with a GET, and without what was
+  typed in it. Back never sends a form again.
 - **What a browser does that light does not.** A browser moves at the answer's first bytes and draws the page
   as it comes. light moves when the whole document is built, so the page held is held for the whole load.
 - **What you see.** At once: a line across the top of the page that fills as the load goes (asked, sent,

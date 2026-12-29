@@ -17,7 +17,8 @@ type leftPage struct {
 }
 
 // boundLeft lets go of the pages left the longest ago, while those that are left hold more
-// than leftPagesLimit.
+// than leftPagesLimit. One that fetching would not give back stays: it is the reader who
+// makes such a page, by a form sent or filled in, and no page by itself.
 func (s *Screen) boundLeft() {
 	s.followLeft()
 
@@ -25,9 +26,13 @@ func (s *Screen) boundLeft() {
 	for _, left := range s.leftPages {
 		held += left.weight
 	}
-	for held > leftPagesLimit {
-		oldest := s.leftPages[0]
-		s.leftPages = s.leftPages[1:]
+	for _, oldest := range slices.Clone(s.leftPages) {
+		if held <= leftPagesLimit {
+			return
+		}
+		if s.oneOfItsKind(oldest.page) {
+			continue
+		}
 		held -= oldest.weight
 		s.letGo(oldest.page)
 	}
@@ -77,8 +82,25 @@ func (s *session) weigh(page *web.Page) int64 {
 	return weight
 }
 
+// oneOfItsKind reports whether page, or what a frame of it shows, would not come back as it is.
+func (s *Screen) oneOfItsKind(page *web.Page) bool {
+	if page.OneOfItsKind() {
+		return true
+	}
+	for _, session := range s.sessions {
+		for _, f := range session.frames[page].frameList() {
+			if f.page != nil && f.page.OneOfItsKind() {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // letGo has every tab forget page, and what the page's frames show.
 func (s *Screen) letGo(page *web.Page) {
+	s.leftPages = slices.DeleteFunc(s.leftPages, func(left leftPage) bool { return left.page == page })
 	for _, session := range s.sessions {
 		for address, held := range session.pages {
 			if held == page {
