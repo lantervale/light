@@ -15,6 +15,7 @@ import (
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/identity"
 )
 
@@ -26,7 +27,7 @@ type Script struct {
 	// else the page.
 	Address string
 	// Node is its element in the Tree.
-	Node *html.Node
+	Node *webdom.Node
 	// Deferred is a script that runs after those the page has in line
 	// (defer, async, a module).
 	Deferred bool
@@ -50,26 +51,26 @@ type Tree struct {
 	b   *builder
 	doc *ui.Document
 	// root is the document node of the tree.
-	root *html.Node
+	root *webdom.Node
 	// shown is what ui has of a node, and of the node of what ui has.
-	shown map[*html.Node]*ui.Node
-	of    map[*ui.Node]*html.Node
+	shown map[*webdom.Node]*ui.Node
+	of    map[*ui.Node]*webdom.Node
 	// stale are the svg elements to draw again (Redraw).
-	stale []*html.Node
+	stale []*webdom.Node
 	// changes counts what changed the tree (Changes).
 	changes int
 	// borrowers are the svg elements that refer to something of the page
 	// outside them, with what they borrow (symbols.go); edited those whose
 	// content changed since the last Redraw, and redrawn is changes then.
-	borrowers map[*html.Node][]lent
-	edited    []*html.Node
+	borrowers map[*webdom.Node][]lent
+	edited    []*webdom.Node
 	redrawn   int
 	// head holds, out of the Document, an element for each of those the
 	// developer tools list and ui shows nothing of: the page's title,
 	// metas, links, styles and scripts.
 	head *ui.Node
 	// contents is what each template holds.
-	contents map[*html.Node]*html.Node
+	contents map[*webdom.Node]*webdom.Node
 	// ids are the page's elements by id, nil until one is asked for
 	// (ByID).
 	ids index
@@ -144,7 +145,7 @@ var kept = map[atom.Atom]bool{
 
 // Root is the document node of the tree: its children are the page's
 // doctype, its html element and the comments around them.
-func (t *Tree) Root() *html.Node { return t.root }
+func (t *Tree) Root() *webdom.Node { return t.root }
 
 // Document is the Document the tree's nodes show in: the page's, or
 // one shown nowhere for a tree of XML that is no page.
@@ -162,11 +163,11 @@ func (t *Tree) Changes() int { return t.changes }
 func (t *Tree) Head() *ui.Node { return t.head }
 
 // Node is what ui has of n, nil for a node it has nothing of yet.
-func (t *Tree) Node(n *html.Node) *ui.Node { return t.shown[n] }
+func (t *Tree) Node(n *webdom.Node) *ui.Node { return t.shown[n] }
 
 // Of is the node of the tree that u is ui's element or text of, nil
 // for one that is none's.
-func (t *Tree) Of(u *ui.Node) *html.Node { return t.of[u] }
+func (t *Tree) Of(u *ui.Node) *webdom.Node { return t.of[u] }
 
 // Tag is the name the page gave u's element, a text node's "".
 func (t *Tree) Tag(u *ui.Node) string {
@@ -174,34 +175,46 @@ func (t *Tree) Tag(u *ui.Node) string {
 	case u.IsText():
 		return ""
 	case n != nil:
-		return n.Data
+		return webdom.TagName(n)
 	}
 	return u.Tag().String()
 }
 
 // Content is what a template element holds, nil for another element.
-func (t *Tree) Content(n *html.Node) *html.Node { return t.contents[n] }
+func (t *Tree) Content(n *webdom.Node) *webdom.Node { return t.contents[n] }
 
 // Element is a new element of that tag, in a namespace ("svg", "math")
 // or in HTML's for "".
-func (t *Tree) Element(tag, namespace string) *html.Node {
-	n := &html.Node{Type: html.ElementNode, Data: tag, Namespace: namespace}
-	if namespace == "" || namespace == svgNamespace && tag == svgNamespace {
-		// an svg is known by its atom, as the parser's is: ui shows it as one picture (pictured)
-		n.DataAtom = atom.Lookup([]byte(tag))
-	}
-	if n.DataAtom == atom.Template {
-		t.contents[n] = &html.Node{Type: html.DocumentNode}
+func (t *Tree) Element(tag, namespace string) *webdom.Node {
+	n := webdom.NewElementNS(addressOf(namespace), tag)
+	if webdom.AtomOf(n) == atom.Template {
+		t.contents[n] = webdom.NewOfKind(webdom.KindDocument, "", "")
 	}
 	return n
 }
 
+// addressOf is the address of a namespace by the name the page's scripts give
+// it: HTML's parser's short one, "" for HTML's own and NoNamespace for none; any
+// other goes by its address.
+func addressOf(namespace string) string {
+	switch namespace {
+	case "":
+		return webdom.NamespaceHTML
+	case svgNamespace:
+		return webdom.NamespaceSVG
+	case "math":
+		return webdom.NamespaceMathML
+	case NoNamespace:
+		return ""
+	}
+
+	return namespace
+}
+
 // Fragment is markup read as the children of an element of the tag
 // within. Its scripts are not the page's.
-func (t *Tree) Fragment(markup, within string) []*html.Node {
-	context := &html.Node{Type: html.ElementNode, Data: within, DataAtom: atom.Lookup([]byte(within))}
-	nodes, err := html.ParseFragmentWithOptions(strings.NewReader(cut(markup)), context,
-		html.ParseOptionEnableScripting(true))
+func (t *Tree) Fragment(markup, within string) []*webdom.Node {
+	nodes, err := webdom.ParseFragment(cut(markup), within, true)
 	if err != nil {
 		return nil
 	}
@@ -225,13 +238,13 @@ var formatting = map[atom.Atom]bool{
 
 // attributeOrder is the order a page wrote the attributes of its formatting
 // elements in, by what the parser makes of each.
-type attributeOrder map[string][]html.Attribute
+type attributeOrder map[string][]webdom.Attribute
 
 // signature is a tag and its attributes, whatever their order.
-func signature(tag string, attributes []html.Attribute) string {
+func signature(tag string, attributes []webdom.Attribute) string {
 	parts := make([]string, len(attributes))
 	for i, a := range attributes {
-		parts[i] = a.Key + "\x00" + a.Val
+		parts[i] = a.Name + "\x00" + a.Value
 	}
 	slices.Sort(parts)
 	return tag + "\x01" + strings.Join(parts, "\x01")
@@ -239,9 +252,9 @@ func signature(tag string, attributes []html.Attribute) string {
 
 // sorted reports whether attributes are written by name, as the parser
 // leaves them.
-func sorted(attributes []html.Attribute) bool {
+func sorted(attributes []webdom.Attribute) bool {
 	for i := 1; i < len(attributes); i++ {
-		if attributes[i-1].Key >= attributes[i].Key {
+		if attributes[i-1].Name >= attributes[i].Name {
 			return false
 		}
 	}
@@ -257,7 +270,7 @@ func writtenIn(markup string) (attributeOrder, []int) {
 		return nil, nil
 	}
 	order, met := attributeOrder{}, tags{}
-	token := html.Token{}
+	var attributes []webdom.Attribute
 	for z := html.NewTokenizer(strings.NewReader(markup)); ; {
 		kind := z.Next()
 		if kind == html.ErrorToken {
@@ -273,57 +286,58 @@ func writtenIn(markup string) (attributeOrder, []int) {
 		if ends || !more || !formatting[tag] {
 			continue
 		}
-		token.Data, token.Attr = string(name), token.Attr[:0]
+		written := string(name)
+		attributes = attributes[:0]
 		for more {
 			var key, value []byte
 			key, value, more = z.TagAttr()
-			token.Attr = append(token.Attr, html.Attribute{Key: string(key), Val: string(value)})
+			attributes = append(attributes, webdom.Attribute{Name: string(key), Value: string(value)})
 		}
-		if sorted(token.Attr) {
+		if sorted(attributes) {
 			continue
 		}
-		if at := signature(token.Data, token.Attr); order[at] == nil {
-			order[at] = slices.Clone(token.Attr)
+		if at := signature(written, attributes); order[at] == nil {
+			order[at] = slices.Clone(attributes)
 		}
 	}
 }
 
 // restore gives the formatting elements under n their attributes in
 // the order the page wrote them.
-func (w attributeOrder) restore(n *html.Node) {
+func (w attributeOrder) restore(n *webdom.Node) {
 	if len(w) == 0 {
 		return
 	}
-	if n.Type == html.ElementNode && formatting[n.DataAtom] && n.Namespace == "" && len(n.Attr) > 1 {
-		if order := w[signature(n.Data, n.Attr)]; order != nil {
-			n.Attr = slices.Clone(order)
+	if formatting[webdom.AtomOf(n)] && inHTML(n) {
+		attributes := slices.Collect(webdom.AttributesOf(n))
+		if order := w[signature(webdom.TagName(n), attributes)]; len(attributes) > 1 && order != nil {
+			webdom.SetAttributes(n, order)
 		}
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		w.restore(c)
 	}
 }
 
 // apart sets what the templates under n hold apart from them, as
 // scripts find it: in their content.
-func (t *Tree) apart(n *html.Node) {
-	if n.Type == html.ElementNode && n.DataAtom == atom.Template && n.Namespace == "" && t.contents[n] == nil {
-		content := &html.Node{Type: html.DocumentNode}
-		for c := n.FirstChild; c != nil; c = n.FirstChild {
-			n.RemoveChild(c)
-			content.AppendChild(c)
+func (t *Tree) apart(n *webdom.Node) {
+	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Template && inHTML(n) && t.contents[n] == nil {
+		content := webdom.NewOfKind(webdom.KindDocument, "", "")
+		for c := webdom.FirstChild(n); c != nil; c = webdom.FirstChild(n) {
+			webdom.Append(content, c)
 		}
 		t.contents[n] = content
 		t.apart(content)
 		return
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		t.apart(c)
 	}
 }
 
 // bind makes root the tree of doc, whose elements are built from it.
-func (t *Tree) bind(root *html.Node, doc *ui.Document) {
+func (t *Tree) bind(root *webdom.Node, doc *ui.Document) {
 	t.root, t.doc = root, doc
 	t.apart(root)
 	t.settleTop()
@@ -335,9 +349,9 @@ func (t *Tree) bind(root *html.Node, doc *ui.Document) {
 }
 
 // page is the page's html element, nil for a page left without one.
-func (t *Tree) page() *html.Node {
-	for c := t.root.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode {
+func (t *Tree) page() *webdom.Node {
+	for c := webdom.FirstChild(t.root); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement {
 			return c
 		}
 	}
@@ -353,14 +367,14 @@ func (t *Tree) settleTop() {
 	}
 
 	top := t.page()
-	var head, body *html.Node
+	var head, body *webdom.Node
 	if top != nil {
-		for c := top.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(top); c != nil; c = webdom.NextSibling(c) {
 			switch {
-			case c.Type != html.ElementNode:
-			case c.DataAtom == atom.Head && head == nil:
+			case webdom.KindOf(c) != webdom.KindElement:
+			case webdom.AtomOf(c) == atom.Head && head == nil:
 				head = c
-			case c.DataAtom == atom.Body && body == nil:
+			case webdom.AtomOf(c) == atom.Body && body == nil:
 				body = c
 			}
 		}
@@ -377,7 +391,7 @@ func (t *Tree) settleTop() {
 // become makes u, one of the elements ui always has, that of n, nil for
 // none, in the place of the one it was of; it reports whether it was
 // another's.
-func (t *Tree) become(u *ui.Node, n *html.Node) bool {
+func (t *Tree) become(u *ui.Node, n *webdom.Node) bool {
 	was := t.of[u]
 	if was == n {
 		return false
@@ -398,10 +412,10 @@ func (t *Tree) become(u *ui.Node, n *html.Node) bool {
 
 // leaveTop takes off u what it had of was: its attributes, and the nodes
 // was holds.
-func (t *Tree) leaveTop(u *ui.Node, was *html.Node) {
+func (t *Tree) leaveTop(u *ui.Node, was *webdom.Node) {
 	if u != t.head {
-		for _, a := range was.Attr {
-			t.unset(was, QualifiedAttr(a))
+		for a := range webdom.AttributesOf(was) {
+			t.unset(was, a.Name)
 		}
 		for _, c := range u.Children() {
 			if t.of[c] != nil && c != t.doc.Body() {
@@ -435,7 +449,7 @@ func (t *Tree) hearKeys(body *ui.Node) {
 	}).Apply(body)
 }
 
-func (t *Tree) keep(n *html.Node, u *ui.Node) *ui.Node {
+func (t *Tree) keep(n *webdom.Node, u *ui.Node) *ui.Node {
 	t.shown[n], t.of[u] = u, n
 	return u
 }
@@ -472,18 +486,18 @@ func (t *Tree) holds(n *html.Node) bool {
 
 // Make is what ui has of n, made with what n holds the first time: nil
 // for a node ui has nothing for.
-func (t *Tree) Make(n *html.Node) *ui.Node {
+func (t *Tree) Make(n *webdom.Node) *ui.Node {
 	t.b.afresh()
 	return t.made(n)
 }
 
 // made is what ui has of n, made within the elements a page is built
 // up to.
-func (t *Tree) made(n *html.Node) *ui.Node {
+func (t *Tree) made(n *webdom.Node) *ui.Node {
 	if u := t.shown[n]; u != nil || !t.drawn(n) {
 		return u
 	}
-	if n.Type == html.TextNode {
+	if webdom.IsText(n) {
 		return t.keep(n, newText(n.Data))
 	}
 	return t.b.element(n)
@@ -491,7 +505,7 @@ func (t *Tree) made(n *html.Node) *ui.Node {
 
 // Forget lets go of what ui has of n, a node that left the page for
 // good.
-func (t *Tree) Forget(n *html.Node) {
+func (t *Tree) Forget(n *webdom.Node) {
 	if u := t.shown[n]; u != nil {
 		delete(t.of, u)
 		delete(t.shown, n)
@@ -504,17 +518,17 @@ func (t *Tree) Forget(n *html.Node) {
 // another page: from lets go of them and of what ui had of them
 // there, and what its templates hold comes along. They are out of any
 // tree until t is given them (Insert).
-func (t *Tree) Take(from *Tree, n *html.Node) {
+func (t *Tree) Take(from *Tree, n *webdom.Node) {
 	from.Remove(n)
-	var each func(c *html.Node)
-	each = func(c *html.Node) {
+	var each func(c *webdom.Node)
+	each = func(c *webdom.Node) {
 		content := from.contents[c]
 		from.Forget(c)
 		if content != nil {
 			t.contents[c] = content
 			each(content)
 		}
-		for k := c.FirstChild; k != nil; k = k.NextSibling {
+		for k := webdom.FirstChild(c); k != nil; k = webdom.NextSibling(k) {
 			each(k)
 		}
 	}
@@ -563,8 +577,8 @@ func (t *Tree) ShowMade(made func(address string) ([]byte, bool)) { t.scriptPict
 
 // InTemplate reports whether top, the last node above another, is what a
 // template holds.
-func (t *Tree) InTemplate(top *html.Node) bool {
-	if top.Type != html.DocumentNode {
+func (t *Tree) InTemplate(top *webdom.Node) bool {
+	if webdom.KindOf(top) != webdom.KindDocument {
 		return false
 	}
 	for _, content := range t.contents {
@@ -576,8 +590,8 @@ func (t *Tree) InTemplate(top *html.Node) bool {
 }
 
 // Connected reports whether n is in the page.
-func (t *Tree) Connected(n *html.Node) bool {
-	for ; n != nil; n = n.Parent {
+func (t *Tree) Connected(n *webdom.Node) bool {
+	for ; n != nil; n = webdom.Parent(n) {
 		if n == t.root {
 			return true
 		}
@@ -652,7 +666,7 @@ func (t *Tree) Insert(parent, child, before *html.Node) []*html.Node {
 }
 
 // atTop reports whether n holds the page's html element, or its body.
-func (t *Tree) atTop(n *html.Node) bool { return n == t.root || n.Parent == t.root }
+func (t *Tree) atTop(n *webdom.Node) bool { return n == t.root || webdom.Parent(n) == t.root }
 
 // next is where ui puts u, a child of into: before what it has of the
 // first of n and the nodes after it that it has anything of there, nil for
@@ -716,49 +730,37 @@ func (t *Tree) Remove(child *html.Node) {
 }
 
 // SetData gives a text node or a comment its text.
-func (t *Tree) SetData(n *html.Node, data string) {
-	n.Data = data
+func (t *Tree) SetData(n *webdom.Node, data string) {
+	webdom.SetText(n, data)
 	t.changes++
-	t.redraw(n.Parent)
-	if u := t.shown[n]; u != nil && n.Type == html.TextNode {
+	parent := webdom.Parent(n)
+	t.redraw(parent)
+	if u := t.shown[n]; u != nil && webdom.IsText(n) {
 		u.SetText(data)
 	}
-	if n.Parent != nil {
-		t.rehold(n.Parent)
-		t.retext(n.Parent)
+	if parent != nil {
+		t.rehold(parent)
+		t.retext(parent)
 	}
 }
 
-// called reports whether a is the attribute scripts know by name: the
-// one its markup writes (xlink:href).
-func called(a html.Attribute, name string) bool { return QualifiedAttr(a) == name }
-
-// Attr is n's attribute name, and whether it has one. What ui sets
+// Attr is n's attribute as its markup writes its name (xlink:href), and whether it has one. What ui sets
 // itself as the page is used, a details' open, is read from it.
-func (t *Tree) Attr(n *html.Node, name string) (string, bool) {
+func (t *Tree) Attr(n *webdom.Node, name string) (string, bool) {
 	if name == "open" {
 		if u := t.shown[n]; u != nil {
 			return u.Attr(name)
 		}
 	}
-	for _, a := range n.Attr {
-		if called(a, name) {
-			return a.Val, true
-		}
-	}
-	return "", false
+
+	return webdom.Attr(n, name)
 }
 
 // SetAttr sets an attribute of n, and of what ui has of it.
-func (t *Tree) SetAttr(n *html.Node, name, value string) {
+func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 	t.changes++
 	before := t.keysOf(n)
-	at := slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
-	if at < 0 {
-		n.Attr = append(n.Attr, html.Attribute{Key: name, Val: value})
-	} else {
-		n.Attr[at].Val = value
-	}
+	webdom.SetAttr(n, name, value)
 	t.renamed(n, before)
 	t.redraw(n)
 	if u := t.shown[n]; u != nil {
@@ -769,10 +771,10 @@ func (t *Tree) SetAttr(n *html.Node, name, value string) {
 }
 
 // RemoveAttr takes an attribute off n, and off what ui has of it.
-func (t *Tree) RemoveAttr(n *html.Node, name string) {
+func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 	t.changes++
 	before := t.keysOf(n)
-	n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { return called(a, name) })
+	webdom.RemoveAttr(n, name)
 	t.renamed(n, before)
 	t.redraw(n)
 	t.unset(n, name)
@@ -781,7 +783,7 @@ func (t *Tree) RemoveAttr(n *html.Node, name string) {
 }
 
 // unset takes an attribute n lost off what ui has of it.
-func (t *Tree) unset(n *html.Node, name string) {
+func (t *Tree) unset(n *webdom.Node, name string) {
 	u := t.shown[n]
 	switch {
 	case u == nil:
@@ -895,7 +897,7 @@ const (
 // ScriptKind is the kind of script a script element is by its type, or
 // by its language where it has no type, "" for one that is none: one of
 // another type holds data. Its nomodule is not read here.
-func ScriptKind(n *html.Node) string {
+func ScriptKind(n *webdom.Node) string {
 	kind, typed := lookup(n, "type")
 	language, named := lookup(n, "language")
 	switch {

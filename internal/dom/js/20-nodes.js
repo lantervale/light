@@ -476,6 +476,14 @@ const admit = (parent, child, before, replaced, leaving = []) => {
     refuse("Only one doctype on document allowed, before its element.");
   }
 };
+// holdsHostOf reports whether child is, or holds, the host of a shadow tree
+// that parent is in: parent would be under itself.
+const holdsHostOf = (child, parent) => {
+  for (let root = parent.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+    if (child === root.host || isAbove(child, root.host)) return true;
+  }
+  return false;
+};
 // insertable refuses a child a parent cannot take before another of
 // its children, and gives the two numbers light knows them by and
 // whether the child has a parent to leave.
@@ -487,7 +495,8 @@ const insertable = (parent, child, before, replaced = null) => {
   if (child instanceof Attr) refuse("An attribute is held by its element only.");
   const ref = refOf(child, "the child");
   const [holds, placed] = host("placing", ref, into);
-  if (child === parent || holds) refuse("The new child element contains the parent.");
+  const round = child === parent || holds || (shadowsMade && holdsHostOf(child, parent));
+  if (round) refuse("The new child element contains the parent.");
   if (before !== null && (!(before instanceof Node) || before.parentNode !== parent)) {
     throw new DOMException("The node before which the new node is to be inserted is not a child of this node.",
       "NotFoundError");
