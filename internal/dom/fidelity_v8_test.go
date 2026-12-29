@@ -204,6 +204,6 @@ func TestWhatUIShowsIsWhatAPageCanShow(t *testing.T) {
 		t.Errorf("the page shows %q\nwant         %q", body, want)
 	}
 	if n := s.byID("root"); n.Parent() != doc.Body() || len(n.Children()) != 7 {
-		t.Errorf("#root shows %d nodes under %v", len(n.Children()), n.Parent().Tag())
+		t.Errorf("#root shows %d nodes under %v", len(n.Children()), n.Parent().TagName())
 	}
 }

@@ -257,16 +257,15 @@ func (n *network) detail(all []netlog.Row) {
 func (n *network) sizeNames(shown *ui.Node) {
 	n.names.begin()
 	id := "dt-grip-network-names"
-	shown.Walk(func(node *ui.Node) bool {
+	for node := range shown.Descendants() {
 		if !node.HasClass("dt-name") {
-			return true
+			continue
 		}
 		node.AddClass("dt-gripped")
 		n.names.size(node)
 		node.Append(n.names.grip(id))
 		id = ""
-		return false
-	})
+	}
 }
 
 // timing is when each step of the load of the tab's page ended, under

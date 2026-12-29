@@ -276,10 +276,9 @@ func TestAFaviconFetchedInOneWindowShowsInTheOthers(t *testing.T) {
 	second := s.window(1)
 	second.frame()
 	found := false
-	second.node("history-list").Walk(func(n *ui.Node) bool {
+	for n := range second.node("history-list").Descendants() {
 		found = found || src(n) == faviconOf(srv.URL+"/")
-		return true
-	})
+	}
 	if !found {
 		t.Fatal("the second window's history shows no icon for a page the first fetched")
 	}

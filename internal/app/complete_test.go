@@ -166,7 +166,7 @@ func TestAltWithAnArrowMovesThroughTheAddressFieldsListAndEnterTakesTheHighlight
 	if got := o.addresses(); len(got) != 1 || got[0] != "GET "+votes {
 		t.Fatalf("the row asked for %v", got)
 	}
-	s.at(votes)
+	s.at(shownAs(votes))
 }
 
 func TestEnterInTheAddressFieldWithNoRowHighlightedDoesWhatItDidAndAClickTakesARow(t *testing.T) {

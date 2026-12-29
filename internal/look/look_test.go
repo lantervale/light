@@ -80,7 +80,7 @@ func expect(t *testing.T, doc *ui.Document, element *ui.Node, values map[string]
 	for property, want := range values {
 		got, _ := css.ComputedValue(doc, element, property)
 		if got != want {
-			t.Errorf("the %s of <%s> is %q, want %q", property, element.Tag(), got, want)
+			t.Errorf("the %s of <%s> is %q, want %q", property, element.TagName(), got, want)
 		}
 	}
 }
