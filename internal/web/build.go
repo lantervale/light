@@ -472,6 +472,18 @@ func countStyles(n *webdom.Node) int {
 // text exact: of no weight, so any rule of the page wins.
 const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 
+// unplayedText is the sheet under a page's own that hides what light does not play, and
+// what a page writes in it for a browser that does not know it. It wins over the page, as
+// scriptedText does.
+const unplayedText = `@layer light-unplayed {
+	audio,
+	embed,
+	object,
+	video {
+		display: none !important;
+	}
+}`
+
 // scriptedText is the sheet under a page's own in a light that runs its scripts: what is for
 // a browser that runs none stays hidden, whatever the page says, as in a browser. An
 // !important rule of the first layer wins over any rule of the page's, those !important too.
@@ -590,7 +602,7 @@ func (b *builder) builds(n *webdom.Node) bool {
 		return b.tree.drawn(n)
 	}
 
-	return !dropped[webdom.AtomOf(n)] && webdom.AtomOf(n) != atom.Noscript
+	return webdom.AtomOf(n) != atom.Noscript
 }
 
 func (b *builder) children(n *webdom.Node, into *ui.Node) {
@@ -613,7 +625,6 @@ func (b *builder) children(n *webdom.Node, into *ui.Node) {
 			b.children(c, into)
 		case undrawn(c):
 			into.Append(b.unseen(c))
-		case dropped[webdom.AtomOf(c)]:
 		default:
 			b.count++
 			into.Append(b.element(c))

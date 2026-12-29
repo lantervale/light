@@ -35,7 +35,7 @@ var tested = map[string]func(t *testing.T){
 	"svg pictures":        svgPicturesAreDrawn,
 	"svg elements":        anSvgElementIsAPicture,
 	"linked sheets":       onlyScreenSheetsAreFetched,
-	"elements left out":   scriptsAndTheLikeBuildNothing,
+	"elements not shown":  whatLightDoesNotPlayShowsNothing,
 	"scripts":             scriptsAreKeptOnlyWhenTheyRun,
 	"noscript":            aNoscriptIsThePagesWithoutScripts,
 	"unknown elements":    anUnknownElementIsOneOfItsName,
@@ -447,27 +447,32 @@ func anSvgElementIsAPicture(t *testing.T) {
 	}
 }
 
-func scriptsAndTheLikeBuildNothing(t *testing.T) {
-	page := `<body><p id="kept">kept</p><embed id="gone-embed" src="lost.swf">`
-	for _, tag := range []string{"object", "video", "audio"} {
-		page += "<" + tag + ` id="gone-` + tag + `">lost</` + tag + ">"
+func whatLightDoesNotPlayShowsNothing(t *testing.T) {
+	unplayed := []string{"audio", "embed", "object", "video"}
+	page := `<style>audio, embed, object, video { display: block !important; width: 50px; height: 50px; }</style>
+		<body><p id="kept">kept</p>`
+	for _, tag := range unplayed {
+		page += "<" + tag + ` id="held-` + tag + `"><i>not known here</i></` + tag + ">"
 	}
 
 	doc, _ := built(t, page+`<picture><source srcset="a.webp"><img id="shown" alt="shown"></picture>`, nil)
+	doc.Layout(geom.V2(400, 300))
 
-	if got := strings.Join(droppedNames(), " "); got != "audio embed object video" {
-		t.Errorf("left out are %s", got)
-	}
-	for _, tag := range droppedNames() {
-		if doc.ByID("gone-"+tag) != nil {
-			t.Errorf("a %s was built", tag)
+	for _, tag := range unplayed {
+		held := doc.ByID("held-" + tag)
+		if held == nil || held.TagName() != tag {
+			t.Errorf("a %s is held as %v", tag, held)
+			continue
+		}
+		if box, shown := doc.BoxOf(held); shown {
+			t.Errorf("a %s shows, at %v", tag, box)
 		}
 	}
-	if text := doc.Body().Text(); text != "kept" || doc.ByID("shown") == nil {
-		t.Errorf("the page reads %q, want only what it shows, and a picture's img", text)
+	if doc.ByID("shown") == nil {
+		t.Error("the img of a picture is not held")
 	}
 	if warns := doc.Warnings(); len(warns) > 0 {
-		t.Errorf("what is left out warns: %v", warns)
+		t.Errorf("what is not shown warns: %v", warns)
 	}
 }
 

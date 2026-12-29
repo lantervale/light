@@ -3,13 +3,13 @@ package web
 import (
 	"fmt"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
@@ -169,9 +169,10 @@ var adaptations = []adaptation{
 			strconv.Itoa(maxSheets) + " of a page; one that can't be fetched is empty.",
 	},
 	{
-		name: "elements left out",
-		what: "ui has no element for some: " + strings.Join(droppedNames(), ", ") +
-			" build nothing, their children neither.",
+		name: "elements not shown",
+		what: "light plays nothing: an audio, an embed, an object and a video show nothing, whatever the " +
+			"page's sheets say, and what they hold neither.",
+		option: css.CSS(unplayedText),
 	},
 	{
 		name: "scripts",
@@ -255,22 +256,6 @@ func linked(n *webdom.Node) bool {
 	sheet := webdom.AtomOf(n) == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet")
 	addressed := strings.TrimSpace(attr(n, "href")) != ""
 	return sheet && addressed && attr(n, "media") != "print"
-}
-
-//nolint:gochecknoglobals,exhaustive // the elements left out, not every element there is
-var dropped = map[atom.Atom]bool{
-	atom.Object: true, atom.Embed: true, atom.Video: true, atom.Audio: true,
-}
-
-func droppedNames() []string {
-	var names []string
-	for tag, out := range dropped {
-		if out {
-			names = append(names, tag.String())
-		}
-	}
-	slices.Sort(names)
-	return names
 }
 
 // build is the ui element of an HTML tag, and one of that namespace and name

@@ -483,11 +483,9 @@ func (t *Tree) drawn(n *webdom.Node) bool {
 	return false
 }
 
-// hidden reports whether n is an element ui builds nothing for: those left
-// out, and what an svg element holds.
-func hidden(n *webdom.Node) bool {
-	return dropped[webdom.AtomOf(n)] || webdom.NamespaceOf(n) == webdom.NamespaceSVG && !pictured(n)
-}
+// hidden reports whether n is an element ui builds nothing for: what an svg
+// element holds.
+func hidden(n *webdom.Node) bool { return inSVG(n) && !pictured(n) }
 
 // undrawn reports whether n is an element of HTML that ui holds in its place and
 // never draws, as a browser.

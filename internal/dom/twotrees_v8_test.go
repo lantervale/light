@@ -233,11 +233,7 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 
 	c.check(t, []string{
 		"content left out: svg",
-		"left out: audio",
-		"left out: embed",
-		"left out: object",
 		"left out: rect",
-		"left out: video",
 	})
 }
 
