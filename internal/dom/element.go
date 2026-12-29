@@ -17,7 +17,7 @@ import (
 // put sets an attribute of n, and what of n's state it stands for.
 func (r *Runtime) put(n *webdom.Node, name, value string) {
 	_, had := attribute(n, name)
-	follow := r.retyping(n, name)
+	follow := r.changing(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
 	follow()
@@ -44,7 +44,7 @@ func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	if u := r.tree.Node(n); u != nil && name == checked {
 		r.doc.SetChecked(u, false)
 	}
-	follow := r.retyping(n, name)
+	follow := r.changing(n, name)
 	r.tree.RemoveAttr(n, name)
 	follow()
 	return nothing()
@@ -84,6 +84,25 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 		return true
 	}
 	return false
+}
+
+// changing is asked before a script changes the attribute name of n, and answers what of n's
+// state to put right after.
+func (r *Runtime) changing(n *webdom.Node, name string) func() {
+	if name == selectedMark && webdom.IsHTML(n, option) {
+		return r.marking(n)
+	}
+	if list := listAsked(n, name); list != nil {
+		was := has(n, name)
+
+		return func() {
+			if was != has(n, name) || name == "size" {
+				r.choosesOne(list, n)
+			}
+		}
+	}
+
+	return r.retyping(n, name)
 }
 
 // retyping is asked before the attribute name of n changes, and answers what to do after: an
@@ -129,98 +148,6 @@ func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 // markChanged says a person changed the control n, by a click the page acted on (activated).
 func (r *Runtime) markChanged(n *ui.Node, _ arguments) (any, error) {
 	r.doc.MarkChanged(n)
-	return nothing()
-}
-
-// chosen are the options a select has chosen, by their places: of a list each, else the one.
-func (r *Runtime) chosen(n *ui.Node, _ arguments) (any, error) {
-	chosen := r.doc.SelectedOptions(n)
-	if chosen == nil {
-		return []int{}, nil
-	}
-
-	return chosen, nil
-}
-
-// chosenOptions answers whether an option is chosen, asking each select once: the answers hold
-// while nothing changes.
-func (r *Runtime) chosenOptions() func(option *webdom.Node) bool {
-	asked := map[*webdom.Node]map[*webdom.Node]bool{}
-
-	return func(o *webdom.Node) bool {
-		list := webdom.Parent(o)
-		for list != nil && webdom.TagName(list) != selects {
-			list = webdom.Parent(list)
-		}
-		if list == nil {
-			return has(o, "selected")
-		}
-
-		chosen, known := asked[list]
-		if !known {
-			chosen = r.chosenIn(list)
-			asked[list] = chosen
-		}
-
-		return chosen[o]
-	}
-}
-
-func (r *Runtime) chosenIn(list *webdom.Node) map[*webdom.Node]bool {
-	var options []*webdom.Node
-	walk(list, func(n *webdom.Node) bool {
-		if webdom.IsHTML(n, option) {
-			options = append(options, n)
-		}
-
-		return true
-	})
-
-	chosen := map[*webdom.Node]bool{}
-	for _, at := range r.doc.SelectedOptions(list) {
-		if at < len(options) {
-			chosen[options[at]] = true
-		}
-	}
-
-	return chosen
-}
-
-func (r *Runtime) isChosen(o *webdom.Node, _ arguments) (any, error) {
-	return r.chosenOptions()(o), nil
-}
-
-// turn has a select choose the option at a place, besides the others where it takes several, or
-// no longer. It answers whether it let go of the last one.
-func (r *Runtime) turn(n *ui.Node, a arguments) (any, error) {
-	at, on := int(a.number(1)), a.flag(2)
-	several := has(n, "multiple")
-	chosen := slices.Clone(r.doc.SelectedOptions(n))
-	was := slices.Index(chosen, at)
-
-	switch {
-	case !on && was < 0, on && several && was >= 0:
-		return false, nil
-	case !on:
-		chosen = slices.Delete(chosen, was, was+1)
-	case several:
-		chosen = append(chosen, at)
-	default:
-		chosen = []int{at}
-	}
-	r.doc.SetSelectedOptions(n, chosen...)
-
-	return len(chosen) == 0, nil
-}
-
-// choose has a select choose these options alone.
-func (r *Runtime) choose(n *ui.Node, a arguments) (any, error) {
-	places := make([]int, 0, len(a)-1)
-	for i := 1; i < len(a); i++ {
-		places = append(places, int(a.number(i)))
-	}
-	r.doc.SetSelectedOptions(n, places...)
-
 	return nothing()
 }
 

@@ -297,7 +297,7 @@ define(HTMLButtonElement.prototype, valuedMethods);
 class HTMLSelectElement extends HTMLElement {
   get type() { return this.multiple ? "select-multiple" : "select-one"; }
   get options() {
-    return keptList(this, "options", () => liveList(HTMLOptionsCollection, () => foundIn(this, "option"), { select: this }));
+    return keptList(this, "options", () => liveList(HTMLOptionsCollection, () => optionsIn(this), { select: this }));
   }
   get length() { return this.options.length; }
   get selectedIndex() {
@@ -305,8 +305,9 @@ class HTMLSelectElement extends HTMLElement {
     return first;
   }
   set selectedIndex(i) {
-    const at = Number(i);
-    host("choose", this[REF], ...(at >= 0 && at < this.options.length ? [at] : []));
+    const at = Number(i), option = at >= 0 ? this.options[at] : null;
+    if (option) host("byHand", option[REF], true);
+    host("choose", this[REF], ...(option ? [at] : []));
   }
   get selectedOptions() {
     return keptList(this, "selectedOptions", () => liveList(HTMLCollection, () => {
@@ -341,60 +342,63 @@ class HTMLOptionElement extends HTMLElement {
   set text(value) { this.textContent = value; }
   get label() { return this.getAttribute("label") || this.text; }
   get index() {
-    const select = this.closest("select");
+    const select = selectOf(this);
     return select ? itemsOf(select.options).indexOf(this) : 0;
   }
   get selected() {
-    const select = this.closest("select");
-    if (select) return host("isChosen", this[REF]);
-    return looseChoices.get(this) ?? this.hasAttribute("selected");
+    if (selectOf(this)) return host("isChosen", this[REF]);
+    const marked = this.hasAttribute("selected"), loose = looseChoices.get(this);
+    return loose && (loose.marked === marked || host("byHand", this[REF])) ? loose.on : marked;
   }
   set selected(on) {
-    const select = this.closest("select");
-    if (select) chooseOption(select, this, Boolean(on));
-    else choosesLater(this, Boolean(on));
+    if (selectOf(this)) host("turn", this[REF], this.index, Boolean(on));
+    else if (this.selected !== Boolean(on)) {
+      host("byHand", this[REF], true);
+      choosesLater(this, Boolean(on));
+    }
   }
 }
 
-// chooseOption has a select choose one of its options, or no longer.
-const chooseOption = (select, option, on) => {
-  const letGo = host("turn", select[REF], option.index, on);
-  if (letGo && !showsAll(select)) chooseFirst(select);
+// selectOf is the select that counts an option among its own, as options.go has it.
+const countsNone = new Set(["option", "hr", "datalist"]);
+const selectOf = (option) => {
+  let grouped = false;
+  for (let at = option.parentElement; at; at = at.parentElement) {
+    if (!(at instanceof HTMLElement)) continue;
+    if (at instanceof HTMLSelectElement) return at;
+    if (countsNone.has(at[TAG]) || grouped && at[TAG] === "optgroup") return null;
+    grouped = grouped || at[TAG] === "optgroup";
+  }
+  return null;
 };
-// showsAll is whether a select is a list, which may have none chosen: one that opens its list
-// has its first option then that may be chosen.
-const showsAll = (select) => select.multiple || Number.parseInt(select.getAttribute("size"), 10) > 1;
-const chooseFirst = (select) => {
-  const first = itemsOf(select.options).findIndex((option) => !option.matches(":disabled, optgroup:disabled > *"));
-  host("choose", select[REF], ...(first < 0 ? [] : [first]));
-};
-const resetSelect = (select) => {
-  const marked = itemsOf(select.options).flatMap((option, at) => option.defaultSelected ? [at] : []);
-  if (marked.length > 0) host("choose", select[REF], ...(select.multiple ? marked : marked.slice(-1)));
-  else if (showsAll(select)) host("choose", select[REF]);
-  else chooseFirst(select);
-};
+const optionsIn = (select) => host("options", select[REF]).map(wrap);
 
-// looseChoices are what scripts said of options that are in no select yet, where it is not what
-// their markup says: the select they come to hears of it. anyLoose is whether there ever was one.
+// looseChoices are the options in no select that are chosen or not otherwise than their markup
+// says, as a script or the select they left has it: on, and what the markup said then. The select
+// they come to hears of it. anyLoose is whether there ever was one.
 const looseChoices = new WeakMap();
 let anyLoose = false;
 const choosesLater = (option, on) => {
-  if (on === option.hasAttribute("selected")) {
-    looseChoices.delete(option);
-    return;
-  }
-  looseChoices.set(option, on);
+  looseChoices.set(option, { on, marked: option.hasAttribute("selected") });
   anyLoose = true;
 };
+const optionsAt = (node) => (node instanceof HTMLOptionElement ? [node]
+  : node instanceof HTMLOptGroupElement ? [...node.querySelectorAll("option")] : []);
+// choiceLeaves keeps which options are chosen of those that leave their select with child.
+choiceLeaves = (child) => {
+  for (const option of optionsAt(child)) {
+    const on = host("leavesChosen", option[REF]);
+    if (on === undefined || on === null) continue;
+    if (on !== option.hasAttribute("selected")) choosesLater(option, on);
+  }
+};
 // choiceBefore is what a select had chosen before child comes to it, with the options that come
-// and whether each is chosen, null where none that comes was given a choice by a script. ember
-// goes by their marks, and lets go of what was chosen: choiceAfter has it chosen again.
+// and whether each is chosen, null where none that comes has a choice of its own. ember goes by
+// their marks, and lets go of what was chosen: choiceAfter has it chosen again.
 const choiceBefore = (parent, child) => {
   if (!anyLoose || !(parent instanceof HTMLSelectElement || parent instanceof HTMLOptGroupElement)) return null;
   const select = parent.closest("select");
-  const came = child instanceof HTMLOptionElement ? [child]
-    : child instanceof HTMLOptGroupElement ? [...child.querySelectorAll("option")] : [];
+  const came = optionsAt(child);
   if (!select || !came.some((option) => looseChoices.has(option))) return null;
 
   const options = itemsOf(select.options);
@@ -408,9 +412,7 @@ const choiceAfter = ({ select, chosen, came }) => {
   }
 
   const options = itemsOf(select.options);
-  const places = chosen.map((option) => options.indexOf(option)).filter((at) => at >= 0);
-  if (places.length > 0 || showsAll(select)) host("choose", select[REF], ...places);
-  else chooseFirst(select);
+  host("rechoose", select[REF], ...chosen.map((option) => options.indexOf(option)).filter((at) => at >= 0));
 };
 accessors(HTMLOptionElement.prototype, {
   form: {
@@ -545,7 +547,7 @@ const resetForm = (form) => {
   for (const field of itemsOf(controlsOf(form))) {
     if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
     else if (isFileField(field)) forgetFiles(field);
-    else if (field instanceof HTMLSelectElement) resetSelect(field);
+    else if (field instanceof HTMLSelectElement) host("resetChoice", field[REF]);
     else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
   }
 };

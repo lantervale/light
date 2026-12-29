@@ -7,6 +7,7 @@ import (
 
 	"github.com/lantervale/ember/caches"
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/devtools"
@@ -26,9 +27,10 @@ func someCaches() devtools.Caches {
 			{Page: "Atlas", Stats: caches.Stats{
 				Entries: 8192, Bytes: 3 * mega, Limit: 8192, Hits: 30, Misses: 50, Drops: 49_152,
 			}},
-			{Page: "Notes", Stats: caches.Stats{
-				Entries: 100, Bytes: mega, Limit: 8192, Hits: 10, Misses: 10,
+			{Page: "Notes", Of: 1, Stats: caches.Stats{
+				Entries: 100, Bytes: 512 * kilo, Limit: 8192, Hits: 10, Misses: 10,
 			}},
+			{Page: "Notes", Of: 1, Stats: caches.Stats{Entries: 1, Bytes: 512 * kilo, Limit: 8192}},
 		},
 	}
 	sheets := devtools.Cache{
@@ -96,7 +98,7 @@ func TestTheCachesTabHasALineACacheWithWhatItsPagesHoldTogether(t *testing.T) {
 	s.expect("a cache of each page", s.cacheRow("shaped"), "Shaped text | page | 4 MB | 8,192 | 40% | 49,152 |")
 	s.expect("a shared one", s.cacheRow("sheets"), "Stylesheets | shared | 1.5 MB | 64 MB | 99% | 0 |")
 	s.expect("an empty one", s.cacheRow("fonts"), "Fonts | shared | – | 32 MB | – | 0 |")
-	s.expect("the foot", s.node("dt-foot").Text(), "1 overflowing94% reused · 2 pages open")
+	s.expect("the foot", s.node("dt-foot").Text(), "1 overflowing·94% reused · 2 pages openStopped")
 	s.clean()
 }
 
@@ -266,4 +268,37 @@ func TestTheTabsShortenTheirNamesInANarrowWindow(t *testing.T) {
 	if tab := s.doc.BorderBox(s.node("dt-tab-warnings")); tab.H != 29 {
 		t.Errorf("a tab is %v high", tab.H)
 	}
+}
+
+func TestTheLinesStayWhereTheyAreWhileTheButtonIsDown(t *testing.T) {
+	s := showCaches(t)
+	bin, _ := s.doc.BoxOf(s.node("dt-cache-sheets-empty"))
+	s.in.SetMouse(bin.Center())
+	s.frame()
+	s.in.SetMouseButton(input.MouseLeft, true)
+	s.frame()
+
+	s.caches.List[1].Parts[0].Bytes = 40 * mega
+	s.frames(60)
+	s.expect("the order under a press", s.cacheOrder(), "shaped sheets fonts")
+
+	s.in.SetMouseButton(input.MouseLeft, false)
+	s.frames(2)
+	s.expect("emptied", strings.Join(s.emptied, ", "), "parsed sheets true")
+	s.expect("the order after", s.cacheOrder(), "sheets shaped fonts")
+	s.clean()
+}
+
+func TestACacheOfNoKnownNameHasALineInEachScope(t *testing.T) {
+	s := showCaches(t)
+	s.caches.List = []devtools.Cache{
+		{Name: "new things", Parts: []devtools.CachePart{{Stats: caches.Stats{Bytes: 2 * kilo}}}},
+		{Name: "new things", Shared: true, Parts: []devtools.CachePart{{Stats: caches.Stats{Bytes: kilo}}}},
+	}
+	s.panel.Refresh()
+	s.frame()
+
+	s.expect("the lines", s.cacheOrder(), "new-things new-things-shared")
+	s.expect("the shared one", s.cacheRow("new-things-shared"), "New things | shared | 1 kB | – | – | 0 |")
+	s.clean()
 }

@@ -29,9 +29,12 @@ type Cache struct {
 	Parts []CachePart
 }
 
-// CachePart is a cache of one page, by the page's name, or a shared one.
+// CachePart is a cache of one Document, or a shared one.
 type CachePart struct {
+	// Page is the name of the page it is in, and Of tells that page from another of the same
+	// name: the frames of a page have both of it.
 	Page string
+	Of   int
 	caches.Stats
 }
 
@@ -75,7 +78,12 @@ func knownAs(c Cache) known {
 		name = strings.ToUpper(name[:1]) + name[1:]
 	}
 
-	return known{id: strings.ReplaceAll(c.Name, " ", "-"), name: name, colour: "#d8d4c8"}
+	id := strings.ReplaceAll(c.Name, " ", "-")
+	if c.Shared {
+		id += "-" + sharedScope
+	}
+
+	return known{id: id, name: name, colour: "#d8d4c8"}
 }
 
 // sum is what the parts of c hold and did together. Its Limit is what each may hold, 0 where they
@@ -89,11 +97,7 @@ func (c Cache) sum() caches.Stats {
 		if part.Limit != all.Limit {
 			all.Limit = 0
 		}
-		all.Entries += part.Entries
-		all.Bytes += part.Bytes
-		all.Hits += part.Hits
-		all.Misses += part.Misses
-		all.Drops += part.Drops
+		all = added(all, part.Stats)
 	}
 
 	return all
@@ -153,6 +157,8 @@ var cacheColumns = []Column{
 // cachesState is what the tab keeps of one tab: the scope listed and what the filter holds.
 type cachesState struct {
 	Scope, Filter string
+	// Chosen is the ID of the cache the pane tells of, "" for none.
+	Chosen string
 }
 
 // drop is when a cache was last seen to let go of something, and which.
@@ -171,11 +177,21 @@ type cachesTool struct {
 	drops map[string]uint64
 	last  drop
 	next  time.Duration
+	// recording is what was held over the last minute, sampled only while it is on, and the
+	// switch in the bar turns it on and off as the one in the pane.
+	recording cacheRecording
+	switches  *recordSwitch
 
 	table                *Table
+	strip                *cacheStrip
+	pane                 *cachePane
 	filter, bin          *ui.Node
 	scopes               map[string]*ui.Node
 	over, overText, foot *ui.Node
+	// after is the point between how many overflow and the rest of the foot.
+	after *ui.Node
+	// recorded is whether it records, at the foot's right, in the words of live.
+	recorded, live *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Caches tab
@@ -188,14 +204,30 @@ func newCaches(p *Panel) Tool {
 	c := &cachesTool{p: p, lines: map[string]*cacheLine{}, drops: map[string]uint64{}, scopes: map[string]*ui.Node{}}
 	c.table = p.Table(CachesTab, cacheColumns)
 	c.table.SortBy(heldPlace, true)
+	c.table.Sorted = func(int, bool) { c.list() }
+	c.strip = newCacheStrip()
+	c.pane = newCachePane(p, func() { c.choose("") }, c.record)
 
 	c.overText = html.Span()
 	c.over = html.Span(ui.ID("dt-caches-over"), p.Icon(pictureWarn), c.overText)
+	c.live = html.Span()
+	c.recorded = html.Span(
+		ui.ID("dt-caches-live"),
+		html.Span(ui.Class("dt-perf-dot")),
+		c.live,
+	)
+	c.after = html.Span(ui.Text("·"))
 	c.foot = html.Span(ui.ID("dt-caches-foot"))
+
+	body := html.Div(
+		ui.ID("dt-caches"),
+		c.strip.node,
+		html.Div(ui.Class("dt-body"), c.table.Node(), c.pane.node),
+	)
 
 	return Tool{
 		Bar:    c.bar(),
-		Body:   html.Div(ui.ID("dt-caches"), ui.Class("dt-body"), c.table.Node()),
+		Body:   body,
 		Show:   c.show,
 		Update: c.update,
 	}
@@ -203,6 +235,7 @@ func newCaches(p *Panel) Tool {
 
 // bar is the tab's bar: a bin for what is listed, a filter, the scopes and the way to the limits.
 func (c *cachesTool) bar() *ui.Node {
+	c.switches = newRecordSwitch("dt-caches-record", c.record)
 	c.bin = c.glyph("dt-caches-empty", "clear", "Empty all", c.emptyListed)
 	c.filter = html.Input(
 		ui.ID("dt-caches-filter"),
@@ -215,6 +248,7 @@ func (c *cachesTool) bar() *ui.Node {
 	})
 	bar := html.Div(
 		ui.Class("dt-bar"),
+		c.switches.node,
 		c.bin,
 		html.Label(ui.Class("dt-field"), c.p.Icon("filter"), c.filter),
 		html.Span(ui.Class("dt-rule")),
@@ -275,33 +309,72 @@ func (c *cachesTool) show() {
 	if c.p.doc.Value(c.filter) != c.state().Filter {
 		c.p.doc.SetValue(c.filter, c.state().Filter)
 	}
-	c.p.fillFoot(c.over, c.foot)
+	c.p.fillFoot(c.over, c.after, c.foot, c.recorded)
 	c.look()
 }
 
-// update reads the caches again while the tab shows, and asks for the frame that will.
+// record starts a recording, or stops the one under way, whose last minute stays.
+func (c *cachesTool) record() {
+	if c.recording.on {
+		c.recording.on = false
+	} else {
+		c.recording.start()
+	}
+	c.look()
+}
+
+// update reads the caches again while the tab shows, or while it records under tools that are
+// open, and asks for the frame that will.
 func (c *cachesTool) update(shown bool) {
-	if !shown {
+	records := c.recording.on && c.p.state.Open
+	if !shown && !records {
+		c.recording.paused = c.recording.on
 		return
+	}
+	if shown {
+		c.strip.fit(c.p.doc)
 	}
 	now := c.p.now()
 	if now >= c.next {
-		c.look()
+		c.read()
+		if shown && !c.pressed() {
+			c.list()
+		}
+	}
+	if shown {
+		c.point()
 	}
 	if c.p.host.FrameIn != nil {
 		c.p.host.FrameIn(c.next - now)
 	}
 }
 
+// pressed reports whether the pointer's button is down: a line stays then where it was pressed.
+func (c *cachesTool) pressed() bool {
+	if c.p.host.Pointer == nil {
+		return false
+	}
+	_, down := c.p.host.Pointer()
+
+	return down
+}
+
 // look reads the caches and lists them.
 func (c *cachesTool) look() {
+	c.read()
+	c.list()
+}
+
+func (c *cachesTool) read() {
 	c.next = c.p.now() + cachesLook
 	c.kept = Caches{}
 	if c.p.host.Caches != nil {
 		c.kept = c.p.host.Caches()
 	}
 	c.noteDrops()
-	c.list()
+	if c.recording.on {
+		c.recording.take(c.kept.List, c.p.now())
+	}
 }
 
 // noteDrops sees which caches let go of something since the last look.
@@ -353,7 +426,51 @@ func (c *cachesTool) list() {
 		rows[i] = line.say(cache)
 	}
 	c.table.Refill(rows)
+	c.strip.say(c.inOrder(listed))
+	c.sayChosen()
 	c.sayFoot(listed)
+}
+
+// choose shows the pane of the cache of id, or none for the one it shows.
+func (c *cachesTool) choose(id string) {
+	state := c.state()
+	if state.Chosen == id {
+		id = ""
+	}
+	state.Chosen = id
+	c.list()
+}
+
+// sayChosen marks the line and the block of the cache chosen, and has the pane tell of it.
+func (c *cachesTool) sayChosen() {
+	chosen := c.state().Chosen
+	for id, line := range c.lines {
+		toggle(line.row, "selected", id == chosen)
+	}
+	c.strip.choose(chosen)
+
+	at := slices.IndexFunc(c.kept.List, func(cache Cache) bool { return knownAs(cache).id == chosen })
+	if at < 0 {
+		c.pane.say(nil)
+		return
+	}
+	c.pane.say(&c.kept.List[at])
+	is := knownAs(c.kept.List[at])
+	c.pane.lane.say(c.recording.lane(is.id, is.colour), c.recording.on)
+}
+
+// inOrder are the caches listed as the table has them, from the top.
+func (c *cachesTool) inOrder(listed []Cache) []Cache {
+	places := map[*ui.Node]int{}
+	for i, row := range c.table.ordered() {
+		places[row.Node] = i
+	}
+	ordered := slices.Clone(listed)
+	slices.SortFunc(ordered, func(a, b Cache) int {
+		return places[c.lines[knownAs(a).id].row] - places[c.lines[knownAs(b).id].row]
+	})
+
+	return ordered
 }
 
 func (c *cachesTool) emptyListed() {
@@ -385,6 +502,7 @@ func (c *cachesTool) sayFoot(listed []Cache) {
 		}
 	}
 	toggle(c.over, "away", overflowing == 0)
+	toggle(c.after, "away", overflowing == 0)
 	setText(c.overText, strconv.Itoa(overflowing)+" overflowing")
 
 	var parts []string
@@ -396,6 +514,14 @@ func (c *cachesTool) sayFoot(listed []Cache) {
 	}
 	parts = append(parts, counted(c.kept.Pages, "page")+" open")
 	setText(c.foot, strings.Join(parts, " · "))
+
+	says := "Stopped"
+	if c.recording.on {
+		says = "Recording, every 0.5 s"
+	}
+	setText(c.live, says)
+	toggle(c.recorded, "dt-recording", c.recording.on)
+	c.switches.say(c.recording.on)
 }
 
 // cacheLine is the row of a cache, whose elements stay from one look to the next: a press on one
@@ -428,6 +554,7 @@ func (c *cachesTool) line(cache Cache, is known) *cacheLine {
 		ui.ID("dt-cache-"+is.id),
 		ui.Class("dt-trow"),
 		ui.TabIndex(0),
+		ui.OnClick(func() { c.choose(is.id) }),
 		html.Span(
 			html.Span(ui.Class("dt-dot"), css.Style("background: "+is.colour)),
 			html.Span(ui.Text(is.name)),
@@ -450,7 +577,7 @@ func (l *cacheLine) say(cache Cache) Row {
 	share := reused(sum)
 	setText(l.held, heldOf(sum))
 	setText(l.limit, limitOf(sum))
-	setText(l.dropped, grouped(int(sum.Drops))) //nolint:gosec // a count that a run can reach
+	setText(l.dropped, times(sum.Drops))
 	setText(l.reused, "–")
 	if share >= 0 {
 		setText(l.reused, percent(share))

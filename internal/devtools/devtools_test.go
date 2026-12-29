@@ -60,9 +60,11 @@ type shown struct {
 	closed int
 	// caches are what the Caches tab is told, emptied the caches it asked to empty, limits the
 	// times it asked for where the limits are set, and framesIn how soon it asked for frames.
-	caches   devtools.Caches
-	emptied  []string
-	limits   int
+	caches  devtools.Caches
+	emptied []string
+	limits  int
+	// looks counts the times the tab asked for the caches.
+	looks    int
 	framesIn []time.Duration
 	// exported counts the times the screen was asked to save a HAR file,
 	// profiles those it was asked to save a CPU profile.
@@ -175,7 +177,10 @@ func show(t *testing.T) *shown {
 		Clock: func() time.Duration {
 			return time.Duration(float64(s.world.Time().RealElapsed) * float64(time.Second))
 		},
-		Caches: func() devtools.Caches { return s.caches },
+		Caches: func() devtools.Caches {
+			s.looks++
+			return s.caches
+		},
 		EmptyCache: func(name string, shared bool) {
 			s.emptied = append(s.emptied, name+" "+strconv.FormatBool(shared))
 		},
