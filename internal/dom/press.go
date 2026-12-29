@@ -142,20 +142,30 @@ func (r *Runtime) aimed(n *ui.Node) *ui.Node {
 // followed only if no script prevented the click; Frame forgets it, so
 // Release comes after Frame in the frame of the click. It reports
 // whether ui must leave the click, and has it do so: a script prevented
-// it, or acted on it itself.
+// it, or the page acts on it itself, once its reader has answered where
+// a script asks one something.
 func (r *Runtime) Release(n *ui.Node, at Point, held Keys) bool {
 	left, inTime := false, true
+	r.carried = false
 	r.whenFree(func() { left = r.up(n, at, held, inTime) })
 	inTime = false
 
+	left = left || r.carried
 	if left {
 		r.doc.PreventClick()
 	}
 	return left
 }
 
-// carries is what a click carries that scripts may act on themselves (js/41-activation.js).
+// carries is what a click carries that the page may act on itself (js/41-activation.js).
 const carries = "carries"
+
+// carry is told that the page acts on a click itself, before any of its listeners runs: one
+// may ask its reader something, and ui goes on meanwhile.
+func (r *Runtime) carry(arguments) (any, error) {
+	r.carried = true
+	return nothing()
+}
 
 // up is the release, told inTime where ui has not acted on it yet.
 func (r *Runtime) up(n *ui.Node, at Point, held Keys, inTime bool) bool {

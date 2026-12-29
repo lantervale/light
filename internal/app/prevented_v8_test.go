@@ -255,3 +255,45 @@ func (d *driven) point(places ...[2]int) {
 	d.ok("POST", "/{s}/actions", `{"actions":[{"type":"pointer","id":"mouse","parameters":{"pointerType":"mouse"},"actions":[`+
 		strings.Join(moves, ",")+`]}]}`)
 }
+
+// TestAClickThatAsksItsReaderTurnsItsBoxOnce ticks a box whose page asks the reader first, with
+// the mouse and with the space bar, and answers. By HTML the box turns before the page is asked.
+func TestAClickThatAsksItsReaderTurnsItsBoxOnce(t *testing.T) {
+	const page = `<!DOCTYPE html><title>Asks</title><input id="x" type="checkbox"
+		onclick="if (!confirm('sure?')) event.preventDefault()"><script>%s</script>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = fmt.Fprintf(w, page, pressProbe)
+	}))
+	defer srv.Close()
+
+	for _, c := range []struct{ by, answer, want string }{
+		{"press", "accept", "click@x[x1] input@x[x1] change@x[x1] | x1"},
+		{"press", "dismiss", "click@x[x1] | x0"},
+		{"space", "accept", "click@x[x1] input@x[x1] change@x[x1] | x1"},
+		{"space", "dismiss", "click@x[x1] | x0"},
+	} {
+		t.Run(c.by+" "+c.answer, func(t *testing.T) {
+			d := drive(t)
+			d.begin("{}")
+			d.open(srv.URL)
+			if c.by == "press" {
+				d.point([2]int{16, 14}, [2]int{16, 14})
+			} else {
+				d.ok("POST", "/{s}/execute/sync", `{"script":"document.getElementById('x').focus()","args":[]}`)
+				d.ok("POST", "/{s}/actions", keys(" "))
+			}
+			d.frame()
+			d.frame()
+
+			d.ok("POST", "/{s}/alert/"+c.answer, "{}")
+			d.frame()
+			d.frame()
+
+			var got string
+			answer := d.ok("POST", "/{s}/execute/sync", `{"script":"return heard.join(' ') + ' | ' + state()","args":[]}`)
+			require.NoError(t, json.Unmarshal([]byte(answer), &got))
+			assert.Equal(t, c.want, got)
+		})
+	}
+}

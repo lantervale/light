@@ -133,6 +133,7 @@ activation = (event, path) => {
 
   const held = holdSends(node);
   state.carried = state.trusted && carrying && carries(node);
+  if (state.carried) host("carried");
   if (state.trusted && !state.carried) return held && ((stands) => endReaderClick(held, stands));
 
   const turn = preActivated(node);

@@ -288,6 +288,8 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// carried is set as the page's script takes a click on itself (press.go).
+	carried bool
 	// capture is the element the pointer was given to (capture.go).
 	capture capture
 	// hovered is what the page last heard the pointer is over, innermost
