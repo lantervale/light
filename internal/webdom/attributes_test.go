@@ -96,6 +96,44 @@ func TestAnAttributeOfNoNamespaceIsKnownByItsWholeName(t *testing.T) {
 	}
 }
 
+func TestAnAttributeIsReplacedWhereItStandsUnderAnotherPrefix(t *testing.T) {
+	n := webdom.NewElementNS("urn:x", "item")
+	webdom.SetAttrNS(n, xlink, "xlink:href", "one")
+	webdom.SetAttrNS(n, "", "size", "4")
+	if value, has := webdom.AttrNS(n, xlink, "href"); !has || value != "one" {
+		t.Errorf("the link is %q, %v", value, has)
+	}
+
+	webdom.ReplaceAttrNS(n, xlink, "l:href", "two")
+	webdom.ReplaceAttrNS(n, "urn:y", "y:size", "5")
+
+	want := []webdom.Attribute{
+		{Namespace: xlink, Prefix: "l", Name: "l:href", Value: "two"},
+		{Name: "size", Value: "4"},
+	}
+	if got := slices.Collect(webdom.AttributesOf(n)); !slices.Equal(got, want) {
+		t.Errorf("the attributes are\n     %v\nwant %v", got, want)
+	}
+	if value, has := webdom.AttrNS(n, "urn:y", "size"); has {
+		t.Errorf("a size of another namespace is %q", value)
+	}
+}
+
+func TestAttributesAreGivenWholeInAnotherOrder(t *testing.T) {
+	use := webdom.FirstChild(parsed(t, `<svg><use id="a" xlink:href="#b" class="k"></use></svg>`))
+	backwards := slices.Collect(webdom.AttributesOf(use))
+	slices.Reverse(backwards)
+
+	webdom.SetAttributes(use, backwards)
+
+	if got := slices.Collect(webdom.AttributesOf(use)); !slices.Equal(got, backwards) {
+		t.Errorf("the attributes are\n     %v\nwant %v", got, backwards)
+	}
+	if value, has := webdom.AttrNS(use, xlink, "href"); !has || value != "#b" {
+		t.Errorf("the link is %q, %v", value, has)
+	}
+}
+
 func TestANodeThatIsNoElementHasNoAttributes(t *testing.T) {
 	for _, kind := range []webdom.Kind{webdom.KindInstruction, webdom.KindText, webdom.KindDocument} {
 		n := webdom.NewOfKind(kind, "name", "text")

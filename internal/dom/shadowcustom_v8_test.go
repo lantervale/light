@@ -35,6 +35,37 @@ func TestANodeInAShadowTreeIsConnectedByItsHost(t *testing.T) {
 	}
 }
 
+func TestAHostIsNotPutInItsOwnShadowTree(t *testing.T) {
+	s := run(t, `<body><section id="around"><div id="outer"></div></section><p id="free"></p><script>
+		const free = document.getElementById("free"), root = outer.attachShadow({ mode: "open" });
+		root.innerHTML = "<span></span><div></div>";
+		const deep = root.lastChild.attachShadow({ mode: "closed" });
+		const put = (into, child) => {
+			try { into.append(child); return "let through"; } catch (error) { return error.name; }
+		};</script>`)
+
+	for _, refused := range []string{
+		"root, outer",
+		"root, around",
+		"root.firstChild, outer",
+		"deep, outer",
+		"deep, around",
+		"deep, root.lastChild",
+	} {
+		if got := s.eval(`put(` + refused + `)`); got != "HierarchyRequestError" {
+			t.Errorf("put(%s) is %s", refused, got)
+		}
+	}
+	put := s.eval(`put(deep, free) + " " + (free.getRootNode() === deep) + " " + put(root, deep.firstChild)`)
+	if put != "let through true let through" {
+		t.Errorf("a node of the page put in the shadow trees is %s", put)
+	}
+	if got := s.eval(`[root.host === outer, outer.isConnected, free.isConnected].join()`); got != "true,true,true" {
+		t.Errorf("after it all the host says %s", got)
+	}
+	s.quiet()
+}
+
 func TestCustomElementsLiveInShadowTrees(t *testing.T) {
 	for _, c := range []struct{ name, script, want string }{
 		{"written in one", `customElements.define("x-in", teller()); attach(host, "<x-in></x-in>"); return heard()`, "+x-in"},

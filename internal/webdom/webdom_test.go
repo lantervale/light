@@ -46,6 +46,18 @@ func TestANodeSaysWhatItIs(t *testing.T) {
 	}
 }
 
+func TestAParsedElementIsKnownByItsAtomInSVGToo(t *testing.T) {
+	made := webdom.NewParsedElement(webdom.NamespaceSVG, "title")
+	parsed := webdom.FirstChild(parsed(t, `<svg><title>words</title></svg>`))
+
+	if webdom.AtomOf(made) != atom.Title || webdom.AtomOf(parsed) != atom.Title {
+		t.Errorf("a title of SVG is the atom %v made, %v parsed", webdom.AtomOf(made), webdom.AtomOf(parsed))
+	}
+	if got := webdom.AtomOf(webdom.NewParsedElement("urn:x", "title")); got != 0 {
+		t.Errorf("a title of another namespace is the atom %v", got)
+	}
+}
+
 func TestATextIsBothKindsOfText(t *testing.T) {
 	for _, c := range []struct {
 		kind webdom.Kind
@@ -142,6 +154,27 @@ func TestAPageIsParsedWithItsScriptsRunningOrNot(t *testing.T) {
 		if got := line(webdom.LastChild(html)); got != "p | p" {
 			t.Errorf("without scripts, the body holds %s", got)
 		}
+	}
+}
+
+func TestAFragmentIsParsedAsWhatAnElementHolds(t *testing.T) {
+	for within, want := range map[string]string{"tr": "td", "div": ""} {
+		nodes, err := webdom.ParseFragment(`<td>words</td>`, within, true)
+		if err != nil || len(nodes) != 1 {
+			t.Fatalf("in a %s, %d nodes, %v", within, len(nodes), err)
+		}
+		if got := webdom.TagName(nodes[0]); got != want {
+			t.Errorf("in a %s a cell is %q, want %q", within, got, want)
+		}
+	}
+}
+
+func TestANodeIsWrittenAsItsMarkup(t *testing.T) {
+	const markup = `<svg viewBox="0 0 4 4"><path d="M0 0h4"></path><text>a &lt; b</text></svg>`
+	var out strings.Builder
+
+	if err := webdom.Render(&out, parsed(t, markup)); err != nil || out.String() != markup {
+		t.Errorf("the svg is written %s, %v\nwant %s", out.String(), err, markup)
 	}
 }
 

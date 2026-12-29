@@ -122,7 +122,7 @@ func (r *Runtime) nameOf(n *webdom.Node) string {
 	case webdom.KindDoctype:
 		return doctypeTag
 	case webdom.KindDocument:
-		switch d := r.docs[n]; {
+		switch d := r.documentOf(n); {
 		case n == r.tree.Root():
 			return documentTag
 		case d != nil && d.created:
@@ -158,7 +158,7 @@ func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.R
 // is of a document a script made.
 func (r *Runtime) tag(n *webdom.Node, _ arguments) (any, error) {
 	name := r.nameOf(n)
-	if r.owners[n] != nil {
+	if r.ownerOf(n) != nil {
 		return " " + name, nil
 	}
 
@@ -209,7 +209,7 @@ func (r *Runtime) sibling(n *webdom.Node, a arguments) (any, error) {
 // isConnected reports whether n is in a document: the page, or one a
 // script made.
 func (r *Runtime) isConnected(n *webdom.Node, _ arguments) (any, error) {
-	return r.tree.Connected(n) || r.docs[lineage(n)[0]] != nil, nil
+	return r.tree.Connected(n) || r.documentOf(lineage(n)[0]) != nil, nil
 }
 
 func (r *Runtime) contains(n *webdom.Node, a arguments) (any, error) {
@@ -225,7 +225,7 @@ func (r *Runtime) contains(n *webdom.Node, a arguments) (any, error) {
 func (r *Runtime) above(n *webdom.Node, _ arguments) (any, error) {
 	known := []int{r.last}
 	for ; n != nil; n = webdom.Parent(n) {
-		if id := r.ids[n]; id != 0 {
+		if id := r.number(n); id != 0 {
 			known = append(known, id)
 		}
 	}
@@ -237,13 +237,24 @@ func (r *Runtime) above(n *webdom.Node, _ arguments) (any, error) {
 // holds that other and whether it has a parent: what an insertion asks
 // before it moves anything, in one call.
 func (r *Runtime) placing(n *webdom.Node, a arguments) (any, error) {
-	holds, err := r.contains(n, a)
-	if err != nil {
-		return nil, err
+	into, _ := r.node(a, 1) // nil for a node light does not know, which is in nothing
+	holds := false
+	for up := into; up != nil && !holds; up = r.outOf(up) {
+		holds = up == n
 	}
 	placed := webdom.Parent(n) != nil
 
 	return []any{holds, placed}, nil
+}
+
+// outOf is the node n is in, for what a template holds the template: a node put
+// in what it holds itself would be in no tree at all.
+func (r *Runtime) outOf(n *webdom.Node) *webdom.Node {
+	if parent := webdom.Parent(n); parent != nil {
+		return parent
+	}
+
+	return r.keeper(n).tree.TemplateOf(n)
 }
 
 // The bits compareDocumentPosition answers with.
@@ -272,7 +283,7 @@ func (r *Runtime) compare(n *webdom.Node, a arguments) (any, error) {
 	}
 	mine, theirs := lineage(n), lineage(other)
 	if mine[0] != theirs[0] {
-		if r.ids[n] < r.ids[other] {
+		if r.number(n) < r.number(other) {
 			return apart | following, nil
 		}
 		return apart | preceding, nil
@@ -332,10 +343,10 @@ func (r *Runtime) create(a arguments) (any, error) {
 	}
 	n := r.tree.Element(tag, a.text(1))
 	if isScript(n) {
-		r.scripts.forced[n] = true
+		r.force(n, true)
 	}
 	if prefix := a.text(3); prefix != "" {
-		r.prefixes[n] = prefix
+		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	return r.own(n, a, 2), nil
 }
@@ -387,7 +398,7 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
 	}
-	delete(r.loose, child)
+	r.note(child, func(k *nodeRecord) { k.loose = false })
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
 	if moved := a.flag(3); moved {
@@ -430,13 +441,13 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 		r.tree.GiveContent(c)
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
-		r.prefixes[c] = prefix
+		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
-	if r.ran[n] {
-		r.ran[c] = true
+	if r.records.about(n).ran {
+		r.neverRuns(c)
 	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
-		r.scripts.forced[c] = true
+		r.force(c, true)
 	}
 	if !deep {
 		return c
@@ -504,7 +515,7 @@ func (r *Runtime) setText(n *webdom.Node, a arguments) (any, error) {
 	switch {
 	case worded(n):
 		r.tree.SetData(n, text)
-	case text != "" && only != nil && r.ids[only] == 0:
+	case text != "" && only != nil && r.number(only) == 0:
 		r.tree.SetData(only, text)
 	default:
 		r.empty(n)
@@ -558,7 +569,7 @@ func (r *Runtime) markup(text, within string) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
 	never := func(c *webdom.Node) bool {
 		if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
-			r.ran[c] = true
+			r.neverRuns(c)
 		}
 		return true
 	}
@@ -610,7 +621,7 @@ func (r *Runtime) matcher(scope *webdom.Node) matcher {
 		},
 		said:     r.validity,
 		target:   r.targeted,
-		document: func(n *webdom.Node) bool { return n == r.tree.Root() || r.docs[n] != nil },
+		document: func(n *webdom.Node) bool { return n == r.tree.Root() || r.documentOf(n) != nil },
 		xml:      r.xmlOf,
 		scope:    scope,
 		shown: func(n *webdom.Node, pseudo string) bool {
@@ -802,26 +813,48 @@ func (r *Runtime) let(a arguments) (any, error) {
 			tops[top] = kept
 		}
 	}
-	for top, kept := range tops {
+	for top, kept := range outsideTemplates(tops) {
 		kept.forget(top)
+	}
+	for _, kept := range tops {
+		kept.forgetLingering()
 	}
 	return nothing()
 }
 
+// outsideTemplates are the trees of tops that are out of the page, by the
+// document that keeps them: what a template holds is of the tree the template is
+// in, and stays with it.
+func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime {
+	outside := map[*webdom.Node]*Runtime{}
+	for top, kept := range tops {
+		for template := kept.tree.TemplateOf(top); template != nil; template = kept.tree.TemplateOf(top) {
+			top = lineage(template)[0]
+		}
+		if top != kept.tree.Root() {
+			outside[top] = kept
+		}
+	}
+
+	return outside
+}
+
 // forget lets go of a tree that is out of the page, unless a script
 // holds a node of it: what ui has of its nodes, and whether its
-// scripts ran.
+// scripts ran. A document a script made stays as long as a node of it is
+// held, wherever that node is: it can be asked for its document.
 func (r *Runtime) forget(top *webdom.Node) {
-	free := func(n *webdom.Node) bool { return r.ids[n] == 0 }
+	free := func(n *webdom.Node) bool { return r.number(n) == 0 }
 	if !free(top) || !walk(top, free) {
 		return
 	}
+	if made := r.documentOf(top); made != nil && made.nodes > r.ownWithin(top) {
+		made.lingered = made.nodes
+		r.lingering[top] = true
+		return
+	}
 	drop := func(n *webdom.Node) bool {
-		delete(r.ran, n)
-		delete(r.owners, n)
-		delete(r.loose, n)
-		delete(r.docs, n)
-		delete(r.prefixes, n)
+		r.records.drop(n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}
@@ -830,4 +863,33 @@ func (r *Runtime) forget(top *webdom.Node) {
 	}
 	drop(top)
 	walk(top, drop)
+}
+
+// ownWithin counts the nodes of a document that are in it, and that no script
+// holds: what its templates hold may be held though the document is not.
+func (r *Runtime) ownWithin(document *webdom.Node) int {
+	count := 0
+	r.each(document, func(n *webdom.Node) {
+		if known := r.records.about(n); known.owner == document && known.number == 0 {
+			count++
+		}
+	})
+
+	return count
+}
+
+// forgetLingering forgets the documents that stayed for a node of theirs alone,
+// once fewer nodes are of them than then.
+func (r *Runtime) forgetLingering() {
+	for document := range r.lingering {
+		made := r.documentOf(document)
+		if made != nil && made.nodes == made.lingered {
+			continue
+		}
+
+		delete(r.lingering, document)
+		if made != nil {
+			r.forget(document)
+		}
+	}
 }

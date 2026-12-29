@@ -446,7 +446,7 @@ func (p *Panel) follow() {
 			p.SetHeight(max(minHeight, int(math.Round(float64(p.grabbedH+p.grabbed-at.Y)))))
 		}
 	case down && !p.held && p.doc.ElementAt(at) == p.handle:
-		p.dragging, p.moved, p.grabbed, p.grabbedH = true, false, at.Y, p.root.Box().H
+		p.dragging, p.moved, p.grabbed, p.grabbedH = true, false, at.Y, p.doc.BorderBox(p.root).H
 		p.root.AddClass("sizing")
 	case p.height > 0 && p.fit(p.height) != p.height:
 		p.SetHeight(p.height)

@@ -55,7 +55,7 @@ func TestTheInspectorGoesIntoFrames(t *testing.T) {
 	if box := s.node("dt-insp-box").Text(); !strings.Contains(box, "100 × 20") {
 		t.Errorf("the box of an element of a frame reads %q", box)
 	}
-	s.in.SetMouse(s.inspect.RowOf(inner).Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(s.inspect.RowOf(inner)).Center())
 	s.frame()
 	s.frame()
 	at := s.inFrame(s.frameNamed("a"), "in")

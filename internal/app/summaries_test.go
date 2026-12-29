@@ -100,12 +100,13 @@ func TestTheCardOfAPageSummedUpSaysWhatItSaysUnderOneRobot(t *testing.T) {
 		t.Fatalf("the cards are %q, want %q", got, want)
 	}
 	card := s.node("continue").Children()[1].Children()[0]
-	block, tile := card.Children()[1].Box(), card.Children()[0].Children()[0].Box()
+	around := s.doc.BorderBox(card)
+	block, tile := s.doc.BorderBox(card.Children()[1]), s.doc.BorderBox(card.Children()[0].Children()[0])
 	if !card.Children()[1].HasClass("summary") || block.Y < tile.Y+tile.H || block.X != tile.X ||
-		block.X+block.W > card.Box().X+card.Box().W-14 || block.Y+block.H > card.Box().Y+card.Box().H {
-		t.Fatalf("the summary at %v is not under the tile %v in the card %v", block, tile, card.Box())
+		block.X+block.W > around.X+around.W-14 || block.Y+block.H > around.Y+around.H {
+		t.Fatalf("the summary at %v is not under the tile %v in the card %v", block, tile, around)
 	}
-	robot, head := s.box("continue-robot"), s.node("continue").Children()[0].Box()
+	robot, head := s.box("continue-robot"), s.doc.BorderBox(s.node("continue").Children()[0])
 	if robot.X+robot.W != head.X+head.W || robot.Y < head.Y || robot.Y+robot.H > head.Y+head.H {
 		t.Fatalf("the robot at %v is not at the end of the heading %v", robot, head)
 	}
@@ -245,7 +246,8 @@ func TestWithoutTheModelNothingIsSummedUpAndTheStartPageIsAsItWas(t *testing.T) 
 				len(sums(fake)))
 		}
 		cards, was := s.node("continue").Children()[1].Children(), plain.node("continue").Children()[1].Children()
-		if got, want := cards[1].Box(), was[1].Box(); got != want || s.box("continue") != plain.box("continue") ||
+		got, want := s.doc.BorderBox(cards[1]), plain.doc.BorderBox(was[1])
+		if got != want || s.box("continue") != plain.box("continue") ||
 			len(cards[1].Children()) != len(was[1].Children()) {
 			t.Errorf("%s: the second card is at %v in %v, without a model at %v in %v", name, got, s.box("continue"), want,
 				plain.box("continue"))
@@ -292,12 +294,14 @@ func TestTheSummariesShowInTheDarkAndInANarrowWindow(t *testing.T) {
 				t.Fatalf("dark %v: the robot is drawn pale %v, in ink %v", dark, pale, ink)
 			}
 			cards := s.node("continue").Children()[1].Children()
-			if first, second := cards[0].Box(), cards[1].Box(); second.X != first.X || second.Y < first.Y+first.H {
+			first, second := s.doc.BorderBox(cards[0]), s.doc.BorderBox(cards[1])
+			if second.X != first.X || second.Y < first.Y+first.H {
 				t.Fatalf("dark %v, %v wide: the cards are at %v and %v", dark, width, first, second)
 			}
 			for _, card := range cards {
 				for _, part := range card.Children() {
-					if box, in := part.Box(), card.Box(); box.X < in.X || box.X+box.W > in.X+in.W || box.Y+box.H > in.Y+in.H {
+					box, in := s.doc.BorderBox(part), s.doc.BorderBox(card)
+					if box.X < in.X || box.X+box.W > in.X+in.W || box.Y+box.H > in.Y+in.H {
 						t.Errorf("dark %v, %v wide: %v leaves its card %v", dark, width, box, in)
 					}
 				}

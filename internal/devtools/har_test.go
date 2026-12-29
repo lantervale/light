@@ -44,9 +44,9 @@ func TestTheNetworkBarHasAButtonThatSavesAHARFile(t *testing.T) {
 	if !bar.HasClass("dt-bar") || bar.Children()[0].ID() != "dt-clear" || bar.Children()[1] != button {
 		t.Fatal("the button is not after the bin in the Network bar")
 	}
-	s.in.SetMouse(s.node("dt-filter").Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(s.node("dt-filter")).Center())
 	s.frame()
-	s.in.SetMouse(button.Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(button).Center())
 	s.frame()
 	s.frame()
 	if !strings.Contains(s.named, "cookies and credentials redacted") || !strings.Contains(s.named, "a form's fields") {

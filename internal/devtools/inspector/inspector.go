@@ -381,7 +381,7 @@ func (in *Inspector) point() {
 		case it == nil:
 		case part != "":
 			in.more(it, part == "dt-insp-more")
-		case it.expandable && onTwist(it, at):
+		case it.expandable && in.onTwist(it, at):
 			in.toggle(it)
 		default:
 			in.selectItem(it)
@@ -410,8 +410,8 @@ func (in *Inspector) choose(at geom.Vec2, pressed, escape bool) {
 }
 
 // onTwist reports whether at is over the triangle of an item's row.
-func onTwist(it *item, at geom.Vec2) bool {
-	twist := it.row.Children()[0].Box()
+func (in *Inspector) onTwist(it *item, at geom.Vec2) bool {
+	twist := in.doc.BorderBox(it.row.Children()[0])
 	return at.X >= twist.X-4 && at.X <= twist.X+twist.W+4
 }
 

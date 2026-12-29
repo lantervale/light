@@ -22,7 +22,7 @@ func (s *scripted) boxWidth() float32 {
 	s.t.Helper()
 	s.rt.Frame()
 	s.layout()
-	return s.byID("box").Box().W
+	return s.page.Doc.BorderBox(s.byID("box")).W
 }
 
 func (s *scripted) wide(want float32, when string) {
@@ -139,7 +139,7 @@ func TestRulesAreInsertedAndDeletedThroughASheet(t *testing.T) {
 		}
 	}
 	s.wide(250, "a rule inserted after the page's own")
-	if got := s.byID("box").Box().H; got != 33 {
+	if got := s.page.Doc.BorderBox(s.byID("box")).H; got != 33 {
 		t.Errorf("the box is %v high, want 33", got)
 	}
 	s.eval(`sheet.deleteRule(2)`)
@@ -358,7 +358,7 @@ func TestAnElementsStyleAndClassesRestyleIt(t *testing.T) {
 	s.wide(150, "element.style set")
 	s.eval(`box.classList.add("wide", "on")`)
 	s.wide(300, "a class added")
-	if got := s.byID("box").Box().H; got != 44 {
+	if got := s.page.Doc.BorderBox(s.byID("box")).H; got != 44 {
 		t.Errorf("the box is %v high, want 44", got)
 	}
 	s.eval(`box.className = "box"; box.style.cssText = ""; box.removeAttribute("style")`)
@@ -534,7 +534,7 @@ func TestStyledComponentsRulesAreApplied(t *testing.T) {
 		t.Errorf("the page inserted %s", got)
 	}
 	for i, want := range map[int][2]float32{0: {10, 3}, 49: {59, 3}, 99: {59, 3}, 100: {10, 0}, 799: {59, 0}} {
-		box := s.byID(fmt.Sprint("c", i)).Box()
+		box := s.page.Doc.BorderBox(s.byID(fmt.Sprint("c", i)))
 		if box.W != want[0] || want[1] != 0 && box.H != want[1] {
 			t.Errorf("component %d is %v by %v, want %v by %v", i, box.W, box.H, want[0], want[1])
 		}
@@ -555,7 +555,7 @@ func TestThePagesOwnLinksAreEditedAndRemovedByAScript(t *testing.T) {
 		<link id="late" rel="stylesheet" href="print.css" media="print" onload="this.media = 'all'">
 		<link id="own" rel="stylesheet" href="http://127.0.0.1:1/own.css"></head>
 		<body style="margin: 0"><div id="box">box</div>`, dom.Host{})
-	s.frames("the sheet a page loads late", func() bool { return s.byID("box").Box().H == 77 })
+	s.frames("the sheet a page loads late", func() bool { return s.page.Doc.BorderBox(s.byID("box")).H == 77 })
 	s.wide(100, "as loaded")
 	s.eval(`own.href = "wider.css"`)
 	s.frames("the sheet of the link's new address", func() bool { return s.boxWidth() == 400 })
@@ -566,7 +566,7 @@ func TestThePagesOwnLinksAreEditedAndRemovedByAScript(t *testing.T) {
 	}
 	s.eval(`own.remove(); late.rel = "alternate stylesheet"`)
 	s.wide(100, "the link removed")
-	if got := s.byID("box").Box().H; got != 10 {
+	if got := s.page.Doc.BorderBox(s.byID("box")).H; got != 10 {
 		t.Errorf("a link that is no stylesheet any more leaves the box %v high, want 10", got)
 	}
 }
