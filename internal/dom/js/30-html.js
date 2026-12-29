@@ -545,8 +545,9 @@ const requestSubmit = (form, submitter) => {
 const resetForm = (form) => {
   if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
-    if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
-    else if (isFileField(field)) forgetFiles(field);
+    if (field instanceof HTMLInputElement) host("resetChecked", field[REF]);
+    if (checkable(field)) continue;
+    if (isFileField(field)) forgetFiles(field);
     else if (field instanceof HTMLSelectElement) host("resetChoice", field[REF]);
     else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
   }

@@ -417,8 +417,12 @@ func (r *Runtime) pickedByHand(n *webdom.Node) {
 	}
 }
 
-// choseByHand notes that the reader changed what a select has chosen.
+// choseByHand notes that the reader changed what a select has chosen, or ticked a box.
 func (r *Runtime) choseByHand(list *webdom.Node) {
+	if isBox(list) {
+		r.setByHand(list)
+		r.othersLetGo(list)
+	}
 	if !webdom.IsHTML(list, selects) {
 		return
 	}

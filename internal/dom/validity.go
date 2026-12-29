@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -220,10 +221,17 @@ func undecided(n *webdom.Node, m matcher) bool {
 	if !radio(n) || m.checked == nil {
 		return false
 	}
+	return !slices.ContainsFunc(radioGroup(n), m.checked)
+}
+
+// radioGroup are the radio buttons of which one is chosen, n among them:
+// those of its name in its form, or in its tree out of any.
+func radioGroup(n *webdom.Node) []*webdom.Node {
 	name, _ := attribute(n, "name")
 	if name == "" {
-		return !m.checked(n)
+		return []*webdom.Node{n}
 	}
+
 	form, top := formOf(n), n
 	for webdom.Parent(top) != nil {
 		top = webdom.Parent(top)
@@ -231,17 +239,28 @@ func undecided(n *webdom.Node, m matcher) bool {
 	if form != nil {
 		top = form
 	}
-	chosen := false
-	walk(top, func(c *webdom.Node) bool {
+
+	group := []*webdom.Node{}
+	ofIt := func(c *webdom.Node) bool {
 		if webdom.KindOf(c) != webdom.KindElement || !radio(c) {
-			return !chosen
+			return false
 		}
-		if other, _ := attribute(c, "name"); other == name && formOf(c) == form {
-			chosen = chosen || m.checked(c)
+		other, _ := attribute(c, "name")
+
+		return other == name && formOf(c) == form
+	}
+	walk(top, func(c *webdom.Node) bool {
+		if ofIt(c) {
+			group = append(group, c)
 		}
-		return !chosen
+
+		return true
 	})
-	return !chosen
+	if top == n {
+		group = append(group, n)
+	}
+
+	return group
 }
 
 // controlStates are the pseudo-classes of form controls and of what
