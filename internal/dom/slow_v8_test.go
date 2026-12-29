@@ -5,6 +5,7 @@ package dom_test
 import (
 	"errors"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,9 @@ import (
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/script"
 )
+
+// goesOnWithout is what the console says of each script that is late.
+const goesOnWithout = "the window goes on without it"
 
 // slow is a page of a browser that asks, with little patience, and
 // what it was told.
@@ -66,11 +70,23 @@ func slowlyWith(t *testing.T, body string, waits dom.Patience) *slow {
 	s.rt = rt
 	s.page.Doc.Layout(geom.Vec2{X: 800, Y: 600})
 	rt.Start()
-	for late, _ := rt.Slow(); late; late, _ = rt.Slow() {
-		rt.Frame()
-	}
-	s.said, s.noticed = nil, nil
+	s.startEnds()
+
 	return s
+}
+
+// startEnds runs frames until the page's start is over, which a busy machine makes late too, and
+// forgets what was told of it. The frame that ends it may go on to the page's own script, late in
+// its turn, and for ever in some: that one is what the test is of.
+func (s *slow) startEnds() {
+	s.t.Helper()
+	for late, _ := s.rt.Slow(); late && s.says(goesOnWithout) < 2; late, _ = s.rt.Slow() {
+		s.rt.Frame()
+	}
+
+	first := slices.IndexFunc(s.said, func(said string) bool { return strings.Contains(said, goesOnWithout) })
+	s.said = slices.Delete(s.said, 0, first+1)
+	s.noticed = nil
 }
 
 // frames runs frames, laying the page out at each as the window does,
