@@ -224,14 +224,19 @@ let xpathRoot = null, xpathOrder = null, xpathWhole = false, xpathParents = new 
 // xpathNumbered is the last number light had given before the order of the nodes was asked for:
 // those after it that no object was made for are given back when the evaluation ends.
 let xpathNumbered = 0;
-const xpathForget = () => {
-  if (xpathOrder !== null) {
-    const bare = [...xpathOrder.keys()].filter((ref) => Math.abs(ref) > xpathNumbered && !wrappers.has(ref));
-    if (bare.length > 0) host("unnumber", bare);
-  }
-  xpathRoot = xpathOrder = null;
-  xpathWhole = false;
-  xpathParents = new Map();
+const xpathUnnumber = () => {
+  if (xpathOrder === null) return;
+  const bare = [...xpathOrder.keys()].filter((ref) => Math.abs(ref) > xpathNumbered && !wrappers.has(ref));
+  if (bare.length > 0) host("unnumber", bare);
+};
+// xpathApart has an evaluation begin with nothing learnt, and answers what brings back what was
+// known: one runs within another where an element's constructor asks for it.
+const xpathApart = () => {
+  const outer = [xpathRoot, xpathOrder, xpathWhole, xpathParents, xpathNumbered];
+  [xpathRoot, xpathOrder, xpathWhole, xpathParents, xpathNumbered] = [null, null, false, new Map(), 0];
+  return () => {
+    [xpathRoot, xpathOrder, xpathWhole, xpathParents, xpathNumbered] = outer;
+  };
 };
 const rootOf = (node) => {
   if (xpathRoot === null) {
@@ -735,11 +740,12 @@ const xpathResult = (tree, context, type) => {
   if (context instanceof DocumentType) throw new DOMException("A document type is no context of XPath's.", "NotSupportedError");
   type = type === undefined ? ANY_TYPE : Number(type);
   if (!Object.values(xpathTypes).includes(type)) throw new DOMException(`${type} is no type of result.`, "NotSupportedError");
-  xpathForget();
+  const bringBack = xpathApart();
   try {
     return new XPathResult(token, xpathValue(tree, context, 1, 1), type, context);
   } finally {
-    xpathForget();
+    xpathUnnumber();
+    bringBack();
   }
 };
 
