@@ -104,7 +104,8 @@ func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 		if space == "" {
 			t.b.attribute(n, u, local, value)
 		} else {
-			t.b.spaced(u, space, prefixed(space, prefix, local), value)
+			dom.SetAttrNS(u, space, prefixed(space, prefix, local), value)
+			speaks(n, u, local)
 		}
 	}
 	t.rehold(n)
@@ -137,6 +138,7 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 		t.unset(n, local)
 	} else if u := t.shown[n]; u != nil {
 		dom.RemoveAttrNS(u, space, local)
+		speaks(n, u, local)
 	}
 	t.rehold(n)
 }

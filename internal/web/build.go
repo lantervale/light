@@ -714,7 +714,8 @@ func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 			continue
 		}
 
-		b.spaced(e, a.Namespace, a.Name, a.Value)
+		dom.SetAttrNS(e, a.Namespace, a.Name, a.Value)
+		speaks(n, e, a.Local())
 	}
 	if name, value := b.nameStray(n); name != "" {
 		e.SetAttr(name, value)
@@ -727,13 +728,25 @@ func (b *builder) exactNames(n *webdom.Node) bool {
 	return b.xml || !inHTML(n)
 }
 
-// spaced sets on e an attribute that has a namespace. The language of an element of XML
-// is given as HTML's lang too, which is what ui reads.
-func (b *builder) spaced(e *ui.Node, namespace, name, value string) {
-	dom.SetAttrNS(e, namespace, name, value)
+// langAttr is the local name of both attributes that say a language: HTML's lang and
+// xml:lang.
+const langAttr = "lang"
 
-	if _, said := e.Attr("lang"); !said && namespace == xmlAddress && name == "xml:lang" {
-		e.SetAttr("lang", value)
+// speaks gives e, the element built for n, the xml:lang of n as its lang, which is what ui
+// reads a language from, once the attribute of n of that local name changed. A lang that n
+// has itself stays as it is.
+func speaks(n *webdom.Node, e *ui.Node, changed string) {
+	if changed != langAttr {
+		return
+	}
+	if _, said := webdom.AttrNS(n, "", langAttr); said {
+		return
+	}
+
+	if language, said := webdom.AttrNS(n, xmlAddress, langAttr); said {
+		e.SetAttr(langAttr, language)
+	} else {
+		e.RemoveAttr(langAttr)
 	}
 }
 
