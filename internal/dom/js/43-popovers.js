@@ -92,12 +92,12 @@ const checkPopover = (element, showing, throws, home = null) => {
 const pendingToggles = new WeakMap();
 
 // toggled tells of a popover's toggle in a later task, or a details' (43-details.js), pending
-// among its own kind's.
-const toggled = (element, oldState, newState, kind = pendingToggles) => {
+// among its own kind's. source is the button that did it, null for none.
+const toggled = (element, oldState, newState, kind = pendingToggles, source = null) => {
   const pending = kind.get(element);
   if (pending) clearTimeout(pending.task);
 
-  const toggle = { oldState: pending ? pending.oldState : oldState, newState };
+  const toggle = { oldState: pending ? pending.oldState : oldState, newState, source };
   const task = setTimeout(() => {
     kind.delete(element);
     dispatch(element, trusted(new ToggleEvent("toggle", toggle)));
@@ -209,13 +209,13 @@ const showingPopover = (element, source, throws) => {
   shownAs.set(element, kind);
   const sourceRef = source ? source[REF] : 0;
   host("showPopover", element[REF], sourceRef);
-  toggled(element, "closed", "open");
+  toggled(element, "closed", "open", pendingToggles, source);
 };
 
 // hidingPopover is HTML's hide popover: the popovers opened after it in
 // its list close first, then it, each told by beforetoggle when
-// fireEvents.
-const hidingPopover = (element, fireEvents, throws) => {
+// fireEvents. source is the button that hides it, null for none.
+const hidingPopover = (element, fireEvents, throws, source = null) => {
   if (!checkPopover(element, true, throws)) {
     dropFromStack(element);
     return;
@@ -226,7 +226,7 @@ const hidingPopover = (element, fireEvents, throws) => {
   }
   if (fireEvents && !popoverBusy.has(element)) {
     popoverBusy.add(element);
-    dispatch(element, beforeToggleOf("open", "closed", null));
+    dispatch(element, beforeToggleOf("open", "closed", source));
     popoverBusy.delete(element);
     if (popoverStack.includes(element)) {
       hideUntil(element, fireEvents, false);
@@ -239,7 +239,7 @@ const hidingPopover = (element, fireEvents, throws) => {
   dropFromStack(element);
   host("hidePopover", element[REF]);
   if (fireEvents) {
-    toggled(element, "open", "closed");
+    toggled(element, "open", "closed", pendingToggles, source);
   }
 };
 
