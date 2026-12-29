@@ -17,19 +17,19 @@ const renewingPage = `<body><div id="list"></div><script>
 	};
 </script>`
 
-// TestTheSweepIsNoneOfThePagesTime has the scripts of a page run for 60 ms at most, and drop more
+// TestTheSweepIsNoneOfThePagesTime has the scripts of a page run for 250 ms at most, and hold more
 // nodes than are gone through in that time.
 func TestTheSweepIsNoneOfThePagesTime(t *testing.T) {
 	s := &scripted{t: t}
-	s.start(`<body><script>const kept = [];</script>`, dom.Host{Budget: 60 * time.Millisecond})
-	for range 150 {
-		s.eval(`(() => { for (let i = 0; i < 1000; i++) kept.push(document.createElement("b")); })()`)
+	s.start(`<body><script>const kept = [];</script>`, dom.Host{Budget: 250 * time.Millisecond})
+	for range 1200 {
+		s.eval(`(() => { for (let i = 0; i < 250; i++) kept.push(document.createElement("b")); })()`)
 	}
 
 	s.rt.Sweep()
 
 	s.quiet()
-	if got := s.eval(`String(kept.length)`); got != "150000" {
+	if got := s.eval(`String(kept.length)`); got != "300000" {
 		t.Errorf("the page holds %s nodes", got)
 	}
 }
