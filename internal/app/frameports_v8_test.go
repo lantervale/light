@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
+
+	"github.com/lantervale/ember/input"
 
 	"github.com/lantervale/light/pkg/script"
 )
@@ -276,6 +279,18 @@ func TestAWindowLoadsAfterItsFramesAndDOMContentLoadedDoesNotWait(t *testing.T) 
 	}
 }
 
+// strikes types a letter by its key.
+func (s *shown) strikes(letter rune) {
+	s.t.Helper()
+	k := input.Key(unicode.ToUpper(letter))
+	s.in.SetKey(k, true)
+	s.in.AddText(letter)
+	s.frame()
+	s.in.SetKey(k, false)
+	s.frame()
+	s.frame()
+}
+
 func TestAWindowFocusedTakesTheKeyboard(t *testing.T) {
 	const keyed = `<script>window.keys = []; addEventListener("keydown", (e) => keys.push(e.key));</script>`
 	_, transport := framingOf(t, map[string]answer{
@@ -290,9 +305,7 @@ func TestAWindowFocusedTakesTheKeyboard(t *testing.T) {
 	s.visit("https://site.test/")
 	s.running("", "a", "b")
 	s.clickAt(s.inPage("go"))
-	s.in.AddText('x')
-	s.frame()
-	s.frame()
+	s.strikes('x')
 	if got := s.within("a", `keys.join()`) + "|" + s.within("", `keys.join()`) + "|" + s.within("b", `keys.join()`); got !=
 		"x||" {
 		t.Errorf("after the page focused its frame on a click the keys went to %s", got)
@@ -301,16 +314,12 @@ func TestAWindowFocusedTakesTheKeyboard(t *testing.T) {
 		t.Errorf("the iframe of the window focused does not hold the focus of its document")
 	}
 	s.does("a", `parent.focus();`)
-	s.in.AddText('y')
-	s.frame()
-	s.frame()
+	s.strikes('y')
 	if got := s.within("a", `keys.join()`) + "|" + s.within("", `keys.join()`); got != "x|y" {
 		t.Errorf("after the frame that held the keyboard gave it to the page the keys went to %s", got)
 	}
 	s.does("b", `focus(); parent.frames[0].focus();`)
-	s.in.AddText('z')
-	s.frame()
-	s.frame()
+	s.strikes('z')
 	if got := s.within("a", `keys.join()`) + "|" + s.within("", `keys.join()`) + "|" + s.within("b", `keys.join()`); got !=
 		"x|y,z|" {
 		t.Errorf("a frame that held no keyboard took it: %s", got)

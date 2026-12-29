@@ -17,6 +17,7 @@ import (
 
 	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/geom"
+	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -185,6 +186,9 @@ type Host struct {
 	// Held is where a frame's document is shown, for what comes in view
 	// of it; without it the page is its tab's.
 	Held func() *Holder
+	// Keeps, when set, reports whether a key pressed is the browser's alone: the page hears
+	// nothing of it.
+	Keeps func(e ui.Event) bool
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
@@ -290,6 +294,13 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// keysDown are the keys the scripts heard go down and not come up, toldAhead how many of
+	// the keys to come were told with one before them, and editing what the last changes
+	// (keys.go). keysStopped are those the scripts prevented as they last went down.
+	keysDown    map[device.Key]stroke
+	keysStopped map[device.Key]bool
+	toldAhead   int
+	editing     edit
 	// carried is set as the page's script takes a click on itself (press.go).
 	carried bool
 	// capture is the element the pointer was given to (capture.go).
@@ -419,6 +430,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
 		requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
+		keysDown: make(map[device.Key]stroke), keysStopped: make(map[device.Key]bool),
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
@@ -457,7 +469,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed, page.Tree.Selected, page.Tree.Written = r.pressed, r.selectionMoved, r.uiWrote
+	page.Tree.Pressed, page.Tree.Released = r.pressed, r.released
+	page.Tree.Selected, page.Tree.Written = r.selectionMoved, r.uiWrote
 	return r, nil
 }
 
@@ -681,6 +694,7 @@ func (r *Runtime) frame() bool {
 		return true
 	}
 	r.activation = activation{}
+	r.toldAhead, r.editing = 0, edit{}
 	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
@@ -852,7 +866,8 @@ func (r *Runtime) Close() {
 	if r.host.Objects != nil {
 		r.host.Objects.Forget()
 	}
-	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
+	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break = nil, nil, nil, nil
+	r.tree.Pressed, r.tree.Released = nil, nil
 	r.tree.Written = nil
 	r.entry.Release()
 	r.ctx.Close()

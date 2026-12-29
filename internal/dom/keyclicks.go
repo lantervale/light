@@ -111,7 +111,7 @@ func (r *Runtime) spaced(n *ui.Node, by clicksBy, held Keys) bool {
 // acted on the click themselves. Else ui acts on the key next: what it then
 // asks of n is of this click.
 func (r *Runtime) keyClicked(n *ui.Node, held Keys) bool {
-	click := with(held, keyboard())
+	click := with(held, byKeyboard())
 	click[carries] = true
 	if r.fired(n, "click", click) {
 		return true

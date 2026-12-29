@@ -82,6 +82,8 @@ type Tree struct {
 	// ui acts on it, on the focused element, else the open modal dialog,
 	// else the body, and reports whether ui must not act on it.
 	Pressed func(e ui.Event) bool
+	// Released, when set, is told of each key let go of in the page.
+	Released func(e ui.Event)
 	// Selected, when set, is told that the text selected in the page
 	// changed.
 	Selected func()
@@ -342,7 +344,8 @@ func (t *Tree) hearSelection(page *webdom.Node) {
 }
 
 // hearKeys has Pressed told of each key pressed in the page before ui
-// acts on it, and keeps ui from acting on the keys it says to.
+// acts on it, and keeps ui from acting on the keys it says to, and
+// Released of each let go of.
 func (t *Tree) hearKeys(page *webdom.Node) {
 	ui.OnKey(func(e ui.Event) {
 		if t.Pressed == nil {
@@ -350,6 +353,11 @@ func (t *Tree) hearKeys(page *webdom.Node) {
 		}
 		if t.Pressed(e) {
 			e.PreventDefault()
+		}
+	}).Apply(page)
+	ui.OnKeyUp(func(e ui.Event) {
+		if t.Released != nil {
+			t.Released(e)
 		}
 	}).Apply(page)
 }

@@ -1,0 +1,389 @@
+-	-	-	a	keydown(a,KeyA,65)@BODY keypress(a,KeyA,97,c97)@BODY keyup(a,KeyA,65)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	shift	A	keydown(A,KeyA,65,shift)@BODY keypress(A,KeyA,65,c65,shift)@BODY keyup(A,KeyA,65,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	1	keydown(1,Digit1,49)@BODY keypress(1,Digit1,49,c49)@BODY keyup(1,Digit1,49)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	shift	!	keydown(!,Digit1,49,shift)@BODY keypress(!,Digit1,33,c33,shift)@BODY keyup(!,Digit1,49,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	.	keydown(.,Period,190)@BODY keypress(.,Period,46,c46)@BODY keyup(.,Period,190)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Space	keydown( ,Space,32)@BODY keypress( ,Space,32,c32)@BODY keyup( ,Space,32)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@BODY keyup(ArrowDown,ArrowDown,40)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@BODY keyup(ArrowUp,ArrowUp,38)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@BODY keyup(ArrowLeft,ArrowLeft,37)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@BODY keyup(ArrowRight,ArrowRight,39)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@BODY keyup(ArrowRight,ArrowRight,39,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Escape	keydown(Escape,Escape,27)@BODY keyup(Escape,Escape,27)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Tab	keydown(Tab,Tab,9)@BODY keyup(Tab,Tab,9)@i | i i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Backspace	keydown(Backspace,Backspace,8)@BODY keyup(Backspace,Backspace,8)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Delete	keydown(Delete,Delete,46)@BODY keyup(Delete,Delete,46)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Home	keydown(Home,Home,36)@BODY keyup(Home,Home,36)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	End	keydown(End,End,35)@BODY keyup(End,End,35)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	PageUp	keydown(PageUp,PageUp,33)@BODY keyup(PageUp,PageUp,33)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	PageDown	keydown(PageDown,PageDown,34)@BODY keyup(PageDown,PageDown,34)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	F2	keydown(F2,F2,113)@BODY keyup(F2,F2,113)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	F9	keydown(F9,F9,120)@BODY keyup(F9,F9,120)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	-	Enter	keydown(Enter,Enter,13)@BODY keypress(Enter,Enter,13,c13)@BODY keyup(Enter,Enter,13)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	meta	b	keydown(b,KeyB,66,meta)@BODY keyup(b,KeyB,66,meta)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	-	ctrl	b	keydown(b,KeyB,66,ctrl)@BODY keyup(b,KeyB,66,ctrl)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	a	keydown(a,KeyA,65)@BODY keyup(a,KeyA,65)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	shift	A	keydown(A,KeyA,65,shift)@BODY keyup(A,KeyA,65,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	1	keydown(1,Digit1,49)@BODY keyup(1,Digit1,49)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	shift	!	keydown(!,Digit1,49,shift)@BODY keyup(!,Digit1,49,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	.	keydown(.,Period,190)@BODY keyup(.,Period,190)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Space	keydown( ,Space,32)@BODY keyup( ,Space,32)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@BODY keyup(ArrowDown,ArrowDown,40)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@BODY keyup(ArrowUp,ArrowUp,38)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@BODY keyup(ArrowLeft,ArrowLeft,37)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@BODY keyup(ArrowRight,ArrowRight,39)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@BODY keyup(ArrowRight,ArrowRight,39,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Escape	keydown(Escape,Escape,27)@BODY keyup(Escape,Escape,27)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Tab	keydown(Tab,Tab,9)@BODY keyup(Tab,Tab,9)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@BODY keyup(Tab,Tab,9,shift)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Backspace	keydown(Backspace,Backspace,8)@BODY keyup(Backspace,Backspace,8)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Delete	keydown(Delete,Delete,46)@BODY keyup(Delete,Delete,46)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Home	keydown(Home,Home,36)@BODY keyup(Home,Home,36)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	End	keydown(End,End,35)@BODY keyup(End,End,35)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	PageUp	keydown(PageUp,PageUp,33)@BODY keyup(PageUp,PageUp,33)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	PageDown	keydown(PageDown,PageDown,34)@BODY keyup(PageDown,PageDown,34)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	F2	keydown(F2,F2,113)@BODY keyup(F2,F2,113)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	F9	keydown(F9,F9,120)@BODY keyup(F9,F9,120)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	-	Enter	keydown(Enter,Enter,13)@BODY keyup(Enter,Enter,13)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	meta	b	keydown(b,KeyB,66,meta)@BODY keyup(b,KeyB,66,meta)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+-	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@BODY keyup(b,KeyB,66,ctrl)@BODY | BODY i=abc,0 t=one/two,0 s=1 c=false
+i	-	-	a	keydown(a,KeyA,65)@i keypress(a,KeyA,97,c97)@i beforeinput(insertText,a)@i input(insertText,a)@i keyup(a,KeyA,65)@i | i i=aabc,2 t=one/two,0 s=1 c=false
+i	-	shift	A	keydown(A,KeyA,65,shift)@i keypress(A,KeyA,65,c65,shift)@i beforeinput(insertText,A)@i input(insertText,A)@i keyup(A,KeyA,65,shift)@i | i i=aAbc,2 t=one/two,0 s=1 c=false
+i	-	-	1	keydown(1,Digit1,49)@i keypress(1,Digit1,49,c49)@i beforeinput(insertText,1)@i input(insertText,1)@i keyup(1,Digit1,49)@i | i i=a1bc,2 t=one/two,0 s=1 c=false
+i	-	shift	!	keydown(!,Digit1,49,shift)@i keypress(!,Digit1,33,c33,shift)@i beforeinput(insertText,!)@i input(insertText,!)@i keyup(!,Digit1,49,shift)@i | i i=a!bc,2 t=one/two,0 s=1 c=false
+i	-	-	.	keydown(.,Period,190)@i keypress(.,Period,46,c46)@i beforeinput(insertText,.)@i input(insertText,.)@i keyup(.,Period,190)@i | i i=a.bc,2 t=one/two,0 s=1 c=false
+i	-	-	Space	keydown( ,Space,32)@i keypress( ,Space,32,c32)@i beforeinput(insertText, )@i input(insertText, )@i keyup( ,Space,32)@i | i i=a bc,2 t=one/two,0 s=1 c=false
+i	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@i keyup(ArrowDown,ArrowDown,40)@i | i i=abc,3 t=one/two,0 s=1 c=false
+i	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@i keyup(ArrowUp,ArrowUp,38)@i | i i=abc,0 t=one/two,0 s=1 c=false
+i	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@i keyup(ArrowLeft,ArrowLeft,37)@i | i i=abc,0 t=one/two,0 s=1 c=false
+i	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@i keyup(ArrowRight,ArrowRight,39)@i | i i=abc,2 t=one/two,0 s=1 c=false
+i	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@i keyup(ArrowRight,ArrowRight,39,shift)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	-	Escape	keydown(Escape,Escape,27)@i keyup(Escape,Escape,27)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	-	Tab	keydown(Tab,Tab,9)@i keyup(Tab,Tab,9)@t | t i=abc,1 t=one/two,0 s=1 c=false
+i	-	-	Backspace	keydown(Backspace,Backspace,8)@i beforeinput(deleteContentBackward,null)@i input(deleteContentBackward,null)@i keyup(Backspace,Backspace,8)@i | i i=bc,0 t=one/two,0 s=1 c=false
+i	-	-	Delete	keydown(Delete,Delete,46)@i beforeinput(deleteContentForward,null)@i input(deleteContentForward,null)@i keyup(Delete,Delete,46)@i | i i=ac,1 t=one/two,0 s=1 c=false
+i	-	-	F2	keydown(F2,F2,113)@i keyup(F2,F2,113)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	-	F9	keydown(F9,F9,120)@i keyup(F9,F9,120)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	-	Enter	keydown(Enter,Enter,13)@i keypress(Enter,Enter,13,c13)@i beforeinput(insertLineBreak,null)@i submit@f keyup(Enter,Enter,13)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	meta	b	keydown(b,KeyB,66,meta)@i keyup(b,KeyB,66,meta)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	-	ctrl	b	keydown(b,KeyB,66,ctrl)@i keyup(b,KeyB,66,ctrl)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	a	keydown(a,KeyA,65)@i keyup(a,KeyA,65)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	shift	A	keydown(A,KeyA,65,shift)@i keyup(A,KeyA,65,shift)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	1	keydown(1,Digit1,49)@i keyup(1,Digit1,49)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	shift	!	keydown(!,Digit1,49,shift)@i keyup(!,Digit1,49,shift)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	.	keydown(.,Period,190)@i keyup(.,Period,190)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Space	keydown( ,Space,32)@i keyup( ,Space,32)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@i keyup(ArrowDown,ArrowDown,40)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@i keyup(ArrowUp,ArrowUp,38)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@i keyup(ArrowLeft,ArrowLeft,37)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@i keyup(ArrowRight,ArrowRight,39)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@i keyup(ArrowRight,ArrowRight,39,shift)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Escape	keydown(Escape,Escape,27)@i keyup(Escape,Escape,27)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Tab	keydown(Tab,Tab,9)@i keyup(Tab,Tab,9)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@i keyup(Tab,Tab,9,shift)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Backspace	keydown(Backspace,Backspace,8)@i keyup(Backspace,Backspace,8)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Delete	keydown(Delete,Delete,46)@i keyup(Delete,Delete,46)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Home	keydown(Home,Home,36)@i keyup(Home,Home,36)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	End	keydown(End,End,35)@i keyup(End,End,35)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	PageUp	keydown(PageUp,PageUp,33)@i keyup(PageUp,PageUp,33)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	PageDown	keydown(PageDown,PageDown,34)@i keyup(PageDown,PageDown,34)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	F2	keydown(F2,F2,113)@i keyup(F2,F2,113)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	F9	keydown(F9,F9,120)@i keyup(F9,F9,120)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	-	Enter	keydown(Enter,Enter,13)@i keyup(Enter,Enter,13)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	meta	b	keydown(b,KeyB,66,meta)@i keyup(b,KeyB,66,meta)@i | i i=abc,1 t=one/two,0 s=1 c=false
+i	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@i keyup(b,KeyB,66,ctrl)@i | i i=abc,1 t=one/two,0 s=1 c=false
+t	-	-	a	keydown(a,KeyA,65)@t keypress(a,KeyA,97,c97)@t beforeinput(insertText,a)@t input(insertText,a)@t keyup(a,KeyA,65)@t | t i=abc,0 t=oane/two,2 s=1 c=false
+t	-	shift	A	keydown(A,KeyA,65,shift)@t keypress(A,KeyA,65,c65,shift)@t beforeinput(insertText,A)@t input(insertText,A)@t keyup(A,KeyA,65,shift)@t | t i=abc,0 t=oAne/two,2 s=1 c=false
+t	-	-	1	keydown(1,Digit1,49)@t keypress(1,Digit1,49,c49)@t beforeinput(insertText,1)@t input(insertText,1)@t keyup(1,Digit1,49)@t | t i=abc,0 t=o1ne/two,2 s=1 c=false
+t	-	shift	!	keydown(!,Digit1,49,shift)@t keypress(!,Digit1,33,c33,shift)@t beforeinput(insertText,!)@t input(insertText,!)@t keyup(!,Digit1,49,shift)@t | t i=abc,0 t=o!ne/two,2 s=1 c=false
+t	-	-	.	keydown(.,Period,190)@t keypress(.,Period,46,c46)@t beforeinput(insertText,.)@t input(insertText,.)@t keyup(.,Period,190)@t | t i=abc,0 t=o.ne/two,2 s=1 c=false
+t	-	-	Space	keydown( ,Space,32)@t keypress( ,Space,32,c32)@t beforeinput(insertText, )@t input(insertText, )@t keyup( ,Space,32)@t | t i=abc,0 t=o ne/two,2 s=1 c=false
+t	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@t keyup(ArrowDown,ArrowDown,40)@t | t i=abc,0 t=one/two,5 s=1 c=false
+t	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@t keyup(ArrowUp,ArrowUp,38)@t | t i=abc,0 t=one/two,0 s=1 c=false
+t	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@t keyup(ArrowLeft,ArrowLeft,37)@t | t i=abc,0 t=one/two,0 s=1 c=false
+t	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@t keyup(ArrowRight,ArrowRight,39)@t | t i=abc,0 t=one/two,2 s=1 c=false
+t	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@t keyup(ArrowRight,ArrowRight,39,shift)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	-	-	Escape	keydown(Escape,Escape,27)@t keyup(Escape,Escape,27)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	-	-	Tab	keydown(Tab,Tab,9)@t keyup(Tab,Tab,9)@s | s i=abc,0 t=one/two,1 s=1 c=false
+t	-	shift	Tab	keydown(Tab,Tab,9,shift)@t keyup(Tab,Tab,9,shift)@i | i i=abc,0 t=one/two,1 s=1 c=false
+t	-	-	Backspace	keydown(Backspace,Backspace,8)@t beforeinput(deleteContentBackward,null)@t input(deleteContentBackward,null)@t keyup(Backspace,Backspace,8)@t | t i=abc,0 t=ne/two,0 s=1 c=false
+t	-	-	Delete	keydown(Delete,Delete,46)@t beforeinput(deleteContentForward,null)@t input(deleteContentForward,null)@t keyup(Delete,Delete,46)@t | t i=abc,0 t=oe/two,1 s=1 c=false
+t	-	-	F2	keydown(F2,F2,113)@t keyup(F2,F2,113)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	-	-	F9	keydown(F9,F9,120)@t keyup(F9,F9,120)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	-	-	Enter	keydown(Enter,Enter,13)@t keypress(Enter,Enter,13,c13)@t beforeinput(insertLineBreak,null)@t input(insertLineBreak,null)@t keyup(Enter,Enter,13)@t | t i=abc,0 t=o/ne/two,2 s=1 c=false
+t	-	meta	b	keydown(b,KeyB,66,meta)@t keyup(b,KeyB,66,meta)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	-	ctrl	b	keydown(b,KeyB,66,ctrl)@t keyup(b,KeyB,66,ctrl)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	a	keydown(a,KeyA,65)@t keyup(a,KeyA,65)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	shift	A	keydown(A,KeyA,65,shift)@t keyup(A,KeyA,65,shift)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	1	keydown(1,Digit1,49)@t keyup(1,Digit1,49)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	shift	!	keydown(!,Digit1,49,shift)@t keyup(!,Digit1,49,shift)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	.	keydown(.,Period,190)@t keyup(.,Period,190)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Space	keydown( ,Space,32)@t keyup( ,Space,32)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@t keyup(ArrowDown,ArrowDown,40)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@t keyup(ArrowUp,ArrowUp,38)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@t keyup(ArrowLeft,ArrowLeft,37)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@t keyup(ArrowRight,ArrowRight,39)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@t keyup(ArrowRight,ArrowRight,39,shift)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Escape	keydown(Escape,Escape,27)@t keyup(Escape,Escape,27)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Tab	keydown(Tab,Tab,9)@t keyup(Tab,Tab,9)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@t keyup(Tab,Tab,9,shift)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Backspace	keydown(Backspace,Backspace,8)@t keyup(Backspace,Backspace,8)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Delete	keydown(Delete,Delete,46)@t keyup(Delete,Delete,46)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Home	keydown(Home,Home,36)@t keyup(Home,Home,36)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	End	keydown(End,End,35)@t keyup(End,End,35)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	PageUp	keydown(PageUp,PageUp,33)@t keyup(PageUp,PageUp,33)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	PageDown	keydown(PageDown,PageDown,34)@t keyup(PageDown,PageDown,34)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	F2	keydown(F2,F2,113)@t keyup(F2,F2,113)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	F9	keydown(F9,F9,120)@t keyup(F9,F9,120)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	-	Enter	keydown(Enter,Enter,13)@t keyup(Enter,Enter,13)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	meta	b	keydown(b,KeyB,66,meta)@t keyup(b,KeyB,66,meta)@t | t i=abc,0 t=one/two,1 s=1 c=false
+t	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@t keyup(b,KeyB,66,ctrl)@t | t i=abc,0 t=one/two,1 s=1 c=false
+s	-	-	a	keydown(a,KeyA,65)@s keypress(a,KeyA,97,c97)@s keyup(a,KeyA,65)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	shift	A	keydown(A,KeyA,65,shift)@s keypress(A,KeyA,65,c65,shift)@s keyup(A,KeyA,65,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	1	keydown(1,Digit1,49)@s keypress(1,Digit1,49,c49)@s input(undefined,undefined)@s change@s keyup(1,Digit1,49)@s | s i=abc,0 t=one/two,0 s=0 c=false
+s	-	shift	!	keydown(!,Digit1,49,shift)@s keypress(!,Digit1,33,c33,shift)@s keyup(!,Digit1,49,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	.	keydown(.,Period,190)@s keypress(.,Period,46,c46)@s keyup(.,Period,190)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Space	keydown( ,Space,32)@s keypress( ,Space,32,c32)@s keyup( ,Space,32)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@s keyup(ArrowDown,ArrowDown,40)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@s keyup(ArrowUp,ArrowUp,38)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@s keyup(ArrowLeft,ArrowLeft,37)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@s keyup(ArrowRight,ArrowRight,39)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@s keyup(ArrowRight,ArrowRight,39,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Escape	keydown(Escape,Escape,27)@s keyup(Escape,Escape,27)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Tab	keydown(Tab,Tab,9)@s keyup(Tab,Tab,9)@c | c i=abc,0 t=one/two,0 s=1 c=false
+s	-	shift	Tab	keydown(Tab,Tab,9,shift)@s keyup(Tab,Tab,9,shift)@t | t i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Backspace	keydown(Backspace,Backspace,8)@s keyup(Backspace,Backspace,8)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Delete	keydown(Delete,Delete,46)@s keyup(Delete,Delete,46)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Home	keydown(Home,Home,36)@s keyup(Home,Home,36)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	End	keydown(End,End,35)@s keyup(End,End,35)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	PageUp	keydown(PageUp,PageUp,33)@s keyup(PageUp,PageUp,33)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	PageDown	keydown(PageDown,PageDown,34)@s keyup(PageDown,PageDown,34)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	F2	keydown(F2,F2,113)@s keyup(F2,F2,113)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	F9	keydown(F9,F9,120)@s keyup(F9,F9,120)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	-	Enter	keydown(Enter,Enter,13)@s keypress(Enter,Enter,13,c13)@s keyup(Enter,Enter,13)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	meta	b	keydown(b,KeyB,66,meta)@s keyup(b,KeyB,66,meta)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	-	ctrl	b	keydown(b,KeyB,66,ctrl)@s keyup(b,KeyB,66,ctrl)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	a	keydown(a,KeyA,65)@s keyup(a,KeyA,65)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	shift	A	keydown(A,KeyA,65,shift)@s keyup(A,KeyA,65,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	1	keydown(1,Digit1,49)@s keyup(1,Digit1,49)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	shift	!	keydown(!,Digit1,49,shift)@s keyup(!,Digit1,49,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	.	keydown(.,Period,190)@s keyup(.,Period,190)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Space	keydown( ,Space,32)@s keyup( ,Space,32)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@s keyup(ArrowDown,ArrowDown,40)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@s keyup(ArrowUp,ArrowUp,38)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@s keyup(ArrowLeft,ArrowLeft,37)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@s keyup(ArrowRight,ArrowRight,39)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@s keyup(ArrowRight,ArrowRight,39,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Escape	keydown(Escape,Escape,27)@s keyup(Escape,Escape,27)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Tab	keydown(Tab,Tab,9)@s keyup(Tab,Tab,9)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@s keyup(Tab,Tab,9,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Backspace	keydown(Backspace,Backspace,8)@s keyup(Backspace,Backspace,8)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Delete	keydown(Delete,Delete,46)@s keyup(Delete,Delete,46)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Home	keydown(Home,Home,36)@s keyup(Home,Home,36)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	End	keydown(End,End,35)@s keyup(End,End,35)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	PageUp	keydown(PageUp,PageUp,33)@s keyup(PageUp,PageUp,33)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	PageDown	keydown(PageDown,PageDown,34)@s keyup(PageDown,PageDown,34)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	F2	keydown(F2,F2,113)@s keyup(F2,F2,113)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	F9	keydown(F9,F9,120)@s keyup(F9,F9,120)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	-	Enter	keydown(Enter,Enter,13)@s keyup(Enter,Enter,13)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	meta	b	keydown(b,KeyB,66,meta)@s keyup(b,KeyB,66,meta)@s | s i=abc,0 t=one/two,0 s=1 c=false
+s	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@s keyup(b,KeyB,66,ctrl)@s | s i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	a	keydown(a,KeyA,65)@c keypress(a,KeyA,97,c97)@c keyup(a,KeyA,65)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	shift	A	keydown(A,KeyA,65,shift)@c keypress(A,KeyA,65,c65,shift)@c keyup(A,KeyA,65,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	1	keydown(1,Digit1,49)@c keypress(1,Digit1,49,c49)@c keyup(1,Digit1,49)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	shift	!	keydown(!,Digit1,49,shift)@c keypress(!,Digit1,33,c33,shift)@c keyup(!,Digit1,49,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	.	keydown(.,Period,190)@c keypress(.,Period,46,c46)@c keyup(.,Period,190)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Space	keydown( ,Space,32)@c keypress( ,Space,32,c32)@c keyup( ,Space,32)@c click@c input(undefined,undefined)@c change@c | c i=abc,0 t=one/two,0 s=1 c=true
+c	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@c keyup(ArrowDown,ArrowDown,40)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@c keyup(ArrowUp,ArrowUp,38)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@c keyup(ArrowLeft,ArrowLeft,37)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@c keyup(ArrowRight,ArrowRight,39)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@c keyup(ArrowRight,ArrowRight,39,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Escape	keydown(Escape,Escape,27)@c keyup(Escape,Escape,27)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Tab	keydown(Tab,Tab,9)@c keyup(Tab,Tab,9)@b | b i=abc,0 t=one/two,0 s=1 c=false
+c	-	shift	Tab	keydown(Tab,Tab,9,shift)@c keyup(Tab,Tab,9,shift)@s | s i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Backspace	keydown(Backspace,Backspace,8)@c keyup(Backspace,Backspace,8)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Delete	keydown(Delete,Delete,46)@c keyup(Delete,Delete,46)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Home	keydown(Home,Home,36)@c keyup(Home,Home,36)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	End	keydown(End,End,35)@c keyup(End,End,35)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	PageUp	keydown(PageUp,PageUp,33)@c keyup(PageUp,PageUp,33)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	PageDown	keydown(PageDown,PageDown,34)@c keyup(PageDown,PageDown,34)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	F2	keydown(F2,F2,113)@c keyup(F2,F2,113)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	F9	keydown(F9,F9,120)@c keyup(F9,F9,120)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	-	Enter	keydown(Enter,Enter,13)@c keypress(Enter,Enter,13,c13)@c keyup(Enter,Enter,13)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	meta	b	keydown(b,KeyB,66,meta)@c keyup(b,KeyB,66,meta)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	-	ctrl	b	keydown(b,KeyB,66,ctrl)@c keyup(b,KeyB,66,ctrl)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	a	keydown(a,KeyA,65)@c keyup(a,KeyA,65)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	shift	A	keydown(A,KeyA,65,shift)@c keyup(A,KeyA,65,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	1	keydown(1,Digit1,49)@c keyup(1,Digit1,49)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	shift	!	keydown(!,Digit1,49,shift)@c keyup(!,Digit1,49,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	.	keydown(.,Period,190)@c keyup(.,Period,190)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Space	keydown( ,Space,32)@c keyup( ,Space,32)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@c keyup(ArrowDown,ArrowDown,40)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@c keyup(ArrowUp,ArrowUp,38)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@c keyup(ArrowLeft,ArrowLeft,37)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@c keyup(ArrowRight,ArrowRight,39)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@c keyup(ArrowRight,ArrowRight,39,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Escape	keydown(Escape,Escape,27)@c keyup(Escape,Escape,27)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Tab	keydown(Tab,Tab,9)@c keyup(Tab,Tab,9)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@c keyup(Tab,Tab,9,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Backspace	keydown(Backspace,Backspace,8)@c keyup(Backspace,Backspace,8)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Delete	keydown(Delete,Delete,46)@c keyup(Delete,Delete,46)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Home	keydown(Home,Home,36)@c keyup(Home,Home,36)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	End	keydown(End,End,35)@c keyup(End,End,35)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	PageUp	keydown(PageUp,PageUp,33)@c keyup(PageUp,PageUp,33)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	PageDown	keydown(PageDown,PageDown,34)@c keyup(PageDown,PageDown,34)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	F2	keydown(F2,F2,113)@c keyup(F2,F2,113)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	F9	keydown(F9,F9,120)@c keyup(F9,F9,120)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	-	Enter	keydown(Enter,Enter,13)@c keyup(Enter,Enter,13)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	meta	b	keydown(b,KeyB,66,meta)@c keyup(b,KeyB,66,meta)@c | c i=abc,0 t=one/two,0 s=1 c=false
+c	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@c keyup(b,KeyB,66,ctrl)@c | c i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	a	keydown(a,KeyA,65)@b keypress(a,KeyA,97,c97)@b keyup(a,KeyA,65)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	shift	A	keydown(A,KeyA,65,shift)@b keypress(A,KeyA,65,c65,shift)@b keyup(A,KeyA,65,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	1	keydown(1,Digit1,49)@b keypress(1,Digit1,49,c49)@b keyup(1,Digit1,49)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	shift	!	keydown(!,Digit1,49,shift)@b keypress(!,Digit1,33,c33,shift)@b keyup(!,Digit1,49,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	.	keydown(.,Period,190)@b keypress(.,Period,46,c46)@b keyup(.,Period,190)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Space	keydown( ,Space,32)@b keypress( ,Space,32,c32)@b keyup( ,Space,32)@b click@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@b keyup(ArrowDown,ArrowDown,40)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@b keyup(ArrowUp,ArrowUp,38)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@b keyup(ArrowLeft,ArrowLeft,37)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@b keyup(ArrowRight,ArrowRight,39)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@b keyup(ArrowRight,ArrowRight,39,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Escape	keydown(Escape,Escape,27)@b keyup(Escape,Escape,27)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Tab	keydown(Tab,Tab,9)@b keyup(Tab,Tab,9)@a | a i=abc,0 t=one/two,0 s=1 c=false
+b	-	shift	Tab	keydown(Tab,Tab,9,shift)@b keyup(Tab,Tab,9,shift)@c | c i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Backspace	keydown(Backspace,Backspace,8)@b keyup(Backspace,Backspace,8)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Delete	keydown(Delete,Delete,46)@b keyup(Delete,Delete,46)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Home	keydown(Home,Home,36)@b keyup(Home,Home,36)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	End	keydown(End,End,35)@b keyup(End,End,35)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	PageUp	keydown(PageUp,PageUp,33)@b keyup(PageUp,PageUp,33)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	PageDown	keydown(PageDown,PageDown,34)@b keyup(PageDown,PageDown,34)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	F2	keydown(F2,F2,113)@b keyup(F2,F2,113)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	F9	keydown(F9,F9,120)@b keyup(F9,F9,120)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	-	Enter	keydown(Enter,Enter,13)@b keypress(Enter,Enter,13,c13)@b click@b keyup(Enter,Enter,13)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	meta	b	keydown(b,KeyB,66,meta)@b keyup(b,KeyB,66,meta)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	-	ctrl	b	keydown(b,KeyB,66,ctrl)@b keyup(b,KeyB,66,ctrl)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	a	keydown(a,KeyA,65)@b keyup(a,KeyA,65)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	shift	A	keydown(A,KeyA,65,shift)@b keyup(A,KeyA,65,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	1	keydown(1,Digit1,49)@b keyup(1,Digit1,49)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	shift	!	keydown(!,Digit1,49,shift)@b keyup(!,Digit1,49,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	.	keydown(.,Period,190)@b keyup(.,Period,190)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Space	keydown( ,Space,32)@b keyup( ,Space,32)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@b keyup(ArrowDown,ArrowDown,40)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@b keyup(ArrowUp,ArrowUp,38)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@b keyup(ArrowLeft,ArrowLeft,37)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@b keyup(ArrowRight,ArrowRight,39)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@b keyup(ArrowRight,ArrowRight,39,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Escape	keydown(Escape,Escape,27)@b keyup(Escape,Escape,27)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Tab	keydown(Tab,Tab,9)@b keyup(Tab,Tab,9)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@b keyup(Tab,Tab,9,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Backspace	keydown(Backspace,Backspace,8)@b keyup(Backspace,Backspace,8)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Delete	keydown(Delete,Delete,46)@b keyup(Delete,Delete,46)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Home	keydown(Home,Home,36)@b keyup(Home,Home,36)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	End	keydown(End,End,35)@b keyup(End,End,35)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	PageUp	keydown(PageUp,PageUp,33)@b keyup(PageUp,PageUp,33)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	PageDown	keydown(PageDown,PageDown,34)@b keyup(PageDown,PageDown,34)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	F2	keydown(F2,F2,113)@b keyup(F2,F2,113)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	F9	keydown(F9,F9,120)@b keyup(F9,F9,120)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	-	Enter	keydown(Enter,Enter,13)@b keyup(Enter,Enter,13)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	meta	b	keydown(b,KeyB,66,meta)@b keyup(b,KeyB,66,meta)@b | b i=abc,0 t=one/two,0 s=1 c=false
+b	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@b keyup(b,KeyB,66,ctrl)@b | b i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	a	keydown(a,KeyA,65)@a keypress(a,KeyA,97,c97)@a keyup(a,KeyA,65)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	shift	A	keydown(A,KeyA,65,shift)@a keypress(A,KeyA,65,c65,shift)@a keyup(A,KeyA,65,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	1	keydown(1,Digit1,49)@a keypress(1,Digit1,49,c49)@a keyup(1,Digit1,49)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	shift	!	keydown(!,Digit1,49,shift)@a keypress(!,Digit1,33,c33,shift)@a keyup(!,Digit1,49,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	.	keydown(.,Period,190)@a keypress(.,Period,46,c46)@a keyup(.,Period,190)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Space	keydown( ,Space,32)@a keypress( ,Space,32,c32)@a keyup( ,Space,32)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@a keyup(ArrowDown,ArrowDown,40)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@a keyup(ArrowUp,ArrowUp,38)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@a keyup(ArrowLeft,ArrowLeft,37)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@a keyup(ArrowRight,ArrowRight,39)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@a keyup(ArrowRight,ArrowRight,39,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Escape	keydown(Escape,Escape,27)@a keyup(Escape,Escape,27)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Tab	keydown(Tab,Tab,9)@a keyup(Tab,Tab,9)@d | d i=abc,0 t=one/two,0 s=1 c=false
+a	-	shift	Tab	keydown(Tab,Tab,9,shift)@a keyup(Tab,Tab,9,shift)@b | b i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Backspace	keydown(Backspace,Backspace,8)@a keyup(Backspace,Backspace,8)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Delete	keydown(Delete,Delete,46)@a keyup(Delete,Delete,46)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Home	keydown(Home,Home,36)@a keyup(Home,Home,36)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	End	keydown(End,End,35)@a keyup(End,End,35)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	PageUp	keydown(PageUp,PageUp,33)@a keyup(PageUp,PageUp,33)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	PageDown	keydown(PageDown,PageDown,34)@a keyup(PageDown,PageDown,34)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	F2	keydown(F2,F2,113)@a keyup(F2,F2,113)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	F9	keydown(F9,F9,120)@a keyup(F9,F9,120)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	-	Enter	keydown(Enter,Enter,13)@a click@a keyup(Enter,Enter,13)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	meta	b	keydown(b,KeyB,66,meta)@a keyup(b,KeyB,66,meta)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	-	ctrl	b	keydown(b,KeyB,66,ctrl)@a keyup(b,KeyB,66,ctrl)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	a	keydown(a,KeyA,65)@a keyup(a,KeyA,65)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	shift	A	keydown(A,KeyA,65,shift)@a keyup(A,KeyA,65,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	1	keydown(1,Digit1,49)@a keyup(1,Digit1,49)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	shift	!	keydown(!,Digit1,49,shift)@a keyup(!,Digit1,49,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	.	keydown(.,Period,190)@a keyup(.,Period,190)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Space	keydown( ,Space,32)@a keyup( ,Space,32)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@a keyup(ArrowDown,ArrowDown,40)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@a keyup(ArrowUp,ArrowUp,38)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@a keyup(ArrowLeft,ArrowLeft,37)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@a keyup(ArrowRight,ArrowRight,39)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@a keyup(ArrowRight,ArrowRight,39,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Escape	keydown(Escape,Escape,27)@a keyup(Escape,Escape,27)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Tab	keydown(Tab,Tab,9)@a keyup(Tab,Tab,9)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@a keyup(Tab,Tab,9,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Backspace	keydown(Backspace,Backspace,8)@a keyup(Backspace,Backspace,8)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Delete	keydown(Delete,Delete,46)@a keyup(Delete,Delete,46)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Home	keydown(Home,Home,36)@a keyup(Home,Home,36)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	End	keydown(End,End,35)@a keyup(End,End,35)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	PageUp	keydown(PageUp,PageUp,33)@a keyup(PageUp,PageUp,33)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	PageDown	keydown(PageDown,PageDown,34)@a keyup(PageDown,PageDown,34)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	F2	keydown(F2,F2,113)@a keyup(F2,F2,113)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	F9	keydown(F9,F9,120)@a keyup(F9,F9,120)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	-	Enter	keydown(Enter,Enter,13)@a keyup(Enter,Enter,13)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	meta	b	keydown(b,KeyB,66,meta)@a keyup(b,KeyB,66,meta)@a | a i=abc,0 t=one/two,0 s=1 c=false
+a	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@a keyup(b,KeyB,66,ctrl)@a | a i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	a	keydown(a,KeyA,65)@d keypress(a,KeyA,97,c97)@d keyup(a,KeyA,65)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	shift	A	keydown(A,KeyA,65,shift)@d keypress(A,KeyA,65,c65,shift)@d keyup(A,KeyA,65,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	1	keydown(1,Digit1,49)@d keypress(1,Digit1,49,c49)@d keyup(1,Digit1,49)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	shift	!	keydown(!,Digit1,49,shift)@d keypress(!,Digit1,33,c33,shift)@d keyup(!,Digit1,49,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	.	keydown(.,Period,190)@d keypress(.,Period,46,c46)@d keyup(.,Period,190)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Space	keydown( ,Space,32)@d keypress( ,Space,32,c32)@d keyup( ,Space,32)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@d keyup(ArrowDown,ArrowDown,40)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@d keyup(ArrowUp,ArrowUp,38)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@d keyup(ArrowLeft,ArrowLeft,37)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@d keyup(ArrowRight,ArrowRight,39)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@d keyup(ArrowRight,ArrowRight,39,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Escape	keydown(Escape,Escape,27)@d keyup(Escape,Escape,27)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	shift	Tab	keydown(Tab,Tab,9,shift)@d keyup(Tab,Tab,9,shift)@a | a i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Backspace	keydown(Backspace,Backspace,8)@d keyup(Backspace,Backspace,8)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Delete	keydown(Delete,Delete,46)@d keyup(Delete,Delete,46)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Home	keydown(Home,Home,36)@d keyup(Home,Home,36)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	End	keydown(End,End,35)@d keyup(End,End,35)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	PageUp	keydown(PageUp,PageUp,33)@d keyup(PageUp,PageUp,33)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	PageDown	keydown(PageDown,PageDown,34)@d keyup(PageDown,PageDown,34)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	F2	keydown(F2,F2,113)@d keyup(F2,F2,113)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	F9	keydown(F9,F9,120)@d keyup(F9,F9,120)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	-	Enter	keydown(Enter,Enter,13)@d keypress(Enter,Enter,13,c13)@d keyup(Enter,Enter,13)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	meta	b	keydown(b,KeyB,66,meta)@d keyup(b,KeyB,66,meta)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	-	ctrl	b	keydown(b,KeyB,66,ctrl)@d keyup(b,KeyB,66,ctrl)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	a	keydown(a,KeyA,65)@d keyup(a,KeyA,65)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	shift	A	keydown(A,KeyA,65,shift)@d keyup(A,KeyA,65,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	1	keydown(1,Digit1,49)@d keyup(1,Digit1,49)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	shift	!	keydown(!,Digit1,49,shift)@d keyup(!,Digit1,49,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	.	keydown(.,Period,190)@d keyup(.,Period,190)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Space	keydown( ,Space,32)@d keyup( ,Space,32)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	ArrowDown	keydown(ArrowDown,ArrowDown,40)@d keyup(ArrowDown,ArrowDown,40)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	ArrowUp	keydown(ArrowUp,ArrowUp,38)@d keyup(ArrowUp,ArrowUp,38)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	ArrowLeft	keydown(ArrowLeft,ArrowLeft,37)@d keyup(ArrowLeft,ArrowLeft,37)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	ArrowRight	keydown(ArrowRight,ArrowRight,39)@d keyup(ArrowRight,ArrowRight,39)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	shift	ArrowRight	keydown(ArrowRight,ArrowRight,39,shift)@d keyup(ArrowRight,ArrowRight,39,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Escape	keydown(Escape,Escape,27)@d keyup(Escape,Escape,27)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Tab	keydown(Tab,Tab,9)@d keyup(Tab,Tab,9)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	shift	Tab	keydown(Tab,Tab,9,shift)@d keyup(Tab,Tab,9,shift)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Backspace	keydown(Backspace,Backspace,8)@d keyup(Backspace,Backspace,8)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Delete	keydown(Delete,Delete,46)@d keyup(Delete,Delete,46)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Home	keydown(Home,Home,36)@d keyup(Home,Home,36)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	End	keydown(End,End,35)@d keyup(End,End,35)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	PageUp	keydown(PageUp,PageUp,33)@d keyup(PageUp,PageUp,33)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	PageDown	keydown(PageDown,PageDown,34)@d keyup(PageDown,PageDown,34)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	F2	keydown(F2,F2,113)@d keyup(F2,F2,113)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	F9	keydown(F9,F9,120)@d keyup(F9,F9,120)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	-	Enter	keydown(Enter,Enter,13)@d keyup(Enter,Enter,13)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	meta	b	keydown(b,KeyB,66,meta)@d keyup(b,KeyB,66,meta)@d | d i=abc,0 t=one/two,0 s=1 c=false
+d	keydown	ctrl	b	keydown(b,KeyB,66,ctrl)@d keyup(b,KeyB,66,ctrl)@d | d i=abc,0 t=one/two,0 s=1 c=false

@@ -646,6 +646,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 		Unseen:    f.unseen,
 		Held:      func() *dom.Holder { return s.holder(f) },
 		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Keeps:     s.ownKey,
 		Elsewhere: s.linksElsewhere,
 		Save:      func(address, name string) { s.saveIn(f, address, name) },
 		Standing:  live.standing,

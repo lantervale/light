@@ -149,7 +149,6 @@ func (s *Screen) runScripts() {
 		set.deliver()
 	}
 	s.pointer(page, set)
-	s.keys(set)
 }
 
 // giveFrame runs a frame of the scripts of a document, and asks for the
@@ -187,6 +186,8 @@ func (s *Screen) start(tab *tabs.Tab, session *session, page *web.Page) *running
 		return nil
 	}
 	live.rt = rt
+	hasKeys := func(other *running) bool { return other.keyboard }
+	live.keyboard = !slices.ContainsFunc(s.scripted(session.frames[page]), hasKeys)
 	session.scripts = live
 	rt.Start()
 	return live
@@ -430,45 +431,10 @@ func pagePoint(live *running, at geom.Vec2) dom.Point {
 	return dom.Point{X: at.X / zoom, Y: at.Y / zoom}
 }
 
-// keys tells the scripts of the document last clicked in of what the
-// keys pressed since typed. The keys that type nothing reach them
-// through ui, before it acts on them (dom.Host.Hears).
-func (s *Screen) keys(set *framed) {
-	in := s.win.Input()
-	if !s.hearing() {
-		return
-	}
-	for _, live := range s.scripted(set) {
-		if !live.keyboard || live.rt.Closed() {
-			continue
-		}
-		held := s.held()
-		for _, r := range in.Text() {
-			live.rt.Key(string(r), codeOf(r), held)
-		}
-	}
-}
-
 // hearing reports whether the shown page may hear the keys: the
 // address field is not being edited and nothing of light's is over it.
 func (s *Screen) hearing() bool {
 	return !s.editing && !s.overlaid()
-}
-
-// codeOf is the code of the key that types r on a US keyboard, "" for
-// one light does not know.
-func codeOf(r rune) string {
-	switch {
-	case r == ' ':
-		return "Space"
-	case r >= 'a' && r <= 'z':
-		return "Key" + strings.ToUpper(string(r))
-	case r >= 'A' && r <= 'Z':
-		return "Key" + string(r)
-	case r >= '0' && r <= '9':
-		return "Digit" + string(r)
-	}
-	return ""
 }
 
 // scriptHost is what a page's scripts ask of the screen. What moves
@@ -555,6 +521,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			return s.pageSize(live.page)
 		},
 		Hears:     func() bool { return live.keyboard && s.hearing() },
+		Keeps:     s.ownKey,
 		Elsewhere: s.linksElsewhere,
 		Save:      func(address, name string) { s.saveShown(tab, address, name) },
 		Standing:  live.standing,

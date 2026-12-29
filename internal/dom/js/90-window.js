@@ -217,6 +217,7 @@ const eventOf = (type, init) => {
   else if (type.endsWith("pointercapture")) event = new PointerEvent(type, { ...full, cancelable: false });
   else if (type === "click" || type.startsWith("pointer")) event = new PointerEvent(type, full);
   else if (type.startsWith("key")) event = new KeyboardEvent(type, full);
+  else if (type === "input" && full.plain) event = new Event(type, { ...full, cancelable: false });
   else if (type === "input") event = new InputEvent(type, { ...full, cancelable: false });
   else if (type === "beforeinput") event = new InputEvent(type, full);
   else if (type === "change" || type === "select") event = new Event(type, { ...full, cancelable: false, composed: false });
