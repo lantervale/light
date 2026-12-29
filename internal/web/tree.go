@@ -121,7 +121,7 @@ func (t *Tree) Handled(event string) bool { return t.handlers["on"+event] }
 // kept are the elements the page's scripts are told entered the page: those
 // that run, and those the page is read by.
 //
-//nolint:gochecknoglobals,exhaustive // the elements kept, not every element there is
+//nolint:gochecknoglobals // a constant list
 var kept = map[string]bool{
 	webdom.Script: true, webdom.Style: true, webdom.Link: true, webdom.Meta: true, webdom.Title: true, webdom.Base: true,
 }
@@ -204,9 +204,10 @@ func (t *Tree) Fragment(markup, within string) []*webdom.Node {
 // formatting are the elements whose attributes html's parser sorts by
 // name as it reads them.
 //
-//nolint:gochecknoglobals,exhaustive // the elements sorted, not every element there is
+//nolint:gochecknoglobals // a constant list
 var formatting = map[string]bool{
-	webdom.A: true, webdom.B: true, webdom.Big: true, webdom.Code: true, webdom.Em: true, webdom.Font: true, webdom.I: true,
+	webdom.A: true, webdom.B: true, webdom.Big: true, webdom.Code: true, webdom.Em: true, webdom.Font: true,
+	webdom.I:    true,
 	webdom.Nobr: true, webdom.S: true, webdom.Small: true, webdom.Strike: true, webdom.Strong: true, webdom.Tt: true,
 	webdom.U: true,
 }

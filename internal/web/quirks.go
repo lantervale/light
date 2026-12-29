@@ -151,7 +151,8 @@ func (t *Tree) rehold(n *webdom.Node) {
 	}
 }
 
-// hold keeps the pictures of a table cell on one line in a page in quirks mode: the cell is then as wide as all of them.
+// hold keeps the pictures of a table cell on one line in a page in quirks mode: the cell
+// is then as wide as all of them.
 // A cell with a width of its own, or with anything but pictures, wraps as
 // any other.
 func (b *builder) hold(cell *webdom.Node) {

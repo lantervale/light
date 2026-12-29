@@ -1,4 +1,4 @@
-package webdom
+package webdom //nolint:testpackage // turns the parser's tree itself, which Parse keeps to itself
 
 import (
 	"fmt"
@@ -44,9 +44,9 @@ func TestATurnedPageSaysWhatTheParserMade(t *testing.T) {
 		t.Fatalf("no pages of internal/dom: %v", err)
 	}
 	for _, file := range append(kept, pagesUnder(t, os.Getenv("LIGHT_TURN_PAGES"))...) {
-		markup, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
+		markup, failed := os.ReadFile(file)
+		if failed != nil {
+			t.Fatal(failed)
 		}
 		t.Run(filepath.Base(file), func(t *testing.T) { sameWhenTurned(t, string(markup)) })
 	}
@@ -101,7 +101,7 @@ func at(lines []string, i int) string {
 // saidByTheParser is a line for each node of the parser's tree, in the order of the
 // page: its depth, what it is, and its attributes, of those written twice the first.
 func saidByTheParser(root *html.Node) []string {
-	kinds := map[html.NodeType]Kind{
+	kinds := map[html.NodeType]Kind{ //nolint:exhaustive // the parser's trees have no others
 		html.ElementNode: KindElement, html.TextNode: KindText, html.CommentNode: KindComment,
 		html.DoctypeNode: KindDoctype, html.DocumentNode: KindDocument,
 	}
@@ -112,7 +112,7 @@ func saidByTheParser(root *html.Node) []string {
 	var walk func(n *html.Node, depth int)
 	walk = func(n *html.Node, depth int) {
 		space, name, text := "", n.Data, ""
-		switch n.Type {
+		switch n.Type { //nolint:exhaustive // the others have their name alone
 		case html.ElementNode:
 			space = spaces[n.Namespace]
 		case html.TextNode, html.CommentNode:

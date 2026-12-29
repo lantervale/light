@@ -35,7 +35,8 @@ func ParseUpTo(markup string, scripts bool, most int) (*Node, *Node, error) {
 // element of HTML of the tag within, whose document's scripts run or not.
 func ParseFragment(markup, within string, scripts bool) ([]*Node, error) {
 	context := &html.Node{Type: html.ElementNode, Data: within, DataAtom: atom.Lookup([]byte(within))}
-	made, err := html.ParseFragmentWithOptions(strings.NewReader(markup), context, html.ParseOptionEnableScripting(scripts))
+	scripting := html.ParseOptionEnableScripting(scripts)
+	made, err := html.ParseFragmentWithOptions(strings.NewReader(markup), context, scripting)
 	if err != nil {
 		return nil, err
 	}

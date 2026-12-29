@@ -136,9 +136,9 @@ func TestTheElementsOfXHTMLAreThoseHTMLIsReadInto(t *testing.T) {
 	}
 	top := webdom.FirstChild(root)
 	body := webdom.LastChild(top)
-	if !webdom.IsHTML(top, "html") || !webdom.IsHTML(webdom.FirstChild(top), webdom.Head) || !webdom.IsHTML(body, webdom.Body) {
-		t.Fatalf("html, head and body are %s, %s, %s",
-			webdom.TagName(top), webdom.TagName(webdom.FirstChild(top)), webdom.TagName(body))
+	head := webdom.FirstChild(top)
+	if !webdom.IsHTML(top, "html") || !webdom.IsHTML(head, webdom.Head) || !webdom.IsHTML(body, webdom.Body) {
+		t.Fatalf("html, head and body are %s, %s, %s", webdom.TagName(top), webdom.TagName(head), webdom.TagName(body))
 	}
 
 	upper := webdom.FirstChild(body)

@@ -30,10 +30,10 @@ const (
 	fieldMark = "light-form-of"
 )
 
-//nolint:gochecknoglobals,exhaustive // the elements a form owns, not every element there is
+//nolint:gochecknoglobals // a constant list: the elements a form owns
 var owned = map[string]bool{
-	webdom.Button: true, webdom.Fieldset: true, webdom.Img: true, webdom.Input: true, webdom.Object: true, webdom.Output: true,
-	webdom.Select: true, webdom.Textarea: true,
+	webdom.Button: true, webdom.Fieldset: true, webdom.Img: true, webdom.Input: true, webdom.Object: true,
+	webdom.Output: true, webdom.Select: true, webdom.Textarea: true,
 }
 
 // tags are what a pass over the tags of a page tells of its forms: whether

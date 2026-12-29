@@ -398,7 +398,10 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}
-	doc := ui.NewDocument(append(opts, ui.Page(root), ui.FetchImages(b.watch.watched(b.picture(ctx))), ui.FetchFonts(b.fonts(ctx)),
+	doc := ui.NewDocument(append(opts,
+		ui.Page(root),
+		ui.FetchImages(b.watch.watched(b.picture(ctx))),
+		ui.FetchFonts(b.fonts(ctx)),
 		css.FetchSheets(b.imports(ctx)))...)
 	b.doc = doc
 	if b.tree != nil {
