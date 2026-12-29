@@ -8,9 +8,6 @@ import (
 	"github.com/lantervale/light/internal/web"
 )
 
-// fontsKept is the name of light's own cache of fonts, among those of ember.
-const fontsKept = "fonts"
-
 // cacheKey names caches as the developer tools list them: those of a
 // name, that every page shares or that each document has of its own.
 type cacheKey struct {
@@ -92,9 +89,6 @@ func (p *Profile) cachesHeld() devtools.Caches {
 	for _, st := range caches.Shared.Stats() {
 		add(st, true, "", 0)
 	}
-	fonts := p.fonts.Stats()
-	fonts.Name = fontsKept
-	add(fonts, true, "", 0)
 
 	for _, s := range p.screens {
 		held.Pages += len(s.browser.Tabs)
@@ -116,14 +110,12 @@ func (p *Profile) cachesHeld() devtools.Caches {
 
 // emptyCache empties the caches of key.
 func (p *Profile) emptyCache(key cacheKey) {
-	switch {
-	case !key.shared:
-		for _, kept := range p.documents() {
-			kept.doc.Caches().Empty(key.name)
-		}
-	case key.name == fontsKept:
-		p.fonts.Empty()
-	default:
+	if key.shared {
 		caches.Shared.Empty(key.name)
+		return
+	}
+
+	for _, kept := range p.documents() {
+		kept.doc.Caches().Empty(key.name)
 	}
 }
