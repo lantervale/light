@@ -3,6 +3,7 @@ package app //nolint:testpackage // the memory handed back is counted in place o
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -10,14 +11,14 @@ import (
 
 func TestMemoryIsHandedBackOnceForTabsClosedTogether(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		given := 0
-		back := handBack{give: func() { given++ }}
-		after := func(wait time.Duration, want int) {
+		var given atomic.Int32
+		back := handBack{give: func() { given.Add(1) }}
+		after := func(wait time.Duration, want int32) {
 			t.Helper()
 			time.Sleep(wait)
 			synctest.Wait()
-			if given != want {
-				t.Fatalf("handed back %d times, want %d", given, want)
+			if got := given.Load(); got != want {
+				t.Fatalf("handed back %d times, want %d", got, want)
 			}
 		}
 
