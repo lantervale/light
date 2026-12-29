@@ -116,6 +116,8 @@ func (r *Runtime) elementOps() map[string]op {
 		"scrollTo":     r.on(r.scrollTo),
 		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,
+		"allAt":        r.allAt,
+		"caretAt":      r.caretAt,
 
 		"setCapture":     r.of(r.setCapture),
 		"releaseCapture": r.of(r.releaseCapture),
