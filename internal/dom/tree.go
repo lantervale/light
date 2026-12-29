@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
@@ -31,14 +29,14 @@ const (
 // element, text and comment, shown or not. What ui shows of a node is
 // asked of the tree, which keeps it like the node.
 
-// element is the first child of n that is an element of that tag, nil
-// for none.
-func element(n *webdom.Node, tag atom.Atom) *webdom.Node {
+// element is the first child of n that is the element of HTML of that name, any
+// for "", nil for none.
+func element(n *webdom.Node, name string) *webdom.Node {
 	if n == nil {
 		return nil
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-		if webdom.KindOf(c) == webdom.KindElement && (tag == 0 || webdom.AtomOf(c) == tag) && ofHTML(c) {
+		if ofHTML(c) && (name == "" || webdom.TagName(c) == name) {
 			return c
 		}
 	}
@@ -46,11 +44,11 @@ func element(n *webdom.Node, tag atom.Atom) *webdom.Node {
 }
 
 // top is the page's html element, nil for a page left without one.
-func (r *Runtime) top() *webdom.Node { return element(r.tree.Root(), 0) }
+func (r *Runtime) top() *webdom.Node { return element(r.tree.Root(), "") }
 
-func (r *Runtime) head() *webdom.Node { return element(r.top(), atom.Head) }
+func (r *Runtime) head() *webdom.Node { return element(r.top(), webdom.Head) }
 
-func (r *Runtime) body() *webdom.Node { return element(r.top(), atom.Body) }
+func (r *Runtime) body() *webdom.Node { return element(r.top(), webdom.Body) }
 
 // kids are the children of n, its elements only when asked.
 func kids(n *webdom.Node, elements bool) []*webdom.Node {
@@ -96,7 +94,7 @@ func inside(root, u *ui.Node) bool {
 
 // connected reports whether what u shows is in the page.
 func (r *Runtime) connected(u *ui.Node) bool {
-	n := r.tree.Of(u)
+	n := u
 	return n != nil && r.tree.Connected(n)
 }
 
@@ -452,13 +450,13 @@ func (r *Runtime) clone(n *webdom.Node, a arguments) (any, error) {
 // copyOf is a copy of n, of what it holds too when deep.
 func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	c := webdom.CopyOf(n)
-	if webdom.AtomOf(n) == atom.Template && ofHTML(n) {
+	if webdom.IsHTML(n, webdom.Template) {
 		r.tree.GiveContent(c)
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
 		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
-	if r.records.about(n).ran {
+	if about(n).ran {
 		r.neverRuns(c)
 	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
@@ -583,7 +581,7 @@ func (r *Runtime) fragment(a arguments) (any, error) {
 func (r *Runtime) markup(text, within string) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
 	never := func(c *webdom.Node) bool {
-		if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
+		if isScript(c) {
 			r.neverRuns(c)
 		}
 		return true
@@ -873,7 +871,7 @@ func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime 
 }
 
 // forget lets go of a tree that is out of the page, unless a script
-// holds a node of it: what ui has of its nodes, and whether its
+// holds a node of it: what light hung on its nodes, and whether its
 // scripts ran. A document a script made stays as long as a node of it is
 // held, wherever that node is: it can be asked for its document.
 func (r *Runtime) forget(top *webdom.Node) {
@@ -887,7 +885,7 @@ func (r *Runtime) forget(top *webdom.Node) {
 		return
 	}
 	drop := func(n *webdom.Node) bool {
-		r.records.drop(n)
+		drop(n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}
@@ -903,7 +901,7 @@ func (r *Runtime) forget(top *webdom.Node) {
 func (r *Runtime) ownWithin(document *webdom.Node) int {
 	count := 0
 	r.each(document, func(n *webdom.Node) {
-		if known := r.records.about(n); known.owner == document && known.number == 0 {
+		if known := about(n); known.owner == document && known.number == 0 {
 			count++
 		}
 	})

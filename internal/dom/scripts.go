@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -33,8 +31,7 @@ type scriptsOf struct {
 
 // isScript reports whether n is a script element, of HTML or of SVG.
 func isScript(n *webdom.Node) bool {
-	return n != nil && webdom.KindOf(n) == webdom.KindElement &&
-		(webdom.AtomOf(n) == atom.Script && ofHTML(n) || webdom.TagName(n) == "script" && ofSVG(n))
+	return n != nil && (webdom.IsHTML(n, webdom.Script) || webdom.IsSVG(n, webdom.Script))
 }
 
 // ofHTML reports whether n is an element of HTML.
@@ -68,7 +65,7 @@ func childText(n *webdom.Node) string {
 // was about to, one out of the page, one with nothing to run or of a
 // type that is no script's.
 func (r *Runtime) prepare(n *webdom.Node) {
-	if r.closed || !isScript(n) || r.records.about(n).ran {
+	if r.closed || !isScript(n) || about(n).ran {
 		return
 	}
 	if r.scripts.batches > 0 {
@@ -92,7 +89,7 @@ func (r *Runtime) prepare(n *webdom.Node) {
 		return
 	}
 	_, async := attribute(n, "async")
-	ordered := !async && !r.records.about(n).forced
+	ordered := !async && !about(n).forced
 	address := ""
 	if external {
 		if address = r.resolve(src); strings.Trim(src, " \t\n\f\r") == "" || address == "" {
@@ -149,7 +146,7 @@ func (r *Runtime) force(n *webdom.Node, on bool) { r.note(n, func(k *nodeRecord)
 // document: one moved to another document once prepared runs in
 // neither, nor here once that document closed.
 func (r *Runtime) ours(n *webdom.Node) bool {
-	kept := r.records.about(n).keeper
+	kept := about(n).keeper
 	return (kept == nil || kept == r) && r.home(n) == nil
 }
 
@@ -199,7 +196,7 @@ func (r *Runtime) async(n *webdom.Node, a arguments) (any, error) {
 		return nothing()
 	}
 	_, set := attribute(n, "async")
-	return set || r.records.about(n).forced, nil
+	return set || about(n).forced, nil
 }
 
 // parsedScripts are the script elements the parser prepared: those that are

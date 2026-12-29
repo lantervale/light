@@ -179,7 +179,8 @@ func TestAnExternalPageIsBuiltWithItsSheetsAndPictures(t *testing.T) {
 	if got := s.title(srv.URL + "/"); got != "A crypt" {
 		t.Errorf("the tab is named %q", got)
 	}
-	if text := doc.Body().Text(); strings.Contains(text, "alert") || !strings.Contains(text, "It floods every spring") {
+	text := wordsUnder(doc.Body())
+	if strings.Contains(text, "alert") || !strings.Contains(text, "It floods every spring") {
 		t.Errorf("the page reads %q", text)
 	}
 	if !doc.HTML().HasClass("site") || doc.Body().ID() != "top" {
@@ -203,8 +204,8 @@ func TestAnExternalPageIsBuiltWithItsSheetsAndPictures(t *testing.T) {
 			t.Errorf("#%s is %v by %v, want %v", id, r.W, r.H, want)
 		}
 	}
-	if h1 := doc.Body().Children()[1]; h1.Box().H != 40 || h1.Box().Y != 0 {
-		t.Errorf("the h1 is at %v: the sheet's body and h1 rules, its @media print left out", h1.Box())
+	if h1 := doc.Body().Children()[1]; doc.BorderBox(h1).H != 40 || doc.BorderBox(h1).Y != 0 {
+		t.Errorf("the h1 is at %v: the sheet's body and h1 rules, its @media print left out", doc.BorderBox(h1))
 	}
 	s.until("the picture that is none is a warning", func() bool {
 		return slices.ContainsFunc(doc.Warnings(), func(err error) bool {

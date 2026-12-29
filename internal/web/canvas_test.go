@@ -31,11 +31,11 @@ func TestACanvasIsAReplacedBoxOfItsAttributesSize(t *testing.T) {
 		if n.Tag().String() != "canvas" {
 			t.Errorf("#%s is a %s", id, n.Tag())
 		}
-		if got := n.Box(); geom.V2(got.W, got.H) != want {
+		if got := doc.BorderBox(n); geom.V2(got.W, got.H) != want {
 			t.Errorf("#%s is %v by %v, want %v", id, got.W, got.H, want)
 		}
 	}
-	if doc.ByID("fallback") != nil {
-		t.Error("the canvas was built with what it holds for browsers that draw none")
+	if held := doc.ByID("fallback"); held == nil || doc.BorderBox(held) != (geom.Rect{}) {
+		t.Error("what the canvas holds for browsers that draw none is not in it, or is drawn")
 	}
 }

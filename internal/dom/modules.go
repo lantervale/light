@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
@@ -399,7 +397,7 @@ func (r *Runtime) preload() {
 	walk(r.tree.Root(), func(n *webdom.Node) bool {
 		rel, _ := attribute(n, "rel")
 		href, linked := attribute(n, "href")
-		if webdom.AtomOf(n) != atom.Link || !linked || !strings.EqualFold(strings.TrimSpace(rel), "modulepreload") {
+		if !webdom.IsHTML(n, webdom.Link) || !linked || !strings.EqualFold(strings.TrimSpace(rel), "modulepreload") {
 			return true
 		}
 		if address := r.resolve(href); address != "" {

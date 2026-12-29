@@ -19,20 +19,20 @@ func TestANodeNothingIsKnownOfHasNoRecord(t *testing.T) {
 	n := webdom.NewElementNS(webdom.NamespaceHTML, "script")
 
 	r.note(n, func(k *nodeRecord) { k.loose = false })
-	if len(r.records) != 0 {
+	if webdom.RecordOf(n) != nil {
 		t.Error("a note that says nothing is kept")
 	}
 
 	number := r.ref(n)
 	r.force(n, true)
 	r.release(number)
-	if len(r.records) != 1 || !r.records.about(n).forced || r.number(n) != 0 {
-		t.Errorf("a node no script holds any more is known as %+v", r.records.about(n))
+	if !about(n).forced || r.number(n) != 0 {
+		t.Errorf("a node no script holds any more is known as %+v", about(n))
 	}
 
 	r.force(n, false)
-	if len(r.records) != 0 {
-		t.Errorf("with its last note gone a node is known as %+v", r.records.about(n))
+	if webdom.RecordOf(n) != nil {
+		t.Errorf("with its last note gone a node is known as %+v", about(n))
 	}
 }
 
@@ -72,9 +72,13 @@ func TestADocumentOfOnesScriptsIsNoDocumentOfItsKins(t *testing.T) {
 
 func TestWhatOneAloneKnewGoesWithItAndTheRestStays(t *testing.T) {
 	first, second := kinOfTwo()
+	loader := &web.Loader{Frame: &web.Frame{}, Scripts: true}
+	first.tree = loader.Local("https://site.test/", "", web.Links{}).Tree
 	held := webdom.NewElementNS(webdom.NamespaceHTML, "script")
 	alone := webdom.NewElementNS(webdom.NamespaceHTML, "script")
 	others := webdom.NewElementNS(webdom.NamespaceHTML, "script")
+	webdom.Append(held, alone)
+	webdom.Append(held, others)
 	first.ref(held)
 	first.neverRuns(held)
 	first.neverRuns(alone)
@@ -82,10 +86,10 @@ func TestWhatOneAloneKnewGoesWithItAndTheRestStays(t *testing.T) {
 
 	first.unnoted()
 
-	if !second.records.about(held).ran || !second.records.about(others).ran {
+	if !about(held).ran || !about(others).ran {
 		t.Error("what a kin holds, or knew itself, was let go of")
 	}
-	if _, known := second.records[alone]; known {
+	if webdom.RecordOf(alone) != nil {
 		t.Error("what the one that closed knew alone stays")
 	}
 }
@@ -116,7 +120,7 @@ func TestADocumentCountsItsNodesWhereverTheyAre(t *testing.T) {
 		t.Errorf("with one gone to the page %d are of it, %d in it, want 1 and 1", all, within)
 	}
 
-	r.records.drop(inside)
+	drop(inside)
 	if all := r.documentOf(document).nodes; all != 0 {
 		t.Errorf("with none left %d are of it", all)
 	}

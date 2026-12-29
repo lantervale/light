@@ -605,8 +605,9 @@ The other values are limits of memory, which no preset moves:
 | Stylesheet cache (`parsed_sheets_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the memory they take, so a sheet read lately, on any site, is not parsed again | 64 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
+| Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it, or past the 4 MB of text that are read of any page, a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
 
-Under each of these values, the cache it bounds says what it holds against its limit, and its hits, misses and drops
+Under each of the first three, the cache it bounds says what it holds against its limit, and its hits, misses and drops
 since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)
 once, a glyph atlas summed over the faces, and those each document has of its own summed over light's windows and the
 pages and frames its tabs keep. No limit is said while the documents have not all the same. The page says it all again
@@ -1799,9 +1800,11 @@ Everything else is this repository and ember.
 A page goes through four steps:
 
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
-2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
-3. **Build**: each element becomes the ember element of the same name (`html.Div`, `html.P`, `html.Img`…), with its id,
-   classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
+2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html), and turn what it made into
+   the nodes of ember's `dom` (`internal/webdom`). ember has no HTML parser. From then on there is one tree: the page's
+   scripts read and change the nodes that are shown.
+3. **Build** the ui Document on that tree (`ui.Page`), and hang on it what is light's own: a link's following, a form's
+   sending, an iframe's document. Each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
    by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
 4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
    itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
@@ -1834,7 +1837,8 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `internal/web` | An address turned into a page: the answer read by its kind, HTML built as a ui Document, and every adaptation made to it. |
 | `internal/look` | The default look light gives its Documents, the window and the pages: the sets of ember's `html` and `kit`. |
 | `internal/menu` | The context menu as a ui element. |
-| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the parser's tree, the ui Document following what it shows of it. |
+| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the nodes the page is shown from. |
+| `internal/webdom` | The one door to the nodes of a page, which are ember's (`dom.Node`): what light asks of one, and the parser's tree turned into them. |
 | `internal/devtools` | The developer tools' panel as ui elements. |
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |

@@ -26,7 +26,7 @@ func TestAPageWithAValueCutShortIsShown(t *testing.T) {
 
 			require.NoError(t, page.Err)
 			page.Doc.Layout(geom.V2(800, 600))
-			assert.InDelta(t, 20, page.Doc.ByID("box").Box().W, 0)
+			assert.InDelta(t, 20, page.Doc.BorderBox(page.Doc.ByID("box")).W, 0)
 			assert.Equal(t, "and here", page.Doc.ByID("own").Text())
 		})
 	}

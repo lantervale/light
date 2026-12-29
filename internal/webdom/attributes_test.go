@@ -2,10 +2,7 @@ package webdom_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -18,7 +15,7 @@ const (
 // parsed is the first element HTML's parser makes of markup.
 func parsed(t *testing.T, markup string) *webdom.Node {
 	t.Helper()
-	nodes, err := html.ParseFragment(strings.NewReader(markup), webdom.NewElementNS(webdom.NamespaceHTML, "body"))
+	nodes, err := webdom.ParseFragment(markup, "body", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,12 +107,10 @@ func TestAnAttributeIsReplacedWhereItStandsUnderAnotherPrefix(t *testing.T) {
 	want := []webdom.Attribute{
 		{Namespace: xlink, Prefix: "l", Name: "l:href", Value: "two"},
 		{Name: "size", Value: "4"},
+		{Namespace: "urn:y", Prefix: "y", Name: "y:size", Value: "5"},
 	}
 	if got := slices.Collect(webdom.AttributesOf(n)); !slices.Equal(got, want) {
 		t.Errorf("the attributes are\n     %v\nwant %v", got, want)
-	}
-	if value, has := webdom.AttrNS(n, "urn:y", "size"); has {
-		t.Errorf("a size of another namespace is %q", value)
 	}
 }
 

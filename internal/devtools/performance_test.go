@@ -213,7 +213,7 @@ func TestSpaceRecordsWhileThePointerIsOverThePanel(t *testing.T) {
 	s := show(t)
 	s.tall()
 	s.click("dt-tab-performance")
-	box := s.panel.Node().Box()
+	box := s.doc.BorderBox(s.panel.Node())
 	s.in.SetMouse(geom.V2(box.X+box.W/2, box.Y+box.H/2))
 	s.frame()
 	s.press(input.KeySpace)

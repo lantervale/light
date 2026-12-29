@@ -81,13 +81,23 @@ type XMLScope struct {
 // as text, nothing guessed, with the prefixes its elements were
 // written with. What is not well-formed is an *XMLError.
 func ParseXML(source string) (*webdom.Node, Prefixes, error) {
+	root, prefixes, _, err := parseXMLUpTo(source, -1)
+
+	return root, prefixes, err
+}
+
+// parseXMLUpTo is ParseXML up to so many elements that may be drawn, as parseUpTo is for
+// HTML: what comes after them is not read, well-formed or not. -1 is for all.
+func parseXMLUpTo(source string, most int) (*webdom.Node, Prefixes, *extent, error) {
 	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(source, XMLScope{})
 	p.whole = true
+	p.most = most
 	if err := p.read(root); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return root, p.prefixes, nil
+
+	return root, p.prefixes, &extent{last: p.last, most: most}, nil
 }
 
 // ParseXMLFragment reads markup as what an element holds, within scope.
@@ -118,6 +128,10 @@ type xmlParser struct {
 	// named are HTML's entities the source names.
 	named    map[string]string
 	prefixes Prefixes
+	// most is how many elements are read, -1 for all, and met how many were. last is the
+	// last of them once one was left out.
+	most, met int
+	last      *webdom.Node
 }
 
 // xmlOpen is an element that is not closed yet: its name as written,
@@ -129,7 +143,13 @@ type xmlOpen struct {
 }
 
 func newXMLParser(source string, scope XMLScope) *xmlParser {
-	p := &xmlParser{source: source, scope: scope, d: xml.NewDecoder(strings.NewReader(source)), prefixes: Prefixes{}}
+	p := &xmlParser{
+		source:   source,
+		scope:    scope,
+		most:     -1,
+		d:        xml.NewDecoder(strings.NewReader(source)),
+		prefixes: Prefixes{},
+	}
 	p.d.Strict = true
 	p.d.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	if scope.Entities {
@@ -182,6 +202,13 @@ func (p *xmlParser) read(into *webdom.Node) error {
 		}
 		switch t := token.(type) {
 		case xml.StartElement:
+			if webdom.CountsAsDrawn(t.Name.Local) {
+				if p.met == p.most {
+					p.last = p.latest(parent)
+					return nil
+				}
+				p.met++
+			}
 			err = p.start(parent, t)
 		case xml.EndElement:
 			err = p.end(t)
@@ -198,6 +225,17 @@ func (p *xmlParser) read(into *webdom.Node) error {
 			return err
 		}
 	}
+}
+
+// latest is the last element read, where the next one would go in parent.
+func (p *xmlParser) latest(parent *webdom.Node) *webdom.Node {
+	for c := webdom.LastChild(parent); c != nil; c = webdom.PreviousSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement {
+			return c
+		}
+	}
+
+	return parent
 }
 
 func (p *xmlParser) ended() error {
@@ -328,7 +366,7 @@ func (p *xmlParser) start(parent *webdom.Node, t xml.StartElement) error {
 	if err != nil {
 		return p.fail("the prefix of %s is not declared", spelled(t.Name))
 	}
-	n := webdom.NewParsedElement(space, t.Name.Local)
+	n := webdom.NewElementNS(space, t.Name.Local)
 	if t.Name.Space != "" {
 		p.prefixes[n] = t.Name.Space
 	}

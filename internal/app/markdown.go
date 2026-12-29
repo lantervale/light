@@ -22,7 +22,8 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 		if n.IsText() {
 			runs = append(runs, n)
 		}
-		return true
+
+		return !unshownText(n.TagName())
 	})
 	from, to := sel.Anchor, sel.Focus
 	first, last := -1, -1
@@ -77,24 +78,24 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 	return out.String()
 }
 
-func isItem(block *ui.Node) bool { return block != nil && block.Tag().String() == "li" }
+func isItem(block *ui.Node) bool { return block != nil && block.TagName() == "li" }
 
 // mdOpening is what a block's line begins with in Markdown.
 func mdOpening(block *ui.Node) string {
 	if block == nil {
 		return ""
 	}
-	switch tag := block.Tag().String(); tag {
+	switch tag := block.TagName(); tag {
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		return strings.Repeat("#", int(tag[1]-'0')) + " "
 	case "li":
 		list := block.Parent()
-		if list == nil || list.Tag().String() != "ol" {
+		if list == nil || list.TagName() != "ol" {
 			return "- "
 		}
 		at := 0
 		for _, k := range list.Children() {
-			if !k.IsText() && k.Tag().String() == "li" {
+			if !k.IsText() && k.TagName() == "li" {
 				at++
 			}
 			if k == block {
@@ -114,7 +115,7 @@ func inline(n, block *ui.Node, text string) string {
 	}
 	mark := ""
 	for p := n.Parent(); p != nil && p != block; p = p.Parent() {
-		switch p.Tag().String() {
+		switch p.TagName() {
 		case "strong", "b":
 			mark = "**"
 		case "em", "i":

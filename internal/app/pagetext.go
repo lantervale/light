@@ -84,11 +84,12 @@ func blocks(doc *ui.Document) ([]string, [][]run) {
 	var last *ui.Node
 	doc.Body().Walk(func(n *ui.Node) bool {
 		if !n.IsText() {
-			switch n.Tag().String() {
-			case "script", "style", "noscript", "template", "head", "title", "svg", "textarea", "select":
+			switch tag := n.TagName(); tag {
+			case "svg", "textarea", "select":
 				return false
+			default:
+				return !unshownText(tag)
 			}
-			return true
 		}
 		block := blockOf(n)
 		if block != last || len(texts) == 0 {
@@ -105,7 +106,7 @@ func blocks(doc *ui.Document) ([]string, [][]run) {
 // blockOf is the nearest element round n that is not a part of a line.
 func blockOf(n *ui.Node) *ui.Node {
 	for n = n.Parent(); n != nil; n = n.Parent() {
-		switch n.Tag().String() {
+		switch n.TagName() {
 		case "a", "b", "i", "em", "strong", "span", "code", "small", "sub", "sup", "u", "s", "mark", "abbr", "cite",
 			"q", "time", "var", "kbd", "samp", "font", "big", "label":
 			continue

@@ -9,9 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -159,10 +157,12 @@ func TestReferencesFollowTheBaseAScriptMakes(t *testing.T) {
 			t.Errorf("%s, references are read from %s, want %s", step, got, want)
 		}
 	}
-	head := firstUnder(tree.Root(), func(n *html.Node) bool { return n.DataAtom == atom.Head })
-	made := func(href string) *html.Node {
-		return &html.Node{Type: html.ElementNode, DataAtom: atom.Base, Data: "base",
-			Attr: []html.Attribute{{Key: "href", Val: href}}}
+	head := firstUnder(tree.Root(), func(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Head) })
+	made := func(href string) *webdom.Node {
+		base := webdom.NewElementNS(webdom.NamespaceHTML, "base")
+		webdom.SetAttr(base, "href", href)
+
+		return base
 	}
 
 	reads("with no base", "/dir/page")

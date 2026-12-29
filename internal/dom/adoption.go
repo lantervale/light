@@ -16,7 +16,7 @@ import (
 // keeper is the document of r's kin that keeps n, r itself for a node
 // of its own, or of a document that closed.
 func (r *Runtime) keeper(n *webdom.Node) *Runtime {
-	if kept := r.records.about(n).keeper; kept != nil && kept != r && !kept.closed {
+	if kept := about(n).keeper; kept != nil && kept != r && !kept.closed {
 		return kept
 	}
 	return r
@@ -125,7 +125,7 @@ func (r *Runtime) unkept(gone any) {
 	numbers, _ := gone.([]any)
 	for _, number := range numbers {
 		id, is := number.(float64)
-		if n := r.nodes[int(id)]; is && n != nil && r.records.about(n).keeper == r {
+		if n := r.nodes[int(id)]; is && n != nil && about(n).keeper == r {
 			r.release(int(id))
 		}
 	}

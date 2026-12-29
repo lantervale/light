@@ -50,27 +50,24 @@ type item struct {
 	node, row, under, close *ui.Node
 }
 
-// tag is the name of the element n.
+const headTag = "head"
+
+// tag is the name of the element n, "" for a text.
 func (in *Inspector) tag(n *ui.Node) string {
-	switch page := in.pageOf(n); {
-	case n == page.Head:
-		return "head"
-	case page.Tag != nil:
-		return page.Tag(n)
+	if named := in.pageOf(n).Tag; named != nil {
+		return named(n)
 	}
-	return n.Tag().String()
+
+	return n.TagName()
 }
 
 // childrenOf are the nodes the tree shows under n: its children but
-// the text that is only white space, after the page's head under its
-// root, and under an iframe the root of the page it shows.
+// the text that is only white space, and under an iframe the root of the
+// page it shows.
 func (in *Inspector) childrenOf(n *ui.Node) []*ui.Node {
 	var out []*ui.Node
 	if shown := in.shows(n); shown != nil {
 		return []*ui.Node{shown.Root}
-	}
-	if page := in.pageOf(n); n == page.Root && page.Head != nil {
-		out = append(out, page.Head)
 	}
 	for _, c := range n.Children() {
 		if c.IsText() && strings.TrimSpace(c.Text()) == "" {
@@ -83,12 +80,10 @@ func (in *Inspector) childrenOf(n *ui.Node) []*ui.Node {
 
 // parentOf is the node n is shown under.
 func (in *Inspector) parentOf(n *ui.Node) *ui.Node {
-	switch page := in.pageOf(n); {
-	case n == page.Head:
-		return page.Root
-	case n == page.Root && in.roots[n] != nil:
+	if n == in.pageOf(n).Root && in.roots[n] != nil {
 		return in.roots[n].frame
 	}
+
 	return n.Parent()
 }
 
@@ -143,7 +138,7 @@ func (in *Inspector) build(n *ui.Node, parent *item) *item {
 	in.make(it)
 	open, set := in.state.toggled[n]
 	if !set {
-		open = it.depth < 2 && !in.isHead(n) && in.of(n) == nil && in.inner[n] == nil
+		open = it.depth < 2 && in.tag(n) != headTag && in.of(n) == nil && in.inner[n] == nil
 	}
 	if open && it.expandable {
 		in.open(it)
@@ -267,7 +262,7 @@ func (in *Inspector) say(it *item) {
 		parts = append(parts, closing(name))
 	}
 	it.unstyled = false
-	if _, styled := css.ComputedValue(in.docOf(n), n, "display"); !styled && !in.isHead(n) {
+	if _, styled := css.ComputedValue(in.docOf(n), n, "display"); !styled {
 		it.unstyled = true
 	}
 	for _, badge := range in.badges(n) {
@@ -289,7 +284,7 @@ func closing(name string) *ui.Node {
 // badges name what an element is to its children: a flex or a grid
 // container, and a box that scrolls.
 func (in *Inspector) badges(n *ui.Node) []string {
-	if in.page.Doc == nil || in.isHead(n) {
+	if in.page.Doc == nil {
 		return nil
 	}
 	var out []string

@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/cookies"
@@ -30,7 +28,7 @@ func (r *Runtime) viewport(arguments) (any, error) {
 // titleElement is the first title of the document, nil for none: the head's, and where the
 // head has none, the first anywhere, looked for once a change of the tree.
 func (r *Runtime) titleElement() *webdom.Node {
-	if title := element(r.head(), atom.Title); title != nil {
+	if title := element(r.head(), webdom.Title); title != nil {
 		return title
 	}
 	if now := r.tree.Changes(); !r.strayTitle.known || r.strayTitle.asOf != now {
@@ -51,7 +49,7 @@ type strayTitle struct {
 func firstTitle(root *webdom.Node) *webdom.Node {
 	var title *webdom.Node
 	walk(root, func(n *webdom.Node) bool {
-		if webdom.AtomOf(n) == atom.Title && ofHTML(n) {
+		if webdom.IsHTML(n, webdom.Title) {
 			title = n
 		}
 

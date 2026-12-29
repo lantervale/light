@@ -84,7 +84,7 @@ func TestTheStarBookmarksThePageAtOnceAndOpensThePanel(t *testing.T) {
 	if icon := s.node("bookmark-tile").Children()[0].Children()[0]; src(icon) != faviconOf(srv.URL+"/") {
 		t.Fatalf("the tile of a site whose icon light holds shows %q", src(icon))
 	}
-	panel, notch := s.box("bookmark"), s.panel.notch.Box()
+	panel, notch := s.box("bookmark"), s.doc.BorderBox(s.panel.notch)
 	if centre := notch.Center().X; centre < star.X || centre > star.X+star.W || panel.Y < star.Y+star.H {
 		t.Fatalf("the panel %v, its notch %v, does not hang from the star %v", panel, notch, star)
 	}
@@ -181,11 +181,11 @@ func TestThePanelSavesTheNameAndTheFolderAsTheyAreEdited(t *testing.T) {
 	if got := s.chips(); got != "Reading list | ✓Work | + New" {
 		t.Fatalf("the folders offered are %q", got)
 	}
-	s.clickAt(s.node("bookmark-folders").Children()[0].Box().Center())
+	s.clickAt(s.doc.BorderBox(s.node("bookmark-folders").Children()[0]).Center())
 	if kept, _ := s.marks.Lookup(address); kept.Folder != "Reading list" || s.chips() != "✓Reading list | Work | + New" {
 		t.Fatalf("a click on a folder left the bookmark in %q, the folders %q", kept.Folder, s.chips())
 	}
-	s.clickAt(s.node("bookmark-folders").Children()[0].Box().Center())
+	s.clickAt(s.doc.BorderBox(s.node("bookmark-folders").Children()[0]).Center())
 	if kept, _ := s.marks.Lookup(address); kept.Folder != "" || s.chips() != "Reading list | Work | + New" {
 		t.Fatalf("a click on its folder left the bookmark in %q, the folders %q", kept.Folder, s.chips())
 	}
@@ -246,12 +246,12 @@ func TestTheBookmarksPageListsThemByFolderAndOpensAndRemovesOne(t *testing.T) {
 	s.clean()
 	rows := s.node("bookmarks-list").Children()
 	remove := rows[0].Children()
-	s.clickAt(remove[len(remove)-1].Box().Center())
+	s.clickAt(s.doc.BorderBox(remove[len(remove)-1]).Center())
 	if _, ok := s.marks.Lookup("https://go.test/doc"); ok || strings.Contains(s.bookmarks(), "go.test") {
 		t.Fatalf("after removing one the page lists %q", s.bookmarks())
 	}
 	rows = s.node("bookmarks-list").Children()
-	s.clickAt(rows[len(rows)-1].Children()[1].Box().Center())
+	s.clickAt(s.doc.BorderBox(rows[len(rows)-1].Children()[1]).Center())
 	s.at("light://guide")
 	s.clean()
 }

@@ -99,7 +99,7 @@ func (s *Screen) targetOf(n *ui.Node) target {
 		if number, ok := strings.CutPrefix(n.ID(), "tab-"); ok && n.HasClass("tab") {
 			t.tab, _ = strconv.Atoi(number)
 		}
-		if n.Tag().String() == "input" && t.field == nil {
+		if n.TagName() == "input" && t.field == nil {
 			t.field = n
 		}
 		if t.link == "" {

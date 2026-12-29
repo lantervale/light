@@ -5,8 +5,6 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -282,7 +280,7 @@ func (r *Runtime) active(arguments) (any, error) {
 func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	b := n.Box()
+	b := r.doc.BorderBox(n)
 	return edged(b), nil
 }
 
@@ -372,10 +370,14 @@ func charactersIn(text string, units int) int {
 // replaced are the elements whose box is a replaced element's, which
 // keeps its size inline.
 //
-//nolint:gochecknoglobals,exhaustive // the replaced elements, not every element there is
-var replaced = map[atom.Atom]bool{
-	atom.Img: true, atom.Video: true, atom.Canvas: true, atom.Iframe: true, atom.Embed: true, atom.Object: true,
-	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
+//nolint:gochecknoglobals // a constant table
+var replaced = map[string]bool{
+	webdom.Img: true, webdom.Video: true, webdom.Canvas: true, webdom.Iframe: true, webdom.Embed: true,
+	webdom.Object: true, webdom.Input: true, webdom.Select: true, webdom.Textarea: true, webdom.Button: true,
+}
+
+func isReplaced(n *webdom.Node) bool {
+	return ofHTML(n) && replaced[webdom.TagName(n)] || webdom.IsSVG(n, webdom.Svg)
 }
 
 // clientBox is what CSSOM View's client and scroll sizes read of an
@@ -395,7 +397,7 @@ func (r *Runtime) clientBox(element *webdom.Node, _ arguments) (any, error) {
 		return none, nil
 	}
 	display, _ := css.ComputedValue(r.doc, n, "display")
-	if display == inlined && !replaced[webdom.AtomOf(element)] {
+	if display == inlined && !isReplaced(element) {
 		return none, nil
 	}
 
@@ -467,9 +469,19 @@ func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {
 	return nothing()
 }
 
+// at is the element at a point of the view as the page stands now, what a script changed
+// just before laid out, 0 for none.
 func (r *Runtime) at(a arguments) (any, error) {
-	at := geom.Vec2{X: float32(a.number(0)), Y: float32(a.number(1))}
-	return r.refOf(r.doc.ElementAt(at.Scale(r.doc.Zoom()))), nil
+	r.fresh()
+	r.layout()
+
+	point := geom.V2(float32(a.number(0)), float32(a.number(1)))
+	n := r.nodeOf(r.doc.ElementAt(point.Scale(r.doc.Zoom())))
+	if n == nil || !r.tree.Connected(n) {
+		return 0, nil
+	}
+
+	return r.ref(n), nil
 }
 
 // void are the elements written without an end.

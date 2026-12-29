@@ -11,12 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
-	emberhtml "github.com/lantervale/ember/html"
-	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -44,7 +39,7 @@ func (b *builder) icons(root *webdom.Node, from *url.URL) []string {
 	var refs []string
 	var walk func(n *webdom.Node)
 	walk = func(n *webdom.Node) {
-		if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Link &&
+		if webdom.IsHTML(n, webdom.Link) &&
 			slices.Contains(strings.Fields(strings.ToLower(attr(n, "rel"))), "icon") {
 			refs = append(refs, attr(n, "href"))
 		}
@@ -93,7 +88,7 @@ func favicon(address, contentType string, data []byte) []byte {
 }
 
 func titleOf(n *webdom.Node) string {
-	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Title && webdom.FirstChild(n) != nil {
+	if isAlsoSVG(n, webdom.Title) && webdom.FirstChild(n) != nil {
 		return strings.Join(strings.Fields(webdom.Text(webdom.FirstChild(n))), " ")
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
@@ -102,100 +97,6 @@ func titleOf(n *webdom.Node) string {
 		}
 	}
 	return ""
-}
-
-//nolint:gochecknoglobals // the builder's table
-var elements = map[string]func(...ui.Arg) *ui.Node{
-	"div":        emberhtml.Div,
-	"section":    emberhtml.Section,
-	"header":     emberhtml.Header,
-	"footer":     emberhtml.Footer,
-	"nav":        emberhtml.Nav,
-	"main":       emberhtml.Main,
-	"aside":      emberhtml.Aside,
-	"article":    emberhtml.Article,
-	"p":          emberhtml.P,
-	"h1":         emberhtml.H1,
-	"h2":         emberhtml.H2,
-	"h3":         emberhtml.H3,
-	"h4":         emberhtml.H4,
-	"span":       emberhtml.Span,
-	"strong":     emberhtml.Strong,
-	"em":         emberhtml.Em,
-	"code":       emberhtml.Code,
-	"kbd":        emberhtml.Kbd,
-	"samp":       emberhtml.Samp,
-	"pre":        emberhtml.Pre,
-	"label":      emberhtml.Label,
-	"button":     emberhtml.Button,
-	"input":      emberhtml.Input,
-	"select":     emberhtml.Select,
-	"option":     emberhtml.Option,
-	"textarea":   emberhtml.Textarea,
-	"details":    emberhtml.Details,
-	"summary":    emberhtml.Summary,
-	"table":      emberhtml.Table,
-	"thead":      emberhtml.Thead,
-	"tbody":      emberhtml.Tbody,
-	"tfoot":      emberhtml.Tfoot,
-	"caption":    emberhtml.Caption,
-	"tr":         emberhtml.Tr,
-	"th":         emberhtml.Th,
-	"td":         emberhtml.Td,
-	"progress":   emberhtml.Progress,
-	"meter":      emberhtml.Meter,
-	"img":        emberhtml.Img,
-	"hr":         emberhtml.Hr,
-	"ul":         emberhtml.Ul,
-	"ol":         emberhtml.Ol,
-	"li":         emberhtml.Li,
-	"menu":       emberhtml.Menu,
-	"dl":         emberhtml.Dl,
-	"dt":         emberhtml.Dt,
-	"dd":         emberhtml.Dd,
-	"h5":         emberhtml.H5,
-	"h6":         emberhtml.H6,
-	"blockquote": emberhtml.Blockquote,
-	"figure":     emberhtml.Figure,
-	"figcaption": emberhtml.Figcaption,
-	tagForm:      emberhtml.Form,
-	"fieldset":   emberhtml.Fieldset,
-	"legend":     emberhtml.Legend,
-	"address":    emberhtml.Address,
-	"center":     emberhtml.Center,
-	"hgroup":     emberhtml.Hgroup,
-	"search":     emberhtml.Search,
-	"br":         emberhtml.Br,
-	"a":          emberhtml.A,
-	"b":          emberhtml.B,
-	"i":          emberhtml.I,
-	"u":          emberhtml.U,
-	"s":          emberhtml.S,
-	"small":      emberhtml.Small,
-	"big":        emberhtml.Big,
-	"sub":        emberhtml.Sub,
-	"sup":        emberhtml.Sup,
-	"abbr":       emberhtml.Abbr,
-	"cite":       emberhtml.Cite,
-	"q":          emberhtml.Q,
-	"mark":       emberhtml.Mark,
-	"time":       emberhtml.Time,
-	"var":        emberhtml.Var,
-	"font":       emberhtml.Font,
-	"del":        emberhtml.Del,
-	"ins":        emberhtml.Ins,
-	"dfn":        emberhtml.Dfn,
-	"bdi":        emberhtml.Bdi,
-	"bdo":        emberhtml.Bdo,
-	"data":       emberhtml.Data,
-	"picture":    emberhtml.Picture,
-	"source":     emberhtml.Source,
-	"dialog":     emberhtml.Dialog,
-	"ruby":       emberhtml.Ruby,
-	"rb":         emberhtml.Rb,
-	"rt":         emberhtml.Rt,
-	"rtc":        emberhtml.Rtc,
-	"rp":         emberhtml.Rp,
 }
 
 // stylesheet is a sheet's text and the address it came from.
@@ -231,10 +132,7 @@ type builder struct {
 	base       *url.URL
 	references *references
 	strays     strayFields
-	// svgIDs are the page's elements by id as it is built, nil until an svg
-	// element refers to one outside itself (svgByID).
-	svgIDs map[string]*webdom.Node
-	links  Links
+	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
 	preloads *preloads
@@ -243,12 +141,6 @@ type builder struct {
 	sheets []stylesheet
 	// styled is what the Document has of each, for a page with a tree.
 	styled map[*webdom.Node]Styled
-	count  int
-	// full is set once an element was left out for being past those a page
-	// is built up to: nothing after it is built either.
-	full bool
-	// extent tells whoever shows the page whether it was cut there.
-	extent *extent
 	// tree is the page as scripts read it, nil for a page loaded
 	// without them, and scripts the page's.
 	tree    *Tree
@@ -280,12 +172,9 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
 		held:       map[*webdom.Node]struct{}{},
-		extent:     &extent{},
 	}
 	if l.Scripts {
-		b.tree = &Tree{b: b, shown: map[*webdom.Node]*ui.Node{}, of: map[*ui.Node]*webdom.Node{},
-			contents: map[*webdom.Node]*webdom.Node{}, templates: map[*webdom.Node]*webdom.Node{},
-			head: emberhtml.Div()}
+		b.tree = &Tree{b: b, templates: map[*webdom.Node]*webdom.Node{}}
 	}
 	return b
 }
@@ -339,10 +228,10 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 			switch {
 			case n == base:
 				b.references.follow(base, b.base)
-			case webdom.AtomOf(n) == atom.Style && webdom.FirstChild(n) != nil:
+			case isAlsoSVG(n, webdom.Style) && webdom.FirstChild(n) != nil:
 				b.sheets = append(b.sheets, stylesheet{text: webdom.Text(webdom.FirstChild(n)), from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
-			case webdom.AtomOf(n) == atom.Script && b.tree != nil:
+			case isAlsoSVG(n, webdom.Script) && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
 				if address := b.resolve(attr(n, "href")); address != "" {
@@ -459,7 +348,7 @@ func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer
 
 func countStyles(n *webdom.Node) int {
 	count := 0
-	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Style {
+	if isAlsoSVG(n, webdom.Style) {
 		count = 1
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
@@ -470,7 +359,28 @@ func countStyles(n *webdom.Node) int {
 
 // exactText is the sheet under a page's own in a light that draws
 // text exact: of no weight, so any rule of the page wins.
-const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
+const exactText = `:where(:root) { -webkit-font-smoothing: antialiased; }`
+
+// unplayedText is the sheet under a page's own that hides what light does not play, and
+// what a page writes in it for a browser that does not know it. It wins over the page, as
+// scriptedText does.
+const unplayedText = `@layer light-unplayed {
+	audio,
+	embed,
+	object,
+	video {
+		display: none !important;
+	}
+}`
+
+// scriptedText is the sheet under a page's own in a light that runs its scripts: what is for
+// a browser that runs none stays hidden, whatever the page says, as in a browser. An
+// !important rule of the first layer wins over any rule of the page's, those !important too.
+const scriptedText = `@layer light-scripted {
+	noscript {
+		display: none !important;
+	}
+}`
 
 func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document {
 	opts := options()
@@ -483,12 +393,15 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 		}
 	}
 	if b.tree != nil {
-		opts = append(opts, ui.KeysFirst())
+		opts = append(opts, ui.KeysFirst(), css.CSS(scriptedText))
 	}
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}
-	doc := ui.NewDocument(append(opts, ui.FetchImages(b.watch.watched(b.picture(ctx))), ui.FetchFonts(b.fonts(ctx)),
+	doc := ui.NewDocument(append(opts,
+		ui.Page(root),
+		ui.FetchImages(b.watch.watched(b.picture(ctx))),
+		ui.FetchFonts(b.fonts(ctx)),
 		css.FetchSheets(b.imports(ctx)))...)
 	b.doc = doc
 	if b.tree != nil {
@@ -496,23 +409,8 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 		b.tree.bind(root, doc)
 		return doc
 	}
-	var place func(n *webdom.Node)
-	place = func(n *webdom.Node) {
-		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-			switch {
-			case webdom.KindOf(c) != webdom.KindElement:
-			case webdom.AtomOf(c) == atom.Html:
-				b.attributes(c, doc.HTML())
-				place(c)
-			case webdom.AtomOf(c) == atom.Body:
-				b.attributes(c, doc.Body())
-				b.children(c, doc.Body())
-			default:
-				place(c)
-			}
-		}
-	}
-	place(root)
+	b.hangAll(root)
+
 	return doc
 }
 
@@ -566,107 +464,6 @@ func (b *builder) picturesMade(address string) ([]byte, error) {
 	return data, nil
 }
 
-// afresh has as many elements built again as a page is built up to, for
-// what a script adds.
-func (b *builder) afresh() { b.count, b.full = 0, false }
-
-// builds reports whether an element is built for n.
-func (b *builder) builds(n *html.Node) bool {
-	if n.Type != html.ElementNode {
-		return false
-	}
-	if b.tree != nil {
-		return b.tree.drawn(n)
-	}
-
-	return !dropped[n.DataAtom] && n.DataAtom != atom.Noscript
-}
-
-func (b *builder) children(n *html.Node, into *ui.Node) {
-	for c := n.FirstChild; c != nil && !b.full; c = c.NextSibling {
-		if b.count >= maxElements && b.builds(c) {
-			b.full = true
-			b.extent.stopped(n, b.tree)
-			return
-		}
-
-		switch {
-		case b.tree != nil:
-			if u := b.tree.made(c); u != nil {
-				into.Append(u)
-			}
-		case c.Type == html.TextNode:
-			ui.Text(c.Data).Apply(into)
-		case c.Type != html.ElementNode:
-		case c.DataAtom == atom.Noscript:
-			b.children(c, into)
-		case dropped[c.DataAtom]:
-		default:
-			b.count++
-			into.Append(b.element(c))
-		}
-	}
-}
-
-// element is the ui element of n with what n holds: the one the page's
-// tree has of it from then on, when the page has a tree.
-func (b *builder) element(n *html.Node) *ui.Node {
-	if pictured(n) {
-		e := emberhtml.Svg(b.svgPicture(n))
-		if b.tree != nil {
-			b.count++
-			b.tree.keep(n, e)
-		}
-		b.attributes(n, e)
-		return e
-	}
-	if n.DataAtom == atom.Iframe && n.Namespace == "" {
-		return b.frame(n)
-	}
-	if n.DataAtom == atom.Canvas && n.Namespace == "" {
-		return b.canvas(n)
-	}
-	e := b.make(n.Data)
-	if b.tree != nil {
-		b.count++
-		b.tree.keep(n, e)
-	}
-	b.attributes(n, e)
-	if n.DataAtom == atom.A && b.tree == nil {
-		b.link(e, n)
-	}
-	b.children(n, e)
-	b.hold(n, e)
-	return e
-}
-
-// frame is the iframe element of n, empty until whoever shows the page
-// gives it a document: what n holds is for browsers that show none. A
-// document that panics in it empties it, for whoever shows it to say.
-func (b *builder) frame(n *webdom.Node) *ui.Node {
-	e := emberhtml.Iframe(nil, ui.Guarded())
-	if b.tree != nil {
-		b.count++
-		b.tree.keep(n, e)
-	}
-	b.attributes(n, e)
-	b.frames.add(e)
-	return e
-}
-
-// canvas is the canvas element of n, blank as a canvas no script draws
-// on, of its width and height attributes' size: what n holds is for
-// browsers that draw no canvas.
-func (b *builder) canvas(n *webdom.Node) *ui.Node {
-	e := emberhtml.Canvas(func(*twod.Canvas) {})
-	if b.tree != nil {
-		b.count++
-		b.tree.keep(n, e)
-	}
-	b.attributes(n, e)
-	return e
-}
-
 // open opens address where target says, in the page's own tab or frame
 // when it says nothing.
 func (b *builder) open(address, target string) {
@@ -674,35 +471,6 @@ func (b *builder) open(address, target string) {
 		return
 	}
 	b.links.Open(address)
-}
-
-func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
-	e.SetExactNames(b.exactNames(n))
-
-	for a := range webdom.AttributesOf(n) {
-		name := a.Name
-		if readByHTML(a) {
-			name = a.Local() // an xlink:href is ui's href
-		}
-		b.attribute(n, e, name, a.Value)
-	}
-	if name, value := b.nameStray(n); name != "" {
-		e.SetAttr(name, value)
-	}
-}
-
-// exactNames reports whether the case of n's attributes' names counts:
-// on any element but one of HTML's in a page read as HTML.
-func (b *builder) exactNames(n *webdom.Node) bool {
-	return b.xml || !inHTML(n)
-}
-
-// attribute sets on e, the element built for n, an attribute of n's,
-// unless it is one that stays off it.
-func (b *builder) attribute(n *webdom.Node, e *ui.Node, key, value string) {
-	if key == "id" || key == "class" || key == "style" || !b.skips(n, key) {
-		e.SetAttr(key, value)
-	}
 }
 
 func attr(n *webdom.Node, name string) string {

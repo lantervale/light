@@ -21,17 +21,16 @@ const (
 	opened  = "open"
 )
 
-// numbers are the numbers scripts know nodes by, and the records of nodes.
+// numbers are the numbers scripts know nodes by.
 // The documents of a kin share theirs, so a node has one number for all of
 // them.
 type numbers struct {
-	records nodeRecords
-	nodes   map[int]*webdom.Node
-	last    int
+	nodes map[int]*webdom.Node
+	last  int
 }
 
 func newNumbers() *numbers {
-	return &numbers{records: nodeRecords{}, nodes: map[int]*webdom.Node{}}
+	return &numbers{nodes: map[int]*webdom.Node{}}
 }
 
 // handles are the nodes of a page as its scripts know them.
@@ -82,7 +81,7 @@ func (r *Runtime) refs(nodes []*webdom.Node) []int {
 
 // number is the number of n, 0 for a node no script holds.
 func (h *handles) number(n *webdom.Node) int {
-	if known := h.records[n]; known != nil {
+	if known := recordOn(n); known != nil {
 		return known.number
 	}
 	return 0
@@ -157,16 +156,14 @@ func (r *Runtime) of(do func(n *webdom.Node, a arguments) (any, error)) op {
 	}
 }
 
-// on is an operation on what ui has of the node its first argument
-// names: its element, and for a node ui shows nothing of one that is
-// nowhere, which has no box, no value and no state.
+// on is an operation on the node its first argument names, as ui shows it: for one
+// that never shows, an element that is nowhere, which has no box, no value and no state.
 func (r *Runtime) on(do func(n *ui.Node, a arguments) (any, error)) op {
 	return r.of(func(n *webdom.Node, a arguments) (any, error) { return do(r.shown(n), a) })
 }
 
-// shown is what ui has of n, an element that is nowhere for none, as
-// for every node of a document a script made: ui makes nothing of
-// those, so nothing of them is fetched.
+// shown is n where the page shows it, and an element that is nowhere for every node of
+// a document a script made: those never show, so nothing of them is fetched.
 func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	if r.home(n) != nil {
 		return emberhtml.Div()
@@ -180,15 +177,30 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	return emberhtml.Div()
 }
 
-// nodeOf is the node of the tree u shows, its nearest ancestor's that
-// shows one for an element ui made itself, nil for none.
+// nodeOf is u, or for what ui draws itself the nearest ancestor that is of the page,
+// nil for none.
 func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
-		if n := r.tree.Of(u); n != nil {
-			return n
+		if isOfThePage(u) && !r.standsIn(u) {
+			return u
 		}
 	}
+
 	return nil
+}
+
+// standsIn reports whether u is the html or the body that ui has of its own for a page
+// without one: they are in no page.
+func (r *Runtime) standsIn(u *ui.Node) bool {
+	return webdom.Parent(u) == nil && (u == r.doc.HTML() || u == r.doc.Body())
+}
+
+// isOfThePage reports whether u is among what its parent holds, as those are not that ui
+// draws itself, the handles of a selection.
+func isOfThePage(u *ui.Node) bool {
+	parent := webdom.Parent(u)
+
+	return parent == nil || webdom.FirstChild(parent) == u || webdom.PreviousSibling(u) != nil
 }
 
 // refOf is the number of the node u shows, 0 for none.

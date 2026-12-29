@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/style"
 
@@ -128,18 +126,18 @@ var (
 // with, beside the pictures.
 //
 //nolint:gochecknoglobals // a constant list
-var inCell = []atom.Atom{
-	atom.A,
-	atom.B,
-	atom.Big,
-	atom.Br,
-	atom.Em,
-	atom.Font,
-	atom.I,
-	atom.Nobr,
-	atom.Small,
-	atom.Span,
-	atom.Strong,
+var inCell = []string{
+	webdom.A,
+	webdom.B,
+	webdom.Big,
+	webdom.Br,
+	webdom.Em,
+	webdom.Font,
+	webdom.I,
+	webdom.Nobr,
+	webdom.Small,
+	webdom.Span,
+	webdom.Strong,
 }
 
 // rehold holds the pictures of the table cell n is, or is on a line of, or
@@ -148,16 +146,16 @@ func (t *Tree) rehold(n *webdom.Node) {
 	if !t.b.quirks {
 		return
 	}
-	if cell := cellOf(n); cell != nil && t.shown[cell] != nil {
-		t.b.hold(cell, t.shown[cell])
+	if cell := cellOf(n); cell != nil {
+		t.b.hold(cell)
 	}
 }
 
-// hold keeps the pictures of a table cell, which ui shows as shown, on one
-// line in a page in quirks mode: the cell is then as wide as all of them.
+// hold keeps the pictures of a table cell on one line in a page in quirks mode: the cell
+// is then as wide as all of them.
 // A cell with a width of its own, or with anything but pictures, wraps as
 // any other.
-func (b *builder) hold(cell *webdom.Node, shown *ui.Node) {
+func (b *builder) hold(cell *webdom.Node) {
 	if !b.quirks || !isCell(cell) {
 		return
 	}
@@ -169,14 +167,23 @@ func (b *builder) hold(cell *webdom.Node, shown *ui.Node) {
 
 	if holds {
 		b.held[cell] = struct{}{}
-		ui.SetStyled(shown, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
+		ui.SetStyled(cell, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
 		return
 	}
+	b.release(cell)
+}
+
+// release lets go of the pictures of a table cell that hold kept on one line.
+func (b *builder) release(cell *webdom.Node) {
+	if _, held := b.held[cell]; !held {
+		return
+	}
+
 	delete(b.held, cell)
-	ui.SetStyled(shown, wrapping(style.WhiteSpace(style.RevertLayer)))
+	ui.SetStyled(cell, wrapping(style.WhiteSpace(style.RevertLayer)))
 	if own, styled := lookup(cell, "style"); styled {
 		// Written after it, the cell's own style wins over the revert.
-		shown.SetAttr("style", own)
+		cell.SetAttr("style", own)
 	}
 }
 
@@ -189,9 +196,7 @@ func wrapping(space style.Group) style.Group {
 }
 
 func isCell(n *webdom.Node) bool {
-	is := webdom.AtomOf(n)
-
-	return inHTML(n) && (is == atom.Td || is == atom.Th)
+	return webdom.IsHTML(n, webdom.Td) || webdom.IsHTML(n, webdom.Th)
 }
 
 // cellOf is the table cell n is, or is on a line of, nil for none.
@@ -200,8 +205,8 @@ func cellOf(n *webdom.Node) *webdom.Node {
 		if isCell(n) {
 			return n
 		}
-		is := webdom.AtomOf(n)
-		if webdom.KindOf(n) == webdom.KindElement && is != atom.Img && !slices.Contains(inCell, is) {
+		is := htmlName(n)
+		if webdom.KindOf(n) == webdom.KindElement && is != webdom.Img && !slices.Contains(inCell, is) {
 			return nil
 		}
 	}
@@ -227,9 +232,9 @@ func onlyPictures(n *webdom.Node) bool {
 					return false
 				}
 			case webdom.KindOf(c) != webdom.KindElement:
-			case webdom.AtomOf(c) == atom.Img:
+			case webdom.IsHTML(c, webdom.Img):
 				pictures++
-			case !slices.Contains(inCell, webdom.AtomOf(c)) || !alone(c):
+			case !slices.Contains(inCell, htmlName(c)) || !alone(c):
 				return false
 			}
 		}

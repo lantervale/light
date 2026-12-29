@@ -8,8 +8,6 @@ import (
 	"strings"
 	"unicode"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -89,7 +87,7 @@ func (s *sheets) add(owner *webdom.Node) *sheet {
 
 // styles reports whether n is an element whose text is a stylesheet.
 func styles(n *webdom.Node) bool {
-	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Style || !ofHTML(n) {
+	if !webdom.IsHTML(n, webdom.Style) {
 		return false
 	}
 	kind, _ := attribute(n, "type")
@@ -98,7 +96,7 @@ func styles(n *webdom.Node) bool {
 
 // links reports whether n is a link to a stylesheet the page uses.
 func links(n *webdom.Node) bool {
-	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Link || !ofHTML(n) {
+	if !webdom.IsHTML(n, webdom.Link) {
 		return false
 	}
 	rel, _ := attribute(n, "rel")
@@ -113,7 +111,7 @@ func (r *Runtime) seedSheets() {
 	for n, styled := range r.tree.Sheets() {
 		st := r.sheets.add(n)
 		st.has, st.text, st.loaded = styled.Sheet, styled.Text, true
-		if webdom.AtomOf(n) == atom.Link {
+		if webdom.IsHTML(n, webdom.Link) {
 			href, _ := attribute(n, "href")
 			st.href, st.from = r.resolve(href), styled.Sheet.From()
 		}
@@ -161,7 +159,7 @@ func (r *Runtime) syncSheets() {
 		if st == nil {
 			st = s.add(n)
 		}
-		if webdom.AtomOf(n) == atom.Style {
+		if webdom.IsHTML(n, webdom.Style) {
 			r.restyle(st, next)
 		} else {
 			r.relink(st, next)
@@ -462,7 +460,7 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 		return nothing()
 	}
 	href := ""
-	if st.owner != nil && webdom.AtomOf(st.owner) == atom.Link {
+	if st.owner != nil && webdom.IsHTML(st.owner, webdom.Link) {
 		href = st.href
 	}
 	return []any{st.version, r.ref(st.owner), st.has.Disabled(), css.MediaText(st.has), href}, nil

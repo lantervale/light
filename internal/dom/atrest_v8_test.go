@@ -8,6 +8,7 @@ import (
 
 	"github.com/lantervale/light/internal/dom"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -17,8 +18,8 @@ func TestAPageAtRestIsNotReadForItsSheetsAgain(t *testing.T) {
 
 	// A text written past the tree, which counts what changes it, shows
 	// whether a frame read the page.
-	text := s.page.Tree.ByID("own").FirstChild
-	text.Data = "#box { width: 200px }"
+	text := webdom.FirstChild(s.page.Tree.ByID("own"))
+	webdom.SetText(text, "#box { width: 200px }")
 	s.wide(100, "a frame with nothing changed")
 
 	box := s.page.Tree.ByID("box")

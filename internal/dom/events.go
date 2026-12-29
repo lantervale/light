@@ -393,7 +393,7 @@ func (r *Runtime) watchFocus() {
 	}
 	was := r.focused
 	r.focused = now
-	if was != nil && r.number(r.tree.Of(was)) != 0 {
+	if was != nil && r.number(was) != 0 {
 		r.Fire(was, "blur", nil)
 		r.Fire(was, "focusout", nil)
 	}
