@@ -30,7 +30,7 @@ func published(t *testing.T, tag, last string) (string, bool) {
 	programs := filepath.Join(dir, "bin")
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "dist"), 0o750))
 	require.NoError(t, os.MkdirAll(programs, 0o750))
-	require.NoError(t, os.WriteFile(filepath.Join(programs, "gh"), []byte(fakeGh), 0o700)) //nolint:gosec // it is run
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "gh"), []byte(fakeGh), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "dist", "light.dmg"), nil, 0o600))
 	asked := filepath.Join(dir, "asked")
 	path := programs + string(os.PathListSeparator) + os.Getenv("PATH")
