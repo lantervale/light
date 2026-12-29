@@ -486,12 +486,7 @@ func (w *windows) Focus(to int) {
 	if !ok || asking == nil || !asking.acting && !asking.keyboard {
 		return
 	}
-	for _, other := range w.s.scripted(set) {
-		other.keyboard = false
-	}
-	if live != nil {
-		live.keyboard = true
-	}
+	w.s.giveKeys(set, live)
 	if target != nil && target.in.Doc != nil {
 		target.in.Doc.Focus(target.node)
 	}
