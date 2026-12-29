@@ -104,3 +104,10 @@ list, reset to none:  i=-1 v= o=000 a=000
 two marked, reset: 1 i=1 v=2 o=010 a=110
 index past the end:  i=-1 v= o=000 a=000
 :checked of a pop-up: 2
+remove by place: 0 i=0 v=2 o=10 a=00 |  i=-1 v= o= a= true
+remove itself: false
+marked, not chosen, comes to a list: 1 i=1 v=2 o=0100 a=0001
+marked, not chosen, comes to a pop-up: 2 i=2 v=2 o=0010 a=1000
+marked, not chosen, and another chosen: 1,5 i=1 v=5 o=010001 a=100000
+one marked comes with one that is not chosen: 3 i=3 v= o=00010 a=00011
+chosen again, let go of twice: 1 i=1 v=2 o=010 a=000

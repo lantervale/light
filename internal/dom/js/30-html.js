@@ -323,6 +323,10 @@ class HTMLSelectElement extends HTMLElement {
   }
   item(i) { return this.options.item(i); }
   add(option, before = null) { this.options.add(option, before); }
+  remove(...at) {
+    if (at.length === 0) super.remove();
+    else this.options.remove(at[0]);
+  }
 }
 accessors(HTMLSelectElement.prototype, { form: formOf });
 define(HTMLSelectElement.prototype, valuedMethods);
@@ -342,7 +346,7 @@ class HTMLOptionElement extends HTMLElement {
   }
   get selected() {
     const select = this.closest("select");
-    if (select) return host("chosen", select[REF]).includes(this.index);
+    if (select) return host("isChosen", this[REF]);
     return looseChoices.get(this) ?? this.hasAttribute("selected");
   }
   set selected(on) {
@@ -354,11 +358,8 @@ class HTMLOptionElement extends HTMLElement {
 
 // chooseOption has a select choose one of its options, or no longer.
 const chooseOption = (select, option, on) => {
-  const at = option.index;
-  const others = host("chosen", select[REF]).filter((other) => other !== at);
-  if (on) host("choose", select[REF], ...(select.multiple ? others : []), at);
-  else if (others.length > 0 || showsAll(select)) host("choose", select[REF], ...others);
-  else chooseFirst(select);
+  const letGo = host("turn", select[REF], option.index, on);
+  if (letGo && !showsAll(select)) chooseFirst(select);
 };
 // showsAll is whether a select is a list, which may have none chosen: one that opens its list
 // has its first option then that may be chosen.
@@ -386,16 +387,30 @@ const choosesLater = (option, on) => {
   looseChoices.set(option, on);
   anyLoose = true;
 };
-const optionsCame = (parent) => {
-  if (!anyLoose || !(parent instanceof HTMLSelectElement || parent instanceof HTMLOptGroupElement)) return;
+// choiceBefore is what a select had chosen before child comes to it, with the options that come
+// and whether each is chosen, null where none that comes was given a choice by a script. ember
+// goes by their marks, and lets go of what was chosen: choiceAfter has it chosen again.
+const choiceBefore = (parent, child) => {
+  if (!anyLoose || !(parent instanceof HTMLSelectElement || parent instanceof HTMLOptGroupElement)) return null;
   const select = parent.closest("select");
-  if (!select) return;
-  for (const option of itemsOf(select.options)) {
-    if (!looseChoices.has(option)) continue;
-    const on = looseChoices.get(option);
+  const came = child instanceof HTMLOptionElement ? [child]
+    : child instanceof HTMLOptGroupElement ? [...child.querySelectorAll("option")] : [];
+  if (!select || !came.some((option) => looseChoices.has(option))) return null;
+
+  const options = itemsOf(select.options);
+  const chosen = host("chosen", select[REF]).map((at) => options[at]);
+  return { select, chosen, came: came.map((option) => ({ option, on: option.selected })) };
+};
+const choiceAfter = ({ select, chosen, came }) => {
+  for (const { option, on } of came) {
     looseChoices.delete(option);
-    chooseOption(select, option, on);
+    if (on) chosen = select.multiple ? [...chosen, option] : [option];
   }
+
+  const options = itemsOf(select.options);
+  const places = chosen.map((option) => options.indexOf(option)).filter((at) => at >= 0);
+  if (places.length > 0 || showsAll(select)) host("choose", select[REF], ...places);
+  else chooseFirst(select);
 };
 accessors(HTMLOptionElement.prototype, {
   form: {

@@ -2,6 +2,7 @@ package dom
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -149,6 +150,33 @@ func (r *Runtime) chosenIn(list *webdom.Node) map[*webdom.Node]bool {
 	}
 
 	return chosen
+}
+
+func (r *Runtime) isChosen(o *webdom.Node, _ arguments) (any, error) {
+	return r.chosenOptions()(o), nil
+}
+
+// turn has a select choose the option at a place, besides the others where it takes several, or
+// no longer. It answers whether it let go of the last one.
+func (r *Runtime) turn(n *ui.Node, a arguments) (any, error) {
+	at, on := int(a.number(1)), a.flag(2)
+	several := has(n, "multiple")
+	chosen := slices.Clone(r.doc.SelectedOptions(n))
+	was := slices.Index(chosen, at)
+
+	switch {
+	case !on && was < 0, on && several && was >= 0:
+		return false, nil
+	case !on:
+		chosen = slices.Delete(chosen, was, was+1)
+	case several:
+		chosen = append(chosen, at)
+	default:
+		chosen = []int{at}
+	}
+	r.doc.SetSelectedOptions(n, chosen...)
+
+	return len(chosen) == 0, nil
 }
 
 // choose has a select choose these options alone.

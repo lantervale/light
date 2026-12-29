@@ -572,6 +572,7 @@ const insert = (parent, child, before, replaced = null) => {
   moves(parent, into);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
+  const choice = choiceBefore(parent, child);
   const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
   if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
@@ -585,7 +586,7 @@ const insert = (parent, child, before, replaced = null) => {
   if (frames) emptyFrames.push(...frames);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
-  optionsCame(parent);
+  if (choice) choiceAfter(choice);
   return child;
 };
 const detach = (child) => {

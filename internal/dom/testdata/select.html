@@ -39,4 +39,11 @@ say("list, reset to none",()=>{const s=make("size=3",three),f=document.createEle
 say("two marked, reset",()=>{const s=make("","<option selected>1<option selected>2<option>3"),f=document.createElement("form");s.before(f);f.append(s);s.selectedIndex=2;f.reset();return st(s)});
 say("index past the end",()=>{const s=make("",three);s.selectedIndex=9;return st(s)});
 say(":checked of a pop-up",()=>{const s=make("",three);s.selectedIndex=2;return [...s.querySelectorAll(":checked")].map(o=>o.index)});
+say("remove by place",()=>{const s=make("",three);s.remove(0);const one=st(s);while(s.length)s.remove(0);return one+" | "+st(s)+" "+s.isConnected});
+say("remove itself",()=>{const s=make("",three);s.remove();return s.isConnected});
+say("marked, not chosen, comes to a list",()=>{const s=make("multiple",three);s.selectedIndex=1;s.append(new Option("4","4",true,false));return st(s)});
+say("marked, not chosen, comes to a pop-up",()=>{const s=make("",three);s.selectedIndex=1;s.add(new Option("4","4",true),0);return st(s)});
+say("marked, not chosen, and another chosen",()=>{const s=make("multiple",three),f=document.createDocumentFragment();s.selectedIndex=2;f.append(new Option("4","4",true,false),new Option("5","5",false,true),new Option("6","6"));s.prepend(f);return st(s)});
+say("one marked comes with one that is not chosen",()=>{const s=make("",three),g=document.createElement("optgroup"),x=document.createElement("option");s.selectedIndex=1;x.defaultSelected=true;g.append(x,new Option("5","5",true,false));s.append(g);return st(s)});
+say("chosen again, let go of twice",()=>{const s=make("multiple",three);s.options[1].selected=true;s.options[1].selected=true;s.options[2].selected=false;return st(s)});
 window.done=lines.join("\n");</script>
