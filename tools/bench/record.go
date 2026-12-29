@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 // recorder records the corpus: the live sites through tools/replay in its
@@ -115,14 +117,14 @@ func (r *recorder) recordSite(ctx context.Context, p Page, dir string) error {
 	}
 	defer stop(replay)
 
-	driver := "127.0.0.1:" + strconv.Itoa(r.driverPort)
-	light, err := startLight(ctx, r.light, driver, hostMap(p, replayAddress), filepath.Join(dir, "ca.pem"), nil)
+	listens := "127.0.0.1:" + strconv.Itoa(r.driverPort)
+	light, err := startLight(ctx, r.light, listens, hostMap(p, replayAddress), filepath.Join(dir, "ca.pem"), nil)
 	if err != nil {
 		return err
 	}
 	defer stop(light)
 
-	s, err := newSession(ctx, "http://"+driver)
+	s, err := driver.New(ctx, "http://"+listens)
 	if err != nil {
 		return err
 	}
@@ -144,7 +146,7 @@ func (r *recorder) recordSite(ctx context.Context, p Page, dir string) error {
 // walk down the page and every scenario that fits, so that what the page
 // fetches on a scroll, a hover or a narrower window is kept too; then it
 // lets the page settle.
-func exercise(ctx context.Context, s *session, tg target, rest pauses) error {
+func exercise(ctx context.Context, s *driver.Session, tg target, rest pauses) error {
 	if err := walkPage(ctx, s, tg.URL, pauses{scroll: rest.scroll}); err != nil {
 		return err
 	}
@@ -207,11 +209,11 @@ func startReplay(ctx context.Context, bin, dir, listen string, record bool) (*ex
 	return cmd, nil
 }
 
-// startLight runs the light binary driven at driver, finding the page's
+// startLight runs the light binary driven at listens, finding the page's
 // hosts through hostMap with the replay's authority trusted, with env
 // added to the environment, and returns once it answers.
-func startLight(ctx context.Context, bin, driver, hostMap, ca string, env []string) (*exec.Cmd, error) {
-	args := []string{"drive", "--address", driver, "--host-map", hostMap, "--trust-ca", ca}
+func startLight(ctx context.Context, bin, listens, hostMap, ca string, env []string) (*exec.Cmd, error) {
+	args := []string{"drive", "--address", listens, "--host-map", hostMap, "--trust-ca", ca}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = append(append(os.Environ(), "EMBER_HIDDEN=1"), env...)
 	cmd.Stderr = os.Stderr
@@ -219,7 +221,7 @@ func startLight(ctx context.Context, bin, driver, hostMap, ca string, env []stri
 		return nil, fmt.Errorf("bench: starting light: %w", err)
 	}
 
-	if err := waitForDriver(ctx, "http://"+driver); err != nil {
+	if err := driver.Wait(ctx, "http://"+listens); err != nil {
 		stop(cmd)
 		return nil, err
 	}
@@ -265,7 +267,7 @@ func waitForPort(ctx context.Context, address string) error {
 
 // walkPage loads address, scrolls through it a viewport at a time so what
 // the page fetches as it comes into view is fetched, and leaves it settle.
-func walkPage(ctx context.Context, s *session, address string, rest pauses) error {
+func walkPage(ctx context.Context, s *driver.Session, address string, rest pauses) error {
 	if err := s.Navigate(ctx, address); err != nil {
 		return err
 	}
@@ -303,7 +305,7 @@ func pause(ctx context.Context, d time.Duration) error {
 }
 
 // pageHeights are the page's whole height and its viewport's.
-func pageHeights(ctx context.Context, s *session) (float64, float64, error) {
+func pageHeights(ctx context.Context, s *driver.Session) (float64, float64, error) {
 	raw, err := s.Execute(ctx, "return [document.documentElement.scrollHeight, window.innerHeight]")
 	if err != nil {
 		return 0, 0, err
