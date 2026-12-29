@@ -48,6 +48,8 @@ type Caches struct {
 // and its colour.
 type known struct {
 	id, name, keeps, colour string
+	// fills is set for a cache that is to be full: what it lets go of is its use, and no fault.
+	fills bool
 }
 
 // cacheKey is a cache by its name, and whether it is shared.
@@ -58,14 +60,61 @@ type cacheKey struct {
 
 //nolint:gochecknoglobals // a table
 var knownCaches = map[cacheKey]known{
-	{"glyph atlases", false}:    {"letters", "Letters", "each letter, drawn once", "#c9bdf0"},
-	{"parsed sheets", true}:     {"sheets", "Stylesheets", "sheets already read", "#b9d0f2"},
-	{"measured text", false}:    {"measured", "Measured text", "the width of each word", "#bfe3c6"},
-	{"shaped runs", false}:      {"shaped", "Shaped text", "lines with letters in place", "#f5dc8a"},
-	{"gradient ramps", true}:    {"ramps", "Gradient colours", "colours between two stops", "#f2c98a"},
-	{"fonts", true}:             {"fonts", "Fonts", "fonts that sites brought", "#f0b8c4"},
-	{"gradient pictures", true}: {"pictures", "Gradient pictures", "gradients already drawn", "#a9dfe0"},
-	{"glyph atlas", true}:       {"own", "Letters of light", "the window itself", "#d8d4c8"},
+	{"glyph atlases", false}: {
+		id:     "letters",
+		name:   "Letters",
+		keeps:  "each letter, drawn once",
+		colour: "#c9bdf0",
+	},
+	{"parsed sheets", true}: {
+		id:     "sheets",
+		name:   "Stylesheets",
+		keeps:  "sheets already read",
+		colour: "#b9d0f2",
+	},
+	{"measured text", false}: {
+		id:     "measured",
+		name:   "Measured text",
+		keeps:  "the width of each word",
+		colour: "#bfe3c6",
+	},
+	{"shaped runs", false}: {
+		id:     "shaped",
+		name:   "Shaped text",
+		keeps:  "lines with letters in place",
+		colour: "#f5dc8a",
+	},
+	{"gradient ramps", true}: {
+		id:     "ramps",
+		name:   "Gradient colours",
+		keeps:  "colours between two stops",
+		colour: "#f2c98a",
+	},
+	{"fonts", true}: {
+		id:     "fonts",
+		name:   "Fonts",
+		keeps:  "fonts that sites brought",
+		colour: "#f0b8c4",
+	},
+	{"gradient pictures", true}: {
+		id:     "pictures",
+		name:   "Gradient pictures",
+		keeps:  "gradients already drawn",
+		colour: "#a9dfe0",
+	},
+	{"pages left", true}: {
+		id:     "left",
+		name:   "Pages you left",
+		keeps:  "pages that Back shows at once",
+		colour: "#b5cdb0",
+		fills:  true,
+	},
+	{"glyph atlas", true}: {
+		id:     "own",
+		name:   "Letters of light",
+		keeps:  "the window itself",
+		colour: "#d8d4c8",
+	},
 }
 
 // knownAs is what the tab says of c, by its own name for one the table does not hold.
@@ -394,11 +443,13 @@ func (c *cachesTool) noteDrops() {
 	}
 }
 
-// overflows reports whether cache was seen to let go of something to make room.
+// overflows reports whether cache was seen to let go of something to make room, where that tells of
+// a cache that is too small.
 func (c *cachesTool) overflows(cache Cache) bool {
-	watch := c.watches[knownAs(cache).id]
+	is := knownAs(cache)
+	watch := c.watches[is.id]
 
-	return watch != nil && watch.overflows
+	return watch != nil && watch.overflows && !is.fills
 }
 
 // listed are the caches of the scope chosen that the filter keeps.

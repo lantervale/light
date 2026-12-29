@@ -175,6 +175,7 @@ func (s *Screen) cross(change tabs.Change) {
 	ahead := *tab
 	ahead.Take(change)
 	session.recall(&ahead)
+	s.left.steppedTo(ahead.Current(), session.pages[shownBy(tab.Current())], session.pages[ahead.Current()])
 	s.depart(ahead.Current(), false, func() {
 		from := tab.Current()
 		s.keep(tab)

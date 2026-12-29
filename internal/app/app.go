@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lantervale/ember/caches"
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/html"
@@ -203,6 +204,9 @@ type Screen struct {
 	sessions map[*tabs.Tab]*session
 	// leftPages are the pages its tabs left and hold, the oldest first (leftpages.go).
 	leftPages []leftPage
+	// left is those pages among the caches light lists, and unlistLeft takes it off the list.
+	left       *leftCache
+	unlistLeft func()
 	// answersKept counts the answers of forms kept so far.
 	answersKept int
 	// resending is the question whether a form is sent again, its node nil while none is asked.
@@ -299,6 +303,8 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 		savesAsked: map[*platform.FileDialog]pageSave{},
 		announced:  map[int]downloads.State{}, archived: map[int]bool{}, dimAfter: dimAfter,
 		notebook: func() bool { return rand.IntN(6) == 0 }} //nolint:gosec // a chance of the start page's look, no secret
+	s.left = &leftCache{s: s}
+	s.unlistLeft = caches.Shared.Add(s.left)
 	s.browser = tabs.NewBrowser(address)
 	if p.waker.Load() == nil {
 		p.follow(win)
@@ -336,6 +342,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 // shut ends what the screen's tabs hold, as its window closes: their
 // loads, their scripts and the frames of their pages.
 func (s *Screen) shut() {
+	s.unlistLeft()
 	s.digest(s.read)
 	s.menu.Close()
 	s.doc.SetFrame(s.host, nil)

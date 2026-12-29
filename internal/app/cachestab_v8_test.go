@@ -48,7 +48,8 @@ func TestTheCachesTabListsEveryCacheLightHolds(t *testing.T) {
 	d := cachesTab(t)
 
 	listed := strings.Join(d.rowsOf(devtools.CachesTab), " ")
-	for _, id := range []string{"letters", "sheets", "measured", "shaped", "ramps", "fonts", "pictures", "own"} {
+	for _, id := range []string{"letters", "sheets", "measured", "shaped", "ramps", "fonts", "pictures", "left",
+		"own"} {
 		if !strings.Contains(" "+listed+" ", " dt-cache-"+id+" ") {
 			t.Errorf("no line for %s: %s", id, listed)
 		}
@@ -110,7 +111,60 @@ func TestTheBinOfTheFontsEmptiesThem(t *testing.T) {
 	d.clean()
 }
 
-func TestTheFontsLeaveTheCachesAsLightEnds(t *testing.T) {
+func TestTheCachesTabListsThePagesLeftAndItsBinLetsGoOfThem(t *testing.T) {
+	srv, seen := heavySite(t)
+	d := drive(t)
+	d.begin("{}")
+	for _, path := range []string{"/a", "/b", "/c", "/d"} {
+		d.open(srv.URL + path)
+	}
+	d.ok("POST", "/{s}/back", `{}`)
+	d.ok("POST", "/{s}/light/devtools", `{"open":true}`)
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	d.clickOn("#dt-tab-" + devtools.CachesTab)
+	d.says("#dt-cache-left", "Pages you left", "shared", "256 MB", "100%")
+	if left := d.left.Stats(); left.Entries != 2 || left.Hits != 1 || left.Misses != 0 || left.Drops != 1 {
+		t.Errorf("one was let go of, two are left and one was gone back to: %+v", left)
+	}
+
+	d.clickOn("#dt-cache-left-empty")
+
+	if left := d.left.Stats(); left.Entries != 0 || left.Bytes != 0 || left.Hits != 0 || left.Drops != 0 {
+		t.Errorf("after the bin: %+v", left)
+	}
+	d.says("#dt-cache-left", "Pages you left", "–")
+	d.ok("POST", "/{s}/light/context", `{"context":"content"}`)
+	d.ok("POST", "/{s}/back", `{}`)
+	d.until("the page is fetched again", func() bool { return seen.count("/b") == 2 })
+	if misses := d.left.Stats().Misses; misses != 1 {
+		t.Errorf("%d steps to a page that was gone", misses)
+	}
+	d.clean()
+}
+
+func TestTheBinOfThePagesLeftSparesWhatTheReaderFilledIn(t *testing.T) {
+	srv, seen := heavySite(t)
+	s := show(t)
+	s.visit(srv.URL + "/form")
+	s.clickAt(s.inPage("field"))
+	s.types("cats")
+	s.visit(srv.URL + "/a")
+	s.visit(srv.URL + "/short")
+
+	s.emptyCache(cacheKey{name: leftKept, shared: true})
+
+	if s.session().pages[srv.URL+"/a"] != nil {
+		t.Error("the page nobody filled in is still there")
+	}
+	s.goesBack()
+	s.goesBack()
+	doc := s.shownPage().Doc
+	if typed := doc.Value(doc.ByID("field")); typed != "cats" || seen.count("/form") != 1 {
+		t.Errorf("the field reads %q, the page fetched %d times", typed, seen.count("/form"))
+	}
+}
+
+func TestLightsOwnCachesLeaveTheListAsItEnds(t *testing.T) {
 	listed := len(caches.Shared.List())
 	s := show(t)
 	if held := len(caches.Shared.List()); held <= listed {
@@ -122,7 +176,7 @@ func TestTheFontsLeaveTheCachesAsLightEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if left := len(caches.Shared.List()); left != len(held)-1 {
+	if left := len(caches.Shared.List()); left != len(held)-2 {
 		t.Errorf("%d of %d caches are left", left, len(held))
 	}
 }

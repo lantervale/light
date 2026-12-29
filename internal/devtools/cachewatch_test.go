@@ -51,3 +51,20 @@ func TestACacheOverflowsWhereItDropsWhileItIsNearlyFull(t *testing.T) {
 		})
 	}
 }
+
+// TestThePagesLeftFillTheirCacheAndWarnOfNothing has them stand at their limit and drop the oldest,
+// as they do for anyone who goes from page to page.
+func TestThePagesLeftFillTheirCacheAndWarnOfNothing(t *testing.T) {
+	s := show(t)
+	s.state.Tab = devtools.CachesTab
+	for drops := range uint64(3) {
+		stats := caches.Stats{Name: "pages left", Entries: 4, Bytes: 990, Limit: 1000, LimitBytes: true, Drops: drops}
+		s.caches.List = []devtools.Cache{{Name: "pages left", Shared: true, Parts: []devtools.CachePart{{Stats: stats}}}}
+		s.panel.Refresh()
+		s.frame()
+	}
+
+	if s.node("dt-cache-left").HasClass("dt-overflows") || s.visible("dt-caches-over") {
+		t.Error("they are said to overflow")
+	}
+}
