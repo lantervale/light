@@ -147,7 +147,7 @@ func (s *Screen) hangFromStart(card, from *ui.Node, notch float32) {
 	}
 	left := max(anchor.Center().X-stage.X-notch, 8)
 	style := fmt.Sprintf("left: %gpx", left)
-	if card.Style() != style {
+	if shown, _ := card.Attr("style"); shown != style {
 		css.SetStyle(card, style)
 	}
 }

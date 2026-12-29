@@ -155,12 +155,14 @@ func (set *framed) within(parent *frame) []*frame {
 	}
 	var out []*frame
 	if len(held) > 0 {
-		in.Doc.HTML().Walk(func(n *ui.Node) bool {
+		for n := range in.Doc.HTML().Descendants() {
 			if f := held[n]; f != nil {
 				out = append(out, f)
 			}
-			return len(out) < len(held)
-		})
+			if len(out) == len(held) {
+				break
+			}
+		}
 	}
 	return out
 }

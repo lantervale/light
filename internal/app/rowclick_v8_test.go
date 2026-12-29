@@ -25,7 +25,7 @@ func TestAPointerClickOverWebDriverSelectsARequestOfTheTools(t *testing.T) {
 	d.ok("DELETE", "/{s}/actions", "")
 	d.world.RunFrames(3)
 	if !d.doc.ByID(id).HasClass("selected") || !d.doc.ByID("dt-details").HasClass("shown") {
-		t.Fatalf("a pointer click on a request leaves it %v, its details not shown", d.doc.ByID(id).Classes())
+		t.Fatalf("a pointer click on a request leaves it %v, its details not shown", attr(d.doc.ByID(id), "class"))
 	}
 	if page := d.session().pages[d.browser.Tab().Current()]; page.Doc.Selection().Text != "" {
 		t.Fatalf("the click selected %q in the page under the tools", page.Doc.Selection().Text)

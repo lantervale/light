@@ -323,7 +323,7 @@ func TestAnAnswerThatIsNoCategoryIsDefaultAndNothingSaysAPageIsSafe(t *testing.T
 		t.Fatalf("a page of Default was asked about %d times", len(sortAsks(fake)))
 	}
 	if label := s.node("category-label"); !s.visible("category-label") || label.Text() != categories.DefaultName ||
-		label.Children()[0].Children()[0].Tag().String() == "svg" {
+		label.Children()[0].Children()[0].TagName() == "svg" {
 		t.Fatalf("the label of a page of Default reads %q, or has a mark", label.Text())
 	}
 	if s.visible("category-bar") || s.covered() {
@@ -341,12 +341,11 @@ func TestAnAnswerThatIsNoCategoryIsDefaultAndNothingSaysAPageIsSafe(t *testing.T
 		!strings.Contains(text, "It matched none of your other categories. It can be wrong.") {
 		t.Fatalf("the card of a page of Default reads %q", text)
 	}
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if n.IsText() && strings.Contains(strings.ToLower(n.Text()), "safe") {
 			t.Errorf("the screen says %q", n.Text())
 		}
-		return true
-	})
+	}
 	if lock, _ := s.lock.Attr("src"); lock != "open.svg" {
 		t.Fatalf("the address field's mark of a page fetched in the clear is %s", lock)
 	}
@@ -358,7 +357,7 @@ func TestAMarkedPageHasItsLabelInTheAddressFieldAndALineUnderItsTab(t *testing.T
 	s, _ := sortingOn(t, Options{})
 	s.sorted(srv.URL + "/council")
 	label := s.node("category-label")
-	if !s.visible("category-label") || label.Text() != "Politics" || s.labelMark().Tag().String() != "svg" {
+	if !s.visible("category-label") || label.Text() != "Politics" || s.labelMark().TagName() != "svg" {
 		t.Fatalf("the label reads %q", label.Text())
 	}
 	if aria, _ := label.Attr("aria-label"); aria != "This page: Politics. Page categories" {
@@ -376,8 +375,8 @@ func TestAMarkedPageHasItsLabelInTheAddressFieldAndALineUnderItsTab(t *testing.T
 	m := s.sorting.marks[s.strip[0].tab]
 	line, _ := s.doc.BoxOf(m.line)
 	if tab := s.box("tab-0"); line.W <= 0 || line.Y < tab.Y+tab.H ||
-		!strings.Contains(m.line.Style(), politics.Colour) {
-		t.Fatalf("the line under the tab is %v, %q, under a tab %v", line, m.line.Style(), tab)
+		!strings.Contains(attr(m.line, "style"), politics.Colour) {
+		t.Fatalf("the line under the tab is %v, %q, under a tab %v", line, attr(m.line, "style"), tab)
 	}
 	if s.visible("category-bar") || s.covered() {
 		t.Fatal("a page that is only marked is warned of or covered")
@@ -597,7 +596,7 @@ func TestAPageThatWarnsShowsItsBarUnderTheHeaderAndItsTriangleOnTheTab(t *testin
 		t.Fatalf("the parcel's page is of %q", got)
 	}
 	bar := s.node("category-bar")
-	if !s.visible("category-bar") || bar.Children()[0].Tag().String() != "svg" ||
+	if !s.visible("category-bar") || bar.Children()[0].TagName() != "svg" ||
 		!strings.Contains(bar.Children()[0].Markup(), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
 		!strings.HasSuffix(bar.Children()[2].Text(), "It can be wrong.") {
 		t.Fatalf("the bar reads %q", bar.Text())
@@ -842,12 +841,11 @@ func TestTheStartPageCountsThePagesReadThisWeekByCategory(t *testing.T) {
 		t.Fatalf("the card is headed %q", head)
 	}
 	var shares []string
-	s.node("home-categories").Walk(func(n *ui.Node) bool {
+	for n := range s.node("home-categories").Descendants() {
 		if n.HasClass("share") {
-			shares = append(shares, strings.Split(n.Style(), ";")[0])
+			shares = append(shares, strings.Split(attr(n, "style"), ";")[0])
 		}
-		return true
-	})
+	}
 	if strings.Join(shares, ", ") != "width: 25%, width: 50%" {
 		t.Fatalf("the bars are %v", shares)
 	}
@@ -956,11 +954,11 @@ func TestABannerIsOfTheKindItsCategoryNamesAndSaysItsReadersMessage(t *testing.T
 		s.frame()
 		for _, other := range categories.Banners() {
 			if bar.HasClass(string(other)) != (other == kind) {
-				t.Errorf("the %s banner is drawn as the %s one: %v", kind, other, bar.Classes())
+				t.Errorf("the %s banner is drawn as the %s one: %v", kind, other, attr(bar, "class"))
 			}
 		}
 		sign := bar.Children()[0]
-		if signs[sign.Markup()] || sign.Tag().String() != "svg" || !sign.HasClass("sign") || !s.seen(sign) {
+		if signs[sign.Markup()] || sign.TagName() != "svg" || !sign.HasClass("sign") || !s.seen(sign) {
 			t.Errorf("the %s banner has another's sign, or none: %s", kind, sign.Markup())
 		}
 		signs[sign.Markup()] = true
@@ -1008,7 +1006,7 @@ func TestACategoriesFileWrittenBeforeTheBannersWarnsAsItDid(t *testing.T) {
 	if !s.visible("category-bar") || !bar.HasClass("warning") || bar.HasClass("info") || bar.HasClass("danger") ||
 		!strings.Contains(bar.Children()[0].Markup(), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
 		bar.Children()[2].Text() != councilReason+" It can be wrong." {
-		t.Fatalf("the bar of a file written before the banners is %v, %q", bar.Classes(), bar.Text())
+		t.Fatalf("the bar of a file written before the banners is %v, %q", attr(bar, "class"), bar.Text())
 	}
 	if name, line, sign := s.tabCategory(0); name != "Danger" || !line || !sign || s.node("category-label").Text() !=
 		"Danger" {
@@ -1163,7 +1161,7 @@ func TestTheBannerOfACategoryThatWarnsIsChosenOnTheCategoriesPage(t *testing.T) 
 		s.clean()
 		s.sorted(srv.URL + "/parcel")
 		if bar := s.node("category-bar"); !bar.HasClass("danger") || bar.Children()[2].Text() != "Never type a card here" {
-			t.Fatalf("the bar is %v and says %q", bar.Classes(), bar.Text())
+			t.Fatalf("the bar is %v and says %q", attr(bar, "class"), bar.Text())
 		}
 		s.clean()
 	}
@@ -1247,7 +1245,7 @@ func TestAPageOfASiteJudgedBeforeShowsThatCategoryAndThreeDotsWhileItIsJudged(t 
 	s.until("the model is asked for the category", func() bool { return len(sortRequests(fake)) == 2 })
 	s.frame()
 	label := s.node("category-label")
-	if !s.visible("category-label") || label.Text() != "Danger…" || s.labelMark().Tag().String() != "svg" {
+	if !s.visible("category-label") || label.Text() != "Danger…" || s.labelMark().TagName() != "svg" {
 		t.Fatalf("while the page is judged the label reads %q", label.Text())
 	}
 	if aria, _ := label.Attr("aria-label"); aria != "This page is being sorted. The last page of "+siteOf(srv.URL)+

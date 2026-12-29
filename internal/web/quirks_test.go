@@ -126,7 +126,6 @@ func TestACellInQuirksModeGetsNothingAPageCanFind(t *testing.T) {
 	cell := doc.ByID("cell")
 	require.NotNil(t, cell)
 
-	assert.Empty(t, cell.Style())
 	_, styled := cell.Attr("style")
 	assert.False(t, styled)
 	assert.True(t, cell.HasClass("menu"))

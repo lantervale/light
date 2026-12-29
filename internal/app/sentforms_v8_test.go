@@ -56,7 +56,7 @@ func TestAnAnswerThatManyStepsShareWeighsOnce(t *testing.T) {
 	assert.Equal(t, alone, s.answersWeight())
 
 	for _, kept := range s.session().answers {
-		kept.weight = leftPagesLimit + 1
+		kept.weight = s.leftPagesLimit() + 1
 	}
 	s.OpenInNewTab(shop + "/other")
 	kept := s.sessionOf(s.browser.Tabs[0]).answers[5]

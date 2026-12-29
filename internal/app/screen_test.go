@@ -173,7 +173,10 @@ func TestATypedHostNameIsAnHTTPSAddress(t *testing.T) {
 	s := show(t)
 	s.session().pages["https://example.test"] = &web.Page{Err: errors.New("no such host")}
 	s.enter("example.test")
-	s.at("https://example.test")
+	if got := s.browser.Tab().Current(); got != "https://example.test" {
+		t.Fatalf("a typed host name opens %s", got)
+	}
+	s.at("example.test")
 	if text := s.doc.ByID("page").Text(); !strings.Contains(text, "no such host") {
 		t.Fatalf("the page is %q", text)
 	}

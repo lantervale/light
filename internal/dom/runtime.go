@@ -33,8 +33,6 @@ var sources embed.FS
 const origin = "light:dom"
 
 const (
-	// sweepEvery is how often the nodes scripts let go of are forgotten.
-	sweepEvery = 2 * time.Second
 	// maxNodes is how many nodes a page's scripts may make.
 	maxNodes = 500_000
 )
@@ -379,7 +377,7 @@ type Runtime struct {
 	// focusing is the element a script gave the focus to that ui has not
 	// drawn yet, and so gives it to later.
 	focusing *ui.Node
-	swept    time.Time
+	sweepAt  time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key
@@ -708,10 +706,10 @@ func (r *Runtime) frame() bool {
 	}
 	r.nextTimer = next
 	r.tellWatches(changed || r.sheets.changes != began)
-	if time.Since(r.swept) > sweepEvery {
-		r.swept = time.Now()
-		r.enter("sweep")
+	if time.Now().After(r.sweepAt) {
+		r.sweep()
 	}
+	r.weigh()
 	if r.repaged() {
 		r.syncSheets()
 	}
@@ -821,7 +819,7 @@ func (r *Runtime) Arrived(address string) {
 func (r *Runtime) Nodes() int { return len(r.nodes) }
 
 // Sweep forgets now the nodes scripts let go of.
-func (r *Runtime) Sweep() { r.whenFree(func() { r.enter("sweep") }) }
+func (r *Runtime) Sweep() { r.whenFree(r.sweep) }
 
 // Close stops the page's scripts for good and frees their context.
 func (r *Runtime) Close() {

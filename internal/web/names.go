@@ -4,10 +4,6 @@ import (
 	"github.com/lantervale/light/internal/webdom"
 )
 
-// Prefixes are the prefixes elements were written or made with, by
-// element: the tree keeps an element under its local name.
-type Prefixes map[*webdom.Node]string
-
 // AttrNS is the attribute of n of a local name in a namespace, and
 // whether it has one.
 func (t *Tree) AttrNS(n *webdom.Node, space, local string) (string, bool) {
@@ -61,7 +57,3 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	t.renamed(n, before)
 	t.rehold(n)
 }
-
-// Prefixes are the prefixes the page's elements were written with,
-// when it was read by XML's rules.
-func (t *Tree) Prefixes() Prefixes { return t.prefixes }

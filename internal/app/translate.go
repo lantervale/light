@@ -142,12 +142,12 @@ func (s *Screen) writeDesk() {
 	d.end()
 	d.helped = s.helps(translateFeature)
 	empty(d.root)
-	d.root.SetID("needs-a-model")
+	d.root.SetAttr("id", "needs-a-model")
 	if !d.helped {
 		d.root.Append(s.needsModel()...)
 		return
 	}
-	d.root.SetID("translate")
+	d.root.SetAttr("id", "translate")
 	d.text = html.Textarea(ui.ID("translate-text"), ui.Placeholder("Type or paste a text"),
 		ui.Attr("aria-label", "The text to translate"), ui.OnInput(s.typedDesk))
 	d.count, d.stands, d.acts = html.Span(ui.ID("translate-count")), html.Span(ui.ID("translate-stands")), html.Span()

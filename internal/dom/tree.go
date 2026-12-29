@@ -3,7 +3,6 @@ package dom
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,9 +24,8 @@ const (
 	cdataTag    = "#cdata-section"
 )
 
-// Scripts read the page's tree as its HTML was read (web.Tree): every
-// element, text and comment, shown or not. What ui shows of a node is
-// asked of the tree, which keeps it like the node.
+// Scripts read and change the nodes the page is shown from (web.Tree): every
+// element, text and comment of them, drawn or not.
 
 // element is the first child of n that is the element of HTML of that name, any
 // for "", nil for none.
@@ -99,7 +97,7 @@ func (r *Runtime) connected(u *ui.Node) bool {
 }
 
 // tagOf is the name the page gave u's element.
-func (r *Runtime) tagOf(u *ui.Node) string { return r.tree.Tag(u) }
+func (r *Runtime) tagOf(u *ui.Node) string { return webdom.TagName(u) }
 
 // nameOf is the name scripts know n by: an element's tag, after its
 // namespace when it is not HTML's ("svg:path"), in braces when it is
@@ -203,6 +201,17 @@ func (r *Runtime) child(n *webdom.Node, a arguments) (any, error) {
 		}
 	}
 	return 0, nil
+}
+
+// holdsAny reports whether n has a child, and elementCount says how many of them are elements.
+// Neither numbers one: a number no script has an object for is never let go of, nor is the tree
+// it is in.
+func (r *Runtime) holdsAny(n *webdom.Node, _ arguments) (any, error) {
+	return webdom.FirstChild(n) != nil, nil
+}
+
+func (r *Runtime) elementCount(n *webdom.Node, _ arguments) (any, error) {
+	return len(kids(n, true)), nil
 }
 
 // sibling is the node after n among its parent's, before it for -1.
@@ -358,9 +367,7 @@ func (r *Runtime) create(a arguments) (any, error) {
 	if isScript(n) {
 		r.force(n, true)
 	}
-	if prefix := a.text(3); prefix != "" {
-		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
-	}
+	webdom.SetPrefix(n, a.text(3))
 	return r.own(n, a, 2), nil
 }
 
@@ -452,9 +459,6 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	c := webdom.CopyOf(n)
 	if webdom.IsHTML(n, webdom.Template) {
 		r.tree.GiveContent(c)
-	}
-	if prefix := r.prefixOf(n); prefix != "" {
-		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	if about(n).ran {
 		r.neverRuns(c)
@@ -670,7 +674,8 @@ var shownSelectors = sync.OnceValue(func() map[string]css.Selector {
 })
 
 // query finds the elements under a node that match a selector, in the
-// whole page for no node: the first, or all of them.
+// whole page for no node: the first, all of them, or of all those a script
+// may have an object for, and then it numbers none.
 func (r *Runtime) query(a arguments) (any, error) {
 	root := firstElement(r.tree.Root())
 	whole := a.number(0) == 0
@@ -704,7 +709,34 @@ func (r *Runtime) query(a arguments) (any, error) {
 			return all || len(found) == 0
 		})
 	}
+	if a.flag(3) {
+		return r.numbered(found), nil
+	}
 	return r.found(found, all), nil
+}
+
+// numbered are the numbers of those of nodes that have one.
+func (r *Runtime) numbered(nodes []*webdom.Node) []int {
+	known := []int{}
+	for _, n := range nodes {
+		if id := r.number(n); id != 0 {
+			known = append(known, id)
+		}
+	}
+
+	return known
+}
+
+// unnumber takes back numbers that light's own script asked for and made no object for.
+func (r *Runtime) unnumber(a arguments) (any, error) {
+	ids, _ := a[0].([]any)
+	for _, id := range ids {
+		if number, is := id.(float64); is {
+			r.release(int(number))
+		}
+	}
+
+	return nothing()
 }
 
 // found is what a query found: all of it, or the first, 0 for none.
@@ -793,7 +825,7 @@ func (r *Runtime) global(a arguments) (any, error) {
 }
 
 // held are the numbers of the nodes out of the page, those of a tree
-// together, and of those in it. What a template holds is of the tree the
+// together and in order, and of those in it. What a template holds is of the tree the
 // template is in.
 func (r *Runtime) held(arguments) (any, error) {
 	detached, attached := map[*webdom.Node][]int{}, []int{}
@@ -808,10 +840,11 @@ func (r *Runtime) held(arguments) (any, error) {
 		}
 	}
 
-	trees := slices.AppendSeq([][]int{}, maps.Values(detached))
-
+	trees := make([][]int, 0, len(detached))
 	r.apart = make(map[*webdom.Node]int, len(detached))
 	for top, ids := range detached {
+		slices.Sort(ids)
+		trees = append(trees, ids)
 		r.apart[top] = ids[0]
 	}
 
@@ -847,7 +880,11 @@ func (r *Runtime) let(a arguments) (any, error) {
 	for top, kept := range outsideTemplates(tops) {
 		kept.forget(top)
 	}
+	documents := map[*Runtime]bool{}
 	for _, kept := range tops {
+		documents[kept] = true
+	}
+	for kept := range documents {
 		kept.forgetLingering()
 	}
 	return nothing()

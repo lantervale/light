@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/config"
 )
 
@@ -16,16 +15,20 @@ func lines(n int) string {
 	return "<title>Lines</title>" + strings.Repeat("<p>line", n-1) + `<p id="last">the end`
 }
 
-// longPages is a screen, and where the pages of a few lengths are.
+// shortest is the least that a page may be read up to.
+const shortest = config.MinPageElements
+
+// longPages is a screen that reads the shortest of long pages, and where the pages of a few lengths are.
 func longPages(t *testing.T) (*shown, string) {
 	t.Helper()
 	srv, _ := answers(t, map[string]answer{
-		"/long":     typed("text/html", lines(10_000)),
-		"/cut":      typed("text/html", lines(web.Elements+1)),
-		"/scripted": typed("text/html", "<script>made = 1</script>"+lines(web.Elements+1)),
+		"/long":     typed("text/html", lines(shortest)),
+		"/cut":      typed("text/html", lines(shortest+1)),
+		"/scripted": typed("text/html", "<script>made = 1</script>"+lines(shortest+1)),
 		"/short":    typed("text/html", lines(2)),
 	})
 	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+	s.configure(func(c *config.Config) { c.PageElements = shortest })
 
 	return s, srv.URL
 }
@@ -50,12 +53,23 @@ func TestAPageThatIsCutSaysSo(t *testing.T) {
 
 	require.NotNil(t, s.doc.ByID("cut"))
 	assert.Nil(t, s.shownPage().Doc.ByID("last"))
-	assert.Contains(t, s.doc.ByID("cut-says").Text(), "first 32,000 elements")
+	assert.Contains(t, s.doc.ByID("cut-says").Text(), "first 10,000 elements")
 	s.clean()
 
 	s.visit(at + "/short")
 	s.frame()
 	assert.Nil(t, s.doc.ByID("cut"), "the next page is whole")
+}
+
+func TestAPageWhoseTextIsTooLongSaysSoWithoutANumber(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<20))})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+
+	s.visit(srv.URL + "/text")
+	s.frame()
+
+	require.NotNil(t, s.doc.ByID("cut"))
+	assert.Equal(t, "This page is very long. light does not show its end.", s.doc.ByID("cut-says").Text())
 }
 
 func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {
@@ -78,4 +92,10 @@ func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {
 	s.frame()
 
 	assert.Nil(t, s.doc.ByID("cut"), "the first one stays closed")
+}
+
+func TestANumberIsWrittenWithItsThousandsApart(t *testing.T) {
+	for n, want := range map[int]string{999: "999", 10_000: "10,000", 200_000: "200,000", 1_000_000: "1,000,000"} {
+		assert.Equal(t, want, thousands(n))
+	}
 }

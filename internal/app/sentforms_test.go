@@ -146,7 +146,7 @@ func TestTheAnswersKeptWeighWithThePagesLeft(t *testing.T) {
 	assert.Len(t, first.answers, 1)
 	s.visit(shop + "/other")
 	for _, kept := range first.answers {
-		kept.weight = leftPagesLimit + 1
+		kept.weight = s.leftPagesLimit() + 1
 	}
 
 	s.click("new-tab")
@@ -159,7 +159,7 @@ func TestTheAnswersKeptWeighWithThePagesLeft(t *testing.T) {
 func TestTheAnswerShownIsKeptWhateverItWeighs(t *testing.T) {
 	s := orderingAt(t, "", asScripted)
 	for _, kept := range s.session().answers {
-		kept.weight = leftPagesLimit + 1
+		kept.weight = s.leftPagesLimit() + 1
 	}
 
 	s.click("new-tab")

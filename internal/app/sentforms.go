@@ -185,7 +185,7 @@ func (session *session) answerOf(tab *tabs.Tab) *keptAnswer {
 // left, which weigh pages, and what is kept of forms are more than leftPagesLimit together. A
 // tab keeps those of the page it shows.
 func (s *Screen) letGoOfAnswers(pages int64) {
-	for pages+s.answersWeight() > leftPagesLimit {
+	for pages+s.answersWeight() > s.leftPagesLimit() {
 		session, oldest := s.oldestAnswer()
 		if session == nil {
 			return

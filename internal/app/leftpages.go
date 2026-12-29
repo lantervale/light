@@ -7,9 +7,10 @@ import (
 )
 
 // leftPagesLimit is how much memory the pages that a window's tabs left may hold together, in
-// bytes, with the answers of forms kept for them (sentforms.go). Going back to one of them shows
-// it at once; one let go of is fetched again, or made again of its answer.
-const leftPagesLimit = 256 << 20
+// bytes, as the settings have it, with the answers of forms kept for them (sentforms.go). Going
+// back to one of them shows it at once; one let go of is fetched again, or made again of its
+// answer.
+func (s *Screen) leftPagesLimit() int64 { return int64(s.config.LeftPages) << 20 }
 
 // leftPage is a page that a tab holds and no tab shows.
 type leftPage struct {
@@ -28,7 +29,7 @@ func (s *Screen) boundLeft() {
 		pages += left.weight
 	}
 	for _, oldest := range slices.Clone(s.leftPages) {
-		if pages+answers <= leftPagesLimit {
+		if pages+answers <= s.leftPagesLimit() {
 			return
 		}
 		if s.oneOfItsKind(oldest.page) {
