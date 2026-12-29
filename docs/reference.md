@@ -246,6 +246,22 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   fetched, parsed, its sheets and scripts fetched and its document built. That moment is when the tab *moves*:
   its history, its title, its icon, the visit in light's history and what `history.length` says change then, not
   before. A page of light's own and a page the tab already has show at once, as before.
+- **What a tab keeps.** The pages a tab left stay with it, so that Back and Forward show them at once, where they were
+  left. All those a window's tabs left hold about 256 MB together at most ([Tuning](#tuning)), by their elements and their text: past
+  that, the one left the longest ago is let go of, and fetched again when the tab comes back to it, scrolled to
+  where it was. One with a field you filled in stays as long as its tab: it would not come back the same. A page
+  whose scripts ran is always fetched again.
+- **What you typed.** Back and Forward give a page fetched again what was in its fields: text, checks, choices, dates and
+  colours, silently, between its `load` and its `pageshow`, as Chrome does. Not a password, even one the page shows,
+  nor a field or a form with `autocomplete="off"`, and nothing on Reload. It is kept in memory alone, with the step of the tab's history.
+- **The answer of a form.** What answered a form sent with a POST is kept too, with its step of the tab's history: Back
+  and Forward make the page of it again, and neither send the form nor ask the site. It is kept in memory alone, never
+  on disk, and counts in the 256 MB. A link to that address, or the address typed, always asks for the page.
+- **A form is never sent again without you.** Where light no longer has the answer, as its site marks it `no-store` or
+  it was let go of, Back shows a page of light's that says so, with a button that sends the form again. Reload of an
+  answer asks first: Cancel, Escape and Enter leave the page as it is. After a Cancel a page whose script reloads asks
+  no more, until you press something in it. In a state that the page's script named (`history.pushState`), Reload asks
+  the site for the page, and sends no form.
 - **What a browser does that light does not.** A browser moves at the answer's first bytes and draws the page
   as it comes. light moves when the whole document is built, so the page held is held for the whole load.
 - **What you see.** At once: a line across the top of the page that fills as the load goes (asked, sent,
@@ -605,8 +621,10 @@ The other values are limits of memory, which no preset moves:
 | Stylesheet cache (`parsed_sheets_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the memory they take, so a sheet read lately, on any site, is not parsed again | 64 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
+| Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it, or past the 4 MB of text that are read of any page, a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
+| Pages you left (`left_pages_mb`, 0 to 4096 MB): the pages the tabs of a window left, kept so that Back and Forward show them at once; past it the one left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled in stays | 256 MB | Higher: more pages are there at once, for more memory. Lower: less memory; 0 keeps none, and Back always fetches the page again |
 
-Under each of these values, the cache it bounds says what it holds against its limit, and its hits, misses and drops
+Under each of the first three, the cache it bounds says what it holds against its limit, and its hits, misses and drops
 since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)
 once, a glyph atlas summed over the faces, and those each document has of its own summed over light's windows and the
 pages and frames its tabs keep. No limit is said while the documents have not all the same. The page says it all again

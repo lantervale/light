@@ -39,12 +39,11 @@ func (s *shown) rows() []string {
 			continue
 		case row.HasClass("zoom"):
 			var parts []string
-			row.Walk(func(n *ui.Node) bool {
+			for n := range row.Descendants() {
 				if label, ok := n.Attr("aria-label"); ok {
 					parts = append(parts, label)
 				}
-				return true
-			})
+			}
 			out = append(out, row.Text()+" ("+strings.Join(parts, ", ")+")")
 			continue
 		}
@@ -57,7 +56,7 @@ func (s *shown) rows() []string {
 		if off, _ := row.Attr("aria-disabled"); off == "true" {
 			cells = append(cells, "(off)")
 		}
-		if len(row.Children()) == 0 || row.Children()[0].Tag().String() != "img" {
+		if len(row.Children()) == 0 || row.Children()[0].TagName() != "img" {
 			s.t.Errorf("the row %v has no glyph", cells)
 		}
 		out = append(out, strings.Join(cells, " "))

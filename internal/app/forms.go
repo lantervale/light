@@ -20,7 +20,7 @@ func (s *Screen) posted(sent web.Submission) {
 		session.note = ""
 		s.depart(sent.Address, true, func() {
 			s.keep(tab)
-			tab.Visit(sent.Address)
+			session.visited(tab, sent.Address)
 		})
 	})
 }

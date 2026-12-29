@@ -39,7 +39,7 @@ func (z perfSizes) size(body *ui.Node) {
 		g.begin()
 	}
 	z.pane.begin()
-	body.Walk(func(n *ui.Node) bool {
+	for n := range body.Descendants() {
 		switch {
 		case n.HasClass("dt-perf-chartrow"), n.HasClass("dt-perf-track"):
 			z.sizeRow(z.tracks, n)
@@ -57,8 +57,7 @@ func (z perfSizes) size(body *ui.Node) {
 			z.pane.size(n)
 			n.Append(z.pane.grip("dt-grip-performance-pane"))
 		}
-		return true
-	})
+	}
 }
 
 // sizeRow sizes a row of g, the first of its kind taking the divider of

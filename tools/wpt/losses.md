@@ -12,7 +12,9 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-cascade/all-prop-initial-color.html` | lantervale/ember#1840 | No fault of the page's: readers see it right. `light drive` asks for text at its exact coverage on `html`, `all: initial` now rightly takes that off the element, and the reference keeps it, so one is a little heavier. A rule on every element would win it, in the mode the bench times pages in too | more pages with `all: initial` fall the same way: then the setting itself is to change |
 | `css/css-content/quotes-024.html` | lantervale/ember#1780 | The Mac's Thai font swaps its vowel and tone marks by Apple's `morx` table, which ember does not read: one letter is a quarter of a pixel away | lantervale/ember#1876 is done |
 | `css/css-multicol/multicol-span-all-dynamic-add-008.html` | lantervale/ember#1780 | 2 pixels, by one level of 255. The cause is not found | it is more than that |
+| `css/css-ruby/root-block-ruby.xhtml` | lantervale/light#574 | It passed by luck: light drew neither the page nor its reference, as a text straight under the `html` of an XHTML page was lost. Both are shown now, and `display: block ruby` is drawn as `block`, which ember has not learnt | ember knows `block ruby` |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
+| `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
 
 ## Chrome fails these too, so they cannot be won
 
@@ -31,6 +33,10 @@ element, both are 66 pixels off again, by 64, and `all-prop-initial-color` passe
 `inherited-animation-opacity` passed by luck: the child did not inherit its parent's moving opacity, and now does, as
 it should. Since lantervale/ember#1977 it blends with the page too, and is 3 pixels off, by one level.
 
+The two pages of `content-visibility` with an `svg` passed by luck: one svg could not use what another held, so nothing was
+drawn. Since lantervale/light#558 it can, and light draws the gradient and the word `FAIL` as Chrome does (Chrome by
+engine-render, light on ember dfabb52b, 29 December 2026).
+
 `text-overflow-027` was won against Chrome: the page wants `123456 FE…`, and Chrome draws `123456 F…`. light draws it
 as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 
@@ -40,6 +46,8 @@ as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 | `css/css-align/self-alignment/block-justify-self.html` | lantervale/ember#1780 | 11, by 38 | 1, by 21 |
 | `css/css-contain/contain-layout-018.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
 | `css/css-contain/contain-paint-025.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
+| `css/css-contain/content-visibility/content-visibility-svg-forced-layout.html` | lantervale/light#558 | 2,711, by 255 | 207, by 255 |
+| `css/css-contain/content-visibility/content-visibility-svg-gradient.html` | lantervale/light#558 | 10,000, by 255 | 10,000, by 255 |
 | `css/css-contain/content-visibility/content-visibility-with-popover-top-layer-005.html` | lantervale/ember#1793 | 275, by 146 | 2, by 20 |
 | `css/css-contain/content-visibility/content-visibility-with-top-layer-005.html` | lantervale/ember#1820 | 275, by 146 | 2, by 20 |
 | `css/css-display/display-contents-before-after-001.html` | lantervale/ember#1780 | 68, by 79 | 66, by 64 |

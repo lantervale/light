@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lantervale/light/pkg/script"
 )
@@ -131,6 +132,12 @@ func (g *gate) JSON(text, address string) (script.Module, error) {
 func (g *gate) Interrupt() { g.ctx.Interrupt() }
 
 func (g *gate) Unbounded(do func()) { g.ctx.Unbounded(do) }
+
+func (g *gate) Allowed(limit time.Duration, do func()) { g.ctx.Allowed(limit, do) }
+
+func (g *gate) Outside(bytes int64) {
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Outside(bytes) }) })
+}
 
 func (g *gate) Pause() func() {
 	if !g.r.asking.script {

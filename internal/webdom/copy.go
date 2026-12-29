@@ -1,7 +1,7 @@
 package webdom
 
-// CopyOf is a new node that is as n is, with its attributes: it holds nothing,
-// and is in no other.
+// CopyOf is a new node that is as n is, with its attributes and its prefix: it holds
+// nothing, and is in no other.
 func CopyOf(n *Node) *Node {
 	kind := KindOf(n)
 	if kind != KindElement {
@@ -12,6 +12,7 @@ func CopyOf(n *Node) *Node {
 	}
 
 	c := NewElementNS(NamespaceOf(n), TagName(n))
+	SetPrefix(c, Prefix(n))
 	copyAttributes(c, n)
 
 	return c

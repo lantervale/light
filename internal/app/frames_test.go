@@ -407,7 +407,7 @@ func TestFramesAreASetting(t *testing.T) {
 // is for a browser without scripts, frames or canvases.
 func wordsUnder(n *ui.Node) string {
 	var words strings.Builder
-	n.Walk(func(c *ui.Node) bool {
+	walk(n, func(c *ui.Node) bool {
 		if c.IsText() {
 			words.WriteString(c.Text())
 		}

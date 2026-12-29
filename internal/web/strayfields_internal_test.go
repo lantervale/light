@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
@@ -38,7 +36,7 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, scripts := range []bool{true, false} {
-				root, strays, err := parsePage(c.page, scripts)
+				root, strays, _, err := parseUpTo(c.page, scripts, PageElements)
 				require.NoError(t, err)
 
 				var got []string
@@ -48,9 +46,7 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 				slices.Sort(got)
 				assert.Equal(t, c.want, got)
 
-				var out strings.Builder
-				require.NoError(t, webdom.Render(&out, root))
-				assert.NotContains(t, out.String(), formMark)
+				assert.NotContains(t, strings.Join(attributesIn(root), " "), formMark)
 			}
 		})
 	}
@@ -59,7 +55,7 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {
 	made := func(around string) float64 {
 		page := "<" + around + "><input name=q><button>Go</button></" + around + ">" + article()
-		return testing.AllocsPerRun(5, func() { _, _, _ = parsePage(page, true) })
+		return testing.AllocsPerRun(5, func() { _, _, _, _ = parseUpTo(page, true, PageElements) })
 	}
 
 	assert.InDelta(t, made("div"), made("form"), 100)

@@ -501,14 +501,15 @@ func TestTheWarningsTabListsWhatUIRefusedInThePage(t *testing.T) {
 func (s *shown) lines() []string {
 	var out []string
 	for _, line := range s.node("dt-lines").Children() {
-		cells := []string{strings.TrimPrefix(line.Classes()[1], "dt-")}
+		class, _ := line.Attr("class")
+		level := strings.Fields(class)[1]
+		cells := []string{strings.TrimPrefix(level, "dt-")}
 		for _, class := range []string{"dt-text", "dt-where", "dt-times"} {
-			line.Walk(func(n *ui.Node) bool {
+			for n := range line.Descendants() {
 				if n.HasClass(class) && (class != "dt-times" || n.Text() != "") {
 					cells = append(cells, n.Text())
 				}
-				return true
-			})
+			}
 		}
 		out = append(out, strings.Join(cells, "|"))
 	}
@@ -645,15 +646,14 @@ func TestALineOfTheConsoleShowsItsLevelItsCountItsGroupAndItsStack(t *testing.T)
 	stack := func() (string, *ui.Node) {
 		var text string
 		var fold *ui.Node
-		s.node("dt-lines").Children()[2].Walk(func(n *ui.Node) bool {
+		for n := range s.node("dt-lines").Children()[2].Descendants() {
 			if n.HasClass("dt-stack") {
 				text = n.Text()
 			}
 			if n.HasClass("dt-fold") {
 				fold = n
 			}
-			return true
-		})
+		}
 		return text, fold
 	}
 	text, fold := stack()
@@ -952,12 +952,11 @@ func TestTheConsolesLineIsEvaluatedInTheDocumentChosen(t *testing.T) {
 		t.Fatalf("the console lists %q, want %q", got, want)
 	}
 	var tagged []string
-	s.node("dt-lines").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-lines").Descendants() {
 		if n.HasClass("dt-frame") {
 			tagged = append(tagged, n.Text())
 		}
-		return true
-	})
+	}
 	if strings.Join(tagged, ",") != "other.test,other.test,srcdoc,srcdoc" {
 		t.Fatalf("the lines of frames are tagged %q", tagged)
 	}

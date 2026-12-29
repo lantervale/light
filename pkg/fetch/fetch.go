@@ -53,6 +53,9 @@ type Answer struct {
 	Body    []byte
 	// Hops is how many redirects led to it.
 	Hops int
+	// Posted is whether it answers a form sent to Address: a redirect that asks with a
+	// GET has it false.
+	Posted bool
 	// Space is how far from the Internet the address that answered is:
 	// what a page made of the answer may reach (localnet).
 	Space localnet.Space
@@ -219,6 +222,8 @@ type Stream struct {
 	Length int64
 	// Hops is how many redirects led to it.
 	Hops int
+	// Posted is whether it answers a form sent to Address.
+	Posted bool
 	// Space is the space of the address that answered.
 	Space localnet.Space
 	// TLS is the connection an answer over https came over; nil over
@@ -265,7 +270,7 @@ func (s *Stream) Answer() (*Answer, error) {
 		return nil, &TooBigError{s.limit}
 	}
 	return &Answer{Address: s.Address, URL: s.URL, Status: s.Status, Header: s.Header, Body: body, Hops: s.Hops,
-		Space: s.Space, TLS: s.TLS}, nil
+		Posted: s.Posted, Space: s.Space, TLS: s.TLS}, nil
 }
 
 // peeked is how much of a stream Peek can show.
@@ -330,7 +335,8 @@ func (c *Client) send(ctx context.Context, method, address, accept string, form 
 	return &Stream{
 		Address: resp.Request.URL.String(), URL: resp.Request.URL, Status: resp.StatusCode, Header: resp.Header,
 		Length: resp.ContentLength, Hops: count.followed, Space: served.Space(), TLS: resp.TLS,
-		body: resp.Body, read: bufio.NewReaderSize(resp.Body, peeked), limit: c.limit,
+		Posted: resp.Request.Method == http.MethodPost,
+		body:   resp.Body, read: bufio.NewReaderSize(resp.Body, peeked), limit: c.limit,
 	}, nil
 }
 
