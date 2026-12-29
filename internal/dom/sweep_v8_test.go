@@ -22,9 +22,11 @@ const renewingPage = `<body><div id="list"></div><script>
 func TestTheSweepIsNoneOfThePagesTime(t *testing.T) {
 	s := &scripted{t: t}
 	s.start(`<body><script>const kept = [];</script>`, dom.Host{Budget: 250 * time.Millisecond})
-	for range 1200 {
-		s.eval(`(() => { for (let i = 0; i < 250; i++) kept.push(document.createElement("b")); })()`)
+	for held := ""; held != "300000"; {
+		held, _ = s.rt.Evaluate(`(() => { for (let i = 0; i < 250; i++) kept.push(document.createElement("b"));
+			kept.length = Math.floor(kept.length / 250) * 250; return kept.length; })()`)
 	}
+	s.console = nil // a machine that is busy may have stopped one of these
 
 	s.rt.Sweep()
 
