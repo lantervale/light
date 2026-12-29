@@ -1481,6 +1481,9 @@ What does not:
   are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
   `isVisible` always false) nor what a `clip-path` cuts of it. What an SVG's `foreignObject` holds has no box, so it
   is never in view.
+- **`focus()`** on an element is taken by the controls, a link, what has a `tabindex`, an `iframe`, a `dialog`, the first
+  `summary` of a `details`, and whatever scrolls further than it shows. On any other it does nothing: the focus stays
+  where it is. Not yet: an element that is `contenteditable`, an `audio` with its controls, an `area`.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea

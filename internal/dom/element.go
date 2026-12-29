@@ -518,6 +518,48 @@ func (r *Runtime) laid(n *ui.Node, _ arguments) (any, error) {
 	return shown, nil
 }
 
+// scrolls answers whether n holds more than it shows a way its user scrolls it.
+func (r *Runtime) scrolls(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+
+	return r.scrollsFurther(n), nil
+}
+
+// scroller is the first element in n that scrolls further than it shows, none for no such.
+func (r *Runtime) scroller(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	for inside := range n.Descendants() {
+		if r.scrollsFurther(inside) {
+			return r.refOf(inside), nil
+		}
+	}
+
+	return nothing()
+}
+
+// scrollsFurther reports of n, as it was last laid out, what scrolls answers. It asks for a style
+// only where something overflows, as a page has thousands of elements and few such.
+func (r *Runtime) scrollsFurther(n *ui.Node) bool {
+	boxes, laid := r.doc.BoxesOf(n)
+	if !laid {
+		return false
+	}
+	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar)
+
+	return boxes.Scrollable.Y > client.Y && r.scrollsBy(n, "overflow-y") ||
+		boxes.Scrollable.X > client.X && r.scrollsBy(n, "overflow-x")
+}
+
+// scrollsBy reports whether n's user scrolls it, by the overflow property of one axis.
+func (r *Runtime) scrollsBy(n *ui.Node, property string) bool {
+	const asNeeded, always = "auto", "scroll"
+	value, _ := css.ComputedValue(r.doc, n, property)
+
+	return value == asNeeded || value == always
+}
+
 // scrolled is how far n's content is scrolled, in px: its scrollLeft
 // and scrollTop, 0 for an element that scrolls nothing.
 func (r *Runtime) scrolled(n *ui.Node, _ arguments) (any, error) {
