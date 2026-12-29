@@ -146,12 +146,14 @@ func (d *Driver) chromeFind(ctx context.Context, by webdriver.Locator, wait time
 				under = true
 			}
 			found = found[:0]
-			root.Walk(func(n *ui.Node) bool {
-				if !n.IsText() && (n != root || !under) && matches(n) {
+			if !under && matches(root) {
+				found = append(found, d.chromeName(root))
+			}
+			for n := range root.Descendants() {
+				if !n.IsText() && matches(n) {
 					found = append(found, d.chromeName(n))
 				}
-				return true
-			})
+			}
 			if len(found) == 0 && time.Since(began) < wait {
 				f.frames(1)
 				f.do(look)

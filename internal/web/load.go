@@ -379,13 +379,13 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 	if !l.Scripts || !IsXML(page.Media) {
 		return
 	}
-	root, prefixes, err := ParseXML(cut(DecodeXML(answer.Body, answer.Header.Get("Content-Type"))))
+	root, err := ParseXML(cut(DecodeXML(answer.Body, answer.Header.Get("Content-Type"))))
 	if err != nil {
 		return
 	}
 	b := newBuilder(l, answer.URL, links)
 	b.doc = ui.NewDocument(options()...)
-	b.tree.xml, b.tree.prefixes, b.tree.unshown = true, prefixes, true
+	b.tree.xml, b.tree.unshown = true, true
 	b.tree.root, b.tree.doc = root, b.doc
 	page.Tree, page.Frames, page.Base = b.tree, b.frames, answer.URL
 	page.references = b.references
@@ -394,7 +394,7 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 // build reads an HTML answer and builds its Document, its sheets and its
 // icon fetched meanwhile: a frame's document has no icon.
 func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, links Links) {
-	root, prefixes, err := l.parse(page, answer)
+	root, err := l.parse(page, answer)
 	if err != nil {
 		page.Err = err
 		return
@@ -410,7 +410,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	b.xml = IsXML(page.Media)
 	b.quirks = !b.xml && page.Address != inlineAddress && Quirks(root)
 	if b.tree != nil {
-		b.tree.xml, b.tree.prefixes = b.xml, prefixes
+		b.tree.xml = b.xml
 	}
 	b.charset = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	if !b.xml {
@@ -460,26 +460,26 @@ func language(header string) string {
 
 // parse reads an answer into its tree: by XML's rules for a document
 // sent as XML, which is shown whole or not at all, else as HTML.
-func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes, error) {
+func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
-		root, prefixes, extent, err := parseXMLUpTo(cut(page.Source), l.elements())
+		root, extent, err := parseXMLUpTo(cut(page.Source), l.elements())
 		if err != nil {
-			return nil, nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
+			return nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
 		}
 		page.extent = extent
-		return root, prefixes, nil
+		return root, nil
 	}
 	page.Source = answer.Text()
 	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts, l.elements())
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
+		return nil, fmt.Errorf("reading its HTML: %w", err)
 	}
 	if len(page.Source) > maxBytes {
 		extent.textRanOut(root)
 	}
 	page.strays, page.extent = strays, extent
-	return root, nil, nil
+	return root, nil
 }
 
 // refresh is where an answer says to go at once, in a Refresh header or,

@@ -116,7 +116,7 @@ func TestXMLIsReadByItsOwnRules(t *testing.T) {
 			`<!DOCTYPE r SYSTEM "r.dtd" [<!ELEMENT r EMPTY>]><r/>`, `<!r  r.dtd><-|r></>`,
 		},
 	} {
-		root, _, err := ParseXML(c.source)
+		root, err := ParseXML(c.source)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -128,7 +128,7 @@ func TestXMLIsReadByItsOwnRules(t *testing.T) {
 }
 
 func TestTheElementsOfXHTMLAreThoseHTMLIsReadInto(t *testing.T) {
-	root, _, err := ParseXML(`<html ` + xhtml + `><head><title>T</title></head><body><DIV/>` +
+	root, err := ParseXML(`<html ` + xhtml + `><head><title>T</title></head><body><DIV/>` +
 		`<svg xmlns="http://www.w3.org/2000/svg"/>` +
 		`<div xmlns="urn:other"/></body></html>`)
 	if err != nil {
@@ -182,7 +182,7 @@ func TestWhatIsNotWellFormedSaysWhere(t *testing.T) {
 		"a prefix declared as nothing":                 {`<a xmlns:p=""/>`, 1, 16, "declared"},
 		"bytes that are not the encoding":              {"<a>\xff</a>", 1, 5, "UTF-8"},
 	} {
-		_, _, err := ParseXML(c.source)
+		_, err := ParseXML(c.source)
 		var where *XMLError
 		if !errors.As(err, &where) {
 			t.Errorf("%s: read, or failed with %v", name, err)
@@ -207,7 +207,7 @@ func TestAnXMLDocumentIsDecodedByItsMarkItsHeaderThenItsDeclaration(t *testing.T
 		"UTF-8 for nothing said":   {"<r>\xc3\xa9</r>", "", "é"},
 		"UTF-8 said by its header": {"<r>\xc3\xa9</r>", "application/xml; charset=UTF-8", "é"},
 	} {
-		root, _, err := ParseXML(DecodeXML([]byte(c.body), c.contentType))
+		root, err := ParseXML(DecodeXML([]byte(c.body), c.contentType))
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -224,7 +224,7 @@ func TestAFragmentOfXMLIsReadWithinItsElement(t *testing.T) {
 		Prefixes: map[string]string{"s": webdom.NamespaceSVG},
 		Entities: true,
 	}
-	nodes, _, err := ParseXMLFragment(`text<b>bold</b><s:g/><![CDATA[<]]>&nbsp;<!--c-->`, within)
+	nodes, err := ParseXMLFragment(`text<b>bold</b><s:g/><![CDATA[<]]>&nbsp;<!--c-->`, within)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,11 +236,11 @@ func TestAFragmentOfXMLIsReadWithinItsElement(t *testing.T) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
 	for _, markup := range []string{"<b>", "</b>", "<p:a/>", "<!DOCTYPE a>", `<?xml version="1.0"?>`} {
-		if _, _, err = ParseXMLFragment(markup, XMLScope{}); err == nil {
+		if _, err = ParseXMLFragment(markup, XMLScope{}); err == nil {
 			t.Errorf("%s is read", markup)
 		}
 	}
-	if nodes, _, err = ParseXMLFragment("&nbsp;", XMLScope{}); err == nil {
+	if nodes, err = ParseXMLFragment("&nbsp;", XMLScope{}); err == nil {
 		t.Errorf("an entity of HTML is read without its doctype: %v", nodes)
 	}
 }
@@ -253,20 +253,20 @@ func TestATreeIsWrittenBackAsXML(t *testing.T) {
 		`<!DOCTYPE r SYSTEM "r.dtd"><r><a xmlns="urn:a"><b xmlns=""/></a></r>`,
 		`<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "x.dtd"><html xmlns="http://www.w3.org/1999/xhtml"></html>`,
 	} {
-		root, _, err := ParseXML(source)
+		root, err := ParseXML(source)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := MarkupXML(root, false, noPrefix); got != source {
+		if got := MarkupXML(root, false); got != source {
 			t.Errorf("written %s\n   read %s", got, source)
 		}
 	}
-	root, _, _ := ParseXML(`<r xmlns="urn:r"><a><b/>text</a></r>`)
+	root, _ := ParseXML(`<r xmlns="urn:r"><a><b/>text</a></r>`)
 	a := webdom.FirstChild(webdom.FirstChild(root))
-	if got := MarkupXML(a, true, noPrefix); got != `<a xmlns="urn:r"><b/>text</a>` {
+	if got := MarkupXML(a, true); got != `<a xmlns="urn:r"><b/>text</a>` {
 		t.Errorf("an element written alone is written %s, without its namespace", got)
 	}
-	if got := MarkupXML(a, false, noPrefix); got != `<b xmlns="urn:r"/>text` {
+	if got := MarkupXML(a, false); got != `<b xmlns="urn:r"/>text` {
 		t.Errorf("what it holds is written %s, without its namespace", got)
 	}
 }

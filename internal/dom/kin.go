@@ -142,6 +142,7 @@ func (k *Kin) leave(r *Runtime) {
 	gone, _ := r.lights("leave")
 	r.unkept(gone)
 	r.unnoted()
+	reweigh(k.members)
 }
 
 // lights calls light's own script in r's document for what runs nothing

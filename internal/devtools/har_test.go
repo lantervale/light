@@ -36,9 +36,9 @@ func TestTheNetworkBarHasAButtonThatSavesAHARFile(t *testing.T) {
 		t.Fatalf("after a click the button still says %q under the pointer", s.named)
 	}
 	button := s.node(devtools.ExportID)
-	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.Tag().String() != "button" ||
+	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.TagName() != "button" ||
 		!button.HasClass("dt-glyph") {
-		t.Fatalf("the button is a %s named %q", button.Tag(), label)
+		t.Fatalf("the button is a %s named %q", button.TagName(), label)
 	}
 	bar := button.Parent()
 	if !bar.HasClass("dt-bar") || bar.Children()[0].ID() != "dt-clear" || bar.Children()[1] != button {
