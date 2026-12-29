@@ -181,12 +181,18 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 // nil for none.
 func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
-		if isOfThePage(u) {
+		if isOfThePage(u) && !r.standsIn(u) {
 			return u
 		}
 	}
 
 	return nil
+}
+
+// standsIn reports whether u is the html or the body that ui has of its own for a page
+// without one: they are in no page.
+func (r *Runtime) standsIn(u *ui.Node) bool {
+	return webdom.Parent(u) == nil && (u == r.doc.HTML() || u == r.doc.Body())
 }
 
 // isOfThePage reports whether u is among what its parent holds, as those are not that ui

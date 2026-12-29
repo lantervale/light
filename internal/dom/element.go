@@ -469,9 +469,19 @@ func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {
 	return nothing()
 }
 
+// at is the element at a point of the view as the page stands now, what a script changed
+// just before laid out, 0 for none.
 func (r *Runtime) at(a arguments) (any, error) {
-	at := geom.Vec2{X: float32(a.number(0)), Y: float32(a.number(1))}
-	return r.refOf(r.doc.ElementAt(at.Scale(r.doc.Zoom()))), nil
+	r.fresh()
+	r.layout()
+
+	point := geom.V2(float32(a.number(0)), float32(a.number(1)))
+	n := r.nodeOf(r.doc.ElementAt(point.Scale(r.doc.Zoom())))
+	if n == nil || !r.tree.Connected(n) {
+		return 0, nil
+	}
+
+	return r.ref(n), nil
 }
 
 // void are the elements written without an end.

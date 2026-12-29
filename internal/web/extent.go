@@ -6,6 +6,8 @@ import "github.com/lantervale/light/internal/webdom"
 type extent struct {
 	// last is the last element read of a page that goes on, nil for one that is whole.
 	last *webdom.Node
+	// most is how many elements it was read up to.
+	most int
 	// told is set once the reader closed what said so.
 	told bool
 }

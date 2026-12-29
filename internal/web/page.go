@@ -84,13 +84,14 @@ type Page struct {
 	extent *extent
 }
 
-// Elements is how many elements a page is read up to.
-const Elements = maxElements
-
 // Cut reports whether the page has more elements than it is read up to:
 // its end is then not shown. It is false once the reader was told
 // (ToldOfCut), and is asked on the frame.
 func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent.lacks(p.Tree) }
+
+// ReadUpTo is how many elements of the page were read at most, where Cut says that more
+// were left out.
+func (p *Page) ReadUpTo() int { return p.extent.most }
 
 // ToldOfCut has Cut answer false from now on: the reader closed what said so.
 func (p *Page) ToldOfCut() { p.extent.told = true }
