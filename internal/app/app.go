@@ -206,6 +206,8 @@ type Screen struct {
 
 	// sessions is what each open tab holds beside its addresses.
 	sessions map[*tabs.Tab]*session
+	// leftPages are the pages its tabs left and hold, the oldest first (leftpages.go).
+	leftPages []leftPage
 	// landed brings what ended off the frame to the screen's frame,
 	// which runs it.
 	landed chan func()
@@ -542,6 +544,7 @@ func (s *Screen) show() {
 	s.view.Append(s.page(tab.Current()))
 	s.showTabs()
 	s.leave(tab, session)
+	s.boundLeft()
 	s.quitFrames(tab, session)
 	s.showNavigation()
 	s.tools.SetDark(s.dark())

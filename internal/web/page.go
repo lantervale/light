@@ -76,6 +76,9 @@ type Page struct {
 	references *references
 	// strays are the fields its parser gave a form they are not in.
 	strays strayFields
+	// posted is whether it answered a form sent with a POST, and filled whether the reader
+	// changed one of its fields (OneOfItsKind).
+	posted, filled bool
 	// extent is how much of it was read, nil for a page that is no
 	// Document.
 	extent *extent

@@ -338,6 +338,7 @@ func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links, fr
 		Space:      answer.Space,
 		TLS:        answer.TLS,
 		references: from,
+		posted:     answer.Posted,
 	}
 	status := fmt.Sprintf("%d %s", answer.Status, http.StatusText(answer.Status))
 	switch {
@@ -439,6 +440,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	if lang := language(answer.Header.Get("Content-Language")); lang != "" {
 		page.Doc.SetLanguage(lang)
 	}
+	page.followFields()
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
