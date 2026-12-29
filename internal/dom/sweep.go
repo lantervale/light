@@ -38,3 +38,11 @@ func (r *Runtime) weigh() {
 	r.weighed = len(r.nodes)
 	r.ctx.Outside(int64(r.weighed) * nodeWeight)
 }
+
+// reweigh has each of documents tell the engine again at its next frame: one of their kin
+// closed, and took nodes along that they told of too.
+func reweigh(documents []*Runtime) {
+	for _, r := range documents {
+		r.weighed = -weighEvery
+	}
+}
