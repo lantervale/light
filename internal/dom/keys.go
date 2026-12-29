@@ -31,11 +31,10 @@ func (r *Runtime) pressed(e ui.Event) bool {
 	if !silent || inField(e.Node) {
 		return false
 	}
-	r.escapeTaken = false
-	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0
+	escapes := e.Key == device.KeyEscape && r.escapes()
 	r.whenFree(func() { prevented = r.keyed(name, name, held) })
 
-	return prevented || escapedModal || r.escapeTaken
+	return prevented || escapes
 }
 
 // hears reports whether the page hears the keys pressed in the window.

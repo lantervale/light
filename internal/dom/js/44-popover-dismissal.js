@@ -9,7 +9,6 @@ const popoverEscaped = (dialog) => {
   const newest = newestPopover();
   if (newest === null || dialog && newest.contains(dialog)) return false;
 
-  host("escapeTaken");
   hidingPopover(newest, true, false);
   return true;
 };
