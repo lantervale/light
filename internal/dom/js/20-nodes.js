@@ -1234,6 +1234,10 @@ const writeMarkup = (element, markup, { declares = false } = {}) => {
   if (!watching) return;
   observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
 };
+// besideTheRoot is the error of markup put where only a root may stand, or
+// beside an element that is in nothing.
+const besideTheRoot = () => new DOMException("The element has no parent that takes markup.", "NoModificationAllowedError");
+
 class Element extends Node {
   constructor(key, ref, tag, namespace = "") {
     super(key, ref);
@@ -1302,6 +1306,7 @@ class Element extends Node {
   set outerHTML(markup) {
     const parent = this.parentNode;
     if (!parent) return;
+    if (parent instanceof Document) throw besideTheRoot();
     const next = this.nextSibling;
     const within = parent instanceof Element ? parent : null;
     const nodes = fragmentOf(String(markup), within ? within.localName : "div", within ? within[REF] : 0);
@@ -1321,6 +1326,7 @@ class Element extends Node {
   insertAdjacentHTML(where, markup) {
     const inside = /^(afterbegin|beforeend)$/i.test(where);
     const within = inside ? this : this.parentNode;
+    if (/^(beforebegin|afterend)$/i.test(where) && (!within || within instanceof Document)) throw besideTheRoot();
     const fragment = document.createDocumentFragment();
     const parses = within instanceof Element && within.localName !== "html";
     const made = parses ? fragmentOf(String(markup), within.localName, within[REF]) : fragmentOf(String(markup), "body");

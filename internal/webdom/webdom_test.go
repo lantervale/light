@@ -163,6 +163,7 @@ func TestAFragmentIsParsedInTheNamespaceOfWhatHoldsIt(t *testing.T) {
 		{webdom.NamespaceMathML, "math", "<mi>x</mi>", "mi", webdom.NamespaceMathML},
 		{webdom.NamespaceHTML, "div", "<circle/>", "circle", webdom.NamespaceHTML},
 		{"urn:own", "own", "<circle/>", "circle", webdom.NamespaceHTML},
+		{webdom.NamespaceHTML, "head", "<b>", "b", webdom.NamespaceHTML},
 	} {
 		within := webdom.WithinOf(webdom.NewElementNS(c.namespace, c.within))
 

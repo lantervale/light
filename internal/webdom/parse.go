@@ -40,6 +40,16 @@ func WithinOf(n *Node) Within {
 	return Within{Name: TagName(n), Namespace: NamespaceOf(n)}
 }
 
+// parsersName is the name of what holds the markup, for HTML's parser. A head stands for a body, by
+// HTML's rule for a fragment: the parser would leave out what does not belong in a head.
+func (w Within) parsersName() string {
+	if w.Name == Head {
+		return Body
+	}
+
+	return w.Name
+}
+
 // parsersNamespace is the short name HTML's parser has for the namespace of an address, "" for one
 // whose markup it reads as HTML's.
 func parsersNamespace(address string) string {
@@ -56,10 +66,11 @@ func parsersNamespace(address string) string {
 // ParseFragment is what HTML's parser makes of markup read as the children of an
 // element, whose document's scripts run or not.
 func ParseFragment(markup string, within Within, scripts bool) ([]*Node, error) {
+	name := within.parsersName()
 	context := &html.Node{
 		Type:      html.ElementNode,
-		Data:      within.Name,
-		DataAtom:  atom.Lookup([]byte(within.Name)),
+		Data:      name,
+		DataAtom:  atom.Lookup([]byte(name)),
 		Namespace: parsersNamespace(within.Namespace),
 	}
 	scripting := html.ParseOptionEnableScripting(scripts)
