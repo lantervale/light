@@ -88,7 +88,8 @@ func tunables() []tunable {
 		does: "How much of a very long page's text is read, its markup with it. Past it, a bar says that the end is " +
 			"missing, and the scripts there do not run. It applies to the pages loaded from now on.",
 		higher: "Higher: longer pages are whole, for about 0.4 s and 70 to 100 MB of memory each MB, and the window " +
-			"does not move in that time; typing is slower in one of many lines. A shorter page costs nothing more.",
+			"does not move in that time. Typing then answers more slowly in a page of very many elements, and not in " +
+			"a long article. A shorter page costs nothing more.",
 		lower: "Lower: a very long page shows sooner and takes less memory; more long pages lose their end.",
 		low:   config.MinPageText,
 		high:  config.MaxPageText,
