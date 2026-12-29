@@ -64,8 +64,6 @@ func TestAScriptReadsTheHeadAndTheDocument(t *testing.T) {
 			name:   "its title once it is out",
 			script: html + `head.remove(); return document.title`,
 			want:   "",
-			today:  "Name",
-			why:    "the title is kept as it last was",
 		},
 		{
 			name: "another before it",

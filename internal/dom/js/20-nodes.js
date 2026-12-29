@@ -369,7 +369,10 @@ class Node extends EventTarget {
     }
     return old;
   }
-  cloneNode(deep) { return wrap(host("clone", this[REF], Boolean(deep))); }
+  cloneNode(deep) {
+    const copy = host("clone", this[REF], Boolean(deep));
+    return clonableShadows ? withShadowsOf(this, copy, Boolean(deep)) : wrap(copy);
+  }
   get baseURI() { return (this.ownerDocument || document).baseURI; }
   isSameNode(other) { return this === other; }
   isEqualNode(other) { return other instanceof Node && equalNodes(this, other); }
