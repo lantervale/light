@@ -12,20 +12,19 @@ import (
 func shape(nodes []*ui.Node) string {
 	var out []string
 	for _, n := range nodes {
-		name := n.Tag().String()
+		name := n.TagName()
 		if n.HasClass("item") {
 			name = "item"
 		}
 		var inside []string
-		n.Walk(func(k *ui.Node) bool {
+		for k := range n.Descendants() {
 			if !k.IsText() && k != n {
-				switch tag := k.Tag().String(); tag {
+				switch tag := k.TagName(); tag {
 				case "strong", "em", "code":
 					inside = append(inside, tag+"="+k.Text())
 				}
 			}
-			return true
-		})
+		}
 		out = append(out, strings.TrimSpace(name+"["+n.Text()+"] "+strings.Join(inside, " ")))
 	}
 	return strings.Join(out, "\n")

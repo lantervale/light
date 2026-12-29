@@ -496,13 +496,17 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			by := live.by(s)
 			later(func() {
 				if replace {
-					by(func() { s.depart(address, false, func() { tab.Redirect(tab.Current(), address) }) })
+					by(func() {
+						fresh := s.session().answersForm(address)
+						s.depart(address, fresh, func() { tab.Redirect(tab.Current(), address) })
+					})
 					return
 				}
 				by(func() { s.Open(address) })
 			})
 		},
-		Reload:        func() { later(s.reloadOrStop) },
+		Refill:        func() { session.refill(live.page) },
+		Reload:        func() { later(func() { s.reloadByPage(tab, live.page) }) },
 		Notifications: s.pageNotifications(tab, live),
 		Post: func(sent web.Submission) {
 			by := live.by(s)
@@ -516,12 +520,18 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			later(func() { by(func() { s.targeted(tab, sent.Address, sent.Target, &sent) }) })
 			return true
 		},
-		Moved: func(how, address string) {
+		Moved: func(how, address string, place bool) {
 			if how == "replace" {
 				tab.Redirect(tab.Current(), address)
+				session.renameAnswer(tab)
 			} else {
 				s.keep(tab)
+				from := tab.At()
 				tab.Push(address)
+				session.carryAnswer(tab, from)
+			}
+			if !place {
+				session.nameAnswer(tab)
 			}
 			session.pages[address], live.at = live.page, address
 			later(s.showNavigation)

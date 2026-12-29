@@ -85,6 +85,12 @@ type Tree struct {
 	// Selected, when set, is told that the text selected in the page
 	// changed.
 	Selected func()
+	// shown are the fields that were a password with a text in it, and are none any more
+	// (Fields).
+	shown map[*webdom.Node]bool
+	// Written, when set, is told of an attribute ui wrote on n by itself, as a person opened a
+	// details or resized an element: what it was, and whether it was there.
+	Written func(n *ui.Node, name, was string, had bool)
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
@@ -94,10 +100,8 @@ type Tree struct {
 	// linksCode is whether a link of the page was ever given a
 	// javascript: address.
 	linksCode bool
-	// xml is a page read by XML's rules (documents.go), and prefixes
-	// what its elements were written with.
-	xml      bool
-	prefixes Prefixes
+	// xml is a page read by XML's rules (documents.go).
+	xml bool
 	// unshown is the tree of a document light shows as text: none of its nodes
 	// shows, and doc is shown nowhere.
 	unshown bool
@@ -149,9 +153,6 @@ func (t *Tree) Node(n *webdom.Node) *ui.Node {
 
 	return n
 }
-
-// Tag is the name of the element u, a text's "".
-func (t *Tree) Tag(u *ui.Node) string { return webdom.TagName(u) }
 
 // Content is what a template element holds, nil for another element.
 func (t *Tree) Content(n *webdom.Node) *webdom.Node { return webdom.ContentOf(n) }
@@ -319,6 +320,17 @@ func (t *Tree) bind(root *webdom.Node, doc *ui.Document) {
 	t.b.hangAll(root)
 	t.hearKeys(root)
 	t.hearSelection(root)
+	t.hearWrites(root)
+}
+
+func (t *Tree) hearWrites(page *webdom.Node) {
+	ui.OnAttributeWritten(func(e ui.Event) {
+		t.changes++
+		t.rehold(e.Node)
+		if t.Written != nil {
+			t.Written(e.Node, e.Attribute, e.Value, e.Had)
+		}
+	}).Apply(page)
 }
 
 func (t *Tree) hearSelection(page *webdom.Node) {
@@ -358,7 +370,7 @@ func (t *Tree) Forget(n *webdom.Node) {
 	if content := webdom.ContentOf(n); content != nil {
 		delete(t.templates, content)
 	}
-	t.b.release(n)
+	release(n)
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of
@@ -475,6 +487,7 @@ func (t *Tree) Attr(n *webdom.Node, name string) (string, bool) { return webdom.
 
 // SetAttr sets an attribute of n.
 func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
+	t.noteShown(n, name)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.SetAttr(n, name, value)
@@ -486,6 +499,7 @@ func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 
 // RemoveAttr takes an attribute off n.
 func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
+	t.noteShown(n, name)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.RemoveAttr(n, name)

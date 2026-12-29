@@ -78,7 +78,11 @@ const parseDocument = (markup, type) => {
     throw new TypeError(`DOMParser reads no document of type '${type}'.`);
   }
   const [ref, why] = host("document", "parse", String(markup), type, document.URL);
-  if (ref) return wrap(ref);
+  if (ref) {
+    const parsed = wrap(ref);
+    if (mayOpen(markup)) cameOpen(kidsOf(parsed));
+    return parsed;
+  }
   const failed = wrap(host("document", "new", type, false, document.URL));
   failed.appendChild(failed.createElementNS(PARSER_ERROR_NS, "parsererror")).textContent = why;
   return failed;

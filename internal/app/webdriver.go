@@ -397,6 +397,10 @@ func (d *Driver) Refresh(ctx context.Context, wait webdriver.Load) error {
 		if s.loading() {
 			s.reloadOrStop()
 		}
+		if tab := s.browser.Tab(); s.session().ofForm(tab) && s.canSendAgain(tab) {
+			s.sendAgain() // the one who drives said so, and answers no question of light's own
+			return
+		}
 		s.reloadOrStop()
 	})
 }

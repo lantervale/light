@@ -10,7 +10,7 @@ import (
 // that name no document, nil for none. The page script tells them they
 // loaded before the script goes on, as a browser does, so one that then
 // sends a form to the frame, and listens, hears of the answer alone.
-func (r *Runtime) emptyFrames(n *webdom.Node) any {
+func (r *Runtime) emptyFrames(n *webdom.Node) []any {
 	if webdom.KindOf(n) != webdom.KindElement || !r.tree.Connected(n) || r.keeper(n) != r {
 		return nil
 	}
@@ -34,9 +34,6 @@ func (r *Runtime) emptyFrames(n *webdom.Node) any {
 	visit(n)
 	walk(n, visit)
 
-	if empty == nil {
-		return nil
-	}
 	return empty
 }
 

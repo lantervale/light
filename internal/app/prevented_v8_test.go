@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -240,20 +239,6 @@ func TestAPersonsPressOnEachControlIsToldAndPreventedAsInChrome(t *testing.T) {
 			assert.Equal(t, c.want, got)
 		})
 	}
-}
-
-// point has the pointer go through places, the button pressed at the first and let go at the last.
-func (d *driven) point(places ...[2]int) {
-	d.t.Helper()
-	moves := []string{fmt.Sprintf(`{"type":"pointerMove","x":%d,"y":%d,"duration":0}`, places[0][0], places[0][1]),
-		`{"type":"pointerDown","button":0}`}
-	for _, at := range places[1:] {
-		moves = append(moves, fmt.Sprintf(`{"type":"pointerMove","x":%d,"y":%d,"duration":0}`, at[0], at[1]))
-	}
-	moves = append(moves, `{"type":"pointerUp","button":0}`)
-
-	d.ok("POST", "/{s}/actions", `{"actions":[{"type":"pointer","id":"mouse","parameters":{"pointerType":"mouse"},"actions":[`+
-		strings.Join(moves, ",")+`]}]}`)
 }
 
 // TestAClickThatAsksItsReaderTurnsItsBoxOnce ticks a box whose page asks the reader first, with

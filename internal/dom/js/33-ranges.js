@@ -319,7 +319,7 @@ class Range extends NodeRange {
     const within = sn instanceof Element ? sn : sn.parentNode instanceof Element ? sn.parentNode : null;
     const fragment = fragmentFor(sn);
     const name = within && within.localName !== "html" ? within.localName : "body";
-    for (const node of wrapAll(host("fragment", String(markup), name))) fragment.appendChild(node);
+    for (const node of fragmentOf(String(markup), name)) fragment.appendChild(node);
     return fragment;
   }
   getBoundingClientRect() {

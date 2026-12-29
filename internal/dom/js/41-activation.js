@@ -3,13 +3,15 @@
 // A click a script sends, by click() or dispatchEvent, is acted on here as
 // the standard says: a checkbox or a radio is set before the listeners run
 // and set back if one of them cancels the click, a submit button sends its
-// form, a link is followed, a label clicks its control. Of a person's click
+// form, a link is followed, a label clicks its control, and a summary opens
+// its details or closes it. Of a person's click
 // the page acts on a checkbox, a radio, their label and a reset button here
 // too (carries), so that its scripts find them set as they hear of it. The
 // rest is ember's to act on, once they let the click stand.
 const checkable = (node) => node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio");
 const activatable = (node) => node instanceof HTMLInputElement || node instanceof HTMLButtonElement ||
-  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href"));
+  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href")) ||
+  detailsOpenedBy(node) !== null;
 // actorIn is the node of a click's path that acts on it, undefined for none: the innermost, a
 // label only where the click is on nothing in it that takes clicks itself.
 const clickTakers = /^(label|select|textarea|details|iframe|embed|object|video|audio)$/;
@@ -108,6 +110,7 @@ const activated = (node, turn, click) => {
     dispatch(node, trusted(new Event("change", { bubbles: true })));
   } else if (node instanceof HTMLLabelElement) labelClicked(node, click);
   else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
+  else if (detailsOpenedBy(node)) detailsOpenedBy(node).toggleAttribute("open");
   else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? acts : -1);
 };
 // endReaderClick ends what a reader's click held back: light sends the form right

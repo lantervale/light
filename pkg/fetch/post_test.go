@@ -107,6 +107,9 @@ func TestARedirectedPostIsAGetOrAPostByItsStatus(t *testing.T) {
 			if stream.Hops != 1 || !strings.HasSuffix(stream.Address, "/landing") {
 				t.Fatalf("it ended at %s after %d redirects", stream.Address, stream.Hops)
 			}
+			if stream.Posted != c.kept {
+				t.Errorf("it is said to answer the form: %v, want %v", stream.Posted, c.kept)
+			}
 			first := fmt.Sprintf("POST %s type=%q origin=%q referer=%q body=%q", c.path, urlencoded, srv.URL,
 				srv.URL+"/page", "a=1")
 			referrer := srv.URL + "/page"
