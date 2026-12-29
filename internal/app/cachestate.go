@@ -67,6 +67,8 @@ func (c *cacheState) add(st caches.Stats) {
 type keptDocument struct {
 	of  string
 	doc *ui.Document
+	// page is that page, nil for light's own window: two may have one name.
+	page *web.Page
 }
 
 // windowsOwn is what the Document of a window itself is called among the pages.
@@ -91,13 +93,17 @@ func (s *session) documents() []keptDocument {
 	var docs []keptDocument
 	for address, page := range s.pages {
 		if page.Doc != nil {
-			docs = append(docs, keptDocument{of: calledAs(page, address), doc: page.Doc})
+			docs = append(docs, keptDocument{of: calledAs(page, address), doc: page.Doc, page: page})
 		}
 	}
 	for page, set := range s.frames {
 		for _, f := range set.frameList() {
 			if f.page != nil && f.page.Doc != nil {
-				docs = append(docs, keptDocument{of: calledAs(page, page.Address), doc: f.page.Doc})
+				docs = append(docs, keptDocument{
+					of:   calledAs(page, page.Address),
+					doc:  f.page.Doc,
+					page: page,
+				})
 			}
 		}
 	}
@@ -146,29 +152,35 @@ func (p *Profile) cacheStates() []*cacheState {
 func (p *Profile) cachesHeld() devtools.Caches {
 	held := devtools.Caches{}
 	at := map[cacheKey]int{}
-	add := func(page string, st caches.Stats, shared bool) {
+	add := func(st caches.Stats, shared bool, page string, of int) {
 		key := cacheKey{name: st.Name, shared: shared}
 		if _, listed := at[key]; !listed {
 			at[key] = len(held.List)
 			held.List = append(held.List, devtools.Cache{Name: st.Name, Shared: shared})
 		}
 		cache := &held.List[at[key]]
-		cache.Parts = append(cache.Parts, devtools.CachePart{Page: page, Stats: st})
+		cache.Parts = append(cache.Parts, devtools.CachePart{Page: page, Of: of, Stats: st})
 	}
 
 	for _, st := range caches.Shared.Stats() {
-		add("", st, true)
+		add(st, true, "", 0)
 	}
 	fonts := p.fonts.Stats()
 	fonts.Name = fontsKept
-	add("", fonts, true)
+	add(fonts, true, "", 0)
 
 	for _, s := range p.screens {
 		held.Pages += len(s.browser.Tabs)
 	}
+	pages := map[*web.Page]int{}
 	for _, kept := range p.documents() {
+		of, met := pages[kept.page]
+		if !met {
+			of = len(pages)
+			pages[kept.page] = of
+		}
 		for _, st := range kept.doc.Caches().Stats() {
-			add(kept.of, st, false)
+			add(st, false, kept.of, of)
 		}
 	}
 

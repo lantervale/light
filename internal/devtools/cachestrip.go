@@ -84,6 +84,13 @@ func (s *cacheStrip) fit(doc *ui.Document) {
 	}
 }
 
+// choose outlines the block of the cache of id.
+func (s *cacheStrip) choose(id string) {
+	for of, b := range s.blocks {
+		toggle(b.node, "chosen", of == id)
+	}
+}
+
 // refill has n hold children, and touches nothing where it does.
 func refill(n *ui.Node, children []*ui.Node) {
 	shown := n.Children()
