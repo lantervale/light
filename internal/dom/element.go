@@ -104,10 +104,95 @@ func (r *Runtime) markChanged(n *ui.Node, _ arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) selected(n *ui.Node, _ arguments) (any, error) { return r.doc.Selected(n), nil }
+// chosen are the options a select has chosen, by their places: of a list each, else the one.
+func (r *Runtime) chosen(n *ui.Node, _ arguments) (any, error) {
+	chosen := r.doc.SelectedOptions(n)
+	if chosen == nil {
+		return []int{}, nil
+	}
 
-func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetSelected(n, int(a.number(1)))
+	return chosen, nil
+}
+
+// chosenOptions answers whether an option is chosen, asking each select once: the answers hold
+// while nothing changes.
+func (r *Runtime) chosenOptions() func(option *webdom.Node) bool {
+	asked := map[*webdom.Node]map[*webdom.Node]bool{}
+
+	return func(o *webdom.Node) bool {
+		list := webdom.Parent(o)
+		for list != nil && webdom.TagName(list) != selects {
+			list = webdom.Parent(list)
+		}
+		if list == nil {
+			return has(o, "selected")
+		}
+
+		chosen, known := asked[list]
+		if !known {
+			chosen = r.chosenIn(list)
+			asked[list] = chosen
+		}
+
+		return chosen[o]
+	}
+}
+
+func (r *Runtime) chosenIn(list *webdom.Node) map[*webdom.Node]bool {
+	var options []*webdom.Node
+	walk(list, func(n *webdom.Node) bool {
+		if webdom.IsHTML(n, option) {
+			options = append(options, n)
+		}
+
+		return true
+	})
+
+	chosen := map[*webdom.Node]bool{}
+	for _, at := range r.doc.SelectedOptions(list) {
+		if at < len(options) {
+			chosen[options[at]] = true
+		}
+	}
+
+	return chosen
+}
+
+func (r *Runtime) isChosen(o *webdom.Node, _ arguments) (any, error) {
+	return r.chosenOptions()(o), nil
+}
+
+// turn has a select choose the option at a place, besides the others where it takes several, or
+// no longer. It answers whether it let go of the last one.
+func (r *Runtime) turn(n *ui.Node, a arguments) (any, error) {
+	at, on := int(a.number(1)), a.flag(2)
+	several := has(n, "multiple")
+	chosen := slices.Clone(r.doc.SelectedOptions(n))
+	was := slices.Index(chosen, at)
+
+	switch {
+	case !on && was < 0, on && several && was >= 0:
+		return false, nil
+	case !on:
+		chosen = slices.Delete(chosen, was, was+1)
+	case several:
+		chosen = append(chosen, at)
+	default:
+		chosen = []int{at}
+	}
+	r.doc.SetSelectedOptions(n, chosen...)
+
+	return len(chosen) == 0, nil
+}
+
+// choose has a select choose these options alone.
+func (r *Runtime) choose(n *ui.Node, a arguments) (any, error) {
+	places := make([]int, 0, len(a)-1)
+	for i := 1; i < len(a); i++ {
+		places = append(places, int(a.number(i)))
+	}
+	r.doc.SetSelectedOptions(n, places...)
+
 	return nothing()
 }
 
