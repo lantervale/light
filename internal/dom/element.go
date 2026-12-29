@@ -2,6 +2,7 @@ package dom
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -472,16 +473,52 @@ func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {
 // at is the element at a point of the view as the page stands now, what a script changed
 // just before laid out, 0 for none.
 func (r *Runtime) at(a arguments) (any, error) {
-	r.fresh()
-	r.layout()
-
-	point := geom.V2(float32(a.number(0)), float32(a.number(1)))
-	n := r.nodeOf(r.doc.ElementAt(point.Scale(r.doc.Zoom())))
+	point := r.pointed(a)
+	n := r.nodeOf(r.doc.ElementAt(point))
 	if n == nil || !r.tree.Connected(n) {
 		return 0, nil
 	}
 
 	return r.ref(n), nil
+}
+
+// allAt are the elements at a point of the view, front to back.
+func (r *Runtime) allAt(a arguments) (any, error) {
+	refs := []int{}
+	for _, u := range r.doc.ElementsAt(r.pointed(a)) {
+		n := r.nodeOf(u)
+		if n == nil || !r.tree.Connected(n) {
+			continue
+		}
+		refs = append(refs, r.ref(n))
+	}
+
+	return slices.Compact(refs), nil
+}
+
+// caretAt is the place in a text at a point of the view: its text node or its field, and how
+// many characters stand before it. It is nothing where no text is.
+func (r *Runtime) caretAt(a arguments) (any, error) {
+	place, ok := r.doc.PositionAt(r.pointed(a))
+	n := r.nodeOf(place.Node)
+	if !ok || n == nil || !r.tree.Connected(n) {
+		return nothing()
+	}
+
+	offset := place.Offset
+	if place.Node.IsText() {
+		offset = r.doc.WrittenOffset(place.Node, offset)
+	}
+
+	return []int{r.ref(n), offset}, nil
+}
+
+// pointed is the point a script names, in the page as it stands now.
+func (r *Runtime) pointed(a arguments) geom.Vec2 {
+	r.fresh()
+	r.layout()
+
+	return geom.V2(float32(a.number(0)), float32(a.number(1))).Scale(r.doc.Zoom())
 }
 
 // void are the elements written without an end.

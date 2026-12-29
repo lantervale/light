@@ -11,7 +11,7 @@ const window = globalThis;
 const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
   "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
   "selectedEnds", "selectText", "selectNoText",
-  "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
+  "checked", "selection", "active", "validity", "box", "laid", "at", "allAt", "caretAt", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges",
   "keepObject", "revokeObject"]);

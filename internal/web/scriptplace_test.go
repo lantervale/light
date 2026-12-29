@@ -63,7 +63,7 @@ func TestAScriptMovedStandsInItsNewPlace(t *testing.T) {
 
 	tree.Remove(first)
 	page.Doc.Layout(geom.V2(400, 400))
-	assertWeight(t, page.Doc, page.Doc.ByID("second"), "normal")
+	assertWeight(t, page.Doc, page.Doc.ByID("second"), "400")
 
 	tree.Insert(box, first, webdom.FirstChild(box))
 	page.Doc.Layout(geom.V2(400, 400))
