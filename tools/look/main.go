@@ -67,11 +67,14 @@ func run(light, out string, v view) error {
 	return nil
 }
 
-// triesOn is how often a picture is tried on a system. On Windows a software adapter at times never
-// answers for the picture it drew (lantervale/ember#1337), and answers the next time.
+// windowsTries is how often a picture is tried on Windows, where three of the first five got no answer.
+const windowsTries = 6
+
+// triesOn is how often a picture is tried on a system. On Windows a software adapter often never
+// answers for the picture it drew (lantervale/ember#1337), and does the next time.
 func triesOn(system string) int {
 	if system == "windows" {
-		return 2
+		return windowsTries
 	}
 
 	return 1

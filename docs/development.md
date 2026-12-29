@@ -163,6 +163,12 @@ parts are timed by ember's `clock`, what light records in order by `pkg/instant`
 a step with `time.Now` holds it longer than a tick. A path in a test is built from `t.TempDir()` with `filepath`, never
 written out.
 
+`.github/workflows/look.yml` takes pictures of light on Linux and on Windows, one light and one dark on each, where
+nobody of the studio has a screen: `gh workflow run look -f tab=caches -f clicks='#dt-cache-measured'`, then
+`gh run download`. It runs by hand only and compares nothing: a person looks at them. The tool behind it is
+`tools/look`, which takes the same pictures here: `go run ./tools/look -light dist/light -tab caches -out pictures`. A
+runner has no GPU and few fonts, so what depends on either is not as a person there has it.
+
 - With the `v8` tag, every `go` command needs `CGO_CXXFLAGS=-nostdinc++`; the Taskfile sets it. By hand:
   `CGO_CXXFLAGS=-nostdinc++ go test -tags v8 ./...`.
 - `go test -tags "v8 gpu" ./cmd/light` also drives the real program, hidden, over WebDriver and compares its

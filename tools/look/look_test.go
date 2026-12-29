@@ -101,7 +101,8 @@ func TestSelectorsHaveASemicolonBetweenThem(t *testing.T) {
 	assert.Empty(t, selectors(""))
 }
 
-func TestAPictureIsTriedTwiceOnWindowsAndItIsSaid(t *testing.T) {
+func TestAPictureIsTriedAgainOnWindowsAndItIsSaid(t *testing.T) {
+	const again = "look: no picture, trying again: the GPU gave no answer\n"
 	hangs := errors.New("the GPU gave no answer")
 	for _, c := range []struct {
 		system string
@@ -113,8 +114,8 @@ func TestAPictureIsTriedTwiceOnWindowsAndItIsSaid(t *testing.T) {
 		{system: "linux", takes: 1},
 		{system: "linux", fails: 1, takes: 1, err: hangs},
 		{system: "windows", takes: 1},
-		{system: "windows", fails: 1, takes: 2, said: "look: no picture, trying again: the GPU gave no answer\n"},
-		{system: "windows", fails: 2, takes: 2, said: "look: no picture, trying again: the GPU gave no answer\n", err: hangs},
+		{system: "windows", fails: 1, takes: 2, said: again},
+		{system: "windows", fails: 9, takes: 6, said: strings.Repeat(again, 5), err: hangs},
 	} {
 		var log strings.Builder
 		takes := 0
