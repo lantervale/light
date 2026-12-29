@@ -27,11 +27,15 @@ type cacheSample struct {
 	bytes int
 	// dropped is whether it let go of something since the sample before.
 	dropped bool
+	// resumed is whether nothing was noted just before, as the tools were closed.
+	resumed bool
 }
 
 // cacheRecording is what each cache held over the last minute, while it is on.
 type cacheRecording struct {
-	on      bool
+	on bool
+	// paused is whether it waits for the tools to be open again.
+	paused  bool
 	samples map[string][]cacheSample
 	drops   map[string]uint64
 	// last is when it was last added to: where the lane ends.
@@ -61,8 +65,10 @@ func (r *cacheRecording) take(list []Cache, now time.Duration) {
 			at:      now,
 			bytes:   sum.Bytes,
 			dropped: met && sum.Drops > before,
+			resumed: r.paused,
 		})
 	}
+	r.paused = false
 }
 
 // lane is the picture of what the cache of id held, its right end now, with a mark at each time
@@ -82,8 +88,14 @@ func (r *cacheRecording) lane(id, colour string) string {
 	}
 	area := []string{fmt.Sprintf("%.1f,%d", along(samples[0].at), laneHeight)}
 	var marks strings.Builder
-	for _, s := range samples {
+	for i, s := range samples {
 		x := along(s.at)
+		if s.resumed && i > 0 {
+			area = append(area,
+				fmt.Sprintf("%.1f,%d", along(samples[i-1].at), laneHeight),
+				fmt.Sprintf("%.1f,%d", x, laneHeight),
+			)
+		}
 		y := laneHeight - (laneHeight-laneTop)*float64(s.bytes)/float64(most)
 		area = append(area, fmt.Sprintf("%.1f,%.1f", x, y))
 		if s.dropped {

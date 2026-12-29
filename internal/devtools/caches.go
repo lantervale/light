@@ -328,6 +328,7 @@ func (c *cachesTool) record() {
 func (c *cachesTool) update(shown bool) {
 	records := c.recording.on && c.p.state.Open
 	if !shown && !records {
+		c.recording.paused = c.recording.on
 		return
 	}
 	if shown {

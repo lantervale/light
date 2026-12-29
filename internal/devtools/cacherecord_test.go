@@ -92,3 +92,17 @@ func TestALaneIsTheLastMinuteWithAMarkAtEachOverflow(t *testing.T) {
 		t.Errorf("%d samples of the last minute are kept, not 4", points)
 	}
 }
+
+func TestALaneFallsToTheGroundWhileTheToolsWereClosed(t *testing.T) {
+	held := []devtools.Cache{{
+		Name:  "shaped runs",
+		Parts: []devtools.CachePart{{Stats: caches.Stats{Entries: 1, Bytes: 9}}},
+	}}
+
+	lane := devtools.LaneOf("shaped", "#abc", held, nil, held, held)
+
+	want := `points="0.0,28 0.0,2.0 0.0,28 200.0,28 200.0,2.0 300.0,2.0 300,28"`
+	if !strings.Contains(lane, want) {
+		t.Errorf("the lane is\n%s\nand has not\n%s", lane, want)
+	}
+}
