@@ -92,8 +92,8 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 	if name == selectedMark && webdom.IsHTML(n, option) {
 		return r.marking(n)
 	}
-	if (name == "size" || name == "multiple") && webdom.IsHTML(n, selects) {
-		return func() { r.choosesOne(n) }
+	if list := listAsked(n, name); list != nil {
+		return func() { r.choosesOne(list) }
 	}
 
 	return r.retyping(n, name)

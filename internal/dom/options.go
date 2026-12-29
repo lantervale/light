@@ -14,8 +14,12 @@ import (
 // does so too, but for an option that a script or the reader chose, or let go of: that one keeps
 // what it was given, whatever becomes of its attribute, until its form is reset (nodeRecord.byHand).
 
-// selectedMark is the attribute by which markup chooses an option.
-const selectedMark = "selected"
+const (
+	// selectedMark is the attribute by which markup chooses an option, and disabledMark the one
+	// that keeps one from being chosen by itself.
+	selectedMark = "selected"
+	disabledMark = "disabled"
+)
 
 // selectOf is the select that counts the option o among its own, nil for none: not from within
 // another option, a separator, a datalist or an optgroup inside another.
@@ -130,6 +134,25 @@ func (r *Runtime) chooses(list *webdom.Node, chosen []*webdom.Node) {
 	r.doc.SetSelectedOptions(list, places...)
 }
 
+// listAsked is the select that a change of the attribute name of n may leave without a choice, or
+// give one to choose: nil for none.
+func listAsked(n *webdom.Node, name string) *webdom.Node {
+	switch {
+	case (name == "size" || name == "multiple") && webdom.IsHTML(n, selects):
+		return n
+	case name == disabledMark && webdom.IsHTML(n, option):
+		return selectOf(n)
+	case name == disabledMark && webdom.IsHTML(n, optgroup):
+		for at := webdom.Parent(n); at != nil; at = webdom.Parent(at) {
+			if webdom.IsHTML(at, selects) {
+				return at
+			}
+		}
+	}
+
+	return nil
+}
+
 // choosesOne has a select that is no list, or no longer one, choose its first option where it has
 // none chosen.
 func (r *Runtime) choosesOne(list *webdom.Node) {
@@ -141,7 +164,11 @@ func (r *Runtime) choosesOne(list *webdom.Node) {
 func mayBeChosen(o *webdom.Node) bool {
 	group := webdom.Parent(o)
 
-	return !has(o, "disabled") && !(webdom.IsHTML(group, optgroup) && has(group, "disabled"))
+	if webdom.IsHTML(group, optgroup) && has(group, disabledMark) {
+		return false
+	}
+
+	return !has(o, disabledMark)
 }
 
 // marking is asked before the selected attribute of the option o changes, and answers what has
