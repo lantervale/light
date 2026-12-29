@@ -42,3 +42,23 @@ func TestTheStepsOfAnAnswersPageAreOfThatAnswer(t *testing.T) {
 		})
 	}
 }
+
+// TestAnAnswerThatManyStepsShareWeighsOnce has the answer's page push states, each a step of it.
+func TestAnAnswerThatManyStepsShareWeighsOnce(t *testing.T) {
+	s := orderingAt(t, "", asScripted)
+	s.waits()
+	alone := s.answersWeight()
+
+	s.does("", `for (let i = 0; i < 40; i++) location.hash = "a" + i`)
+	s.waits()
+
+	assert.Len(t, s.session().answers, 41)
+	assert.Equal(t, alone, s.answersWeight())
+
+	for _, kept := range s.session().answers {
+		kept.weight = s.leftPagesLimit() + 1
+	}
+	s.OpenInNewTab(shop + "/other")
+	kept := s.sessionOf(s.browser.Tabs[0]).answers[5]
+	assert.NotNil(t, kept.answer, "the page its tab shows is made of it")
+}

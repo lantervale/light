@@ -253,8 +253,12 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   whose scripts ran is always fetched again, without what was typed in it.
 - **The answer of a form.** What answered a form sent with a POST is kept too, with its step of the tab's history: Back
   and Forward make the page of it again, and neither send the form nor ask the site. It is kept in memory alone, never
-  on disk, and counts in the 256 MB. One that its site marks `no-store` is not kept, and one let go of neither: light
-  then asks for the page with a GET. A link to that address, or the address typed, always asks for the page.
+  on disk, and counts in the 256 MB. A link to that address, or the address typed, always asks for the page.
+- **A form is never sent again without you.** Where light no longer has the answer, as its site marks it `no-store` or
+  it was let go of, Back shows a page of light's that says so, with a button that sends the form again. Reload of an
+  answer asks first: Cancel, Escape and Enter leave the page as it is. After a Cancel a page whose script reloads asks
+  no more, until you press something in it. In a state that the page's script named (`history.pushState`), Reload asks
+  the site for the page, and sends no form.
 - **What a browser does that light does not.** A browser moves at the answer's first bytes and draws the page
   as it comes. light moves when the whole document is built, so the page held is held for the whole load.
 - **What you see.** At once: a line across the top of the page that fills as the load goes (asked, sent,

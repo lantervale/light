@@ -45,6 +45,7 @@ type pending struct {
 func (s *Screen) depart(address string, fresh bool, arrive func()) {
 	tab, session := s.browser.Tab(), s.session()
 	key := shownBy(address)
+	defer session.forgetHandedOver(key)
 	if p := session.pending; p != nil && p.address == key && session.loads[key] != nil {
 		p.arrive, p.named = arrive, p.named || s.from == ""
 		s.showNavigation()

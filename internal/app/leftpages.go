@@ -24,21 +24,21 @@ type leftPage struct {
 func (s *Screen) boundLeft() {
 	s.followLeft()
 
-	held := s.answersWeight()
+	pages, answers := int64(0), s.answersWeight()
 	for _, left := range s.leftPages {
-		held += left.weight
+		pages += left.weight
 	}
 	for _, oldest := range slices.Clone(s.leftPages) {
-		if held <= s.leftPagesLimit() {
+		if pages+answers <= s.leftPagesLimit() {
 			return
 		}
 		if s.oneOfItsKind(oldest.page) {
 			continue
 		}
-		held -= oldest.weight
+		pages -= oldest.weight
 		s.letGo(oldest.page)
 	}
-	s.letGoOfAnswers(held)
+	s.letGoOfAnswers(pages)
 }
 
 // followLeft brings leftPages, the oldest first, to what the tabs hold and show now.
