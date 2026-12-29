@@ -68,6 +68,8 @@ type frame struct {
 	// loads is whether its element is still to hear load: once the
 	// window of the document it shows did.
 	loads bool
+	// offered is the document it showed as it was last looked at for a field with autofocus.
+	offered *web.Page
 	// telling is whether its element is about to hear that it loaded with
 	// no document in it.
 	telling bool
@@ -137,6 +139,8 @@ type framed struct {
 	// mailTime is how long a frame of the tab may give them their mail,
 	// the package's mailTime when 0.
 	mailTime time.Duration
+	// focusOffered is whether the page's frames had their chance of the focus (offerFocus).
+	focusOffered bool
 }
 
 // frames are the frames of a page of the tab, made when first asked.
