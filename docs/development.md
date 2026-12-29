@@ -79,19 +79,6 @@ It listens on `127.0.0.1:8443` (`-listen`) with certificates of its own authorit
 Record through light itself, driven to the page once, so the answers kept are those light asks for. A recording holds
 whatever the site sent, the cookies it set apart: keep it out of the repository.
 
-### Time in a hidden light
-
-macOS slows a program that nobody sees. About 30 to 40 seconds after a hidden light starts, the priority of the whole
-program falls from 46 to 4, whether its page rests or works, and the same script takes 5 to 10 times longer. No time
-taken after that is a reader's:
-
-```sh
-ps -M -o pri -p <pid>        # 46T: as a reader has it; 4T: slowed
-```
-
-Take times in the first half minute, and start a light anew for each. `taskpolicy -B` does not help. Memory and counts
-can be compared later on, between lights as old as each other.
-
 ### The rendering bench's corpus
 
 The rendering bench (`tools/bench`, the harness of ember's rendering speed strategy, ember#751) measures a fixed
