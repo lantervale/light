@@ -293,8 +293,7 @@ class CSSStyleRule extends CSSGroupingRule {
   // A text that is no selector changes nothing, and says nothing.
   set selectorText(selector) {
     const written = String(selector).trim();
-    const opensABlock = cssBlock(`${written} {}`)[0] !== written;
-    if (written === "" || opensABlock) return;
+    if (written === "") return;
     if (this._sheet && !sheetHost("readsSelector", this._sheet._id, written, this._isNested())) return;
 
     this._changed(`${written} { ${cssBlock(this._text)[1] || ""} }`);
@@ -303,7 +302,7 @@ class CSSStyleRule extends CSSGroupingRule {
   // @scope, however far up.
   _isNested() {
     for (let rule = this._parent; rule; rule = rule._parent) {
-      if (rule instanceof CSSStyleRule || /^@scope\b/i.test(rule._text)) return true;
+      if (rule instanceof CSSStyleRule || rule instanceof CSSScopeRule) return true;
     }
     return false;
   }
@@ -371,6 +370,23 @@ class CSSSupportsRule extends CSSConditionRule {
   get type() { return SUPPORTS_RULE; }
 }
 class CSSContainerRule extends CSSConditionRule {}
+// A scope rule's rules apply from the elements its start matches down to
+// those its end does.
+class CSSScopeRule extends CSSGroupingRule {
+  get start() { return this._limits()[0]; }
+  get end() { return this._limits()[1]; }
+  get cssText() {
+    const [start, end] = this._limits();
+    const from = start === null ? "" : ` (${start})`;
+    const to = end === null ? "" : ` to (${end})`;
+    const inside = this.cssRules.map((rule) => `  ${rule.cssText}\n`).join("");
+    return `@scope${from}${to} {\n${inside}}`;
+  }
+  set cssText(_) {}
+  _holdsRuns() { return true; }
+  // _limits are the selectors of its start and of its end, null for none.
+  _limits() { return host("scopeLimits", this.conditionText); }
+}
 class CSSLayerBlockRule extends CSSGroupingRule {
   get name() { return this.conditionText; }
 }
@@ -736,7 +752,8 @@ class CSSFunctionRule extends CSSGroupingRule {
 }
 
 const atRules = {
-  media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
+  media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, scope: CSSScopeRule,
+  keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
   "position-try": CSSPositionTryRule, property: CSSPropertyRule,
   function: CSSFunctionRule,
@@ -932,7 +949,7 @@ CSS.registerProperty = function registerProperty(definition) {
 
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
-  CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
+  CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSScopeRule, CSSLayerBlockRule, CSSLayerStatementRule,
   CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
   CSSFunctionRule, CSSFunctionDeclarations, CSSFunctionDescriptors,
 });
