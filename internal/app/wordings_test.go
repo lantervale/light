@@ -15,12 +15,11 @@ import (
 // written are the texts of the text nodes of n, each between bars.
 func written(n *ui.Node) string {
 	var out []string
-	n.Walk(func(k *ui.Node) bool {
+	for k := range n.Descendants() {
 		if k.IsText() {
 			out = append(out, k.Text())
 		}
-		return true
-	})
+	}
 	return strings.Join(out, "|")
 }
 
@@ -60,7 +59,7 @@ func TestAPassageIsGivenAsMarkdownAndItsTranslationWrittenBackNodeByNode(t *test
 		if got := written(para); got != want {
 			t.Errorf("%q is written as\n%q, want\n%q", said, got, want)
 		}
-		if len(para.Children()) != 5 || para.Children()[1].Tag().String() != "b" {
+		if len(para.Children()) != 5 || para.Children()[1].TagName() != "b" {
 			t.Fatalf("writing %q changed the paragraph's elements", said)
 		}
 		if href, _ := para.Children()[3].Attr("href"); href != "/arms" {

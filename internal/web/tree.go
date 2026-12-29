@@ -94,10 +94,8 @@ type Tree struct {
 	// linksCode is whether a link of the page was ever given a
 	// javascript: address.
 	linksCode bool
-	// xml is a page read by XML's rules (documents.go), and prefixes
-	// what its elements were written with.
-	xml      bool
-	prefixes Prefixes
+	// xml is a page read by XML's rules (documents.go).
+	xml bool
 	// unshown is the tree of a document light shows as text: none of its nodes
 	// shows, and doc is shown nowhere.
 	unshown bool
@@ -149,9 +147,6 @@ func (t *Tree) Node(n *webdom.Node) *ui.Node {
 
 	return n
 }
-
-// Tag is the name of the element u, a text's "".
-func (t *Tree) Tag(u *ui.Node) string { return webdom.TagName(u) }
 
 // Content is what a template element holds, nil for another element.
 func (t *Tree) Content(n *webdom.Node) *webdom.Node { return webdom.ContentOf(n) }
@@ -358,7 +353,7 @@ func (t *Tree) Forget(n *webdom.Node) {
 	if content := webdom.ContentOf(n); content != nil {
 		delete(t.templates, content)
 	}
-	t.b.release(n)
+	release(n)
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of

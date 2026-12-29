@@ -35,9 +35,6 @@ func (s *Screen) inspected() inspector.Page {
 		}
 		shown := inspector.Page{Doc: page.Doc, Root: page.Doc.HTML(), Doctype: true,
 			Area: func() (geom.Rect, bool) { return s.doc.BoxOf(host) }}
-		if page.Tree != nil {
-			shown.Tag = page.Tree.Tag
-		}
 		shown.Frame = s.inspectedFrame(s.session(), page)
 		return shown
 	}
@@ -59,11 +56,7 @@ func (s *Screen) inspectedFrame(session *session, top *web.Page) func(n *ui.Node
 		if f == nil || f.gone || f.page == nil || f.page.Doc == nil || f.in.Doc.Frame(n) != f.page.Doc {
 			return inspector.Page{}, false
 		}
-		shown := inspector.Page{Doc: f.page.Doc, Root: f.page.Doc.HTML(), Frame: frame}
-		if f.page.Tree != nil {
-			shown.Tag = f.page.Tree.Tag
-		}
-		return shown, true
+		return inspector.Page{Doc: f.page.Doc, Root: f.page.Doc.HTML(), Frame: frame}, true
 	}
 	return frame
 }

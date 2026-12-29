@@ -61,22 +61,11 @@ func (r *Runtime) receive(n *webdom.Node) {
 // receiveFrom takes n and what is under it from the kin that kept
 // them: it lets go of what its ui showed of them, and what it knew of
 // them comes along with their records, but for the document of its own
-// they were of. A prefix that only its page's text gave is noted.
+// they were of.
 func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
-	prefixes := map[*webdom.Node]string{}
-	from.each(n, func(c *webdom.Node) {
-		if prefix := from.prefixOf(c); prefix != "" {
-			prefixes[c] = prefix
-		}
-	})
 	r.tree.Take(from.tree, n)
 	r.each(n, func(c *webdom.Node) {
-		r.note(c, func(k *nodeRecord) {
-			k.keeper, k.owner, k.loose = r, nil, false
-			if prefix := prefixes[c]; prefix != "" {
-				k.prefix = prefix
-			}
-		})
+		r.note(c, func(k *nodeRecord) { k.keeper, k.owner, k.loose = r, nil, false })
 	})
 }
 

@@ -11,7 +11,6 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
-	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/tabs"
@@ -25,20 +24,18 @@ func morning() time.Time { return time.Date(2026, time.November, 19, 10, 0, 0, 0
 func (s *shown) texts(id, class string) []string {
 	s.t.Helper()
 	var out []string
-	s.node(id).Walk(func(n *ui.Node) bool {
+	for n := range s.node(id).Descendants() {
 		if n.IsText() || !n.HasClass(class) {
-			return true
+			continue
 		}
 		var parts []string
-		n.Walk(func(leaf *ui.Node) bool {
+		for leaf := range n.Descendants() {
 			if leaf.IsText() && strings.TrimSpace(leaf.Text()) != "" {
 				parts = append(parts, leaf.Text())
 			}
-			return true
-		})
+		}
 		out = append(out, strings.Join(parts, " | "))
-		return false
-	})
+	}
 	return out
 }
 
@@ -89,19 +86,18 @@ func TestTheStartPageOfANewLightHasItsLogoAndItsFieldAndNoFooter(t *testing.T) {
 		t.Fatalf("the logo %v, the wordmark %v and the field %v are not one under the other, the field focused", logo,
 			word, field)
 	}
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if id := n.ID(); id == "home-note" || id == "own-links" ||
 			strings.HasPrefix(id, "go-") && id != "go-project" {
-			t.Errorf("the start page has a footer: <%s id=%q>", n.Tag(), id)
+			t.Errorf("the start page has a footer: <%s id=%q>", n.TagName(), id)
 		}
-		return !n.IsText()
-	})
+	}
 	if links := s.texts("page", "link"); !slices.Equal(links, []string{"light on GitHub"}) {
 		t.Errorf("the start page of a new light has links: %q", links)
 	}
 	if all := s.node("page").Children(); all[len(all)-2] != s.node("held") || all[len(all)-1] != s.node("project") {
 		t.Errorf("the start page ends with <%s id=%q>, not with what it holds and its project",
-			all[len(all)-1].Tag(), all[len(all)-1].ID())
+			all[len(all)-1].TagName(), all[len(all)-1].ID())
 	}
 	if text := s.node("page").Text(); strings.Contains(strings.ToLower(text), "model") ||
 		strings.Contains(strings.ToLower(text), "summar") {
@@ -175,12 +171,11 @@ func TestTheStartPageFetchesNothing(t *testing.T) {
 	if n := asked.Load(); n != 0 {
 		t.Fatalf("showing the start page made %d requests", n)
 	}
-	s.node("page").Walk(func(n *ui.Node) bool {
-		if !n.IsText() && n.Tag().String() == "img" && !strings.HasSuffix(src(n), ".svg") {
+	for n := range s.node("page").Descendants() {
+		if !n.IsText() && n.TagName() == "img" && !strings.HasSuffix(src(n), ".svg") {
 			t.Errorf("the start page shows the picture %q, which light does not hold", src(n))
 		}
-		return true
-	})
+	}
 }
 
 func TestTheStartPageShowsASitesIconOnceLightHoldsIt(t *testing.T) {

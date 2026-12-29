@@ -18,7 +18,7 @@ func markdownOf(doc *ui.Document, sel ui.Selection) string {
 		return ""
 	}
 	var runs []*ui.Node
-	doc.Body().Walk(func(n *ui.Node) bool {
+	walk(doc.Body(), func(n *ui.Node) bool {
 		if n.IsText() {
 			runs = append(runs, n)
 		}

@@ -128,12 +128,14 @@ func (s *shown) shifted(k input.Key) {
 
 func markup(doc *ui.Document) string {
 	var out strings.Builder
-	doc.HTML().Walk(func(n *ui.Node) bool {
+	walk(doc.HTML(), func(n *ui.Node) bool {
 		if n.IsText() {
 			out.WriteString(n.Text())
 			return true
 		}
-		out.WriteString("<" + n.Tag().String() + " " + n.ID() + " " + strings.Join(n.Classes(), ".") + " " + n.Style() + ">")
+		classes, _ := n.Attr("class")
+		style, _ := n.Attr("style")
+		out.WriteString("<" + n.TagName() + " " + n.ID() + " " + classes + " " + style + ">")
 		return true
 	})
 	return out.String()
