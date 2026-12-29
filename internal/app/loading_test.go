@@ -470,13 +470,13 @@ func TestTheLineFillsAsTheLoadGoesAndNeverMovesThePage(t *testing.T) {
 	if line, _ := s.doc.BoxOf(s.line); line.Y != before.Y || line.H != 3 {
 		t.Errorf("the line is at %v", line)
 	}
-	if src, _ := s.strip[0].icon.Attr("src"); src != spinner || s.strip[0].icon.Style() == "" {
+	if src, _ := s.strip[0].icon.Attr("src"); src != spinner || attr(s.strip[0].icon, "style") == "" {
 		t.Errorf("the tab shows %q while it loads", src)
 	}
 	site.release()
 	s.committed(site.URL + "/slow")
 	s.frame()
-	if src, _ := s.strip[0].icon.Attr("src"); src == spinner || s.strip[0].icon.Style() != "" || s.lineAt != 0 {
+	if src, _ := s.strip[0].icon.Attr("src"); src == spinner || attr(s.strip[0].icon, "style") != "" || s.lineAt != 0 {
 		t.Errorf("once ready the tab shows %q", src)
 	}
 	if warns := s.doc.Warnings(); len(warns) > 0 {

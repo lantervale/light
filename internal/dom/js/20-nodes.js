@@ -362,7 +362,7 @@ class Node extends EventTarget {
       observed({ type: "childList", target: this, removedNodes: removed, addedNodes: added });
     }
   }
-  hasChildNodes() { return host("child", this[REF], 0, false) !== 0; }
+  hasChildNodes() { return host("holdsAny", this[REF]); }
   getRootNode(options) {
     if (shadowsMade && dictionary(options).composed) {
       const root = this.getRootNode();
@@ -805,7 +805,7 @@ const parentMixin = {
   },
   firstElementChild: { get() { return wrap(host("child", this[REF], 0, true)); } },
   lastElementChild: { get() { return wrap(host("child", this[REF], -1, true)); } },
-  childElementCount: { get() { return host("children", this[REF], true).length; } },
+  childElementCount: { get() { return host("elementCount", this[REF]); } },
 };
 const parentMethods = {
   append(...items) { if (items.length) insert(this, nodesOf(items), null); },

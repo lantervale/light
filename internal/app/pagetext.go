@@ -82,7 +82,7 @@ func blocks(doc *ui.Document) ([]string, [][]run) {
 	var texts []string
 	var runs [][]run
 	var last *ui.Node
-	doc.Body().Walk(func(n *ui.Node) bool {
+	walk(doc.Body(), func(n *ui.Node) bool {
 		if !n.IsText() {
 			switch tag := n.TagName(); tag {
 			case "svg", "textarea", "select":

@@ -26,20 +26,20 @@ func showing(n *ui.Node) string {
 // wordsUnder is the text a page can show under n: none of a script's, nor of what
 // is for a browser without scripts, frames, canvases or films, nor of a picture.
 func wordsUnder(n *ui.Node) string {
+	if n.IsText() {
+		return n.Text()
+	}
+
+	switch n.TagName() {
+	case "script", "style", "noscript", "template", "title", "iframe", "canvas",
+		"audio", "embed", "object", "svg", "video":
+		return ""
+	}
+
 	var words strings.Builder
-	n.Walk(func(c *ui.Node) bool {
-		if c.IsText() {
-			words.WriteString(c.Text())
-		}
-
-		switch c.TagName() {
-		case "script", "style", "noscript", "template", "title", "iframe", "canvas",
-			"audio", "embed", "object", "svg", "video":
-			return false
-		}
-
-		return true
-	})
+	for _, c := range n.Children() {
+		words.WriteString(wordsUnder(c))
+	}
 
 	return words.String()
 }

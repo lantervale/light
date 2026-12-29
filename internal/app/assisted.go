@@ -222,19 +222,13 @@ func onOff(on bool) string {
 // element that had it, or going to the first of fallback that is there
 // when the card had it.
 func (s *Screen) refill(root *ui.Node, fill func(), fallback ...string) {
-	focused, had := "", false
-	root.Walk(func(n *ui.Node) bool {
-		if s.doc.Focused(n) {
-			focused, had = n.ID(), true
-		}
-		return !had
-	})
+	focused := s.focusIn(root)
 	empty(root)
 	fill()
-	if !had {
+	if focused == nil {
 		return
 	}
-	for _, id := range append([]string{focused}, fallback...) {
+	for _, id := range append([]string{focused.ID()}, fallback...) {
 		if n := s.doc.ByID(id); id != "" && n != nil {
 			s.doc.Focus(n)
 			return

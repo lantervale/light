@@ -36,6 +36,8 @@ func (r *Runtime) treeOps() map[string]op {
 		"parent":        r.of(r.parent),
 		"children":      r.of(r.children),
 		"child":         r.of(r.child),
+		"holdsAny":      r.of(r.holdsAny),
+		"elementCount":  r.of(r.elementCount),
 		"sibling":       r.of(r.sibling),
 		"connected":     r.of(r.isConnected),
 		"contains":      r.of(r.contains),
@@ -69,6 +71,7 @@ func (r *Runtime) treeOps() map[string]op {
 		"handles":       r.held,
 		"keeper":        r.keptBy,
 		"release":       r.let,
+		"unnumber":      r.unnumber,
 		"async":         r.of(r.async),
 	}
 }
@@ -140,6 +143,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"setCookie":    r.setCookie,
 		"canCookie":    r.cookieEnabled,
 		"log":          r.log,
+		"refill":       r.refill,
 		"clear":        r.clear,
 		"uncaught":     r.uncaught,
 		"where":        r.where,

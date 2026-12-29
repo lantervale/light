@@ -97,7 +97,7 @@ func (s *scripted) startIn(markup string, host dom.Host, view func() (float32, f
 		s.went = append(s.went, to)
 	}
 	host.Post = post("script ")
-	host.Moved = func(how, to string) { s.went = append(s.went, how+" "+to) }
+	host.Moved = func(how, to string, _ bool) { s.went = append(s.went, how+" "+to) }
 	host.Viewport = view
 	if host.Budget == 0 {
 		host.Budget = scriptAtMost
