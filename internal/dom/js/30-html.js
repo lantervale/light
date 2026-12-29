@@ -709,7 +709,12 @@ withHandlers(SVGElement.prototype);
 // The page's document is the one its window shows. A document a script
 // makes (35-documents.js) is whole but has no window: nothing of it is
 // fetched or shown, and no script of it runs.
-const infoOf = (doc) => doc[INFO] || (doc[INFO] = host("document", "info", doc[REF]));
+const infoOf = (doc) => {
+  if (doc[INFO]) return doc[INFO];
+  const info = host("document", "info", doc[REF]);
+  if (takesMarks(doc)) doc[INFO] = info;
+  return info;
+};
 // The names a script may give what it creates.
 const validLocal = (name) => /^[A-Za-z][^\t\n\f\r \0/>]*$/.test(name) || /^[:_\u0080-\uFFFF][-.\w:\u0080-\uFFFF]*$/.test(name);
 const validPrefix = (prefix) => prefix !== "" && !/[\t\n\f\r \0/>]/.test(prefix);
@@ -761,9 +766,11 @@ const DOC_PARTS = Symbol("parts"), DOC_PARTS_AS_OF = Symbol("parts as of");
 const partsOf = (doc) => {
   if (bag.mixed) return host("document", "parts", doc[REF]);
   if (doc[DOC_PARTS_AS_OF] !== bag.places) {
-    doc[DOC_PARTS] = host("document", "parts", doc[REF]);
-    doc[DOC_PARTS_AS_OF] = bag.places;
+    const parts = host("document", "parts", doc[REF]);
     treeRead();
+    if (!takesMarks(doc)) return parts;
+    doc[DOC_PARTS] = parts;
+    doc[DOC_PARTS_AS_OF] = bag.places;
   }
   return doc[DOC_PARTS];
 };
@@ -881,10 +888,7 @@ class Document extends Node {
   get anchors() { return selected(this, "anchors", "a[name]"); }
   get all() { return selected(this, "all", "*", HTMLAllCollection); }
   get applets() { return keptList(this, "applets", () => liveList(HTMLCollection, () => [])); }
-  get implementation() {
-    if (!this._implementation) define(this, { _implementation: new DOMImplementation(token, this) });
-    return this._implementation;
-  }
+  get implementation() { return keptList(this, "implementation", () => new DOMImplementation(token, this)); }
 
   getElementById(id) { return wrap(host("document", "byId", this[REF], String(id))); }
   querySelector(selector) { return wrap(host("query", this[PAGE] ? 0 : this[REF], String(selector), false)); }

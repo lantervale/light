@@ -72,6 +72,10 @@ const nodeNamed = (ref, name) => {
   return node;
 };
 
+// takesMarks reports whether light may note on the object of a node what it knows of it. A node that
+// the page froze takes none, and what is noted of others is asked of light each time.
+const takesMarks = (node) => Object.isExtensible(node);
+
 // The mates of a node are the objects of the nodes in its tree, one out of the page, on each of
 // them: a script that holds one holds all, with what it put on them, as in a
 // browser. They are as the last sweep found them. An object made since for a
@@ -79,9 +83,9 @@ const nodeNamed = (ref, name) => {
 // takes no mark: its mates stand in a table, which the engine sees through more
 // seldom.
 const MATES = bag.MATES;
-const matesOf = (node) => (Object.isExtensible(node) ? node[MATES] : bag.frozenMates.get(node));
+const matesOf = (node) => (takesMarks(node) ? node[MATES] : bag.frozenMates.get(node));
 const tie = (node, mates) => {
-  if (Object.isExtensible(node)) node[MATES] = mates;
+  if (takesMarks(node)) node[MATES] = mates;
   else bag.frozenMates.set(node, mates);
 };
 const withItsMates = (ref, name) => {
@@ -290,6 +294,7 @@ const ownerRef = (node) => {
   if (bag.mixed) return host("document", "owner", node[REF]);
   if (node[OWNER_AS_OF] !== (node[OWNER] === 0 ? leftPage : leftOther)) {
     const owner = host("document", "owner", node[REF]);
+    if (!takesMarks(node)) return owner;
     node[OWNER] = owner;
     node[OWNER_AS_OF] = owner === 0 ? leftPage : leftOther;
   }
@@ -324,9 +329,11 @@ const PARENT = Symbol("parent"), PARENT_AS_OF = Symbol("parent as of");
 const parentRef = (node) => {
   if (bag.mixed) return host("parent", node[REF]);
   if (node[PARENT_AS_OF] !== bag.places) {
-    node[PARENT] = host("parent", node[REF]);
-    node[PARENT_AS_OF] = bag.places;
+    const parent = host("parent", node[REF]);
     treeRead();
+    if (!takesMarks(node)) return parent;
+    node[PARENT] = parent;
+    node[PARENT_AS_OF] = bag.places;
   }
   return node[PARENT];
 };
