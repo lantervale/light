@@ -25,8 +25,8 @@ const (
 type cacheSample struct {
 	at    time.Duration
 	bytes int
-	// dropped is whether it let go of something since the sample before.
-	dropped bool
+	// dropped is how much it let go of since the sample before.
+	dropped uint64
 }
 
 // cacheRecording is what each cache held over the last minute, while it is on.
@@ -53,14 +53,17 @@ func (r *cacheRecording) take(list []Cache, now time.Duration) {
 	for _, cache := range list {
 		id := knownAs(cache).id
 		sum := cache.sum()
-		before, met := r.drops[id]
+		dropped := uint64(0)
+		if before, met := r.drops[id]; met && sum.Drops > before {
+			dropped = sum.Drops - before
+		}
 		r.drops[id] = sum.Drops
 
 		kept := slices.DeleteFunc(r.samples[id], func(s cacheSample) bool { return now-s.at > cachesKept })
 		r.samples[id] = append(kept, cacheSample{
 			at:      now,
 			bytes:   sum.Bytes,
-			dropped: met && sum.Drops > before,
+			dropped: dropped,
 		})
 	}
 }
@@ -86,7 +89,7 @@ func (r *cacheRecording) lane(id, colour string) string {
 		x := along(s.at)
 		y := laneHeight - (laneHeight-laneTop)*float64(s.bytes)/float64(most)
 		area = append(area, fmt.Sprintf("%.1f,%.1f", x, y))
-		if s.dropped {
+		if s.dropped > 0 {
 			fmt.Fprintf(&marks, `<path d="M%.1f 0V%d" stroke="%s" stroke-dasharray="2 2"/>`, x, laneHeight, slowInk)
 		}
 	}
@@ -128,6 +131,7 @@ type cacheLane struct {
 	node, title, picture *ui.Node
 	drawn                string
 	record               *recordSwitch
+	tip                  *laneTip
 }
 
 func newCacheLane(records func()) *cacheLane {
@@ -135,11 +139,12 @@ func newCacheLane(records func()) *cacheLane {
 		title:   html.H4(),
 		picture: html.Div(ui.ID("dt-caches-lane")),
 		record:  newRecordSwitch("dt-caches-watch", records),
+		tip:     newLaneTip(),
 	}
 	l.node = html.Div(
 		ui.Class("dt-caches-part"),
 		html.Div(ui.Class("dt-caches-watched"), l.title, l.record.node),
-		l.picture,
+		html.Div(ui.Class("dt-caches-chart"), l.picture, l.tip.band, l.tip.tip),
 	)
 
 	return l

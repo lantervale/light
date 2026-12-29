@@ -1421,8 +1421,14 @@
 	margin: 0;
 }
 
-#dt-caches-lane {
+.dt-caches-chart {
+	position: relative;
 	margin-top: 6px;
+}
+
+.dt-caches-chart .dt-perf-tip {
+	top: auto;
+	bottom: calc(100% + 2px);
 }
 
 #dt-caches-lane svg {

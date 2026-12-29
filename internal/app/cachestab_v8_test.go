@@ -3,11 +3,13 @@
 package app //nolint:testpackage // the Caches tab is checked against the caches it lists and empties
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/lantervale/light/internal/devtools"
+	"github.com/lantervale/light/pkg/webdriver"
 )
 
 // cachesTab drives light with the Caches tab of the developer tools
@@ -161,5 +163,23 @@ func TestARecordingOfTheCachesDrawsWhatWasHeld(t *testing.T) {
 
 	d.clickOn("#dt-caches-record")
 	d.says("#dt-caches-live", "Stopped")
+	d.clean()
+}
+
+func TestThePointerOverARecordingReadsWhatWasHeld(t *testing.T) {
+	d := cachesTab(t)
+	d.keepsAFont()
+	d.ok("POST", "/{s}/light/devtools", `{"open":true,"height":420}`)
+	d.clickOn("#dt-cache-fonts")
+	d.clickOn("#dt-caches-record")
+	d.clickOn("#dt-caches-record")
+
+	lane := d.find("#dt-caches-lane")
+	width := int(d.doc.BorderBox(d.doc.ByID("dt-caches-lane")).W)
+	d.ok("POST", "/{s}/actions", fmt.Sprintf(`{"actions":[{"type":"pointer","id":"mouse","actions":[
+		{"type":"pointerMove","origin":{%q:%q},"x":%d,"y":0}]}]}`, webdriver.ElementKey, lane, width/2-1))
+	d.world.RunFrames(2)
+
+	d.says("#dt-caches-tip", "now · 4 B")
 	d.clean()
 }
