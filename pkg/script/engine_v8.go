@@ -67,6 +67,8 @@ type isolate struct {
 	late      func(time.Duration) time.Duration
 	ran, wait time.Duration
 	paused    bool
+	// outside is how much memory of the host's V8 was told of (Outside).
+	outside int64
 	// watch guards expired, which the watchdog sets as it interrupts,
 	// and gone, set once the isolate is disposed of.
 	watch         sync.Mutex
@@ -85,8 +87,8 @@ type context struct {
 	opts Options
 	*isolate
 	ctx *v8.Context
-	// unbounded is set while Unbounded runs.
-	unbounded bool
+	// allowed is the limit in the budget's place while Allowed runs, else 0.
+	allowed time.Duration
 	// closed is set as the context closes, for Interrupt.
 	closed atomic.Bool
 	// fence stands between the scripts of a context that has kin and
@@ -389,6 +391,9 @@ func (c *context) within(enter func() error) error {
 	if outermost {
 		c.watch.Lock()
 		c.late, c.ran, c.wait, c.paused = c.opts.Late, 0, c.budget(), false
+		if c.allowed > 0 {
+			c.late = nil
+		}
 		c.armed++
 		c.running = true
 		run := c.armed
@@ -420,23 +425,28 @@ func (c *context) within(enter func() error) error {
 // noBudget is the budget of a run that has none.
 const noBudget = 24 * time.Hour
 
-func (c *context) Outside(change int64) {
-	if c.ctx != nil {
-		c.iso.AdjustExternalMemory(change)
+func (c *context) Outside(bytes int64) {
+	if c.ctx == nil {
+		return
 	}
+
+	c.iso.AdjustExternalMemory(bytes - c.outside)
+	c.outside = bytes
 }
 
-func (c *context) Unbounded(do func()) {
-	before := c.unbounded
-	c.unbounded = true
-	defer func() { c.unbounded = before }()
+func (c *context) Unbounded(do func()) { c.Allowed(noBudget, do) }
+
+func (c *context) Allowed(limit time.Duration, do func()) {
+	before := c.allowed
+	c.allowed = limit
+	defer func() { c.allowed = before }()
 
 	do()
 }
 
 func (c *context) budget() time.Duration {
-	if c.unbounded {
-		return noBudget
+	if c.allowed > 0 {
+		return c.allowed
 	}
 
 	return c.opts.budget()

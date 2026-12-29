@@ -7,6 +7,9 @@ const (
 	sweepEvery = 2 * time.Second
 	// sweepShare is the most of the time that sweeps take: one part in so many.
 	sweepShare = 20
+	// sweepAtMost ends a sweep: it calls what a page may have replaced by a function that
+	// never returns. What it had no time for is the next one's.
+	sweepAtMost = 5 * time.Second
 	// nodeWeight is what a node costs in Go, about, that a script has an object for: itself,
 	// what it holds that no script asked for, and what is drawn of both.
 	nodeWeight = 4 << 10
@@ -18,7 +21,7 @@ const (
 // the time a script may run: the more a page dropped, the longer it takes.
 func (r *Runtime) sweep() {
 	began := time.Now()
-	r.ctx.Unbounded(func() { r.enter("sweep") })
+	r.ctx.Allowed(sweepAtMost, func() { r.enter("sweep") })
 
 	took := time.Since(began)
 	r.sweepAt = time.Now().Add(max(sweepEvery, took*sweepShare))
@@ -27,11 +30,11 @@ func (r *Runtime) sweep() {
 // weigh tells the engine how much memory stands behind its objects of nodes. It sees
 // those alone, which are small, and would leave a hundred thousand dropped nodes waiting.
 func (r *Runtime) weigh() {
-	change := len(r.nodes) - r.told
+	change := len(r.nodes) - r.weighed
 	if max(change, -change) < weighEvery {
 		return
 	}
 
-	r.told = len(r.nodes)
-	r.ctx.Outside(int64(change) * nodeWeight)
+	r.weighed = len(r.nodes)
+	r.ctx.Outside(int64(r.weighed) * nodeWeight)
 }
