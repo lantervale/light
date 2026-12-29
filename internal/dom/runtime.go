@@ -160,9 +160,10 @@ type Host struct {
 	// none, every form goes in the page's tab.
 	Aimed func(sent web.Submission) bool
 	// Moved says the page is at another address without having left:
-	// how is "push" or "replace". Travel goes that many steps through
+	// how is "push" or "replace", and place whether only a place in the page was asked for,
+	// and not a state (history.pushState). Travel goes that many steps through
 	// the tab's history, and Steps is how many it holds.
-	Moved  func(how, address string)
+	Moved  func(how, address string, place bool)
 	Travel func(delta int)
 	Steps  func() int
 	// Fetch asks for a request off the frame; done may be called from

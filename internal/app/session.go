@@ -13,7 +13,6 @@ import (
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/content"
-	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/files"
 	"github.com/lantervale/light/pkg/netlog"
 	"github.com/lantervale/light/pkg/tabs"
@@ -27,6 +26,8 @@ type load struct {
 	cancel context.CancelFunc
 	// timing is when each of its steps ended.
 	timing *web.Timing
+	// sent is the form whose answer it brings, or makes a page of again.
+	sent *web.Submission
 }
 
 // session is what a tab holds beside its addresses: the pages of the web
@@ -47,7 +48,10 @@ type session struct {
 	// each, and answered the one that makes the page of the load of its address that follows,
 	// once, as Back and Forward come to it (sentforms.go).
 	answers  map[int]*keptAnswer
-	answered map[string]*fetch.Answer
+	answered map[string]*keptAnswer
+	// declined is the page whose form the reader would not have sent again, until they press
+	// something in it (sendagain.go).
+	declined *web.Page
 	log      *netlog.Log
 	// told is the last request LIGHT_TIMING was told of.
 	told    int
@@ -81,7 +85,7 @@ func (s *Screen) sessionOf(tab *tabs.Tab) *session {
 	if s.sessions[tab] == nil {
 		s.sessions[tab] = &session{
 			pages: map[string]*web.Page{}, loads: map[string]*load{}, posts: map[string]web.Submission{},
-			answered: map[string]*fetch.Answer{},
+			answered: map[string]*keptAnswer{},
 			log:      netlog.New(s.config.Requests),
 			said:     console.New(consoleLines), kept: map[string]dom.Storage{}, frames: map[*web.Page]*framed{},
 			tools: devtools.State{Preserve: s.config.PreserveLog},
@@ -157,16 +161,22 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 	loader, ctx := s.current(), netlog.With(s.began(ctx), session.log, "navigation", netlog.Document)
 	sent, posting := session.posts[address]
 	delete(session.posts, address)
-	answer := session.answered[address]
+	kept := session.answered[address]
 	delete(session.answered, address)
+	switch {
+	case posting:
+		l.sent = &sent
+	case kept != nil:
+		l.sent = kept.form
+	}
 	go func() {
 		defer cancel()
 		var loaded *web.Page
 		switch {
 		case posting:
 			loaded = loader.Post(ctx, sent, links)
-		case answer != nil:
-			loaded = loader.Again(ctx, address, answer, links)
+		case kept != nil:
+			loaded = loader.Again(ctx, address, kept.answer, links)
 		default:
 			loaded = loader.Load(ctx, address, links)
 		}
@@ -221,7 +231,7 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 	// The frame after this one marks the page drawn: it comes at once.
 	s.wake()
 	tab.Redirect(address, page.Address)
-	s.keepAnswer(tab, page)
+	s.keepAnswer(tab, page, l.sent)
 	if page.Icon != nil {
 		s.pictures.Store(faviconOf(page.Address), page.Icon)
 	}
@@ -259,9 +269,7 @@ func (s *Screen) reloadOrStop() {
 		s.show()
 		return
 	}
-	tab := s.browser.Tab()
-	s.keep(tab)
-	s.depart(tab.Current(), true, func() { s.restore(tab, "") })
+	s.reloadPage()
 }
 
 // shownBy is the address whose page address shows: its own, or the one a
