@@ -205,10 +205,14 @@ func (l *Loader) Post(ctx context.Context, sent Submission, links Links) *Page {
 }
 
 // Again makes the page at address of the answer that a page was made of before (SentAnswer):
-// what it needs is fetched, and it is not.
+// what it needs is fetched, and it is not. A script may have named the page otherwise since.
 func (l *Loader) Again(ctx context.Context, address string, answer *fetch.Answer, links Links) *Page {
+	at, err := url.Parse(address)
+	if err != nil {
+		return &Page{Address: address, Err: err}
+	}
 	again := *answer
-	again.Address = address
+	again.Address, again.URL = address, at
 
 	page := guarded(ctx, address, func() *Page { return l.read(ctx, &again, links, nil) })
 	page.answer = answer

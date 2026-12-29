@@ -522,9 +522,12 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Moved: func(how, address string) {
 			if how == "replace" {
 				tab.Redirect(tab.Current(), address)
+				session.renameAnswer(tab)
 			} else {
 				s.keep(tab)
+				from := tab.At()
 				tab.Push(address)
+				session.carryAnswer(tab, from)
 			}
 			session.pages[address], live.at = live.page, address
 			later(s.showNavigation)

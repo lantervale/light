@@ -77,7 +77,9 @@ func (s *Screen) stepped(f *frame, q wanted, address string) {
 		tab.ReplaceFrame(f.path(), address)
 		f.at = address
 	default:
+		from := tab.At()
 		tab.VisitFrame(f.path(), address)
+		f.set.session.carryAnswer(tab, from)
 		f.at = address
 		s.later = append(s.later, s.showNavigation)
 	}
@@ -152,7 +154,10 @@ func (s *Screen) renamed(f *frame, how, address string) {
 	if how == "replace" {
 		f.set.tab.RenameFrame(f.path(), address)
 	} else {
-		f.set.tab.PushFrame(f.path(), address)
+		tab := f.set.tab
+		from := tab.At()
+		tab.PushFrame(f.path(), address)
+		f.set.session.carryAnswer(tab, from)
 	}
 	f.at = address
 }
@@ -177,6 +182,8 @@ func (s *Screen) cross(change tabs.Change) {
 		session.note, session.returned = "", true
 		s.restore(tab, from)
 	})
+	// Taken by the load of that page, where one began: none is left for the next.
+	delete(session.answered, ahead.Current())
 }
 
 // arrive shows where a move through the tab's history left it: its

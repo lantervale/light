@@ -22,12 +22,6 @@ type keptAnswer struct {
 // stands on, or forgets what the step had.
 func (s *Screen) keepAnswer(tab *tabs.Tab, page *web.Page) {
 	session := s.sessionOf(tab)
-	for step := range session.answers {
-		if step >= tab.Len() {
-			delete(session.answers, step)
-		}
-	}
-
 	if tab.Current() != page.Address {
 		return
 	}
@@ -85,17 +79,43 @@ func (kept *keptAnswer) isOf(page *web.Page) bool {
 	return kept.answer == nil || page.SentAnswer() == kept.answer
 }
 
-// carryAnswer gives the step tab just took within its page the answer that page is made of,
-// which the step from had.
+// visited has tab take a step to address, and forgets the answers of the steps that were ahead.
+func (session *session) visited(tab *tabs.Tab, address string) {
+	from := tab.At()
+	tab.Visit(address)
+	if tab.At() != from {
+		session.cutAnswers(from)
+	}
+}
+
+// carryAnswer gives the step that tab just took within its page, for a place in it, a frame of
+// it or a name its script gave it, the answer that the page is made of, which the step from had.
 func (session *session) carryAnswer(tab *tabs.Tab, from int) {
-	kept := session.answers[from]
-	if kept == nil || from == tab.At() {
+	if from == tab.At() {
 		return
 	}
+	session.cutAnswers(from)
 
-	carried := *kept
-	carried.address = tab.Current()
-	session.answers[tab.At()] = &carried
+	if kept := session.answers[from]; kept != nil {
+		carried := *kept
+		carried.address = tab.Current()
+		session.answers[tab.At()] = &carried
+	}
+}
+
+// renameAnswer follows a script that gave the step tab stands on another address.
+func (session *session) renameAnswer(tab *tabs.Tab) {
+	if kept := session.answers[tab.At()]; kept != nil {
+		kept.address = tab.Current()
+	}
+}
+
+func (session *session) cutAnswers(from int) {
+	for step := range session.answers {
+		if step > from {
+			delete(session.answers, step)
+		}
+	}
 }
 
 // answerOf is the answer kept for the step tab stands on, nil for none.

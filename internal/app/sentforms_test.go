@@ -162,3 +162,15 @@ func TestTheAnswerShownIsKeptWhateverItWeighs(t *testing.T) {
 		assert.NotNil(t, kept.answer, step)
 	}
 }
+
+func TestAnAnswerIsForgottenWithItsStep(t *testing.T) {
+	s := orderingAt(t, "", "")
+	s.visit(shop + "/other")
+	s.moves("back")
+	s.moves("back")
+	s.at(shop + "/order")
+
+	s.visit(shop + "/other")
+
+	assert.Empty(t, s.session().answers, "the step it was of is cut")
+}

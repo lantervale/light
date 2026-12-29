@@ -425,7 +425,7 @@ func (s *Screen) Open(address string) {
 	}
 	s.depart(address, s.session().answersForm(address), func() {
 		s.keep(tab)
-		tab.Visit(address)
+		s.sessionOf(tab).visited(tab, address)
 		s.visit(address)
 	})
 }
