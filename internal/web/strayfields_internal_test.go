@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
@@ -48,9 +46,7 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 				slices.Sort(got)
 				assert.Equal(t, c.want, got)
 
-				var out strings.Builder
-				require.NoError(t, webdom.Render(&out, root))
-				assert.NotContains(t, out.String(), formMark)
+				assert.NotContains(t, strings.Join(attributesIn(root), " "), formMark)
 			}
 		})
 	}

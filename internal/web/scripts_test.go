@@ -3,6 +3,7 @@ package web //nolint:testpackage // the builder's tree and the caps tested are u
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,7 +147,7 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 	for _, n := range doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
 			head = append(head, n)
-			tags = append(tags, tree.Tag(n))
+			tags = append(tags, webdom.TagName(n))
 		}
 	}
 	if got := strings.Join(tags, " "); got != "title meta link style script" {
@@ -200,19 +201,20 @@ func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document
 		t.Errorf("the noscript is %v holding %v", without, webdom.FirstChild(without))
 	}
 	shown := doc.ByID("shown")
-	if tree.Tag(doc.ByID("map")) != "crypt-map" || tree.Tag(shown) != "p" || tree.Tag(doc.Body()) != "body" {
-		t.Errorf("the tags are %s, %s, %s", tree.Tag(doc.ByID("map")), tree.Tag(shown), tree.Tag(doc.Body()))
+	named := []string{doc.ByID("map").TagName(), shown.TagName(), doc.Body().TagName()}
+	if !slices.Equal(named, []string{"crypt-map", "p", "body"}) {
+		t.Errorf("the tags are %v", named)
 	}
 }
 
 func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	page, _ := scripted(t, map[string]answer{"/vault/": markup(`<p id="p">text</p>`)}, "/vault/")
 	tree := page.Tree
-	if n := tree.Make(tree.Element("section", "")); n.Tag().String() != "section" || tree.Tag(n) != "section" {
+	if n := tree.Make(tree.Element("section", "")); n.Tag().String() != "section" || webdom.TagName(n) != "section" {
 		t.Errorf("a section is a %s", n.Tag())
 	}
-	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || tree.Tag(n) != "x-gauge" {
-		t.Errorf("a custom element is a %s named %s", n.TagName(), tree.Tag(n))
+	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || webdom.TagName(n) != "x-gauge" {
+		t.Errorf("a custom element is a %s named %s", n.TagName(), webdom.TagName(n))
 	}
 	for _, name := range []string{"path", "a", "title"} {
 		made := tree.Make(tree.Element(name, "svg"))
@@ -297,7 +299,7 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 	var kept []string
 	for _, n := range page.Doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
-			kept = append(kept, page.Tree.Tag(n))
+			kept = append(kept, webdom.TagName(n))
 		}
 	}
 	if got := strings.Join(kept, ","); got != "title,meta,script" {

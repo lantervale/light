@@ -14,8 +14,8 @@ import (
 // tree does not hold, and the nodes under it. Every node made by it,
 // read into it or put in it is its own (owners), and one that moves
 // between documents changes hands as it is put. Such a document has
-// no window: ui has nothing of its nodes, so nothing of it is fetched,
-// shown or focused, and no script of it runs.
+// no window: nothing of it is fetched, shown or focused, and no script of
+// it runs.
 
 // made is what a document a script made says of itself.
 type made struct {

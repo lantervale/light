@@ -159,27 +159,26 @@ func (b *builder) hold(cell *webdom.Node) {
 	if !b.quirks || !isCell(cell) {
 		return
 	}
-	_, held := b.held[cell]
 	holds := !sized(cell) && onlyPictures(cell)
-	if holds == held {
+	if holds == webdom.Held(cell) {
 		return
 	}
 
 	if holds {
-		b.held[cell] = struct{}{}
+		webdom.SetHeld(cell, true)
 		ui.SetStyled(cell, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
 		return
 	}
-	b.release(cell)
+	release(cell)
 }
 
 // release lets go of the pictures of a table cell that hold kept on one line.
-func (b *builder) release(cell *webdom.Node) {
-	if _, held := b.held[cell]; !held {
+func release(cell *webdom.Node) {
+	if !webdom.Held(cell) {
 		return
 	}
 
-	delete(b.held, cell)
+	webdom.SetHeld(cell, false)
 	ui.SetStyled(cell, wrapping(style.WhiteSpace(style.RevertLayer)))
 	if own, styled := lookup(cell, "style"); styled {
 		// Written after it, the cell's own style wins over the revert.

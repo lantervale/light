@@ -155,15 +155,6 @@ func TestAFragmentIsParsedAsWhatAnElementHolds(t *testing.T) {
 	}
 }
 
-func TestANodeIsWrittenAsItsMarkup(t *testing.T) {
-	const markup = `<svg viewBox="0 0 4 4"><path d="M0 0h4"></path><text>a &lt; b</text></svg>`
-	var out strings.Builder
-
-	if err := webdom.Render(&out, parsed(t, markup)); err != nil || out.String() != markup {
-		t.Errorf("the svg is written %s, %v\nwant %s", out.String(), err, markup)
-	}
-}
-
 func TestANodeWithNoParentIsRemovedAsNothing(t *testing.T) {
 	alone := webdom.NewElementNS(webdom.NamespaceHTML, "p")
 
