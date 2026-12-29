@@ -27,6 +27,8 @@ const (
 type numbers struct {
 	nodes map[int]*webdom.Node
 	last  int
+	// told is how many of the nodes the engine knows the memory of (weigh).
+	told int
 }
 
 func newNumbers() *numbers {

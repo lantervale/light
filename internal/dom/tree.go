@@ -3,7 +3,6 @@ package dom
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -832,7 +831,7 @@ func (r *Runtime) global(a arguments) (any, error) {
 }
 
 // held are the numbers of the nodes out of the page, those of a tree
-// together, and of those in it. What a template holds is of the tree the
+// together and in order, and of those in it. What a template holds is of the tree the
 // template is in.
 func (r *Runtime) held(arguments) (any, error) {
 	detached, attached := map[*webdom.Node][]int{}, []int{}
@@ -847,10 +846,11 @@ func (r *Runtime) held(arguments) (any, error) {
 		}
 	}
 
-	trees := slices.AppendSeq([][]int{}, maps.Values(detached))
-
+	trees := make([][]int, 0, len(detached))
 	r.apart = make(map[*webdom.Node]int, len(detached))
 	for top, ids := range detached {
+		slices.Sort(ids)
+		trees = append(trees, ids)
 		r.apart[top] = ids[0]
 	}
 
@@ -886,7 +886,11 @@ func (r *Runtime) let(a arguments) (any, error) {
 	for top, kept := range outsideTemplates(tops) {
 		kept.forget(top)
 	}
+	documents := map[*Runtime]bool{}
 	for _, kept := range tops {
+		documents[kept] = true
+	}
+	for kept := range documents {
 		kept.forgetLingering()
 	}
 	return nothing()

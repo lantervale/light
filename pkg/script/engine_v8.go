@@ -420,6 +420,12 @@ func (c *context) within(enter func() error) error {
 // noBudget is the budget of a run that has none.
 const noBudget = 24 * time.Hour
 
+func (c *context) Outside(change int64) {
+	if c.ctx != nil {
+		c.iso.AdjustExternalMemory(change)
+	}
+}
+
 func (c *context) Unbounded(do func()) {
 	before := c.unbounded
 	c.unbounded = true

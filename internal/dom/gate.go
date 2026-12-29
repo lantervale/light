@@ -132,6 +132,10 @@ func (g *gate) Interrupt() { g.ctx.Interrupt() }
 
 func (g *gate) Unbounded(do func()) { g.ctx.Unbounded(do) }
 
+func (g *gate) Outside(change int64) {
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Outside(change) }) })
+}
+
 func (g *gate) Pause() func() {
 	if !g.r.asking.script {
 		return func() {}

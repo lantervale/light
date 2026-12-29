@@ -64,6 +64,9 @@ type Context interface {
 	// Unbounded runs do, whose runs and calls have no budget: for what
 	// the host runs of its own, which is none of the page's time.
 	Unbounded(do func())
+	// Outside tells the engine that change bytes more of the host's memory, or less, stay
+	// for objects of its scripts: it collects them in time for that, too.
+	Outside(change int64)
 	// Close frees the context; it is safe to call twice.
 	Close()
 }
