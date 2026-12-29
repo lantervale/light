@@ -77,6 +77,7 @@ jobs:
       # Beside light, where it is looked for first.
       - name: wgpu-native
         run: |
+          go mod download github.com/lantervale/ember
           ember=$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)
           mkdir -p dist
           EMBER_WGPU_FETCH_INTO="$RUNNER_TEMP/wgpu" sh "$ember/internal/wgpu/scripts/fetch.sh"
