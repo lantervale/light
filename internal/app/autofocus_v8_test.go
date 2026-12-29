@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestAPageGivesItsFieldTheFocusOnceItHasTheKeyboard(t *testing.T) {
+func TestAPageGivesItsFieldTheFocusAsItOpens(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(`<!DOCTYPE html><title>One</title>
@@ -24,13 +24,11 @@ func TestAPageGivesItsFieldTheFocusOnceItHasTheKeyboard(t *testing.T) {
 			d := drive(t)
 			d.begin("{}")
 			d.open(srv.URL + "/" + c.at)
-			if d.doc.Focused(d.host) {
-				t.Fatal("the page took the keyboard by itself")
+			d.frame()
+			d.frame()
+			if !d.doc.Focused(d.host) {
+				t.Fatal("the page has not the keyboard")
 			}
-
-			d.doc.Focus(d.host)
-			d.frame()
-			d.frame()
 
 			const asks = `{"script":"const at = document.activeElement; return at.id || at.nodeName","args":[]}`
 			if got := d.ok("POST", "/{s}/execute/sync", asks); got != c.want {

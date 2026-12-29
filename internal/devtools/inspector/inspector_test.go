@@ -154,7 +154,7 @@ func (s *shown) box(n *ui.Node) geom.Rect {
 	s.t.Helper()
 	box, ok := s.doc.BoxOf(n)
 	if !ok {
-		s.t.Fatalf("%s#%s is not shown", n.Tag(), n.ID())
+		s.t.Fatalf("%s#%s is not shown", n.TagName(), n.ID())
 	}
 	return box
 }
@@ -204,7 +204,7 @@ func (s *shown) row(n *ui.Node) *ui.Node {
 	s.t.Helper()
 	row := s.in.RowOf(n)
 	if row == nil {
-		s.t.Fatalf("the tree has no row for %s#%s", n.Tag(), n.ID())
+		s.t.Fatalf("the tree has no row for %s#%s", n.TagName(), n.ID())
 	}
 	return row
 }
@@ -215,29 +215,32 @@ func (s *shown) twist(n *ui.Node) *ui.Node { return s.row(n).Children()[0] }
 // rows are the rows the tree shows, each as its text.
 func (s *shown) rows() []string {
 	var out []string
-	s.node("dt-insp-tree").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-tree").Descendants() {
 		if n.HasClass("dt-insp-row") {
 			if _, ok := s.doc.BoxOf(n); ok {
 				out = append(out, n.Text())
 			}
-			return false
 		}
-		return true
-	})
+	}
 	return out
 }
 
 // texts are the texts of the elements of that class under the element
 // named id.
-func (s *shown) texts(id, class string) []string {
+func (s *shown) texts(id, class string) []string { return outermost(s.node(id), class) }
+
+// outermost are the texts of n, when it has class, or else of the elements of class in it
+// that stand in no other.
+func outermost(n *ui.Node, class string) []string {
+	if n.HasClass(class) {
+		return []string{n.Text()}
+	}
+
 	var out []string
-	s.node(id).Walk(func(n *ui.Node) bool {
-		if n.HasClass(class) {
-			out = append(out, n.Text())
-			return false
-		}
-		return true
-	})
+	for _, child := range n.Children() {
+		out = append(out, outermost(child, class)...)
+	}
+
 	return out
 }
 
@@ -246,7 +249,7 @@ func (s *shown) onPage(n *ui.Node) geom.Vec2 {
 	s.t.Helper()
 	boxes, ok := s.page.Doc.BoxesOf(n)
 	if !ok {
-		s.t.Fatalf("the page does not show %s#%s", n.Tag(), n.ID())
+		s.t.Fatalf("the page does not show %s#%s", n.TagName(), n.ID())
 	}
 	at := boxes.Border.Center()
 	if s.web != nil {
@@ -555,12 +558,11 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 	same(t, from[:3], []string{"inline", "site.css:3", "site.css:5"})
 
 	var lost []string
-	s.node("dt-insp-rules").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-rules").Descendants() {
 		if n.HasClass("overridden") {
 			lost = append(lost, n.Text())
 		}
-		return true
-	})
+	}
 	same(t, lost[:2], []string{"color: red;", "color: blue;"})
 	if swatches := s.texts("dt-insp-rules", "dt-insp-swatch"); len(swatches) < 3 {
 		t.Fatalf("%d colours have a swatch", len(swatches))
@@ -578,12 +580,11 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 	}
 
 	var link *ui.Node
-	s.node("dt-insp-rules").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-rules").Descendants() {
 		if link == nil && n.HasClass("dt-insp-link") {
 			link = n
 		}
-		return true
-	})
+	}
 	s.click(link)
 	same(t, s.sources, []string{"https://crypt.test/site.css:3"})
 }
@@ -705,12 +706,11 @@ func TestALargePageStaysQuick(t *testing.T) {
 		t.Fatalf("the last of 3000 children selected, the tree shows %d rows", len(rows))
 	}
 	earlier := s.node("dt-insp-tree")
-	earlier.Walk(func(n *ui.Node) bool {
+	for n := range earlier.Descendants() {
 		if n.HasClass("dt-insp-earlier") {
 			earlier = n
 		}
-		return true
-	})
+	}
 	if earlier.Text() != "… 2899 more nodes" {
 		t.Fatalf("the children before those shown read %q", earlier.Text())
 	}

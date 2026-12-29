@@ -197,28 +197,30 @@ const tagsAsked = (names) => [...new Set([...names, ...hostTags])].join(",");
 
 // customUnder are the numbers of the elements of the names defined
 // under node, in tree order, with those of the shadow trees under it: a
-// host's before its children. The hosts are among them, of any name.
-const customUnder = (node) => {
+// host's before its children. The hosts are among them, of any name. known
+// asks for those alone that a script may have an object for: for whoever makes
+// none for the others, as a number without one is never let go of.
+const customUnder = (node, known = false) => {
   const names = [...definitions.values()].filter((d) => d.local === d.name).map((d) => CSS.escape(d.name));
   if (names.length === 0) return [];
-  return withShadows(host("query", node[PAGE] ? 0 : node[REF], tagsAsked(names), true));
+  return withShadows(host("query", node[PAGE] ? 0 : node[REF], tagsAsked(names), true, known), known);
 };
 
 // withShadows are refs, each followed by those of its shadow tree.
-const withShadows = (refs) => {
+const withShadows = (refs, known = false) => {
   if (!shadowsMade) return refs;
   return refs.flatMap((ref) => {
     const element = met(ref);
     const root = element && shadows.get(element);
-    return root ? [ref, ...customUnder(root)] : [ref];
+    return root ? [ref, ...customUnder(root, known)] : [ref];
   });
 };
 
 // customRefs is customUnder, node first when it is one of them or a host.
-const customRefs = (node) => {
-  const found = customUnder(node);
+const customRefs = (node, known = false) => {
+  const found = customUnder(node, known);
   const counts = node instanceof Element && (definitionOf(node[TAG], node[NS]) || shadows.has(node));
-  return counts ? [...withShadows([node[REF]]), ...found] : found;
+  return counts ? [...withShadows([node[REF]], known), ...found] : found;
 };
 
 // met is the object a script has for the node of ref, undefined while
@@ -270,14 +272,14 @@ const customLeft = (elements) => {
 const customLeaving = (nodes) => {
   if (definitions.size === 0) return [];
   const connected = nodes.filter((node) => node.isConnected);
-  return builtOf(connected.flatMap(customRefs));
+  return builtOf(connected.flatMap((node) => customRefs(node, true)));
 };
 
 // customEmptying are the elements built by the classes defined under
 // parent, whose content is about to be replaced.
 const customEmptying = (parent) => {
   if (definitions.size === 0 || !parent.isConnected) return [];
-  return builtOf(customUnder(parent));
+  return builtOf(customUnder(parent, true));
 };
 
 // builtOf are the elements of refs a class built.

@@ -336,12 +336,11 @@ func TestAPagesPassagesAreItsSentencesUnderTheirHeadings(t *testing.T) {
 		t.Fatalf("the passages are %q, want %q", got, want)
 	}
 	var first *ui.Node
-	page.ByID("long").Walk(func(n *ui.Node) bool {
+	for n := range page.ByID("long").Descendants() {
 		if n.IsText() && first == nil {
 			first = n
 		}
-		return true
-	})
+	}
 	if p := passagesOf(page)[1]; p.from.Node != first || p.from.Offset != 0 {
 		t.Fatalf("the long sentence starts at %v", p.from)
 	}

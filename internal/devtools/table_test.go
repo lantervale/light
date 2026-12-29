@@ -110,12 +110,14 @@ func TestAHeaderClickSortsATableAndASecondReversesIt(t *testing.T) {
 	}
 	head := s.node("dt-column-tabled-weight")
 	if !head.HasClass("sorted") || head.HasClass("descending") {
-		t.Errorf("the sorted column is not marked ascending: %v", head.Classes())
+		class, _ := head.Attr("class")
+		t.Errorf("the sorted column is not marked ascending: %v", class)
 	}
 	s.click("dt-column-tabled-weight")
 	head = s.node("dt-column-tabled-weight")
 	if got := s.order(); got != "anvil rope lantern" || !head.HasClass("descending") {
-		t.Fatalf("a second click leaves %q, marked %v", got, head.Classes())
+		class, _ := head.Attr("class")
+		t.Fatalf("a second click leaves %q, marked %v", got, class)
 	}
 	s.click("dt-column-tabled-name")
 	head = s.node("dt-column-tabled-weight")

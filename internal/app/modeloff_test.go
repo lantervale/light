@@ -19,9 +19,9 @@ func (s *shown) seen(n *ui.Node) bool {
 // helps with: a robot, a card, a label, a section of theirs.
 func (s *shown) nothingHelped(where string) {
 	s.t.Helper()
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if n.IsText() || !s.seen(n) {
-			return !n.IsText()
+			continue
 		}
 		id := n.ID()
 		src, _ := n.Attr("src")
@@ -33,10 +33,9 @@ func (s *shown) nothingHelped(where string) {
 			strings.HasPrefix(id, "translat"), strings.HasPrefix(id, "set-translat"), id == "menu-translate",
 			id == "robot", id == "menu-ask", id == "menu-sorted", id == "menu-model", id == "find-robot",
 			id == "continue-robot", id == "bookmark-robot":
-			s.t.Errorf("%s: without a model the screen shows <%s id=%q src=%q>", where, n.Tag(), id, src)
+			s.t.Errorf("%s: without a model the screen shows <%s id=%q src=%q>", where, n.TagName(), id, src)
 		}
-		return true
-	})
+	}
 	text := s.doc.Body().Text()
 	for _, f := range features() {
 		if f.id != findFeature && strings.Contains(text, f.label) {

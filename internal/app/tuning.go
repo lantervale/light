@@ -69,6 +69,30 @@ func tunables() []tunable {
 		high:   config.MaxMeasuredText,
 		of:     func(c *config.Config) *int { return &c.MeasuredText },
 		bounds: cacheKey{name: textKept},
+	}, {
+		id:    "tune-page-elements",
+		label: "Length of a page",
+		unit:  "elements",
+		does: "How much of a very long page is read and shown. Past it, a bar says that the end is missing, and " +
+			"the scripts there do not run. It applies to the pages loaded from now on.",
+		higher: "Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing " +
+			"in them.",
+		lower: "Lower: a page that never ends takes less memory; more long pages lose their end.",
+		low:   config.MinPageElements,
+		high:  config.MaxPageElements,
+		of:    func(c *config.Config) *int { return &c.PageElements },
+	}, {
+		id:    "tune-left-pages",
+		label: "Pages you left",
+		unit:  "MB",
+		does: "The pages the tabs of a window left, kept so that Back and Forward show them at once. Past it, the one " +
+			"left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled " +
+			"in stays.",
+		higher: "Higher: more pages are there at once, for more memory.",
+		lower:  "Lower: less memory; 0 keeps none, and Back always fetches the page again.",
+		low:    config.MinLeftPages,
+		high:   config.MaxLeftPages,
+		of:     func(c *config.Config) *int { return &c.LeftPages },
 	}}
 }
 

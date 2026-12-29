@@ -32,3 +32,23 @@ func TestANodeKeepsItsPageAndItsRecordApart(t *testing.T) {
 		t.Error("with nothing left to keep, something stays on the node")
 	}
 }
+
+func TestAnElementKeepsItsPrefixThroughAllElseThatIsKept(t *testing.T) {
+	n := webdom.NewElementNS("urn:p", "a")
+
+	webdom.SetPrefix(n, "p")
+	webdom.SetPage(n, &struct{ name string }{"page"})
+	webdom.SetPage(n, nil)
+	webdom.SetRecord(n, nil)
+	if got := webdom.Prefix(n); got != "p" {
+		t.Errorf("its prefix is %q", got)
+	}
+	if got := webdom.Prefix(webdom.CopyOf(n)); got != "p" {
+		t.Errorf("its copy's is %q", got)
+	}
+
+	webdom.SetPrefix(n, "")
+	if dom.RefOf(n) != nil {
+		t.Error("with nothing left to keep, something stays on the node")
+	}
+}

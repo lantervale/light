@@ -131,7 +131,7 @@ func (session *session) answerOf(tab *tabs.Tab) *keptAnswer {
 // letGoOfAnswers forgets the answers kept the longest while held, what the pages left and the
 // answers weigh, is more than leftPagesLimit. A tab keeps that of the page it shows.
 func (s *Screen) letGoOfAnswers(held int64) {
-	for held > leftPagesLimit {
+	for held > s.leftPagesLimit() {
 		session, step := s.oldestAnswer()
 		if session == nil {
 			return

@@ -96,9 +96,23 @@ func TestAttributesKeepTheOrderAPageWroteThemIn(t *testing.T) {
 	order, _ := writtenIn(page)
 	order.restore(tree)
 
-	var got strings.Builder
-	require.NoError(t, webdom.Render(&got, tree))
-	assert.Equal(t, "<html><head></head><body>"+page+"</body></html>", got.String())
+	want := []string{"html", "head", "body", "a href class title", "a class href", "b title id", "a title href"}
+	assert.Equal(t, want, attributesIn(tree))
+}
+
+// attributesIn are the elements under root by their names, each with those of its attributes in
+// their order.
+func attributesIn(root *webdom.Node) []string {
+	var found []string
+	eachElement(root, func(n *webdom.Node) {
+		written := webdom.TagName(n)
+		for a := range webdom.AttributesOf(n) {
+			written += " " + a.Name
+		}
+		found = append(found, written)
+	})
+
+	return found
 }
 
 func TestOnlyAnOrderTheParserChangesIsRemembered(t *testing.T) {
