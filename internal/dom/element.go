@@ -56,7 +56,7 @@ func (r *Runtime) attrs(n *webdom.Node, _ arguments) (any, error) {
 
 func (r *Runtime) value(n *ui.Node, _ arguments) (any, error) {
 	if r.takesText(n) {
-		return r.doc.Value(n), nil
+		return r.colorValue(n, r.doc.Value(n)), nil
 	}
 	value, set := n.Attr("value")
 	if kind, _ := n.Attr("type"); !set && (kind == checkbox || kind == radios) {
@@ -81,9 +81,31 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 	return false
 }
 
+// colorValue is a colour field's value as HTML has it: a simple colour,
+// #rrggbb in lower case, and #000000 for anything else, a field with no
+// value included, where a browser answers #000000 and not "".
+func (r *Runtime) colorValue(n *ui.Node, value string) string {
+	kind, _ := n.Attr("type")
+	if r.tagOf(n) != input || !strings.EqualFold(kind, "color") {
+		return value
+	}
+	if len(value) == 7 && value[0] == '#' {
+		simple := true
+		for _, c := range value[1:] {
+			if !('0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F') {
+				simple = false
+			}
+		}
+		if simple {
+			return strings.ToLower(value)
+		}
+	}
+	return "#000000"
+}
+
 func (r *Runtime) setValue(n *ui.Node, a arguments) (any, error) {
 	if r.takesText(n) {
-		r.doc.SetValue(n, a.text(1))
+		r.doc.SetValue(n, r.colorValue(n, a.text(1)))
 	} else {
 		n.SetAttr("value", a.text(1))
 	}
