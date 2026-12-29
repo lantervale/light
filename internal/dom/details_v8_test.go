@@ -59,18 +59,28 @@ func TestADetailsTellsWhenItOpens(t *testing.T) {
 // too, from closed to closed: light has closed that one before a script runs.
 func TestADetailsClosesTheOtherOfItsName(t *testing.T) {
 	const page = `<!DOCTYPE html><body><details id="a" name="g"></details><details id="b" name="g" open></details>` +
-		`<details id="c" name="G" open></details><details id="e" name="" open></details><details id="f" name="" open></details>` +
+		`<details id="c" name="G" open></details><details id="e" name="" open></details>` +
+		`<details id="f" name="" open></details>` +
 		`<details id="two" name="m" open></details><details id="three" name="m" open></details><div id="host"></div><script>
 		const heard = [];
 		const watch = (root) => {
 			new MutationObserver((all) => {
-				for (const m of all) heard.push([m.target.id, m.attributeName, m.oldValue, ">", m.target.getAttribute(m.attributeName)].join(" "));
+				for (const m of all) {
+					const now = m.target.getAttribute(m.attributeName);
+					heard.push([m.target.id, m.attributeName, m.oldValue, ">", now].join(" "));
+				}
 			}).observe(root, { attributes: true, attributeOldValue: true, subtree: true });
 			root.addEventListener("toggle", (e) => heard.push([e.target.id, e.oldState + ">" + e.newState].join(" ")), true);
 		};
 		watch(document);
 		const ids = (all) => [...all].filter((d) => d.open).map((d) => d.id).join(" ");
-		const opened = (id, name) => { const made = document.createElement("details"); made.id = id; made.setAttribute("name", name); made.open = true; return made; };
+		const opened = (id, name) => {
+			const made = document.createElement("details");
+			made.id = id;
+			made.setAttribute("name", name);
+			made.open = true;
+			return made;
+		};
 		const pair = "<details id=x name=k open></details><details id=y name=k open></details>";
 		const markup = (made, text) => { made.innerHTML = text; return made; };
 		let seen = "";
@@ -96,16 +106,21 @@ func TestADetailsClosesTheOtherOfItsName(t *testing.T) {
 		{"markup with two", `host.innerHTML = pair`, "b c e f two x", "x closed>open|y closed>closed"},
 		{"markup beside an open one", `host.innerHTML = "<details id=x name=g open></details>"`, "b c e f two",
 			"x open  > |x closed>closed"},
-		{"one inside the other", `host.innerHTML = "<details id=x name=k open><details id=y name=k></details></details>"; host.querySelector("#y").open = true`,
+		{"one inside the other", `host.innerHTML = "<details id=x name=k open><details id=y name=k></details></details>";
+			host.querySelector("#y").open = true`,
 			"b c e f two y", "y open  > |x open  > |y closed>open|x closed>closed"},
-		{"in a template", `const made = markup(document.createElement("template"), pair).content; made.lastChild.open = true; seen = ids(made.children)`,
+		{"in a template", `const made = markup(document.createElement("template"), pair).content;
+			made.lastChild.open = true; seen = ids(made.children)`,
 			"b c e f two", ""},
-		{"in no page", `const made = markup(document.createElement("div"), pair); seen = ids(made.children); made.lastChild.open = true; seen += ids(made.children)`,
+		{"in no page", `const made = markup(document.createElement("div"), pair); seen = ids(made.children);
+			made.lastChild.open = true; seen += ids(made.children)`,
 			"b c e f two", ""},
-		{"in a shadow tree", `const root = host.attachShadow({ mode: "open" }); root.innerHTML = "<details id=x name=g open></details><details id=y name=g></details>";
+		{"in a shadow tree", `const root = host.attachShadow({ mode: "open" });
+			root.innerHTML = "<details id=x name=g open></details><details id=y name=g></details>";
 			root.lastChild.open = true; seen = ids(root.children); a.open = true; seen += ids(root.children)`,
 			"a c e f two", "a open  > |b open  > |a closed>open|b open>closed"},
-		{"in a declared shadow tree", `host.setHTMLUnsafe("<div><template shadowrootmode=open>" + pair.replaceAll("=k", "=g") + "</template></div>");
+		{"in a declared shadow tree", `const inside = pair.replaceAll("=k", "=g");
+			host.setHTMLUnsafe("<div><template shadowrootmode=open>" + inside + "</template></div>");
 			seen = ids(host.firstChild.shadowRoot.children)`, "b c e f two", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -114,7 +129,11 @@ func TestADetailsClosesTheOtherOfItsName(t *testing.T) {
 			assert.Equal(t, "b closed>open|c closed>open|e closed>open|f closed>open|two closed>open",
 				s.eval(`heard.splice(0).join("|")`))
 
-			s.eval(`(() => { ` + c.script + `; window.now = ids(document.querySelectorAll("details")); setTimeout(() => { window.later = true; }, 20); })()`)
+			s.eval(`(() => {
+				` + c.script + `;
+				window.now = ids(document.querySelectorAll("details"));
+				setTimeout(() => { window.later = true; }, 20);
+			})()`)
 
 			assert.Equal(t, c.want, s.eval(`now`), "at once")
 			s.frames("a later task", func() bool { return s.eval(`String(window.later)`) == "true" })
