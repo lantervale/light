@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	emberhtml "github.com/lantervale/ember/html"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
@@ -457,22 +457,22 @@ func (t *Tree) keep(n *webdom.Node, u *ui.Node) *ui.Node {
 	return u
 }
 
-// drawn reports whether ui has an element or a text for n among those
-// of its parent's.
+// drawn reports whether ui has n among the nodes of its parent's, be it one that
+// shows nothing.
 func (t *Tree) drawn(n *webdom.Node) bool {
 	if t.unshown {
 		return false
 	}
 
-	switch webdom.KindOf(n) { //nolint:exhaustive // a comment, a doctype and a fragment show nothing
-	case webdom.KindText, webdom.KindCDATA:
-		return true
+	switch webdom.KindOf(n) { //nolint:exhaustive // the others are in any tree as they are
 	case webdom.KindElement:
 		name := webdom.AtomOf(n)
 		return name != atom.Html && name != atom.Body
+	case webdom.KindDocument:
+		return false
 	}
 
-	return false
+	return true
 }
 
 // undrawn reports whether n is an element of HTML that ui holds in its place and
@@ -510,8 +510,8 @@ func (t *Tree) made(n *webdom.Node) *ui.Node {
 	if u := t.shown[n]; u != nil || !t.drawn(n) {
 		return u
 	}
-	if webdom.IsText(n) {
-		return t.keep(n, newText(n.Data))
+	if webdom.KindOf(n) != webdom.KindElement {
+		return t.keep(n, copied(n))
 	}
 	if undrawn(n) {
 		return t.inPlace(n)
@@ -552,11 +552,21 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 	each(n)
 }
 
-func newText(text string) *ui.Node {
-	holder := emberhtml.Div(ui.Text(text))
-	node := holder.Children()[0]
-	node.Remove()
-	return node
+// copiedKinds are ui's kinds of the nodes that are no elements, by the door's.
+//
+//nolint:gochecknoglobals // a constant table
+var copiedKinds = map[webdom.Kind]dom.Kind{
+	webdom.KindText:        dom.KindText,
+	webdom.KindCDATA:       dom.KindCDATA,
+	webdom.KindComment:     dom.KindComment,
+	webdom.KindDoctype:     dom.KindDoctype,
+	webdom.KindInstruction: dom.KindInstruction,
+}
+
+// copied is a node of ui's that is what n is, a text, a comment or another that is no
+// element: only texts show, and only they are among a node's Children.
+func copied(n *webdom.Node) *ui.Node {
+	return dom.NewOfKind(copiedKinds[webdom.KindOf(n)], webdom.TagName(n), webdom.Text(n))
 }
 
 // inPlace is what ui has of n, an element it never draws, with what n holds in it. It
@@ -692,7 +702,7 @@ func (t *Tree) SetData(n *webdom.Node, data string) {
 	webdom.SetText(n, data)
 	t.changes++
 	parent := webdom.Parent(n)
-	if u := t.shown[n]; u != nil && webdom.IsText(n) {
+	if u := t.shown[n]; u != nil {
 		u.SetText(data)
 	}
 	if parent != nil {
