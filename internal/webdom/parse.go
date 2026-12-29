@@ -1,6 +1,7 @@
 package webdom
 
 import (
+	"io"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -20,3 +21,7 @@ func ParseFragment(markup, within string, scripts bool) ([]*Node, error) {
 
 	return html.ParseFragmentWithOptions(strings.NewReader(markup), context, html.ParseOptionEnableScripting(scripts))
 }
+
+// Render writes n and what it holds as HTML's own rules have it: what an svg
+// element is drawn from.
+func Render(out io.Writer, n *Node) error { return html.Render(out, n) }

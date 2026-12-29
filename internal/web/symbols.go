@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -60,7 +58,7 @@ func borrowed(n *webdom.Node, byID func(string) *webdom.Node) []lent {
 				}
 				met[id] = true
 				to := byID(id)
-				if to == nil || webdom.NamespaceOf(to) != webdom.NamespaceSVG {
+				if to == nil || !inSVG(to) {
 					all = append(all, lent{id: id})
 					continue
 				}
@@ -98,7 +96,7 @@ func svgMarkup(n *webdom.Node, borrows []lent) string {
 			continue
 		}
 		b.WriteString("<defs>")
-		_ = html.Render(&b, l.node)
+		_ = webdom.Render(&b, l.node)
 		b.WriteString("</defs>")
 	}
 
@@ -177,7 +175,7 @@ func (t *Tree) outdated() []*webdom.Node {
 // was, or was changed since the last Redraw.
 func (t *Tree) moved(l lent) bool {
 	now := t.ByID(l.id)
-	if now != nil && webdom.NamespaceOf(now) != webdom.NamespaceSVG {
+	if now != nil && !inSVG(now) {
 		now = nil
 	}
 

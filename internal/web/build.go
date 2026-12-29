@@ -233,7 +233,7 @@ type builder struct {
 	strays     strayFields
 	// svgIDs are the page's elements by id as it is built, nil until an svg
 	// element refers to one outside itself (svgByID).
-	svgIDs map[string]*html.Node
+	svgIDs map[string]*webdom.Node
 	links  Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
