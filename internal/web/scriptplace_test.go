@@ -99,7 +99,12 @@ func TestWhatIsNeverDrawnStandsInItsPlaceWithScriptsAndWithout(t *testing.T) {
 }
 
 func TestANoscriptIsDrawnWhereNoScriptsRunAlone(t *testing.T) {
-	const markup = `<body><noscript><p id="without">Turn scripts on.</p></noscript>`
+	const markup = `<style>
+			@layer page { noscript { display: block !important; } }
+			noscript { display: block; }
+			body noscript.shown { display: flex !important; }
+		</style>
+		<body><noscript class="shown"><p id="without">Turn scripts on.</p></noscript>`
 
 	for _, scripts := range []bool{false, true} {
 		loader := &web.Loader{Frame: &web.Frame{}, Scripts: scripts}

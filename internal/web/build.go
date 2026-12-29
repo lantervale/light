@@ -20,7 +20,6 @@ import (
 	"github.com/lantervale/ember/twod"
 	"github.com/lantervale/ember/ui"
 
-	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
@@ -473,6 +472,15 @@ func countStyles(n *webdom.Node) int {
 // text exact: of no weight, so any rule of the page wins.
 const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 
+// scriptedText is the sheet under a page's own in a light that runs its scripts: what is for
+// a browser that runs none stays hidden, whatever the page says, as in a browser. An
+// !important rule of the first layer wins over any rule of the page's, those !important too.
+const scriptedText = `@layer light-scripted {
+	noscript {
+		display: none !important;
+	}
+}`
+
 func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document {
 	opts := options()
 	if b.loader.Exact {
@@ -484,7 +492,7 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 		}
 	}
 	if b.tree != nil {
-		opts = append(opts, ui.KeysFirst(), look.Scripted())
+		opts = append(opts, ui.KeysFirst(), css.CSS(scriptedText))
 	}
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
