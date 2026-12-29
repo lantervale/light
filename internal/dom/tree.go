@@ -205,6 +205,17 @@ func (r *Runtime) child(n *webdom.Node, a arguments) (any, error) {
 	return 0, nil
 }
 
+// holdsAny reports whether n has a child, and elementCount says how many of them are elements.
+// Neither numbers one: a number no script has an object for is never let go of, nor is the tree
+// it is in.
+func (r *Runtime) holdsAny(n *webdom.Node, _ arguments) (any, error) {
+	return webdom.FirstChild(n) != nil, nil
+}
+
+func (r *Runtime) elementCount(n *webdom.Node, _ arguments) (any, error) {
+	return len(kids(n, true)), nil
+}
+
 // sibling is the node after n among its parent's, before it for -1.
 func (r *Runtime) sibling(n *webdom.Node, a arguments) (any, error) {
 	step := webdom.NextSibling
@@ -670,7 +681,8 @@ var shownSelectors = sync.OnceValue(func() map[string]css.Selector {
 })
 
 // query finds the elements under a node that match a selector, in the
-// whole page for no node: the first, or all of them.
+// whole page for no node: the first, all of them, or of all those a script
+// may have an object for, and then it numbers none.
 func (r *Runtime) query(a arguments) (any, error) {
 	root := firstElement(r.tree.Root())
 	whole := a.number(0) == 0
@@ -704,7 +716,34 @@ func (r *Runtime) query(a arguments) (any, error) {
 			return all || len(found) == 0
 		})
 	}
+	if a.flag(3) {
+		return r.numbered(found), nil
+	}
 	return r.found(found, all), nil
+}
+
+// numbered are the numbers of those of nodes that have one.
+func (r *Runtime) numbered(nodes []*webdom.Node) []int {
+	known := []int{}
+	for _, n := range nodes {
+		if id := r.number(n); id != 0 {
+			known = append(known, id)
+		}
+	}
+
+	return known
+}
+
+// unnumber takes back numbers that light's own script asked for and made no object for.
+func (r *Runtime) unnumber(a arguments) (any, error) {
+	ids, _ := a[0].([]any)
+	for _, id := range ids {
+		if number, is := id.(float64); is {
+			r.release(int(number))
+		}
+	}
+
+	return nothing()
 }
 
 // found is what a query found: all of it, or the first, 0 for none.

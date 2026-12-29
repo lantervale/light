@@ -221,7 +221,14 @@ const xpathAxis = {
 // one question to light while only elements and attributes are sorted,
 // and a walk of the whole tree once a text or a comment is.
 let xpathRoot = null, xpathOrder = null, xpathWhole = false, xpathParents = new Map();
+// xpathNumbered is the last number light had given before the order of the nodes was asked for:
+// those after it that no object was made for are given back when the evaluation ends.
+let xpathNumbered = 0;
 const xpathForget = () => {
+  if (xpathOrder !== null) {
+    const bare = [...xpathOrder.keys()].filter((ref) => Math.abs(ref) > xpathNumbered && !wrappers.has(ref));
+    if (bare.length > 0) host("unnumber", bare);
+  }
   xpathRoot = xpathOrder = null;
   xpathWhole = false;
   xpathParents = new Map();
@@ -256,6 +263,10 @@ const inOrder = (nodes) => {
   if (nodes.length < 2) return nodes;
   const whole = nodes.some((node) => node instanceof CharacterData);
   if (xpathOrder === null || (whole && !xpathWhole)) {
+    if (xpathOrder === null) {
+      const numbered = elementOf(nodes.find((node) => node !== document));
+      [xpathNumbered] = host("above", numbered[REF]);
+    }
     xpathOrder = ordered(rootOf(nodes[0]), whole);
     xpathWhole = whole;
   }
