@@ -21,17 +21,16 @@ const (
 	opened  = "open"
 )
 
-// numbers are the numbers scripts know nodes by, and the records of nodes.
+// numbers are the numbers scripts know nodes by.
 // The documents of a kin share theirs, so a node has one number for all of
 // them.
 type numbers struct {
-	records nodeRecords
-	nodes   map[int]*webdom.Node
-	last    int
+	nodes map[int]*webdom.Node
+	last  int
 }
 
 func newNumbers() *numbers {
-	return &numbers{records: nodeRecords{}, nodes: map[int]*webdom.Node{}}
+	return &numbers{nodes: map[int]*webdom.Node{}}
 }
 
 // handles are the nodes of a page as its scripts know them.
@@ -82,7 +81,7 @@ func (r *Runtime) refs(nodes []*webdom.Node) []int {
 
 // number is the number of n, 0 for a node no script holds.
 func (h *handles) number(n *webdom.Node) int {
-	if known := h.records[n]; known != nil {
+	if known := recordOn(n); known != nil {
 		return known.number
 	}
 	return 0
@@ -184,11 +183,20 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 // shows one for an element ui made itself, nil for none.
 func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
-		if n := u; n != nil {
-			return n
+		if isOfThePage(u) {
+			return u
 		}
 	}
+
 	return nil
+}
+
+// isOfThePage reports whether u is among what its parent holds, as those are not that ui
+// draws itself, the handles of a selection.
+func isOfThePage(u *ui.Node) bool {
+	parent := webdom.Parent(u)
+
+	return parent == nil || webdom.FirstChild(parent) == u || webdom.PreviousSibling(u) != nil
 }
 
 // refOf is the number of the node u shows, 0 for none.

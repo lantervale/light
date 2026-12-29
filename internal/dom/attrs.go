@@ -4,7 +4,7 @@ import "github.com/lantervale/light/internal/webdom"
 
 // prefixOf is the prefix n was written with, or made with by a script.
 func (r *Runtime) prefixOf(n *webdom.Node) string {
-	if prefix := r.records.about(n).prefix; prefix != "" {
+	if prefix := about(n).prefix; prefix != "" {
 		return prefix
 	}
 	return r.tree.Prefixes()[n]

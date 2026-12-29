@@ -8,12 +8,15 @@ import (
 // scriptScheme leads an address that is code to run in the page.
 const scriptScheme = "javascript:"
 
+//nolint:gochecknoglobals // made once: a page has thousands of links
+var withoutBreaks = strings.NewReplacer("\t", "", "\n", "", "\r", "")
+
 // CodeIn is the code a javascript: address holds, as a browser reads it
 // (without the spaces around it, its tabs and its line ends, then
 // percent-decoded), and whether href is one.
 func CodeIn(href string) (string, bool) {
 	address := strings.TrimFunc(href, func(r rune) bool { return r <= ' ' })
-	address = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(address)
+	address = withoutBreaks.Replace(address)
 
 	if len(address) < len(scriptScheme) || !strings.EqualFold(address[:len(scriptScheme)], scriptScheme) {
 		return "", false

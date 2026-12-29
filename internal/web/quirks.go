@@ -171,6 +171,15 @@ func (b *builder) hold(cell *webdom.Node) {
 		ui.SetStyled(cell, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
 		return
 	}
+	b.release(cell)
+}
+
+// release lets go of the pictures of a table cell that hold kept on one line.
+func (b *builder) release(cell *webdom.Node) {
+	if _, held := b.held[cell]; !held {
+		return
+	}
+
 	delete(b.held, cell)
 	ui.SetStyled(cell, wrapping(style.WhiteSpace(style.RevertLayer)))
 	if own, styled := lookup(cell, "style"); styled {

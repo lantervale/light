@@ -38,13 +38,19 @@ func (k nodeRecord) blank() bool {
 	return k == nodeRecord{}
 }
 
-// nodeRecords are what a kin knows of its nodes. This map is to go once a node has
-// a place for its record (lantervale/ember#1656, piece D).
-type nodeRecords map[*webdom.Node]*nodeRecord
+// recordOn is the record kept on n, nil for nothing known.
+func recordOn(n *webdom.Node) *nodeRecord {
+	known, _ := webdom.RecordOf(n).(*nodeRecord)
+
+	return known
+}
 
 // about is what is known of n, a blank record for nothing.
-func (s nodeRecords) about(n *webdom.Node) nodeRecord {
-	if known := s[n]; known != nil {
+func about(n *webdom.Node) nodeRecord {
+	if n == nil {
+		return nodeRecord{}
+	}
+	if known := recordOn(n); known != nil {
 		return *known
 	}
 
@@ -54,42 +60,47 @@ func (s nodeRecords) about(n *webdom.Node) nodeRecord {
 // note changes what is known of n, and lets go of a record left blank. A node
 // nothing was known of is r's from then on.
 func (r *Runtime) note(n *webdom.Node, change func(k *nodeRecord)) {
-	known := r.records[n]
-	if known == nil {
+	known := recordOn(n)
+	fresh := known == nil
+	if fresh {
 		known = &nodeRecord{keeper: r}
 	}
 	was := known.owner
 	change(known)
 	if known.owner != was {
-		r.records.owned(was, -1)
-		r.records.owned(known.owner, 1)
+		owned(was, -1)
+		owned(known.owner, 1)
 	}
 
-	if known.blank() {
-		delete(r.records, n)
-		return
+	switch blank := known.blank(); {
+	case blank && !fresh:
+		webdom.SetRecord(n, nil)
+	case !blank && fresh:
+		webdom.SetRecord(n, known)
 	}
-	r.records[n] = known
 }
 
 // owned counts a node that came to a document of a script's, or left it.
-func (s nodeRecords) owned(document *webdom.Node, by int) {
-	if known := s[document]; known != nil && known.document != nil {
+func owned(document *webdom.Node, by int) {
+	if document == nil {
+		return
+	}
+	if known := recordOn(document); known != nil && known.document != nil {
 		known.document.nodes += by
 	}
 }
 
 // drop lets go of all that is known of n.
-func (s nodeRecords) drop(n *webdom.Node) {
-	owner := s.about(n).owner
-	delete(s, n)
-	s.owned(owner, -1)
+func drop(n *webdom.Node) {
+	owner := about(n).owner
+	webdom.SetRecord(n, nil)
+	owned(owner, -1)
 }
 
 // documentOf is what r made n as when it is a document of its own scripts, nil
 // for any other node, one of a kin's scripts among them.
 func (r *Runtime) documentOf(n *webdom.Node) *made {
-	if known := r.records[n]; known != nil && known.keeper == r {
+	if known := recordOn(n); known != nil && known.keeper == r {
 		return known.document
 	}
 
@@ -99,7 +110,7 @@ func (r *Runtime) documentOf(n *webdom.Node) *made {
 // ownerOf is the document of r's scripts that n is of, nil for a node of the
 // page and for one a kin keeps.
 func (r *Runtime) ownerOf(n *webdom.Node) *webdom.Node {
-	if known := r.records[n]; known != nil && known.keeper == r {
+	if known := recordOn(n); known != nil && known.keeper == r {
 		return known.owner
 	}
 
@@ -114,11 +125,21 @@ func (r *Runtime) prefixed(all iter.Seq2[*webdom.Node, string]) {
 }
 
 // unnoted lets go of what r alone knew, as it closes and its kin live on: the
-// nodes a script of theirs holds keep their records.
+// nodes a script of theirs holds keep their records, those beside them in their trees
+// do not.
 func (r *Runtime) unnoted() {
-	for n, known := range r.records {
-		if known.keeper == r && known.number == 0 {
-			r.records.drop(n)
+	tops := map[*webdom.Node]bool{r.tree.Root(): true}
+	for _, n := range r.nodes {
+		if about(n).keeper == r {
+			tops[r.outermost(n)] = true
 		}
+	}
+
+	for top := range tops {
+		r.each(top, func(n *webdom.Node) {
+			if known := about(n); known.keeper == r && known.number == 0 {
+				drop(n)
+			}
+		})
 	}
 }
