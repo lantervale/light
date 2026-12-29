@@ -226,7 +226,7 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 			"caret on a picture",
 			`<p id=p style='font:20px/30px monospace'>ab<img id=m width=40 height=20 ` +
 				`src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='>cd</p>`,
-			`caret(2*ch+10,20)`,
+			`caret(2*ch+10,10)`,
 			"p 1 / p 1",
 		},
 		{
