@@ -2,13 +2,14 @@ package web
 
 import (
 	"bytes"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/ember/dom"
 
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -22,9 +23,6 @@ import (
 // each with its form.
 type strayFields struct {
 	form map[*webdom.Node]*webdom.Node
-	// ids are what names, to ui, each form that has any: its own id, or
-	// one light gives what ui has of it.
-	ids map[*webdom.Node]string
 }
 
 // The attributes that mark, for one parse, a form and the fields written in it.
@@ -158,9 +156,9 @@ func markFields(markup string) string {
 }
 
 // unmark takes the marks off the elements under root, and answers the
-// fields that are not in the form they were written in.
+// fields that are not in the form they were written in, each tied to it.
 func unmark(root *webdom.Node) strayFields {
-	strays := strayFields{form: map[*webdom.Node]*webdom.Node{}, ids: map[*webdom.Node]string{}}
+	strays := strayFields{form: map[*webdom.Node]*webdom.Node{}}
 	forms := map[string]*webdom.Node{}
 	var walk func(n, in *webdom.Node)
 	walk = func(n, in *webdom.Node) {
@@ -170,6 +168,7 @@ func unmark(root *webdom.Node) strayFields {
 		if number, marked := unmarked(n, fieldMark); marked {
 			if form := forms[number]; form != nil && form != in {
 				strays.form[n] = form
+				dom.SetFormOf(n, form)
 			}
 		}
 		if webdom.AtomOf(n) == atom.Form {
@@ -181,11 +180,6 @@ func unmark(root *webdom.Node) strayFields {
 	}
 	walk(root, nil)
 
-	for _, form := range strays.form {
-		if strays.ids[form] == "" {
-			strays.ids[form] = strays.named(form)
-		}
-	}
 	return strays
 }
 
@@ -197,19 +191,6 @@ func unmarked(n *webdom.Node, mark string) (string, bool) {
 	}
 
 	return value, marked
-}
-
-// named is what names form to ui: its id, or one of light's.
-func (s strayFields) named(form *webdom.Node) string {
-	if id := attr(form, "id"); id != "" {
-		return id
-	}
-	taken := slices.Collect(maps.Values(s.ids))
-	for number := 1; ; number++ {
-		if name := formMark + "-" + strconv.Itoa(number); !slices.Contains(taken, name) {
-			return name
-		}
-	}
 }
 
 // of is the form n was written in, nil for a field that is in its form, was

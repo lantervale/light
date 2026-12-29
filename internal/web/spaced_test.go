@@ -3,6 +3,7 @@ package web_test
 import (
 	"testing"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/dom"
 
 	"github.com/lantervale/light/internal/web"
@@ -62,16 +63,25 @@ func TestAnElementSpeaksTheXMLLanguageAScriptGivesIt(t *testing.T) {
 	}{
 		{"set", func() { tree.SetAttrNS(n, xml, "xml", "lang", "fr") }, "fr"},
 		{"set again", func() { tree.SetAttrNS(n, xml, "xml", "lang", "de") }, "de"},
-		{"beside a lang", func() { tree.SetAttr(n, "lang", "it") }, "it"},
-		{"changed beside a lang", func() { tree.SetAttrNS(n, xml, "xml", "lang", "es") }, "it"},
-		{"the lang removed", func() { tree.RemoveAttr(n, "lang") }, "es"},
-		{"removed", func() { tree.RemoveAttrNS(n, xml, "lang") }, ""},
+		{"beside a lang", func() { tree.SetAttr(n, "lang", "it") }, "de"},
+		{"changed beside a lang", func() { tree.SetAttrNS(n, xml, "xml", "lang", "es") }, "es"},
+		{"removed", func() { tree.RemoveAttrNS(n, xml, "lang") }, "it"},
+		{"the lang removed too", func() { tree.RemoveAttr(n, "lang") }, ""},
 	} {
 		step.do()
 
-		got, has := held.Attr("lang")
-		if got != step.want || has != (step.want != "") {
-			t.Errorf("%s: it speaks %q, %v, want %q", step.name, got, has, step.want)
+		speaks := ""
+		for _, language := range []string{"fr", "de", "it", "es"} {
+			selectors, err := css.ParseSelectors(":lang(" + language + ")")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if selectors[0].Matches(held) {
+				speaks += language
+			}
+		}
+		if speaks != step.want {
+			t.Errorf("%s: it speaks %q, want %q", step.name, speaks, step.want)
 		}
 	}
 }

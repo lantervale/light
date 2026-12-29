@@ -56,25 +56,6 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 	}
 }
 
-func TestEachFormWithoutAnIDIsNamedApart(t *testing.T) {
-	page := `<table><form id=f><tr><td><input></form><form id=g><tr><td><input></form></table>`
-	root, strays, err := parsePage(page, true)
-	require.NoError(t, err)
-
-	var names []string
-	firstUnder(root, func(n *webdom.Node) bool {
-		if strays.ids[n] != "" {
-			webdom.SetAttributes(n, nil)
-			strays.ids[n] = strays.named(n)
-			names = append(names, strays.ids[n])
-		}
-		return false
-	})
-
-	require.Len(t, names, 2)
-	assert.NotEqual(t, names[0], names[1])
-}
-
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {
 	made := func(around string) float64 {
 		page := "<" + around + "><input name=q><button>Go</button></" + around + ">" + article()
