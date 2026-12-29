@@ -40,9 +40,6 @@ func (b *builder) hangAll(n *webdom.Node) {
 }
 
 func (b *builder) hang(n *webdom.Node) {
-	if b.xml {
-		n.SetExactNames(true)
-	}
 	if webdom.NamespaceOf(n) != webdom.NamespaceHTML {
 		return
 	}

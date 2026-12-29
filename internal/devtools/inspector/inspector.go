@@ -8,8 +8,10 @@ package inspector
 import (
 	_ "embed"
 	"fmt"
+	"iter"
 	"strings"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
@@ -515,6 +517,22 @@ func styleOf(n *ui.Node) string {
 	style, _ := n.Attr("style")
 
 	return style
+}
+
+// othersOf goes through the attributes of n but its id, class and style, which are shown apart.
+func othersOf(n *ui.Node) iter.Seq[dom.Attribute] {
+	return func(yield func(dom.Attribute) bool) {
+		for a := range dom.AttributesOf(n) {
+			switch a.Name {
+			case "id", "class", "style":
+				continue
+			}
+
+			if !yield(a) {
+				return
+			}
+		}
+	}
 }
 
 func toggle(n *ui.Node, class string, on bool) {

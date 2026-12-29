@@ -320,7 +320,8 @@ func TestAttributeSelectorsMatchWithTheCaseCSSSays(t *testing.T) {
 			continue
 		}
 		if got := parsed.matches(c.n, c.m); got != c.want {
-			t.Errorf("%s matches %v: %v, want %v", c.selector, c.n.Attrs(), got, c.want)
+			attributes := slices.Collect(webdom.AttributesOf(c.n))
+			t.Errorf("%s matches %v: %v, want %v", c.selector, attributes, got, c.want)
 		}
 	}
 	for _, selector := range []string{"[foo='bar' x]", "[foo='bar' i i]", "[foo='bar' is]", "[foo s]", "/* only */"} {
