@@ -5,8 +5,6 @@
 name: look
 
 on:
-  push:
-    branches: [ui-engineer/look]
   workflow_dispatch:
     inputs:
       page:
@@ -45,11 +43,15 @@ jobs:
             light: dist/light
             library: libwgpu_native.so
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
+          # Its software adapter often never gives a picture back (lantervale/ember#1337): then this half
+          # fails, which the log says, and the run does not.
           - os: windows-latest
             light: dist/light.exe
             library: wgpu_native.dll
+            mayFail: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    continue-on-error: ${{ matrix.mayFail || false }}
     defaults:
       run:
         shell: bash
@@ -93,9 +95,9 @@ jobs:
       - name: Pictures
         env:
           PAGE: ${{ inputs.page }}
-          TAB: caches
-          CLICKS: '#dt-cache-measured;#dt-caches-record'
-          REST: 3s
+          TAB: ${{ inputs.tab }}
+          CLICKS: ${{ inputs.clicks }}
+          REST: ${{ inputs.rest }}
         run: |
           ${{ matrix.under }} dist/look -light ${{ matrix.light }} -out pictures \
             -page "$PAGE" -tab "$TAB" -clicks "$CLICKS" -rest "${REST:-1s}"

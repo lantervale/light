@@ -167,7 +167,9 @@ written out.
 nobody of the studio has a screen: `gh workflow run look -f tab=caches -f clicks='#dt-cache-measured'`, then
 `gh run download`. It runs by hand only and compares nothing: a person looks at them. The tool behind it is
 `tools/look`, which takes the same pictures here: `go run ./tools/look -light dist/light -tab caches -out pictures`. A
-runner has no GPU and few fonts, so what depends on either is not as a person there has it.
+runner has no GPU and few fonts, so what depends on either is not as a person there has it. The Windows half often gets
+no picture from its software adapter ([ember#1337](https://github.com/lantervale/ember/issues/1337)): it says so in its
+log and fails alone, without the run.
 
 - With the `v8` tag, every `go` command needs `CGO_CXXFLAGS=-nostdinc++`; the Taskfile sets it. By hand:
   `CGO_CXXFLAGS=-nostdinc++ go test -tags v8 ./...`.
