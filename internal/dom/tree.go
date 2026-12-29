@@ -3,6 +3,7 @@ package dom
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -155,14 +156,28 @@ func (r *Runtime) document(arguments) (any, error) {
 func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.Root(), false)), nil }
 
 // tag is the name scripts make the object of n by, after a space when n
-// is of a document a script made.
+// is of a document a script made. Before it stands "~12 " when the node of
+// that number is a mate of n's.
 func (r *Runtime) tag(n *webdom.Node, _ arguments) (any, error) {
 	name := r.nameOf(n)
 	if r.ownerOf(n) != nil {
-		return " " + name, nil
+		name = " " + name
+	}
+	if mate := r.mateOf(n); mate != 0 {
+		name = "~" + strconv.Itoa(mate) + " " + name
 	}
 
 	return name, nil
+}
+
+// mateOf is the number of a node whose object holds those of the tree n is
+// in, one out of the page as the last sweep found it; 0 for none.
+func (r *Runtime) mateOf(n *webdom.Node) int {
+	if len(r.apart) == 0 {
+		return 0
+	}
+
+	return r.apart[r.outermost(n)]
 }
 
 // parent is the number of n's parent, 0 for none, and "document" for a
@@ -779,21 +794,39 @@ func (r *Runtime) global(a arguments) (any, error) {
 	return -1 - window, nil
 }
 
-// held are the numbers of the nodes that left the page, and of those
-// in it.
+// held are the numbers of the nodes out of the page, those of a tree
+// together, and of those in it. What a template holds is of the tree the
+// template is in.
 func (r *Runtime) held(arguments) (any, error) {
-	detached, attached := []int{}, []int{}
+	detached, attached := map[*webdom.Node][]int{}, []int{}
 	for id, n := range r.nodes {
 		if r.keeper(n) != r {
 			continue
 		}
-		if r.tree.Connected(n) {
+		if top := r.outermost(n); top == r.tree.Root() {
 			attached = append(attached, id)
 		} else {
-			detached = append(detached, id)
+			detached[top] = append(detached[top], id)
 		}
 	}
-	return []any{detached, attached}, nil
+
+	trees := slices.AppendSeq([][]int{}, maps.Values(detached))
+
+	r.apart = make(map[*webdom.Node]int, len(detached))
+	for top, ids := range detached {
+		r.apart[top] = ids[0]
+	}
+
+	return []any{trees, attached}, nil
+}
+
+// outermost is the last node above n, past the templates it is in.
+func (r *Runtime) outermost(n *webdom.Node) *webdom.Node {
+	for up := r.outOf(n); up != nil; up = r.outOf(n) {
+		n = up
+	}
+
+	return n
 }
 
 // let forgets the nodes no script holds any more, and with them the
