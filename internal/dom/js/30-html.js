@@ -20,9 +20,9 @@ class HTMLElement extends Element {
   get offsetParent() { return offsetParentOf(this); }
   get isContentEditable() { return false; }
   focus(options) {
+    if (!takesFocus(this)) return;
     const still = Boolean(dictionary(options).preventScroll);
-    const takes = this.matches(focusables) && !this.matches(":disabled");
-    host("focus", this[REF], still, takes);
+    host("focus", this[REF], still, true);
   }
   blur() { host("blur", this[REF]); }
   click() {
