@@ -227,12 +227,12 @@ let observing = () => false;
 let choiceLeaves = () => {};
 // takenTogether has does take nodes out of their parent: options say then what they were before
 // the first of them went.
-let leavingTogether = false;
+let leavingTogether = new Set();
 const isOffered = (node) => node instanceof HTMLOptionElement || node instanceof HTMLOptGroupElement;
 const takenTogether = (nodes, does) => {
   for (const node of nodes) if (isOffered(node)) choiceLeaves(node);
   const outer = leavingTogether;
-  leavingTogether = true;
+  leavingTogether = new Set(nodes);
   try {
     does();
   } finally {
@@ -625,7 +625,7 @@ const detach = (child) => {
   if (shownAs.size > 0) {
     popoversLeaving(child);
   }
-  if (!leavingTogether && isOffered(child)) choiceLeaves(child);
+  if (isOffered(child) && !leavingTogether.has(child)) choiceLeaves(child);
   const leaving = customLeaving([child]);
   // Only an observer, a hook and a slot need the parent: light removes a
   // node without one as nothing.

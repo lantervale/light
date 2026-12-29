@@ -158,22 +158,29 @@ func (r *Runtime) leavesChosen(o *webdom.Node, _ arguments) (any, error) {
 		return nothing()
 	case has(o, selectedMark) || about(list).byHand:
 		return r.chosenOptions()(o), nil
-	case showsAll(list) || !firstOffered(o):
+	case showsAll(list) || !firstOffered(o, list):
 		return false, nil
 	}
 
 	return !holdsMarked(list, false), nil
 }
 
-// firstOffered reports whether no option before o among its siblings may be chosen by itself.
-func firstOffered(o *webdom.Node) bool {
+// firstOffered reports whether o is the first option of the select list that may be chosen by
+// itself. Most are not, as one beside them says at once.
+func firstOffered(o, list *webdom.Node) bool {
 	for at := webdom.PreviousSibling(o); at != nil; at = webdom.PreviousSibling(at) {
 		if webdom.IsHTML(at, option) && mayBeChosen(at) {
 			return false
 		}
 	}
+	if webdom.Parent(o) == list && webdom.PreviousSibling(o) == nil {
+		return true
+	}
 
-	return true
+	options := optionsOf(list)
+	first := slices.IndexFunc(options, mayBeChosen)
+
+	return first < 0 || slices.Index(options, o) <= first
 }
 
 // holdsMarked reports whether an option that a select counts under n has the mark: as offeredIn, but

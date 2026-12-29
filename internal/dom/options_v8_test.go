@@ -151,6 +151,32 @@ func TestAnOptionChosenByHandKeepsItsChoice(t *testing.T) {
 				s.append(a)`,
 			want: "a",
 		},
+		"the first of a second group out": {
+			options: `<optgroup><option>a</optgroup><optgroup id=g><option id=b>b</optgroup>`,
+			script: `b.remove();
+				said.push(b.selected)`,
+			want: "false,a",
+		},
+		"and into another select": {
+			options: `<optgroup><option>a</optgroup><optgroup id=g><option id=b>b</optgroup>`,
+			script: `b.remove();
+				const q = document.createElement("select");
+				q.append(new Option("n"), b);
+				said.push(q.value)`,
+			want: "n,a",
+		},
+		"with its group": {
+			options: `<optgroup><option>a</optgroup><optgroup id=g><option id=b>b</optgroup>`,
+			script: `g.remove();
+				said.push(b.selected)`,
+			want: "false,a",
+		},
+		"the first of a second group, the one before it off": {
+			options: `<optgroup disabled><option>a</optgroup><optgroup id=g><option id=b>b</optgroup>`,
+			script: `b.remove();
+				said.push(b.selected)`,
+			want: "true",
+		},
 		"a group out and back": {
 			options: "<option>a<optgroup id=g><option>b<option>c",
 			script: `s.selectedIndex = 2;
