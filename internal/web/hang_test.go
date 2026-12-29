@@ -57,7 +57,8 @@ func TestANodeTakenByAnotherPageLetsGoOfTheFirst(t *testing.T) {
 }
 
 func TestACellThatLeavesItsPageWrapsItsPicturesAgain(t *testing.T) {
-	first := scriptedTree(`<table><tr><td id="cell"><img src="a.png"><img src="b.png"></td></tr></table>`)
+	const picture = `<img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">`
+	first := scriptedTree(`<table><tr><td id="cell">` + picture + picture + `</td></tr></table>`)
 	second := scriptedTree(`<!DOCTYPE html><p>second</p>`)
 	cell := first.ByID("cell")
 	space := func(tree *web.Tree) string {
