@@ -1,6 +1,6 @@
 // ---- what the standards' Web IDL says of light's interfaces
 //
-// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om, css-properties-values-api, filter-effects, cssom, cssom-view, intersection-observer, resize-observer. Of each interface: the
+// Written by tools/wpt/idl.py from: dom, geometry, css-typed-om, css-properties-values-api, filter-effects, cssom, cssom-view, intersection-observer, resize-observer, css-cascade, css-cascade-6. Of each interface: the
 // interface it inherits (parent), the
 // arguments each operation needs (ops), its attributes (attrs),
 // the kind of SVG animated value of those that are one (animated),
@@ -147,4 +147,7 @@ const IDL = {
   ResizeObserver: {"ops":{"observe":1,"unobserve":1,"disconnect":0},"length":1},
   ResizeObserverEntry: {"attrs":{"target":0,"contentRect":0,"borderBoxSize":0,"contentBoxSize":0,"devicePixelContentBoxSize":0}},
   ResizeObserverSize: {"attrs":{"inlineSize":0,"blockSize":0}},
+  CSSLayerBlockRule: {"attrs":{"name":0},"parent":"CSSGroupingRule"},
+  CSSLayerStatementRule: {"attrs":{"nameList":0},"parent":"CSSRule"},
+  CSSScopeRule: {"attrs":{"start":0,"end":0},"parent":"CSSGroupingRule"},
 };
