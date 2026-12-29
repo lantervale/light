@@ -17,7 +17,9 @@ func TestNoReaderIsGivenWhatAPageNeverShows(t *testing.T) {
 	const markup = `<head><title>unseen</title><style>.unseen { color: red }</style></head><body>` +
 		`<p>first words</p><script>let unseen = 1</script><style>p { --unseen: 1 }</style>` +
 		`<template><p>unseen</p></template><noscript><p>unseen</p></noscript>` +
-		`<iframe>unseen</iframe><canvas>unseen</canvas><p>last words</p>`
+		`<iframe>unseen</iframe><canvas>unseen</canvas>` +
+		`<video>unseen</video><audio>unseen</audio><object>unseen</object>` +
+		`<svg><title>unseen</title><text>unseen</text></svg><p>last words</p>`
 
 	loader := &web.Loader{Frame: &web.Frame{}, Scripts: true}
 	doc := loader.Local("https://site.test/", markup, web.Links{}).Doc

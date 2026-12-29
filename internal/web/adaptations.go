@@ -3,13 +3,13 @@ package web
 import (
 	"fmt"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
@@ -155,23 +155,24 @@ var adaptations = []adaptation{
 
 	{
 		name: "svg elements",
-		what: "An svg element in the page is one picture, ui's svg element holding what it holds as SVG: sized " +
+		what: "An svg element in the page is one picture, drawn from what it holds in the page and from what it " +
+			"refers to elsewhere in it, the symbol of a use, a gradient: sized " +
 			"by its attributes, its viewBox and the rules naming it, currentColor the colour of its text, and " +
-			"drawn again the frame after a script changed it, and holding what it refers to elsewhere in the page: " +
-			"the symbol of a use, a gradient. The rules of the page do not reach the shapes " +
+			"drawn again the frame after a script changed any of that. The rules of the page do not reach the shapes " +
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
 	},
 
-	// The page's elements: linked, dropped, build, link and skipped below.
+	// The page's elements: linked, dropped, build, link and skips below.
 	{
 		name: "linked sheets",
 		what: "A link is fetched as a sheet when its rel is stylesheet and its media isn't print, the first " +
 			strconv.Itoa(maxSheets) + " of a page; one that can't be fetched is empty.",
 	},
 	{
-		name: "elements left out",
-		what: "ui has no element for some: " + strings.Join(droppedNames(), ", ") +
-			" build nothing, their children neither.",
+		name: "elements not shown",
+		what: "light plays nothing: an audio, an embed, an object and a video show nothing, whatever the " +
+			"page's sheets say, and what they hold neither.",
+		option: css.CSS(unplayedText),
 	},
 	{
 		name: "scripts",
@@ -214,7 +215,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "attributes left out",
-		what: "on… handlers and autofocus aren't copied, nor an href on anything but an a.",
+		what: "Without scripts, on… handlers aren't copied. All else is, as the page writes it.",
 	},
 	{
 		name: "refresh",
@@ -257,27 +258,12 @@ func linked(n *webdom.Node) bool {
 	return sheet && addressed && attr(n, "media") != "print"
 }
 
-//nolint:gochecknoglobals,exhaustive // the elements left out, not every element there is
-var dropped = map[atom.Atom]bool{
-	atom.Object: true, atom.Embed: true, atom.Video: true, atom.Audio: true,
-}
-
-func droppedNames() []string {
-	var names []string
-	for tag, out := range dropped {
-		if out {
-			names = append(names, tag.String())
-		}
-	}
-	slices.Sort(names)
-	return names
-}
-
 // build is the ui element of an HTML tag, and one of that namespace and name
 // for a tag ui has none for: an unknown or custom element, inline by default
-// and matched by a type selector of its name, as in a browser.
+// and matched by a type selector of its name, as in a browser. An a of SVG is
+// none of HTML's.
 func build(namespace, tag string) *ui.Node {
-	if element, ok := elements[tag]; ok {
+	if element, ok := elements[tag]; ok && namespace == webdom.NamespaceHTML {
 		return element()
 	}
 
@@ -285,30 +271,24 @@ func build(namespace, tag string) *ui.Node {
 }
 
 // skips reports whether an attribute of n stays off the element built
-// for it: those skipped, but a script's handlers and a link's href once
-// scripts run, and none on an element that is never drawn.
+// for it: a script's handler alone, in a page whose scripts do not run.
 func (b *builder) skips(n *webdom.Node, key string) bool {
 	switch {
 	case b.tree == nil:
-		return skipped(key)
+		return strings.HasPrefix(key, "on")
 	case strings.HasPrefix(key, "on"):
 		if b.tree.handlers == nil {
 			b.tree.handlers = map[string]bool{}
 		}
 		b.tree.handlers[key] = true
 		return false
-	case undrawn(n):
-		return false
-	case key == hrefAttr:
-		if webdom.AtomOf(n) != atom.A {
-			return true
-		}
+	case key == hrefAttr && webdom.AtomOf(n) == atom.A:
 		if _, holds := CodeIn(attr(n, key)); holds {
 			b.tree.linksCode = true
 		}
-		return false
 	}
-	return skipped(key)
+
+	return false
 }
 
 // link makes a, an a element built from n, a link to its href: the href
@@ -321,7 +301,6 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	if href == "" {
 		return
 	}
-	a.SetAttr("href", href)
 	name, saved := lookup(n, "download")
 	if saved && strings.HasPrefix(href, "#") {
 		return
@@ -336,13 +315,6 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	ui.OnClick(follow).Apply(a)
 	ui.OnPointerEnter(func() { b.links.Over(address) }).Apply(a)
 	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(a)
-}
-
-// skipped reports whether an attribute stays off the element built: a
-// script's handler, autofocus, which would take the focus from light's own
-// window, and href, which link sets on an a alone.
-func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == hrefAttr
 }
 
 // cut is text up to what is read of a page or a sheet.

@@ -5,6 +5,8 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/dom"
+
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -92,16 +94,18 @@ func prefixed(space, prefix, local string) string {
 }
 
 // SetAttrNS sets the attribute of n of a local name in a namespace,
-// which keeps the prefix it had, and what ui has of one that has no
-// namespace.
+// which keeps the prefix it had, and what ui has of it.
 func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 	t.changes++
 	before := t.keysOf(n)
 	webdom.SetAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
-	t.redraw(n)
-	if u := t.shown[n]; u != nil && space == "" {
-		t.b.attribute(n, u, local, value)
+	if u := t.shown[n]; u != nil {
+		if space == "" {
+			t.b.attribute(n, u, local, value)
+		} else {
+			t.b.spaced(u, space, prefixed(space, prefix, local), value)
+		}
 	}
 	t.rehold(n)
 }
@@ -113,11 +117,14 @@ func (t *Tree) ReplaceAttrNS(n *webdom.Node, space, prefix, local, value string)
 	before := t.keysOf(n)
 	webdom.ReplaceAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
+	if u := t.shown[n]; u != nil && space != "" {
+		dom.RemoveAttrNS(u, space, local)
+	}
 	t.SetAttrNS(n, space, prefix, local, value)
 }
 
 // RemoveAttrNS takes the attribute of a local name in a namespace off
-// n, and off what ui has of it for one that has no namespace.
+// n, and off what ui has of it.
 func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	if _, has := webdom.AttrNS(n, space, local); !has {
 		return
@@ -126,9 +133,10 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	webdom.RemoveAttrNS(n, space, local)
 	t.changes++
 	t.renamed(n, before)
-	t.redraw(n)
 	if space == "" {
 		t.unset(n, local)
+	} else if u := t.shown[n]; u != nil {
+		dom.RemoveAttrNS(u, space, local)
 	}
 	t.rehold(n)
 }

@@ -232,10 +232,7 @@ type builder struct {
 	base       *url.URL
 	references *references
 	strays     strayFields
-	// svgIDs are the page's elements by id as it is built, nil until an svg
-	// element refers to one outside itself (svgByID).
-	svgIDs map[string]*webdom.Node
-	links  Links
+	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
 	preloads *preloads
@@ -472,6 +469,18 @@ func countStyles(n *webdom.Node) int {
 // text exact: of no weight, so any rule of the page wins.
 const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 
+// unplayedText is the sheet under a page's own that hides what light does not play, and
+// what a page writes in it for a browser that does not know it. It wins over the page, as
+// scriptedText does.
+const unplayedText = `@layer light-unplayed {
+	audio,
+	embed,
+	object,
+	video {
+		display: none !important;
+	}
+}`
+
 // scriptedText is the sheet under a page's own in a light that runs its scripts: what is for
 // a browser that runs none stays hidden, whatever the page says, as in a browser. An
 // !important rule of the first layer wins over any rule of the page's, those !important too.
@@ -590,7 +599,7 @@ func (b *builder) builds(n *webdom.Node) bool {
 		return b.tree.drawn(n)
 	}
 
-	return !dropped[webdom.AtomOf(n)] && webdom.AtomOf(n) != atom.Noscript
+	return webdom.AtomOf(n) != atom.Noscript
 }
 
 func (b *builder) children(n *webdom.Node, into *ui.Node) {
@@ -613,7 +622,6 @@ func (b *builder) children(n *webdom.Node, into *ui.Node) {
 			b.children(c, into)
 		case undrawn(c):
 			into.Append(b.unseen(c))
-		case dropped[webdom.AtomOf(c)]:
 		default:
 			b.count++
 			into.Append(b.element(c))
@@ -639,15 +647,6 @@ func undrawnElement(name string) *ui.Node { return dom.NewElementNS(webdom.Names
 // element is the ui element of n with what n holds: the one the page's
 // tree has of it from then on, when the page has a tree.
 func (b *builder) element(n *webdom.Node) *ui.Node {
-	if pictured(n) {
-		e := emberhtml.Svg(b.svgPicture(n))
-		if b.tree != nil {
-			b.count++
-			b.tree.keep(n, e)
-		}
-		b.attributes(n, e)
-		return e
-	}
 	if webdom.IsHTML(n, webdom.Iframe) {
 		return b.frame(n)
 	}
@@ -710,11 +709,12 @@ func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 	e.SetExactNames(b.exactNames(n))
 
 	for a := range webdom.AttributesOf(n) {
-		name := a.Name
-		if readByHTML(a) {
-			name = a.Local() // an xlink:href is ui's href
+		if a.Namespace == "" {
+			b.attribute(n, e, a.Name, a.Value)
+			continue
 		}
-		b.attribute(n, e, name, a.Value)
+
+		b.spaced(e, a.Namespace, a.Name, a.Value)
 	}
 	if name, value := b.nameStray(n); name != "" {
 		e.SetAttr(name, value)
@@ -727,10 +727,20 @@ func (b *builder) exactNames(n *webdom.Node) bool {
 	return b.xml || !inHTML(n)
 }
 
+// spaced sets on e an attribute that has a namespace. The language of an element of XML
+// is given as HTML's lang too, which is what ui reads.
+func (b *builder) spaced(e *ui.Node, namespace, name, value string) {
+	dom.SetAttrNS(e, namespace, name, value)
+
+	if _, said := e.Attr("lang"); !said && namespace == xmlAddress && name == "xml:lang" {
+		e.SetAttr("lang", value)
+	}
+}
+
 // attribute sets on e, the element built for n, an attribute of n's,
 // unless it is one that stays off it.
 func (b *builder) attribute(n *webdom.Node, e *ui.Node, key, value string) {
-	if key == "id" || key == "class" || key == "style" || !b.skips(n, key) {
+	if !b.skips(n, key) {
 		e.SetAttr(key, value)
 	}
 }

@@ -190,10 +190,13 @@ func TestAPageIsWrittenBackAsChromeWritesIt(t *testing.T) {
 func TestWhatUIShowsIsWhatAPageCanShow(t *testing.T) {
 	s := run(t, fidelity)
 	doc := s.page.Doc
-	for _, id := range []string{"g", "foreign", "without"} {
-		if doc.ByID(id) != nil {
-			t.Errorf("ui holds #%s", id)
+	for _, id := range []string{"g", "foreign"} {
+		if doc.ByID(id) == nil {
+			t.Errorf("ui does not hold #%s of the svg", id)
 		}
+	}
+	if doc.ByID("without") != nil {
+		t.Error("ui holds elements of a noscript")
 	}
 	body := strings.Join(strings.Fields(wordsUnder(doc.Body())), " ")
 	want := `text & <entity> "q" 'r' more x custom kept said cell text <onetwoGo next onetwo kept as written ab moretold`

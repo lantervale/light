@@ -3,7 +3,6 @@
 package dom_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -61,12 +60,8 @@ const (
 		"empty rgb(0, 0, 0) / :nth-child(2)|:only-of-type :nth-last-child(2) "
 )
 
-// TestAStyleCountsEveryElement holds light to Chrome, but for the elements
-// ui has none for, which light's styles do not count yet (light#467).
+// TestAStyleCountsEveryElement holds light to Chrome.
 func TestAStyleCountsEveryElement(t *testing.T) {
-	notCounted := []string{
-		"object", "embed", "video", "audio",
-	}
 	s := run(t, siblingsPage)
 
 	for line := range strings.SplitSeq(s.eval("told()"), "\n") {
@@ -79,10 +74,6 @@ func TestAStyleCountsEveryElement(t *testing.T) {
 		want := countedInChrome
 		if kind == "nothing" || kind == "comment" {
 			want = aloneInChrome
-		}
-		if slices.Contains(notCounted, kind) {
-			assert.NotEqual(t, want, said, "%s is counted now: take it off the list", kind)
-			continue
 		}
 		assert.Equal(t, want, said, kind)
 	}

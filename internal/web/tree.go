@@ -55,16 +55,8 @@ type Tree struct {
 	// shown is what ui has of a node, and of the node of what ui has.
 	shown map[*webdom.Node]*ui.Node
 	of    map[*ui.Node]*webdom.Node
-	// stale are the svg elements to draw again (Redraw).
-	stale []*webdom.Node
 	// changes counts what changed the tree (Changes).
 	changes int
-	// borrowers are the svg elements that refer to something of the page
-	// outside them, with what they borrow (symbols.go); edited those whose
-	// content changed since the last Redraw, and redrawn is changes then.
-	borrowers map[*webdom.Node][]lent
-	edited    []*webdom.Node
-	redrawn   int
 	// contents is what each template holds.
 	contents map[*webdom.Node]*webdom.Node
 	// templates are the template elements by what they hold.
@@ -477,16 +469,10 @@ func (t *Tree) drawn(n *webdom.Node) bool {
 		return true
 	case webdom.KindElement:
 		name := webdom.AtomOf(n)
-		return !hidden(n) && name != atom.Html && name != atom.Body
+		return name != atom.Html && name != atom.Body
 	}
 
 	return false
-}
-
-// hidden reports whether n is an element ui builds nothing for: those left
-// out, and what an svg element holds.
-func hidden(n *webdom.Node) bool {
-	return dropped[webdom.AtomOf(n)] || webdom.NamespaceOf(n) == webdom.NamespaceSVG && !pictured(n)
 }
 
 // undrawn reports whether n is an element of HTML that ui holds in its place and
@@ -504,7 +490,7 @@ var undrawnKinds = map[atom.Atom]bool{
 // holds reports whether ui shows the children of n under what it has
 // of n.
 func (t *Tree) holds(n *webdom.Node) bool {
-	if webdom.KindOf(n) != webdom.KindElement || pictured(n) {
+	if webdom.KindOf(n) != webdom.KindElement {
 		return false
 	}
 
@@ -637,7 +623,6 @@ func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 	t.settleStrays(child)
 	webdom.InsertBefore(parent, child, before)
 	t.changes++
-	t.redraw(parent)
 	if into := t.shown[parent]; into != nil && t.holds(parent) {
 		if u := t.Make(child); u != nil {
 			place(into, u, t.next(into, webdom.NextSibling(child)))
@@ -699,7 +684,6 @@ func (t *Tree) Remove(child *webdom.Node) {
 	}
 	t.changes++
 	t.settleBase()
-	t.redraw(parent)
 	t.rehold(parent)
 }
 
@@ -708,7 +692,6 @@ func (t *Tree) SetData(n *webdom.Node, data string) {
 	webdom.SetText(n, data)
 	t.changes++
 	parent := webdom.Parent(n)
-	t.redraw(parent)
 	if u := t.shown[n]; u != nil && webdom.IsText(n) {
 		u.SetText(data)
 	}
@@ -735,7 +718,6 @@ func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 	before := t.keysOf(n)
 	webdom.SetAttr(n, name, value)
 	t.renamed(n, before)
-	t.redraw(n)
 	if u := t.shown[n]; u != nil {
 		t.b.attribute(n, u, name, value)
 	}
@@ -749,7 +731,6 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 	before := t.keysOf(n)
 	webdom.RemoveAttr(n, name)
 	t.renamed(n, before)
-	t.redraw(n)
 	t.unset(n, name)
 	t.restray(n, name)
 	t.rehold(n)
@@ -757,12 +738,7 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 
 // unset takes an attribute n lost off what ui has of it.
 func (t *Tree) unset(n *webdom.Node, name string) {
-	u := t.shown[n]
-	switch {
-	case u == nil:
-	case name == "id" || name == "class" || name == "style":
-		u.SetAttr(name, "")
-	default:
+	if u := t.shown[n]; u != nil {
 		u.RemoveAttr(name)
 	}
 }
@@ -771,6 +747,10 @@ func (t *Tree) unset(n *webdom.Node, name string) {
 // ui has none for, and an a that follows its href as it is when clicked.
 func (b *builder) make(namespace, tag string) *ui.Node {
 	e := build(namespace, tag)
+	if namespace != webdom.NamespaceHTML {
+		return e
+	}
+
 	switch tag {
 	case tagInput, tagButton:
 		b.submits(e)
