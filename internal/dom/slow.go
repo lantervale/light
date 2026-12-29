@@ -252,10 +252,13 @@ func (r *Runtime) halt() {
 	r.closed = closed
 }
 
+// asksTheUser reports whether the user, and not the clock, stops a script that runs too long.
+func (r *Runtime) asksTheUser() bool { return r.host.Slow != nil && r.host.Ask != nil }
+
 // patient is o for a browser that asks: a run that outlasts After is
 // told of, not stopped.
 func (r *Runtime) patient(o script.Options) script.Options {
-	if r.host.Slow != nil && r.host.Ask != nil {
+	if r.asksTheUser() {
 		o.Budget, o.Late = r.host.Patience.after(), r.tardiness
 	}
 	return o
@@ -281,16 +284,21 @@ func (r *Runtime) Slow() (bool, bool) {
 
 // Wait leaves the page's slow script alone for as long again as
 // Patience says, and Stop ends it: the page stays, and what it runs
-// next runs.
+// next runs. Neither has the user asked anew meanwhile.
 func (r *Runtime) Wait() {
 	if p := r.asking.handover; p.late && p.running == r {
-		p.told, p.askAt = false, time.Duration(p.ran.Load())+r.host.Patience.again()
+		p.askLater(r.host.Patience.again())
 	}
 }
 
 func (r *Runtime) Stop() {
 	if p := r.asking.handover; p.late && p.running == r {
-		p.told = false
+		p.askLater(r.host.Patience.again())
 		r.ctx.Interrupt()
 	}
+}
+
+func (p *handover) askLater(wait time.Duration) {
+	p.told = false
+	p.askAt = time.Duration(p.ran.Load()) + wait
 }
