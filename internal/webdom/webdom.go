@@ -146,5 +146,15 @@ func InsertBefore(parent, child, before *Node) {
 	parent.InsertBefore(child, before)
 }
 
+// MoveBefore is InsertBefore for a node of the same tree that a page moves: what runs on it and on
+// what it holds goes on.
+func MoveBefore(parent, child, before *Node) {
+	if before == child {
+		before = NextSibling(child)
+	}
+
+	dom.MoveBefore(parent, child, before)
+}
+
 // Remove takes n out of its parent. One with none stays as it is.
 func Remove(n *Node) { n.Remove() }
