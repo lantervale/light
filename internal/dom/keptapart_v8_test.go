@@ -135,26 +135,46 @@ func TestANodeReachedAfterASweepHoldsItsTree(t *testing.T) {
 	s.quiet()
 }
 
-// TestATreeNoScriptHoldsIsLetGoOf has a page make trees whose nodes know each other, and keep one.
+// TestATreeNoScriptHoldsIsLetGoOf has a page show dialogs and drop them, over and over: their nodes
+// know each other, and their listeners know them. It keeps one.
 func TestATreeNoScriptHoldsIsLetGoOf(t *testing.T) {
 	s := swept(t, `
-		window.kept = document.createElement("div");
-		kept.innerHTML = "<p><b></b></p>";
-		kept.querySelector("b").mark = kept;
-		for (let i = 0; i < 500; i++) {
+		window.dialog = () => {
 			const top = document.createElement("div");
-			top.innerHTML = "<p><b></b></p>";
-			for (const node of top.querySelectorAll("*")) node.mark = top;
-		}`)
+			top.innerHTML = "<p><button></button></p>";
+			top.attachShadow({ mode: "open" }).innerHTML = "<b></b>";
+			for (const node of [top, ...top.querySelectorAll("*"), top.shadowRoot.firstChild]) {
+				node.mark = top;
+				node.addEventListener("click", () => top.remove());
+			}
+			return top;
+		};
+		window.kept = dialog()`)
 
-	s.frames("the trees to be let go of", func() bool {
+	most := 0
+	for range 20 {
+		s.eval(`(() => {
+			for (let i = 0; i < 100; i++) {
+				const shown = dialog();
+				if (i % 2) document.body.append(shown);
+				shown.querySelector("button").click();
+			}
+		})()`)
+		s.rt.Frame()
+		s.rt.Sweep()
+		most = max(most, s.rt.Nodes())
+	}
+	s.frames("the dialogs to be let go of", func() bool {
 		s.eval(`Array.from({ length: 40 }, () => new Array(1e5).fill({})).length`) // more than the young may hold
 		s.rt.Sweep()
 
 		return s.rt.Nodes() < 60
 	})
-	if got := s.eval(`kept.querySelector("b").mark === kept`); got != "true" {
-		t.Errorf("the tree it keeps knows itself: %s", got)
+
+	t.Logf("2000 dialogs were at most %d objects at once, and are %d", most, s.rt.Nodes())
+	got := s.eval(`kept.querySelector("button").mark === kept && kept.shadowRoot.firstChild.mark === kept`)
+	if got != "true" {
+		t.Errorf("the dialog it keeps knows itself: %s", got)
 	}
 	s.quiet()
 }
