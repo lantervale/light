@@ -322,7 +322,6 @@ func TestWhatThePageAloneHoldsOutlivesASweep(t *testing.T) {
 	})
 	s.rt.Sweep()
 
-	const let = "a node of a tree that is not the page's is let go of with what a script put on it"
 	for _, c := range []netCase{
 		{
 			name:   "the trees",
@@ -337,22 +336,16 @@ func TestWhatThePageAloneHoldsOutlivesASweep(t *testing.T) {
 			name:   "a node of a shadow tree of the page",
 			script: `found($("box").lastChild.shadowRoot.firstChild)`,
 			want:   "button button",
-			today:  "undefined",
-			why:    let,
 		},
 		{
 			name:   "a node of a shadow tree out of the page",
 			script: `found(away.shadowRoot.firstChild)`,
 			want:   "p p",
-			today:  "undefined",
-			why:    let,
 		},
 		{
 			name:   "a node a template holds",
 			script: `found($("t").content.firstChild)`,
 			want:   "i i",
-			today:  "undefined",
-			why:    let,
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.check(t, s.eval(c.script)) })
