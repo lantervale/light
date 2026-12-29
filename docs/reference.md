@@ -507,6 +507,8 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
   was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
   with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+- **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
+  in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
 - **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
   draw, and the pages look the same.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
