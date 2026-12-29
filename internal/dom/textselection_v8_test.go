@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const selectionPage = `<p id="first">one <b id="bold">two</b> three</p>
@@ -83,7 +85,7 @@ func TestAScriptReadsTheReadersOffsetsInTheTextAsWritten(t *testing.T) {
 	s.layout()
 
 	doc := s.page.Doc
-	text := s.page.Tree.Node(s.page.Tree.ByID("p").FirstChild)
+	text := s.page.Tree.Node(webdom.FirstChild(s.page.Tree.ByID("p")))
 	doc.Select(ui.Position{Node: text, Offset: 1}, ui.Position{Node: text, Offset: 4})
 	if got := s.eval(`[chosen.anchorOffset, chosen.focusOffset, chosen].join()`); got != "1,3,SSB" {
 		t.Errorf("the script reads %q of what the reader selected", got)
@@ -95,7 +97,7 @@ func TestAScriptReadsWhatTheReaderSelected(t *testing.T) {
 	s.eval(`chosen.selectAllChildren(second)`)
 
 	doc := s.page.Doc
-	text := s.page.Tree.Node(s.page.Tree.ByID("bold").FirstChild)
+	text := s.page.Tree.Node(webdom.FirstChild(s.page.Tree.ByID("bold")))
 	doc.Select(ui.Position{Node: text, Offset: 3}, ui.Position{Node: text, Offset: 1})
 	if got := s.eval(`[ends(), chosen, chosen.direction].join(" ")`); got != "two|3|two|1 wo backward" {
 		t.Errorf("the script reads %q of what the reader selected", got)
@@ -140,7 +142,7 @@ func TestAPageHearsOfItsSelection(t *testing.T) {
 		t.Errorf("after the same selection again the page heard %s, want 1,1", got)
 	}
 
-	text := s.page.Tree.Node(s.page.Tree.ByID("bold").FirstChild)
+	text := s.page.Tree.Node(webdom.FirstChild(s.page.Tree.ByID("bold")))
 	s.page.Doc.Select(ui.Position{Node: text, Offset: 0}, ui.Position{Node: text, Offset: 2})
 	frame()
 	if got := s.eval(told + ` + " " + chosen`); got != "2,2 tw" {

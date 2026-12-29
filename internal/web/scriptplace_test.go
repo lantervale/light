@@ -8,6 +8,7 @@ import (
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const amongScripts = `<style>
@@ -42,7 +43,7 @@ func TestAScriptStandsWhereThePageHasItAndIsNotDrawn(t *testing.T) {
 	page := scriptedPage(amongScripts)
 	box := page.Tree.ByID("box")
 
-	for c := box.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(box); c != nil; c = webdom.NextSibling(c) {
 		u := page.Tree.Node(c)
 		if u == nil || u.Parent() != page.Tree.Node(box) {
 			t.Fatalf("ember has the %s elsewhere", c.Data)
@@ -58,13 +59,13 @@ func TestAScriptMovedStandsInItsNewPlace(t *testing.T) {
 	page := scriptedPage(amongScripts)
 	tree := page.Tree
 	box := tree.ByID("box")
-	first := box.FirstChild
+	first := webdom.FirstChild(box)
 
 	tree.Remove(first)
 	page.Doc.Layout(geom.V2(400, 400))
 	assertWeight(t, page.Doc, page.Doc.ByID("second"), "normal")
 
-	tree.Insert(box, first, box.FirstChild)
+	tree.Insert(box, first, webdom.FirstChild(box))
 	page.Doc.Layout(geom.V2(400, 400))
 	assertWeight(t, page.Doc, page.Doc.ByID("second"), "900")
 }

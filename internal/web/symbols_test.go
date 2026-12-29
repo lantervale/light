@@ -9,6 +9,7 @@ import (
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const (
@@ -61,7 +62,7 @@ func TestAnIconFollowsItsSymbol(t *testing.T) {
 	tree := page.Tree
 	drawn := func() string { return pictureOf(t, page.Doc) }
 	symbol := tree.ByID("dot")
-	path := symbol.FirstChild
+	path := webdom.FirstChild(symbol)
 
 	if got := drawn(); !strings.Contains(got, `d="M0 0h16v16H0z"`) {
 		t.Fatalf("the icon is drawn as %s", got)
@@ -72,12 +73,12 @@ func TestAnIconFollowsItsSymbol(t *testing.T) {
 		t.Errorf("once its symbol changed the icon is drawn as %s", got)
 	}
 
-	tree.Remove(symbol.Parent)
+	tree.Remove(webdom.Parent(symbol))
 	if got := drawn(); strings.Contains(got, "symbol") {
 		t.Errorf("once its symbol is gone the icon is drawn as %s", got)
 	}
 
-	tree.Insert(tree.ByID("late"), symbol.Parent, nil)
+	tree.Insert(tree.ByID("late"), webdom.Parent(symbol), nil)
 	if got := drawn(); !strings.Contains(got, `d="M1 1h2v2z"`) {
 		t.Errorf("once its symbol came the icon is drawn as %s", got)
 	}

@@ -33,13 +33,13 @@ func scripted(t *testing.T, by map[string]answer, path string) (*Page, *netlog.L
 }
 
 // byID is the element of that id in a page's tree, nil for none.
-func (t *Tree) byID(id string) *html.Node {
-	var find func(n *html.Node) *html.Node
-	find = func(n *html.Node) *html.Node {
-		if n.Type == html.ElementNode && attr(n, "id") == id {
+func (t *Tree) byID(id string) *webdom.Node {
+	var find func(n *webdom.Node) *webdom.Node
+	find = func(n *webdom.Node) *webdom.Node {
+		if webdom.KindOf(n) == webdom.KindElement && attr(n, "id") == id {
 			return n
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			if found := find(c); found != nil {
 				return found
 			}
@@ -188,18 +188,18 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document) {
 	t.Helper()
 	row := tree.byID("row")
-	if row == nil || row.FirstChild != nil || doc.ByID("row") == nil || tree.Node(row) != doc.ByID("row") {
+	if row == nil || webdom.FirstChild(row) != nil || doc.ByID("row") == nil || tree.Node(row) != doc.ByID("row") {
 		t.Fatalf("the template is %v, held as %v", row, doc.ByID("row"))
 	}
 	content := tree.Content(row)
-	if content == nil || content.FirstChild == nil || content.FirstChild != content.LastChild ||
-		attr(content.FirstChild, "class") != "item" || content.FirstChild.Parent != content {
+	if content == nil || webdom.FirstChild(content) == nil || webdom.FirstChild(content) != webdom.LastChild(content) ||
+		attr(webdom.FirstChild(content), "class") != "item" || webdom.Parent(webdom.FirstChild(content)) != content {
 		t.Errorf("the template's content is %v", content)
 	}
-	without := tree.byID("shown").NextSibling.NextSibling.NextSibling
-	if without.Data != "noscript" || without.FirstChild.Type != html.TextNode ||
-		without.FirstChild.Data != `<p id="without">without</p>` {
-		t.Errorf("the noscript is %v holding %v", without, without.FirstChild)
+	without := webdom.NextSibling(webdom.NextSibling(webdom.NextSibling(tree.byID("shown"))))
+	if without.Data != "noscript" || !webdom.IsText(webdom.FirstChild(without)) ||
+		webdom.FirstChild(without).Data != `<p id="without">without</p>` {
+		t.Errorf("the noscript is %v holding %v", without, webdom.FirstChild(without))
 	}
 	shown := doc.ByID("shown")
 	if tree.Tag(doc.ByID("map")) != "crypt-map" || tree.Tag(shown) != "p" || tree.Tag(doc.Body()) != "body" {
@@ -223,8 +223,8 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 		}
 	}
 	nodes := tree.Fragment(`lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`, "div")
-	if len(nodes) != 5 || nodes[0].Type != html.TextNode || nodes[0].Data != "lead " || attr(nodes[1], "class") != "k" ||
-		nodes[2].Type != html.CommentNode || nodes[3].Data != "script" || nodes[3].Parent != nil ||
+	if len(nodes) != 5 || !webdom.IsText(nodes[0]) || nodes[0].Data != "lead " || attr(nodes[1], "class") != "k" ||
+		webdom.KindOf(nodes[2]) != webdom.KindComment || nodes[3].Data != "script" || webdom.Parent(nodes[3]) != nil ||
 		nodes[4].Data != "cell" {
 		t.Fatalf("the fragment is %d nodes: %v", len(nodes), nodes)
 	}
@@ -232,7 +232,7 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 		t.Error("a fragment's script is among the page's")
 	}
 	rows := tree.Fragment(`<tr><td>a</td><td>b</td></tr>`, "tbody")
-	if len(rows) != 1 || rows[0].Data != "tr" || rows[0].FirstChild.NextSibling != rows[0].LastChild {
+	if len(rows) != 1 || rows[0].Data != "tr" || webdom.NextSibling(webdom.FirstChild(rows[0])) != webdom.LastChild(rows[0]) {
 		t.Errorf("a row read in a tbody is %v", rows)
 	}
 }
@@ -309,7 +309,7 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 	if href, _ := page.Doc.ByID("a").Attr("href"); href != "/next" {
 		t.Errorf("the link's href is %q", href)
 	}
-	if content := page.Tree.Content(page.Tree.byID("t")); content == nil || content.FirstChild.Data != "b" {
+	if content := page.Tree.Content(page.Tree.byID("t")); content == nil || webdom.FirstChild(content).Data != "b" {
 		t.Error("the template's content is not kept apart")
 	}
 	srv, seen := answers(t, by)

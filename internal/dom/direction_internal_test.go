@@ -8,6 +8,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // :dir() matches by HTML's directionality: a dir attribute's, one of
@@ -20,7 +21,7 @@ func TestDirMatchesHTMLsDirectionality(t *testing.T) {
 		`<div id="auto-skip" dir="auto"><span id="skipped" dir="rtl">ש</span>abc</div>`+
 		`<div id="auto-empty" dir="auto"></div><bdi id="bdi">ש</bdi>`+
 		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`),
-		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
+		&webdom.Node{Type: webdom.KindElement, Data: "body", DataAtom: atom.Body})
 	if parseErr != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), parseErr)
 	}
@@ -37,7 +38,7 @@ func TestDirMatchesHTMLsDirectionality(t *testing.T) {
 			continue
 		}
 		var got []string
-		each(root, func(n *html.Node) {
+		each(root, func(n *webdom.Node) {
 			if parsed.matches(n, view) {
 				got = append(got, web.IDOf(n))
 			}
