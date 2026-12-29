@@ -3,6 +3,7 @@ package dom
 import (
 	"testing"
 
+	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -86,5 +87,53 @@ func TestWhatOneAloneKnewGoesWithItAndTheRestStays(t *testing.T) {
 	}
 	if _, known := second.records[alone]; known {
 		t.Error("what the one that closed knew alone stays")
+	}
+}
+
+func TestADocumentCountsItsNodesWhereverTheyAre(t *testing.T) {
+	r, _ := kinOfTwo()
+	r.tree = &web.Tree{}
+	document := webdom.NewOfKind(webdom.KindDocument, "", "")
+	r.note(document, func(k *nodeRecord) { k.document = &made{} })
+	inside := webdom.NewElementNS(webdom.NamespaceHTML, "p")
+	elsewhere := webdom.NewElementNS(webdom.NamespaceHTML, "p")
+	webdom.Append(document, inside)
+	for _, n := range []*webdom.Node{inside, elsewhere} {
+		r.note(n, func(k *nodeRecord) { k.owner = document })
+	}
+
+	if all, within := r.documentOf(document).nodes, r.ownWithin(document); all != 2 || within != 1 {
+		t.Errorf("%d nodes are of the document, %d in it, want 2 and 1", all, within)
+	}
+
+	number := r.ref(inside)
+	if within := r.ownWithin(document); within != 0 {
+		t.Errorf("a node a script holds is counted among those free: %d", within)
+	}
+	r.release(number)
+	r.note(elsewhere, func(k *nodeRecord) { k.owner = nil })
+	if all, within := r.documentOf(document).nodes, r.ownWithin(document); all != 1 || within != 1 {
+		t.Errorf("with one gone to the page %d are of it, %d in it, want 1 and 1", all, within)
+	}
+
+	r.records.drop(inside)
+	if all := r.documentOf(document).nodes; all != 0 {
+		t.Errorf("with none left %d are of it", all)
+	}
+}
+
+func TestACopyOfADocumentCountsItsOwnNodes(t *testing.T) {
+	r, _ := kinOfTwo()
+	r.tree = &web.Tree{}
+	copied := webdom.NewOfKind(webdom.KindDocument, "", "")
+	webdom.Append(copied, webdom.NewElementNS(webdom.NamespaceHTML, "p"))
+
+	if _, err := r.register(copied, made{nodes: 7, lingered: 7, xml: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	of := r.documentOf(copied)
+	if of.nodes != 1 || of.lingered != 0 || !of.xml {
+		t.Errorf("the copy is %+v, want one node of its own", *of)
 	}
 }

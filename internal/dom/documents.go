@@ -30,6 +30,10 @@ type made struct {
 	xml, created bool
 	// quirks is one in quirks mode.
 	quirks bool
+	// nodes counts those of the document, but for itself (nodeRecords.owned),
+	// and lingered is that count when the document was last to be forgotten, and
+	// a node of it was held elsewhere (forget).
+	nodes, lingered int
 }
 
 const (
@@ -92,6 +96,8 @@ func (r *Runtime) own(n *webdom.Node, a arguments, at int) int {
 // register makes root a document a script made: its nodes are its
 // own, and its scripts never run, wherever they are put.
 func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
+	what.nodes, what.lingered = 0, 0 // a copy of another's (cloned)
+	r.note(root, func(k *nodeRecord) { k.document = &what })
 	count := 0
 	r.each(root, func(c *webdom.Node) {
 		count++
@@ -107,7 +113,6 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 	if r.made += count; r.made > maxNodes {
 		return 0, errTooManyNodes
 	}
-	r.note(root, func(k *nodeRecord) { k.document = &what })
 	return r.ref(root), nil
 }
 
