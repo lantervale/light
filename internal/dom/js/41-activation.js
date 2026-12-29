@@ -4,10 +4,11 @@
 // click() or dispatchEvent, is acted on here as the standard says: a
 // checkbox or a radio is set before the listeners run and set back if
 // one of them cancels the click, a submit button sends its form, a
-// link is followed.
+// link is followed, and a summary opens its details or closes it.
 const checkable = (node) => node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio");
 const activatable = (node) => node instanceof HTMLInputElement || node instanceof HTMLButtonElement ||
-  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href"));
+  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href")) ||
+  detailsOpenedBy(node) !== null;
 // preActivated sets a checkbox or a radio as a click does, and gives
 // what sets it back.
 const preActivated = (input) => {
@@ -48,6 +49,7 @@ const activated = (node) => {
     dispatch(node, new Event("input", { bubbles: true, composed: true }));
     dispatch(node, new Event("change", { bubbles: true }));
   } else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
+  else if (detailsOpenedBy(node)) detailsOpenedBy(node).toggleAttribute("open");
   else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? acts : -1);
 };
 // endReaderClick ends what a reader's click held back: light sends the form right

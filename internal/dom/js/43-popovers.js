@@ -95,16 +95,14 @@ const pendingToggles = new WeakMap();
 // among its own kind's.
 const toggled = (element, oldState, newState, kind = pendingToggles) => {
   const pending = kind.get(element);
-  if (pending) {
-    pending.newState = newState;
-    return;
-  }
-  const toggle = { oldState, newState };
-  kind.set(element, toggle);
-  setTimeout(() => {
+  if (pending) clearTimeout(pending.task);
+
+  const toggle = { oldState: pending ? pending.oldState : oldState, newState };
+  const task = setTimeout(() => {
     kind.delete(element);
     dispatch(element, trusted(new ToggleEvent("toggle", toggle)));
   }, 0);
+  kind.set(element, { oldState: toggle.oldState, task });
 };
 
 // popoverAncestor is the open popover element is shown under, by the tree

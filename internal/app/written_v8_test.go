@@ -93,6 +93,25 @@ func TestAPageHearsOfADetailsAPersonOpens(t *testing.T) {
 	assert.Equal(t, []string{"click s", "record d open  > ", "toggle d open closed true false"}, d.heard(), "by the space bar")
 }
 
+func TestAPageHearsOfTheOtherQuestionAPersonCloses(t *testing.T) {
+	d := writtenAt(t)
+	d.ok("POST", "/{s}/execute/sync", `{"script":"document.body.innerHTML = arguments[0]","args":["`+
+		`<details id='one' name='q'><summary id='s'>one</summary></details>`+
+		`<details id='two' name='q' open><summary>two</summary><p>inside</p></details>"]}`)
+	d.heard()
+
+	d.point([2]int{20, 10})
+
+	want := []string{
+		"click s",
+		"record one open  > ",
+		"record two open  > ",
+		"toggle one closed open true false",
+		"toggle two open closed true false",
+	}
+	assert.Equal(t, want, d.heard())
+}
+
 func TestAPageHearsOfAnElementAPersonResizes(t *testing.T) {
 	for _, c := range []struct {
 		id   string

@@ -379,7 +379,7 @@ const calls = {
   declareShadows() { declareShadows(document); },
   // cameOpen tells of the details the page's markup has open, and uiWrote of an attribute ember
   // wrote.
-  cameOpen() { cameOpen(foundIn(document, "details[open]")); },
+  cameOpen() { cameOpen([document]); },
   uiWrote,
   // ready moves the document on in its load.
   ready(state) {

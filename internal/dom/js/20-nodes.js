@@ -593,6 +593,7 @@ const insert = (parent, child, before, replaced = null) => {
   if (frames) emptyFrames.push(...frames);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
+  enteredOpen(child);
   return child;
 };
 const detach = (child) => {
@@ -1246,7 +1247,7 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
-    openTurned(this, wasOpen);
+    openTurned(this, name, wasOpen);
     slotAttributeChanged(this, name);
   }
   toggleAttribute(name, force) {

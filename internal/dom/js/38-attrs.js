@@ -140,7 +140,7 @@ const putAttr = (element, space, prefix, local, value) => {
   host("attribute", element[REF], "set", space, prefix || "", local, value);
   if (space === "" && local === "style") styleWritten(element, value);
   attrChanged(element, space, local, old ? old[1] : null);
-  openTurned(element, wasOpen);
+  if (space === "") openTurned(element, local, wasOpen);
 };
 const dropAttr = (element, [, value, space, , local]) => {
   const wasOpen = isOpen(element);
@@ -148,7 +148,7 @@ const dropAttr = (element, [, value, space, , local]) => {
   if (space === "" && local === "style") scriptedValues.delete(element);
   letGo(element, attrKey(space, local), value);
   attrChanged(element, space, local, value);
-  openTurned(element, wasOpen);
+  if (space === "") openTurned(element, local, wasOpen);
 };
 // attrNamed is the attribute of an element a script names as it is
 // written, in lower case on an element of HTML in a document of HTML.
@@ -182,7 +182,7 @@ const attrPut = (element, attr) => {
   const wasOpen = isOpen(element);
   host("attribute", element[REF], "replace", state.space, state.prefix, state.local, state.value);
   attrChanged(element, state.space, state.local, oldValue);
-  openTurned(element, wasOpen);
+  if (state.space === "") openTurned(element, state.local, wasOpen);
   return old;
 };
 const attrTaken = (element, attr, row) => {
