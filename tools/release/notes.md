@@ -1,46 +1,60 @@
-## light v0.2.15
+## light v0.2.19
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
 Gecko in it. Scripts run in V8 on macOS, Linux and Windows. It is a demo of how far ember's UI goes on real pages,
 not a browser to live in.
 
+## Two faults of v0.2.18, repaired
+
+- **light could close by itself on some pages.** It no longer does. If you use v0.2.18 or an older version, please update.
+- **Buttons that did nothing.** On sites that prepare a dialog, a menu or a tab and show it some seconds later, its
+  buttons could be dead. They answer now, however long they waited.
+
 ## What is new
 
-This version runs on [ember v0.2.8](https://github.com/lantervale/ember/releases/tag/v0.2.8).
+It is built on ember at commit [f794ff3f](https://github.com/lantervale/ember/commit/f794ff3f9d19).
 
-- **A click that closed light:** a page could make light quit on one click. It took a label whose `for` names itself
-  (`<label id="a" for="a">`), or labels that name each other. Such a label now names nothing and the click does
-  nothing, as in Chrome. v0.2.11 and v0.2.14 both have this crash.
-- **A style sheet that closed light:** a page could make light quit as it loaded, with a rule whose `:has()` holds only
-  selectors with a namespace, such as `section:has(svg|p)`. v0.2.13 and v0.2.14 both have this crash.
-- **A label that names another label** did what a click on that other label does. It now does nothing, as in Chrome.
-- **Scrolling and sizes, for scripts:** a page reads where it is scrolled, scrolls itself with `scrollTo`, `scroll` and
-  `scrollBy`, and hears `scroll`, `scrollend` and `resize`. An element that scrolls hears its own `scroll` and
-  `scrollend`. `window.visualViewport`, `IntersectionObserver` and `ResizeObserver` are there.
-- **The mouse, for scripts:** a page hears the left button go down and come up, each when it happens, where it heard
-  both at the release. It hears the pointer move, and what it comes over and leaves. Menus a script opens on hover
-  work, and so do sliders a script drags.
-- **Media queries, for scripts:** `matchMedia` answers as the page's style sheets do, and a page hears `change` when an
-  answer changes.
-- **`<base href>`:** sheets, scripts, pictures, fonts, links, forms and frames are read from the page's base, and a
-  script that changes it is followed.
-- **Measures that were wrong:** a mouse event's `offsetX` and `offsetY` are from its target, and its `pageX` and
-  `pageY` follow the scroll. A script that measures a zoomed page gets the sizes drawn. On Windows,
-  `performance.now()` moves in steps of 0.1 ms.
-- **The page menu on macOS:** a right click on selected text also has Look Up, Translate, Share and Services.
-- **Developer tools:** the Inspector rests while the page scrolls, and gives an element's place in the page. The
-  Performance tab shows the GPU time of a frame drawn in one pass, names functions that were already busy when the
-  recording began, and on Windows no longer shows a short frame as 0 ms.
-- **Crash log:** a light given a folder with `--dir` writes its `crash.log` there, and no longer over the one of the
-  light you have installed.
-- **Faster:** scripts that look up elements or unknown names no longer walk the whole page. Long preformatted text is
-  laid out faster. A very long line shows at once, where light could stand still on it for a long time.
-- **Drawing:** a box of vertical text keeps its width and height as the window changes size, and boxes stay in place as
-  CSS columns come and go. What is scrolled into view stops clear of the scrollbars.
+**The page inside light is made anew.** light kept each page twice, once for its scripts and once for the screen, and
+held the two in step. There is one now. You see little of it: what a script changes is what shows, and there is less
+to go wrong.
 
-v0.2.14 brought the connection and certificate panel and the system's right-click menu:
-its [notes](https://github.com/lantervale/light/releases/tag/v0.2.14) say more.
+**What you see on pages**
+
+- A carousel no longer slides out of its own box.
+- Icons that a page keeps in one place and uses in many are drawn, and so are those a script makes. Icons sized by their box are whole.
+- Bootstrap's documentation, and other pages with a grid in a grid, fit the window.
+- Old pages, without today's doctype, are read as browsers read them.
+- Controls with a border or a background of the page's own, colours that fade, ligatures of the Mac's own fonts and
+  many smaller things are as in Chrome.
+- A press between the cells of a table lands on the table, as in Chrome.
+- A page shows the pictures, the frames and the downloads that its scripts made.
+
+**The keyboard**
+
+- A page has the keyboard as it opens, without a click in it first, and so has a field that asks for it (`autofocus`).
+- The arrows and the space bar scroll the page. An arrow jumped to the next link before.
+- Tab leaves a text field, and selects what is in the next one.
+- Enter and Space click a page's buttons and links, and Escape, ranges, numbers and lists do what they do in Chrome.
+
+**Long pages**
+
+- Long articles show whole: a page is read up to 200,000 elements, where v0.2.18 stopped at 8,000.
+- Where the end of a page is missing, a bar says so.
+
+**The Tuning page, `light://tuning`**
+
+- Three presets are new: Quality, Balanced and Speed, with the values they set. So is how long a page may be. Each value
+  says what a higher and a lower one does.
+- What each cache holds, with a button that empties it.
+
+**For pages with scripts**
+
+- A slider or a map follows the pointer until you let go, also outside of it.
+- Shadow trees take slots, events and custom elements, and markup can declare them. **What is in one is not drawn yet.**
+- A form with a wrong field is not sent. A field in a table is of the form it was written in.
+- A script that selects in a text field gets the selection a browser gives, with its direction.
+- `elementFromPoint` answers for the page as it is at that moment, which drag and drop relies on.
 
 ## What to download
 
@@ -93,17 +107,23 @@ runs them on your machine only.
 ## Known limits
 
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
-- No cache, no sign-in prompt (401, 407), no file upload or `multipart/form-data` form, no AVIF, and
-  `window.open` opens nothing.
+- No cache but for fonts, no sign-in prompt (401, 407), no AVIF, and `window.open` opens nothing.
+- **What is inside a web component's shadow tree is not drawn** (#267). Sites built on them can look empty in places.
+- You cannot choose a file in a page's file field by hand yet.
 - Of the mouse, a page's scripts do not hear the right and middle buttons or a double click, and there is no touch.
-  Pointer capture does nothing: a slider or a map that counts on it stops following once the pointer leaves it. A page
-  is not told that the pointer left the window, nor what comes under a still pointer as the page moves. A `mousedown`
-  a script prevents still moves the focus and selects text.
+- The text of a page is read up to 4 MB. A longer one loses its end, and the bar says so.
+- Going back to a page with scripts loads it again, without what you had typed in it (#601). Back to the answer of a form
+  you sent asks for the page anew, which can show another one (#600).
+- Escape does not close github.com's search (#591), and the button of a form in a dialog (`method="dialog"`) does not
+  close it (#590).
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
-- Only the macOS app (Apple silicon) was run before this release, built from the same source: in a hidden run, with no
-  window on screen, it started, loaded a page, followed a click to another and drew it. The other archives were built
-  and packed by the release workflow and not run.
+- A few web platform checks that passed on v0.2.18 fail now, most of them on XML pages or on the look of a drop-down
+  list. The [table in the pull request](https://github.com/lantervale/light/pull/589) names each with its reason, and
+  [the known losses](https://github.com/lantervale/light/blob/main/tools/wpt/losses.md) say which stay.
+- A drop-down list whose options a script adds may not show them.
+- Of the archives, the macOS app for Apple silicon was run by hand before the release: pages, forms, the keyboard, a
+  dialog, Back and Forward, a very long page, Tuning and the settings. The others were built and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
 
