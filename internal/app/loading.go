@@ -84,7 +84,7 @@ func (s *Screen) openFresh(address string) {
 	s.session().note = ""
 	s.depart(address, true, func() {
 		s.keep(tab)
-		tab.Visit(address)
+		s.sessionOf(tab).visited(tab, address)
 		s.visit(address)
 	})
 }

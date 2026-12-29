@@ -208,6 +208,8 @@ type Screen struct {
 	sessions map[*tabs.Tab]*session
 	// leftPages are the pages its tabs left and hold, the oldest first (leftpages.go).
 	leftPages []leftPage
+	// answersKept counts the answers of forms kept so far.
+	answersKept int
 	// landed brings what ended off the frame to the screen's frame,
 	// which runs it.
 	landed chan func()
@@ -424,9 +426,9 @@ func (s *Screen) Open(address string) {
 	if s.place(address) {
 		return
 	}
-	s.depart(address, false, func() {
+	s.depart(address, s.session().answersForm(address), func() {
 		s.keep(tab)
-		tab.Visit(address)
+		s.sessionOf(tab).visited(tab, address)
 		s.visit(address)
 	})
 }
