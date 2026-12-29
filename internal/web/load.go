@@ -136,7 +136,6 @@ func (l *Loader) Quote(page *Page, links Links) {
 
 	page.Doc, page.Tree, page.Frames, page.Base = quoted.Doc, quoted.Tree, quoted.Frames, quoted.Base
 	page.pictures, page.references, page.Err = quoted.pictures, quoted.references, quoted.Err
-	page.extent = quoted.extent
 }
 
 // by is who asks for what the documents the Loader loads need.
@@ -456,11 +455,11 @@ func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()
-	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts)
+	root, strays, err := parsePage(cut(page.Source), l.Scripts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	page.strays, page.extent = strays, extent
+	page.strays = strays
 	return root, nil, nil
 }
 

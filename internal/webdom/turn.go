@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 )
 
 // The namespaces of attributes, and what HTML's parser calls them.
@@ -20,51 +19,18 @@ const (
 
 // turned is what the parser made, as nodes of ember's: n and all it holds, out
 // of any other node. What a template holds is its content, and no child of it.
-func turned(n *html.Node) *Node { return (&turning{most: -1}).node(n) }
-
-// turning is a parse as it is turned, up to most elements that may be drawn, -1 for
-// all. What comes after them in the page is left out, whatever holds it.
-type turning struct {
-	most, met int
-	// last is the last element taken before one was left out, nil while none is.
-	last, latest *Node
-}
-
-func (t *turning) node(n *html.Node) *Node {
+func turned(n *html.Node) *Node {
 	made := turnedAlone(n)
-	if countsAsDrawn(n) {
-		t.met++
-		t.latest = made
-	}
 
 	into := made
 	if content := ContentOf(made); content != nil {
 		into = content
 	}
-	for c := n.FirstChild; c != nil && t.last == nil; c = c.NextSibling {
-		if t.met == t.most && countsAsDrawn(c) {
-			t.last = t.latest
-			break
-		}
-		into.Append(t.node(c))
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		into.Append(turned(c))
 	}
 
 	return made
-}
-
-// countsAsDrawn reports whether n is an element of the kind a page is measured by: none of
-// those round it, and none that is never drawn.
-func countsAsDrawn(n *html.Node) bool {
-	if n.Type != html.ElementNode {
-		return false
-	}
-	switch n.DataAtom { //nolint:exhaustive // all others count
-	case atom.Html, atom.Head, atom.Body, atom.Base, atom.Link, atom.Meta, atom.Script, atom.Style, atom.Template,
-		atom.Title:
-		return false
-	}
-
-	return true
 }
 
 // turnedAlone is n without what it holds. Of an attribute written twice the first

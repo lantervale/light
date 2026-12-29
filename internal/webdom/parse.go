@@ -11,24 +11,12 @@ import (
 // scripts run or not: what a noscript holds is a text when they do, and
 // elements when they do not.
 func Parse(markup string, scripts bool) (*Node, error) {
-	root, _, err := ParseUpTo(markup, scripts, -1)
-
-	return root, err
-}
-
-// ParseUpTo is Parse up to so many elements that may be drawn: a page without end
-// stops there. The second node is the last of them where more were left out, nil for a
-// page that is whole.
-func ParseUpTo(markup string, scripts bool, most int) (*Node, *Node, error) {
 	root, err := html.ParseWithOptions(strings.NewReader(markup), html.ParseOptionEnableScripting(scripts))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	t := turning{most: most}
-	made := t.node(root)
-
-	return made, t.last, nil
+	return turned(root), nil
 }
 
 // ParseFragment is what HTML's parser makes of markup read as the children of an

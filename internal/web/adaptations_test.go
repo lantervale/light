@@ -45,7 +45,7 @@ var tested = map[string]func(t *testing.T){
 	"attributes left out": handlersAreLeftOutWithoutScripts,
 	"refresh":             anImmediateRefreshIsFollowed,
 	"quirks mode":         TestThePicturesOfACellStayOnOneLineInQuirksMode,
-	"limits":              aLongPageIsCut,
+	"limits":              textAndPicturesAreCut,
 }
 
 func TestEveryAdaptationIsNamedSaidAndTested(t *testing.T) {
@@ -646,7 +646,7 @@ func handlersAreLeftOutWithoutScripts(t *testing.T) {
 	}
 }
 
-func aLongPageIsCut(t *testing.T) {
+func textAndPicturesAreCut(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/big":
@@ -657,23 +657,9 @@ func aLongPageIsCut(t *testing.T) {
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(make([]byte, maxPicture+1))
 			return
-		case "/whole":
-			w.Header().Set("Content-Type", "text/html")
-			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
-			return
 		}
-		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements+50)))
 	}))
 	t.Cleanup(srv.Close)
-	long := load(t, srv.URL)
-	if n := len(long.Doc.Body().Children()); n != maxElements || !long.Cut() {
-		t.Errorf("%d elements built, want %d; told as cut: %v", n, maxElements, long.Cut())
-	}
-	whole := load(t, srv.URL+"/whole")
-	if last := whole.Doc.ByID("last"); last == nil || last.Text() != "the end" || whole.Cut() {
-		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", maxElements, last != nil, whole.Cut())
-	}
 	if n := len(load(t, srv.URL+"/big").Doc.Body().Text()); n != maxBytes {
 		t.Errorf("%d bytes read, want %d", n, maxBytes)
 	}
@@ -759,5 +745,19 @@ func anImmediateRefreshIsFollowed(t *testing.T) {
 	}
 	if page := load(t, srv.URL+"/away"); page.Err == nil || !strings.Contains(page.Err.Error(), "ftp://files.test/") {
 		t.Errorf("a refresh to another scheme gives %v", page.Err)
+	}
+}
+
+// TestALongPageIsWholeAndItsLastScriptIsKept reads a page longer than any light once cut.
+func TestALongPageIsWholeAndItsLastScriptIsKept(t *testing.T) {
+	const lines = 40_000
+	loader := &Loader{Frame: &Frame{}, Scripts: true}
+	page := loader.Local("https://site.test/", strings.Repeat("<p>line</p>", lines)+"<script>last()</script>", Links{})
+
+	if n := len(page.Doc.Body().Children()); n != lines+1 {
+		t.Errorf("%d elements are in its body, want %d", n, lines+1)
+	}
+	if len(page.Scripts) != 1 || page.Scripts[0].Source != "last()" {
+		t.Errorf("its scripts are %v", page.Scripts)
 	}
 }

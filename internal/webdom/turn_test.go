@@ -207,26 +207,3 @@ func TestOfAnAttributeWrittenTwiceTheFirstCounts(t *testing.T) {
 		t.Errorf("it is %s", saidByEmber(n)[0])
 	}
 }
-
-func TestAPageIsReadUpToSoManyElements(t *testing.T) {
-	const page = `<title>t</title><div><p>1</p><script></script><p>2<b>3</b> on</p><p>4</p></div><p>5</p>after`
-
-	for most, want := range map[int]string{
-		4:  "123 on|b",
-		5:  "123 on4|p",
-		6:  "whole",
-		-1: "whole",
-	} {
-		root, last, err := ParseUpTo(page, true, most)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got := "whole"
-		if last != nil {
-			got = LastChild(LastChild(root)).Text() + "|" + TagName(last)
-		}
-		if got != want {
-			t.Errorf("up to %d elements it is %q, want %q", most, got, want)
-		}
-	}
-}

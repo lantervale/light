@@ -76,21 +76,7 @@ type Page struct {
 	references *references
 	// strays are the fields its parser gave a form they are not in.
 	strays strayFields
-	// extent is how much of it was read, nil for a page that is no
-	// Document.
-	extent *extent
 }
-
-// Elements is how many elements a page is read up to.
-const Elements = maxElements
-
-// Cut reports whether the page has more elements than it is read up to:
-// its end is then not shown. It is false once the reader was told
-// (ToldOfCut), and is asked on the frame.
-func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent.lacks(p.Tree) }
-
-// ToldOfCut has Cut answer false from now on: the reader closed what said so.
-func (p *Page) ToldOfCut() { p.extent.told = true }
 
 // PicturesLoading reports whether a picture the page's Document asked
 // for is on its way, or came and has yet to show, as a browser holds
