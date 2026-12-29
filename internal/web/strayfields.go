@@ -155,7 +155,8 @@ func markFields(markup string) string {
 }
 
 // unmark takes the marks off the elements under root, and answers the
-// fields that are not in the form they were written in, each tied to it.
+// fields that are not in the form they were written in, each tied to
+// it unless it says itself which form it is of.
 func unmark(root *webdom.Node) strayFields {
 	strays := strayFields{form: map[*webdom.Node]*webdom.Node{}}
 	forms := map[string]*webdom.Node{}
@@ -167,7 +168,9 @@ func unmark(root *webdom.Node) strayFields {
 		if number, marked := unmarked(n, fieldMark); marked {
 			if form := forms[number]; form != nil && form != in {
 				strays.form[n] = form
-				dom.SetFormOf(n, form)
+				if _, says := lookup(n, tagForm); !says {
+					dom.SetFormOf(n, form)
+				}
 			}
 		}
 		if webdom.IsHTML(n, webdom.Form) {
