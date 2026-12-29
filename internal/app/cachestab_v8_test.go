@@ -3,6 +3,7 @@
 package app //nolint:testpackage // the Caches tab is checked against the caches it lists and empties
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/pkg/httpcache"
+	"github.com/lantervale/light/pkg/webdriver"
 )
 
 const (
@@ -230,4 +232,22 @@ func (d *driven) entriesOf(name string, shared bool) int {
 	d.t.Fatalf("no cache is named %s", name)
 
 	return 0
+}
+
+func TestThePointerOverARecordingReadsWhatWasHeld(t *testing.T) {
+	d := cachesTab(t)
+	d.keepsAFont()
+	d.ok("POST", "/{s}/light/devtools", `{"open":true,"height":420}`)
+	d.clickOn("#dt-cache-fonts")
+	d.clickOn("#dt-caches-record")
+	d.clickOn("#dt-caches-record")
+
+	lane := d.find("#dt-caches-lane")
+	width := int(d.doc.BorderBox(d.doc.ByID("dt-caches-lane")).W)
+	d.ok("POST", "/{s}/actions", fmt.Sprintf(`{"actions":[{"type":"pointer","id":"mouse","actions":[
+		{"type":"pointerMove","origin":{%q:%q},"x":%d,"y":0}]}]}`, webdriver.ElementKey, lane, width/2-1))
+	d.world.RunFrames(2)
+
+	d.says("#dt-caches-tip", "now · 4 B")
+	d.clean()
 }

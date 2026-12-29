@@ -341,6 +341,9 @@ func (c *cachesTool) update(shown bool) {
 			c.list()
 		}
 	}
+	if shown {
+		c.point()
+	}
 	if c.p.host.FrameIn != nil {
 		c.p.host.FrameIn(c.next - now)
 	}
