@@ -3,6 +3,8 @@
 package dom_test
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/lantervale/light/internal/dom"
@@ -135,6 +137,167 @@ func TestANodeReachedAfterASweepHoldsItsTree(t *testing.T) {
 	s.quiet()
 }
 
+// letsGo waits until scripts hold fewer nodes than below.
+func (s *scripted) letsGo(what string, below int) {
+	s.t.Helper()
+	s.frames(what+" to be let go of", func() bool {
+		s.eval(`Array.from({ length: 40 }, () => new Array(1e5).fill({})).length`) // more than the young may hold
+		s.rt.Sweep()
+
+		return s.rt.Nodes() < below
+	})
+}
+
+// collected has the engine collect before any sweep comes.
+func (s *scripted) collected() {
+	s.t.Helper()
+	s.eval(`(() => { gone = new WeakRef({}); })()`)
+	for range 400 {
+		s.eval(`Array.from({ length: 40 }, () => new Array(1e5).fill({})).length`) // more than the young may hold
+		if s.eval(`String(gone.deref() === undefined)`) == "true" {
+			return
+		}
+	}
+	s.t.Fatal("nothing was collected")
+}
+
+// TestATreeIsHeldByANodePutInItSinceTheLastSweep holds a tree by a node that came into it after a
+// sweep, a new one and one of another tree.
+func TestATreeIsHeldByANodePutInItSinceTheLastSweep(t *testing.T) {
+	const trees = `
+		window.away = document.createElement("div");
+		away.innerHTML = "<p><button></button></p>";
+		leave(away, "x");
+		away.firstChild.mark = "p";
+		window.other = document.createElement("div");
+		other.innerHTML = "<b></b>";
+		other.firstChild.mark = "b";`
+
+	for name, comes := range map[string]string{
+		"a new one": `document.createElement("i")`,
+		"another's": `other.firstChild`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := swept(t, trees)
+			s.eval(`(() => { window.within = ` + comes + `; away.firstChild.append(within); away = other = null; })()`)
+			s.collected()
+			s.sweeps()
+
+			if got := s.eval(`found(within.parentNode.parentNode)`); got != "x x" {
+				t.Errorf("the top of the tree is %q, want x x", got)
+			}
+			s.quiet()
+		})
+	}
+}
+
+// TestNoTreeAScriptHoldsLosesAnything has a script build, join, part and drop trees by chance, holding
+// a few nodes, with sweeps and collections in between: each node it can still reach has what it put on it.
+func TestNoTreeAScriptHoldsLosesAnything(t *testing.T) {
+	for seed := range 6 {
+		t.Run(strconv.Itoa(seed), func(t *testing.T) {
+			s := swept(t, strings.Replace(chancePage, "SEED", strconv.Itoa(seed+1), 1))
+			s.playByChance(60)
+			s.quiet()
+		})
+	}
+}
+
+// chancePage is a script that builds, joins, parts and drops trees by chance (act), holds a few of
+// their nodes, and counts those it can reach that lost what it put on them (lost).
+const chancePage = `
+	let state = SEED;
+	const chance = (n) => { state = (state * 48271) % 2147483647; return state % n; };
+	window.holds = Array.from({ length: 5 }, () => null);
+	const put = (node) => { node.mark = "own"; node.setAttribute("data-marked", ""); return node; };
+	const make = () => {
+		const made = put(document.createElement("div"));
+		if (chance(3)) made.innerHTML = "<p><b></b><i></i></p>";
+		if (chance(3)) for (const one of made.querySelectorAll("*")) put(one);
+		if (chance(4) === 0) put(made.attachShadow({ mode: "open" }).appendChild(document.createElement("u")));
+		return made;
+	};
+	const topOf = (node) => { while (node.parentNode) node = node.parentNode; return node; };
+	const anyOf = (node) => {
+		const all = [topOf(node), ...topOf(node).querySelectorAll("*")].filter((one) => one instanceof Element);
+		return all[chance(all.length)];
+	};
+	window.act = () => {
+		for (let n = 0; n < 4; n++) {
+			const at = chance(5), from = holds[at], to = holds[chance(5)];
+			const what = chance(8);
+			if (!from || what === 0) holds[at] = make();
+			else if (what === 1) holds[at] = put(anyOf(from));
+			else if (what === 2 && to && topOf(to) !== topOf(from)) anyOf(to).append(topOf(from));
+			else if (what === 3 && to && topOf(to) !== topOf(from)) anyOf(to).append(put(anyOf(from)));
+			else if (what === 4) from.remove();
+			else if (what === 5) { holds[at] = put(document.createElement("em")); anyOf(from).append(holds[at]); }
+			else if (what === 6 && to && topOf(to) !== topOf(from)) { anyOf(to).append(from); holds[chance(5)] = null; }
+			else holds[at] = null;
+		}
+	};
+	window.lost = () => {
+		let count = 0;
+		for (const held of holds.filter(Boolean)) {
+			const top = topOf(held);
+			for (const one of [top, ...top.querySelectorAll("*")]) {
+				if (one instanceof Element && one.hasAttribute("data-marked") && one.mark !== "own") count++;
+				const inside = one.shadowRoot && one.shadowRoot.firstChild;
+				if (inside && inside.mark !== "own") count++;
+			}
+		}
+		return count;
+	};`
+
+func (s *scripted) playByChance(steps int) {
+	s.t.Helper()
+	for step := range steps {
+		s.eval(`act()`)
+		if step%2 == 1 {
+			s.collected()
+		}
+		if step%5 == 2 {
+			s.rt.Sweep()
+		}
+		if step%10 != 9 {
+			continue
+		}
+		if got := s.eval(`String(lost())`); got != "0" {
+			s.t.Fatalf("step %d: %s nodes have lost what the script put on them", step, got)
+		}
+	}
+}
+
+// TestANodeAPageFrozeIsSweptAsAnyOther has a page let nothing be added to a node.
+func TestANodeAPageFrozeIsSweptAsAnyOther(t *testing.T) {
+	s := swept(t, `
+		window.away = document.createElement("div");
+		away.innerHTML = "<p><button></button></p>";
+		leave(away.querySelector("button"), "x");
+		Object.freeze(away.firstChild)`)
+	s.sweeps()
+
+	if got := s.eval(`away.querySelector("button").mark`); got != "x" {
+		t.Errorf("a node beside it is %q, want x", got)
+	}
+	s.quiet()
+}
+
+// TestATreePutInThePageHasNoTiesLeft puts a tree in the page with an object made since the last sweep,
+// then takes most of it out and drops it.
+func TestATreePutInThePageHasNoTiesLeft(t *testing.T) {
+	s := swept(t, `
+		window.away = document.createElement("div");
+		away.innerHTML = "<section></section><p></p>";
+		for (let i = 0; i < 300; i++) away.lastChild.append(document.createElement("b"));`)
+
+	s.eval(`(() => { away.firstChild.mark = 1; $("host").append(away); away = null; })()`)
+	s.sweeps()
+	s.eval(`$("host").querySelector("p").remove()`)
+	s.letsGo("what left the page", 80)
+	s.quiet()
+}
+
 // TestATreeNoScriptHoldsIsLetGoOf has a page show dialogs and drop them, over and over: their nodes
 // know each other, and their listeners know them. It keeps one.
 func TestATreeNoScriptHoldsIsLetGoOf(t *testing.T) {
@@ -164,12 +327,7 @@ func TestATreeNoScriptHoldsIsLetGoOf(t *testing.T) {
 		s.rt.Sweep()
 		most = max(most, s.rt.Nodes())
 	}
-	s.frames("the dialogs to be let go of", func() bool {
-		s.eval(`Array.from({ length: 40 }, () => new Array(1e5).fill({})).length`) // more than the young may hold
-		s.rt.Sweep()
-
-		return s.rt.Nodes() < 60
-	})
+	s.letsGo("the dialogs", 60)
 
 	t.Logf("2000 dialogs were at most %d objects at once, and are %d", most, s.rt.Nodes())
 	got := s.eval(`kept.querySelector("button").mark === kept && kept.shadowRoot.firstChild.mark === kept`)
@@ -177,4 +335,24 @@ func TestATreeNoScriptHoldsIsLetGoOf(t *testing.T) {
 		t.Errorf("the dialog it keeps knows itself: %s", got)
 	}
 	s.quiet()
+}
+
+func TestEachKindOfTreeAPageDropsIsLetGoOf(t *testing.T) {
+	const build = `const top = document.createElement("div"); top.innerHTML = "<p><b></b></p>";`
+
+	for name, each := range map[string]string{
+		"with a shadow tree": build + `const root = top.attachShadow({ mode: "open" }); root.innerHTML = "<p></p>";
+			root.firstChild.addEventListener("poke", () => top.append("a"));`,
+		"a template": `const top = document.createElement("template"); top.innerHTML = "<p></p>";
+			top.content.firstChild.mark = top;`,
+		"a parsed document": `const parsed = new DOMParser().parseFromString("<p></p>", "text/html");
+			parsed.querySelector("p").addEventListener("poke", () => parsed.title);`,
+		"shown and taken out": build + `document.body.append(top); top.querySelector("b").mark = top; top.remove();`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := swept(t, `for (let i = 0; i < 200; i++) { `+each+` }`)
+			s.letsGo("the trees", 80)
+			s.quiet()
+		})
+	}
 }
