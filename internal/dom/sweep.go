@@ -13,6 +13,9 @@ const (
 	// sweepsKnown is how many of the last sweeps tell what one costs. The best of them does: a
 	// machine that is busy, or a collection of the engine's, only ever makes one longer.
 	sweepsKnown = 4
+	// sweepRest is the least the wait is after a sweep, whatever held it: so many times its
+	// length. No page can have sweeps take more than a third of the time.
+	sweepRest = 2
 	// sweepAtMost ends a sweep: it calls what a page may have replaced by a function that
 	// never returns. What it had no time for is the next one's.
 	sweepAtMost = 5 * time.Second
@@ -26,15 +29,25 @@ const (
 // sweepPace says how long to wait after a sweep, by what the last ones cost for each node.
 type sweepPace struct {
 	costs [sweepsKnown]time.Duration
-	made  int
+	// cut says which of them ran to their limit (sweepAtMost).
+	cut  [sweepsKnown]bool
+	made int
 }
 
 // wait is how long to leave the page alone after a sweep that went through so many nodes. The
 // first one alone tells nothing: it may have been held up.
+//
+// One that ran to its limit may have been held up too. Two of the last ones are the page's doing,
+// whatever the others cost: the wait is by the last one then.
 func (p *sweepPace) wait(took time.Duration, nodes int) time.Duration {
 	nodes = max(nodes, 1)
-	p.costs[p.made%sweepsKnown] = took / time.Duration(nodes)
+	at := p.made % sweepsKnown
+	p.costs[at] = took / time.Duration(nodes)
+	p.cut[at] = took >= sweepAtMost
 	p.made++
+	if p.cutOften() {
+		return max(sweepEvery, took*sweepShare)
+	}
 	if p.made == 1 {
 		return sweepEvery
 	}
@@ -42,7 +55,19 @@ func (p *sweepPace) wait(took time.Duration, nodes int) time.Duration {
 	known := p.costs[:min(p.made, sweepsKnown)]
 	work := slices.Min(known) * time.Duration(nodes)
 
-	return max(sweepEvery, work*sweepShare)
+	return max(sweepEvery, work*sweepShare, took*sweepRest)
+}
+
+func (p *sweepPace) cutOften() bool {
+	const often = 2
+	count := 0
+	for _, cut := range p.cut {
+		if cut {
+			count++
+		}
+	}
+
+	return count >= often
 }
 
 // sweep forgets the nodes that scripts let go of. It is light's own work, and none of

@@ -66,7 +66,7 @@ func renewed(sweeps int, held func(sweep int) time.Duration) int {
 }
 
 func TestASweepHeldUpDoesNotPutOffTheNext(t *testing.T) {
-	const most = 20_000
+	const most = 30_000
 	for name, held := range map[string]func(sweep int) time.Duration{
 		"the first":         func(sweep int) time.Duration { return heldAt(sweep == 0) },
 		"one":               func(sweep int) time.Duration { return heldAt(sweep == 20) },
@@ -122,5 +122,38 @@ func TestSweepsOfALargeTreeKeepToTheirShare(t *testing.T) {
 
 	if share := float64(spent) / float64(passed); share > 1.1/sweepShare {
 		t.Errorf("sweeps take %.1f %% of the time", 100*share)
+	}
+}
+
+// TestAPageCannotHaveSweepsTakeTheTime has a page let one sweep in four through, and hold the
+// other three to their limit, or to just under it.
+func TestAPageCannotHaveSweepsTakeTheTime(t *testing.T) {
+	for name, c := range map[string]struct {
+		held time.Duration
+		most float64
+	}{
+		"to the limit":   {sweepAtMost, 0.08},
+		"just under it":  {sweepAtMost - time.Millisecond, 0.34},
+		"for half of it": {sweepAtMost / 2, 0.34},
+		"for a second":   {time.Second, 0.34},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const nodes = 100
+			var pace sweepPace
+			var spent, passed time.Duration
+
+			for sweep := range 40 {
+				took := nodes * nodeCost
+				if sweep%4 != 0 {
+					took = c.held
+				}
+				spent += took
+				passed += took + pace.wait(took, nodes)
+			}
+
+			if share := float64(spent) / float64(passed); share > c.most {
+				t.Errorf("sweeps take %.1f %% of the time", 100*share)
+			}
+		})
 	}
 }
