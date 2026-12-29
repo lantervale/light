@@ -128,11 +128,6 @@ type Screen struct {
 	fields     []func()
 	relist     func()
 	visitsSeen uint64
-	// cacheLines are what says the state of each cache on the Tuning
-	// page, nil while it is not shown, and cachesNext when they say it
-	// again.
-	cacheLines map[cacheKey]*ui.Node
-	cachesNext time.Time
 	// cut is the bar of a page whose end is not shown.
 	cut cutBar
 	// shutSeen is how many times the tabs closed had changed when the
@@ -474,7 +469,6 @@ func (s *Screen) tick() {
 	s.recordFrame()
 	s.tools.Update()
 	s.watchDownloads()
-	s.watchCaches()
 	s.watchHistory()
 	s.watchShut()
 	s.watchBookmarks()
@@ -549,7 +543,6 @@ func (s *Screen) show() {
 	tab, session := s.browser.Tab(), s.session()
 	empty(s.view)
 	s.host, s.alone, s.listed, s.fields, s.relist, s.relistMarks = nil, nil, nil, nil, nil, nil
-	s.cacheLines = nil
 	s.view.Append(s.page(tab.Current()))
 	s.showTabs()
 	s.leave(tab, session)

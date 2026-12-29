@@ -78,3 +78,17 @@ func TestABlockReadsItsNameWhereItFits(t *testing.T) {
 		t.Error("a name is cut in a narrow window")
 	}
 }
+
+func TestTheTotalHasTheRoomItAsksFor(t *testing.T) {
+	s := showCaches(t)
+	s.caches.List[1].Parts[0].Bytes = 1234 * mega
+	s.panel.Refresh()
+	s.frame()
+
+	total := s.doc.BorderBox(s.node("dt-caches-held"))
+	bar := s.doc.BorderBox(s.node("dt-caches-blocks"))
+	if total.X+total.W > bar.X {
+		t.Errorf("a total of %q ends at %v, over the bar at %v", s.node("dt-caches-held").Text(), total.X+total.W, bar.X)
+	}
+	s.clean()
+}

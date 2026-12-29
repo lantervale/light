@@ -3,11 +3,23 @@
 package app //nolint:testpackage // the Caches tab is checked against the caches it lists and empties
 
 import (
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/lantervale/light/internal/devtools"
+	"github.com/lantervale/light/pkg/httpcache"
+	"github.com/lantervale/light/pkg/webdriver"
+)
+
+const (
+	// These are ember's names of two caches: one that all pages share, and one that each has.
+	sheetsKept = "parsed sheets"
+	textKept   = "measured text"
+	// tabLook is how often the tab reads the caches.
+	tabLook = 500 * time.Millisecond
 )
 
 // cachesTab drives light with the Caches tab of the developer tools
@@ -39,7 +51,7 @@ func TestTheCachesTabListsEveryCacheLightHolds(t *testing.T) {
 			t.Errorf("no line for %s: %s", id, listed)
 		}
 	}
-	if lines, states := len(d.rowsOf(devtools.CachesTab)), len(d.cacheStates()); lines != states {
+	if lines, states := len(d.rowsOf(devtools.CachesTab)), len(d.cachesHeld().List); lines != states {
 		t.Errorf("%d lines for %d caches", lines, states)
 	}
 	d.says("#dt-cache-sheets", "Stylesheets", "shared", "64 MB")
@@ -50,16 +62,16 @@ func TestTheCachesTabListsEveryCacheLightHolds(t *testing.T) {
 
 func TestABinOfTheCachesTabEmptiesItsCacheAlone(t *testing.T) {
 	d := cachesTab(t)
-	if state := d.stateOf(cacheKey{name: sheetsKept, shared: true}); state.Entries == 0 {
+	if d.entriesOf(sheetsKept, true) == 0 {
 		t.Fatal("no sheet is kept to begin with")
 	}
 
 	d.clickOn("#dt-cache-sheets-empty")
 
-	if state := d.stateOf(cacheKey{name: sheetsKept, shared: true}); state.Entries != 0 {
-		t.Errorf("%d sheets are still kept", state.Entries)
+	if sheets := d.entriesOf(sheetsKept, true); sheets != 0 {
+		t.Errorf("%d sheets are still kept", sheets)
 	}
-	if state := d.stateOf(cacheKey{name: textKept}); state.Entries == 0 {
+	if d.entriesOf(textKept, false) == 0 {
 		t.Error("the measured text was emptied too")
 	}
 	d.clean()
@@ -73,7 +85,7 @@ func TestTheBinOfTheBarEmptiesTheCachesListed(t *testing.T) {
 	d.clickOn("#dt-caches-empty")
 
 	d.says("#dt-cache-fonts", "Fonts", "–", "32 MB")
-	if state := d.stateOf(cacheKey{name: textKept}); state.Entries == 0 {
+	if d.entriesOf(textKept, false) == 0 {
 		t.Error("the measured text, not listed, was emptied too")
 	}
 	d.clean()
@@ -90,7 +102,7 @@ func TestTheCachesTabReadsThemAgainWhileItShows(t *testing.T) {
 
 	d.win.TakeFrameRequest()
 	d.frame()
-	if _, at := d.win.TakeFrameRequest(); at.IsZero() || time.Until(at) > cacheLook {
+	if _, at := d.win.TakeFrameRequest(); at.IsZero() || time.Until(at) > tabLook {
 		t.Errorf("the next frame is asked for at %v", at)
 	}
 	d.clean()
@@ -155,11 +167,87 @@ func TestARecordingOfTheCachesDrawsWhatWasHeld(t *testing.T) {
 	d.says("#dt-caches-detail", "Last minute", "Stop")
 	d.win.TakeFrameRequest()
 	d.frame()
-	if _, at := d.win.TakeFrameRequest(); at.IsZero() || time.Until(at) > cacheLook {
+	if _, at := d.win.TakeFrameRequest(); at.IsZero() || time.Until(at) > tabLook {
 		t.Errorf("the next sample is asked for at %v", at)
 	}
 
 	d.clickOn("#dt-caches-record")
 	d.says("#dt-caches-live", "Stopped")
+	d.clean()
+}
+
+func TestTheTuningPageLeadsToTheCachesAndListsNone(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.open(own + tuningName)
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	for _, id := range []string{"tune-sheet-cache-state", "caches-empty-all"} {
+		if d.doc.ByID(id) != nil {
+			t.Errorf("the page still has %s", id)
+		}
+	}
+
+	d.clickOn("#tuning-caches")
+
+	d.says("#dt-cache-sheets", "Stylesheets", "shared")
+	if at := d.browser.Tab().Current(); at != own+tuningName {
+		t.Errorf("the page was left for %s", at)
+	}
+	d.clean()
+}
+
+func (d *driven) says(selector string, words ...string) {
+	d.t.Helper()
+	said := d.shownText(selector)
+	for _, word := range words {
+		if !strings.Contains(said, word) {
+			d.t.Errorf("%s does not say %q: %q", selector, word, said)
+		}
+	}
+}
+
+// keepsAFont has the cache of fonts hold one of four bytes.
+func (d *driven) keepsAFont() {
+	d.fonts.Put(
+		httpcache.Key{Address: "https://site.test/f.woff2"},
+		http.Header{"Cache-Control": {"max-age=3600"}},
+		[]byte("font"),
+	)
+}
+
+// entriesOf is how many entries the caches of a name hold together.
+func (d *driven) entriesOf(name string, shared bool) int {
+	d.t.Helper()
+	for _, cache := range d.cachesHeld().List {
+		if cache.Name != name || cache.Shared != shared {
+			continue
+		}
+		entries := 0
+		for _, part := range cache.Parts {
+			entries += part.Entries
+		}
+
+		return entries
+	}
+	d.t.Fatalf("no cache is named %s", name)
+
+	return 0
+}
+
+func TestThePointerOverARecordingReadsWhatWasHeld(t *testing.T) {
+	d := cachesTab(t)
+	d.keepsAFont()
+	d.ok("POST", "/{s}/light/devtools", `{"open":true,"height":420}`)
+	d.clickOn("#dt-cache-fonts")
+	d.clickOn("#dt-caches-record")
+	d.clickOn("#dt-caches-record")
+
+	lane := d.find("#dt-caches-lane")
+	width := int(d.doc.BorderBox(d.doc.ByID("dt-caches-lane")).W)
+	d.ok("POST", "/{s}/actions", fmt.Sprintf(`{"actions":[{"type":"pointer","id":"mouse","actions":[
+		{"type":"pointerMove","origin":{%q:%q},"x":%d,"y":0}]}]}`, webdriver.ElementKey, lane, width/2-1))
+	d.world.RunFrames(2)
+
+	d.says("#dt-caches-tip", "now · 4 B")
 	d.clean()
 }

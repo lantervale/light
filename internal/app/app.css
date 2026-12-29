@@ -274,24 +274,8 @@ button img, .tab img, #lock { display: block; }
 	color: var(--on-brand);
 }
 
-#caches-head {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-}
-
-.setting .cache {
-	display: flex;
-	grid-column: 2;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.cache button,
-#caches-empty-all {
+#tuning-caches {
 	box-sizing: border-box;
-	flex: none;
 	height: 24px;
 	padding: 0 12px;
 	border: 1px solid var(--line);
@@ -300,6 +284,10 @@ button img, .tab img, #lock { display: block; }
 	color: var(--ink);
 	font-size: 12px;
 	line-height: 22px;
+}
+
+#tuning-caches:hover {
+	background: var(--rule);
 }
 
 #config-problem { color: var(--problem); }

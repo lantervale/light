@@ -328,6 +328,7 @@ func (c *cachesTool) record() {
 func (c *cachesTool) update(shown bool) {
 	records := c.recording.on && c.p.state.Open
 	if !shown && !records {
+		c.recording.paused = c.recording.on
 		return
 	}
 	if shown {
@@ -339,6 +340,9 @@ func (c *cachesTool) update(shown bool) {
 		if shown && !c.pressed() {
 			c.list()
 		}
+	}
+	if shown {
+		c.point()
 	}
 	if c.p.host.FrameIn != nil {
 		c.p.host.FrameIn(c.next - now)
