@@ -7,7 +7,7 @@ require (
 	github.com/andybalholm/brotli v1.3.0
 	github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3
 	github.com/lantervale/ember v0.2.11-0.20261229044801-dfabb52b16a3
-	github.com/lantervale/v8go-tommie v0.45.1-0.20261229045030-a03d73b9e595
+	github.com/lantervale/v8go-tommie v0.45.1-0.20261229062522-74c629e25426
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/image v0.29.0
 	golang.org/x/net v0.61.0
