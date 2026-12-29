@@ -203,7 +203,7 @@ func (r *Runtime) layWatched() {
 func (r *Runtime) letWatchesGo() {
 	gone := []any{}
 	r.watches.all = slices.DeleteFunc(r.watches.all, func(w *watch) bool {
-		_, held := r.ids[w.node]
+		held := r.number(w.node) != 0
 		if !held {
 			gone = append(gone, float64(w.id))
 		}

@@ -21,40 +21,33 @@ const (
 	opened  = "open"
 )
 
-// numbers are the numbers scripts know nodes by: a text node's is
-// negative, any other's positive, a CDATA section's among them. The
-// documents of a kin share theirs, so a node has one number for all of
-// them, and keeps says which of them keeps each numbered node: the one
-// whose tree, or whose nodes out of any tree, it is among.
+// numbers are the numbers scripts know nodes by, and the records of nodes.
+// The documents of a kin share theirs, so a node has one number for all of
+// them.
 type numbers struct {
-	nodes map[int]*webdom.Node
-	ids   map[*webdom.Node]int
-	last  int
-	keeps map[*webdom.Node]*Runtime
+	records nodeRecords
+	nodes   map[int]*webdom.Node
+	last    int
 }
 
 func newNumbers() *numbers {
-	return &numbers{nodes: map[int]*webdom.Node{}, ids: map[*webdom.Node]int{}, keeps: map[*webdom.Node]*Runtime{}}
+	return &numbers{records: nodeRecords{}, nodes: map[int]*webdom.Node{}}
 }
 
 // handles are the nodes of a page as its scripts know them.
 type handles struct {
 	*numbers
-	made int
-	// docs are the documents the page's scripts made, and owners the
-	// document of each node that is not the page's (documents.go).
-	docs   map[*webdom.Node]*made
-	owners map[*webdom.Node]*webdom.Node
-	// prefixes are the prefixes scripts gave the elements they made.
-	prefixes map[*webdom.Node]string
+	// lingering are the documents scripts made and let go of that stay for a
+	// node of theirs a script holds (forgetLingering).
+	lingering map[*webdom.Node]bool
+	made      int
 }
 
 func newHandles(shared *numbers) handles {
 	if shared == nil {
 		shared = newNumbers()
 	}
-	return handles{numbers: shared, docs: map[*webdom.Node]*made{}, owners: map[*webdom.Node]*webdom.Node{},
-		prefixes: map[*webdom.Node]string{}}
+	return handles{numbers: shared, lingering: map[*webdom.Node]bool{}}
 }
 
 // ref is the number of n, 0 for none: a new one the first time, of a
@@ -63,7 +56,7 @@ func (r *Runtime) ref(n *webdom.Node) int {
 	if n == nil {
 		return 0
 	}
-	if id, known := r.ids[n]; known {
+	if id := r.number(n); id != 0 {
 		return id
 	}
 	r.last++
@@ -71,7 +64,8 @@ func (r *Runtime) ref(n *webdom.Node) int {
 	if webdom.KindOf(n) == webdom.KindText {
 		id = -id
 	}
-	r.nodes[id], r.ids[n], r.keeps[n] = n, id, r
+	r.nodes[id] = n
+	r.note(n, func(k *nodeRecord) { k.number, k.keeper = id, r })
 	return id
 }
 
@@ -83,12 +77,19 @@ func (r *Runtime) refs(nodes []*webdom.Node) []int {
 	return out
 }
 
+// number is the number of n, 0 for a node no script holds.
+func (h *handles) number(n *webdom.Node) int {
+	if known := h.records[n]; known != nil {
+		return known.number
+	}
+	return 0
+}
+
 // release forgets the number of a node no script holds any more.
-func (h *handles) release(id int) {
-	if n, known := h.nodes[id]; known {
-		delete(h.nodes, id)
-		delete(h.ids, n)
-		delete(h.keeps, n)
+func (r *Runtime) release(id int) {
+	if n, known := r.nodes[id]; known {
+		delete(r.nodes, id)
+		r.note(n, func(k *nodeRecord) { k.number = 0 })
 	}
 }
 

@@ -314,8 +314,6 @@ type Runtime struct {
 	// here is the address the page moved to without leaving, "" while
 	// it is where it was read from.
 	here string
-	// ran are the script elements that ran or are about to.
-	ran map[*webdom.Node]bool
 	// waiting are the scripts to run at the next frame.
 	waiting []func()
 	// loaded are the page's modules, later the scripts that wait their
@@ -361,9 +359,6 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
-	// loose are the tops of the trees that are nowhere and that a template's
-	// document made (images.go).
-	loose map[*webdom.Node]bool
 	// savedBy is the act of the reader by which a script last saved a file
 	// (events.go).
 	savedBy float64
@@ -417,8 +412,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r := &Runtime{
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
-		ran: map[*webdom.Node]bool{}, requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
-		scripts: scriptsOf{forced: map[*webdom.Node]bool{}},
+		requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
@@ -542,7 +536,7 @@ func (r *Runtime) start() {
 	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
 		if s.Node != nil && prepared[s.Node] {
-			r.ran[s.Node] = true
+			r.neverRuns(s.Node)
 		}
 	}
 	r.enter("declareShadows")
@@ -856,7 +850,7 @@ func (r *Runtime) Close() {
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)
-	r.ran, r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, nil, moduleMap{}
+	r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, moduleMap{}
 }
 
 // Closed reports whether the Runtime was closed: at once for the
