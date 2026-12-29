@@ -53,8 +53,9 @@ const preActivated = (input) => {
   return {
     turned,
     back() {
-      if (was && was !== input) was.checked = true;
-      else if (!was) input.checked = false;
+      if (was === input) return;
+      input.checked = false;
+      if (was) was.checked = true;
     },
   };
 };
