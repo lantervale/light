@@ -160,7 +160,9 @@ const requestIdleCallback = (callback) => setTimeout(() => callback({ didTimeout
 // the earliest timer's time otherwise, -1 for nothing.
 const tick = (time, budget) => {
   if (running) {
+    const dropped = timers.get(running);
     timers.delete(running);
+    if (dropped) host("timerDropped", dropped.every);
     running = 0;
   }
   const until = Date.now() + budget;

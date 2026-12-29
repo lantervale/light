@@ -144,6 +144,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"canCookie":    r.cookieEnabled,
 		"log":          r.log,
 		"clear":        r.clear,
+		"timerDropped": r.timerDropped,
 		"uncaught":     r.uncaught,
 		"where":        r.where,
 		"now":          func(arguments) (any, error) { return r.now(), nil },

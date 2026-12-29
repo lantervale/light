@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
@@ -145,6 +146,16 @@ func (r *Runtime) clear(arguments) (any, error) {
 	if r.host.Cleared != nil {
 		r.host.Cleared()
 	}
+	return nothing()
+}
+
+// timerDropped tells that a timer that repeated runs no more, as one of its turns was stopped.
+func (r *Runtime) timerDropped(a arguments) (any, error) {
+	every := time.Duration(a.number(0)) * time.Millisecond
+	told := fmt.Sprintf("a timer set for every %s runs no more: one of its turns ran too long", every)
+	r.say("warn", told, "")
+	r.stopped(told)
+
 	return nothing()
 }
 

@@ -940,7 +940,8 @@ with two buttons, and the tab's name goes italic:
   somewhere in the window (the address, a field of the page, a field of the developer tools): the bar then takes
   no focus, and Tab reaches it from there.
 - **Stop it** ends that script, with the Console's "ran too long" line. The page stays, and its next timers,
-  events and messages run. There is no choice to stop every script of the page.
+  events and messages run. A timer that repeats runs no more once one of its turns was stopped, and the Console says so.
+  There is no choice to stop every script of the page.
 
 While the script runs:
 
