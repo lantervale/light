@@ -23,7 +23,7 @@ const openTold = (element, wasOpen) => {
 };
 
 // Of the details of one name in a tree one at most is open. groupMet is whether the page ever
-// had an open one with a name: until then a node put in a tree has none to look for.
+// had an open one with a name: until then a node put in a tree has none to look for (insert).
 let groupMet = false;
 const groupName = (details) => host("attr", details[REF], "name") || "";
 const openInside = (node) => {
@@ -71,10 +71,6 @@ const cameOpen = (nodes) => {
     }
   }
   first.forEach(joinsGroup);
-};
-// enteredOpen has each open details in a node just put in a tree join its group there.
-const enteredOpen = (node) => {
-  if (groupMet) openInside(node).forEach(joinsGroup);
 };
 // mayOpen is whether markup may hold a details at all: most holds none.
 const mayOpen = (markup) => /<details/i.test(markup);

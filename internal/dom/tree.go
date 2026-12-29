@@ -391,7 +391,10 @@ func (r *Runtime) createComment(a arguments) (any, error) {
 
 // insert puts the second node in the first before the third, at its
 // end for none: a node of another document becomes one of the first's.
-// A script that enters the page with it runs.
+// A script that enters the page with it runs. It answers with what of
+// it the page script has to see to: the iframes of no document, and
+// where the last argument says so the open details with a name; nil for
+// none.
 func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	child, err := r.node(a, 1)
 	if err != nil {
@@ -417,7 +420,32 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	if moved := a.flag(3); moved {
 		return nothing()
 	}
-	return r.emptyFrames(child), nil
+
+	found := r.emptyFrames(child)
+	if grouped := a.flag(4); grouped {
+		found = append(found, r.openOfAName(child)...)
+	}
+	if found == nil {
+		return nothing()
+	}
+
+	return found, nil
+}
+
+// openOfAName are the details in n, itself among them, that are open and have a name.
+func (r *Runtime) openOfAName(n *webdom.Node) []any {
+	var open []any
+	visit := func(c *webdom.Node) bool {
+		if webdom.IsHTML(c, "details") && has(c, opened) && has(c, "name") {
+			open = append(open, r.ref(c))
+		}
+
+		return true
+	}
+	visit(n)
+	walk(n, visit)
+
+	return open
 }
 
 // settle prepares the scripts among what entered the page.
