@@ -5,8 +5,9 @@
 // and set back if one of them cancels the click, a submit button sends its
 // form, a link is followed, a label clicks its control, and a summary opens
 // its details or closes it. Of a person's click
-// the page acts on a checkbox, a radio, their label and a reset button here
-// too (carries), so that its scripts find them set as they hear of it. The
+// the page acts on a checkbox, a radio, their label, a reset button and one
+// that shows a popover here too (carries), so that its scripts find them set
+// as they hear of it. The
 // rest is ember's to act on, once they let the click stand.
 const checkable = (node) => node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio");
 const activatable = (node) => node instanceof HTMLInputElement || node instanceof HTMLButtonElement ||
@@ -28,7 +29,7 @@ const actorIn = (path) => {
   return undefined;
 };
 // carries is whether a person's click on node is acted on here, and not by ember.
-const carries = (node) => checkable(node) ||
+const carries = (node) => checkable(node) || popoverOf(node) !== null ||
   (node instanceof HTMLLabelElement && checkable(node.control)) ||
   ((node instanceof HTMLInputElement || node instanceof HTMLButtonElement) && node.type === "reset");
 // preActivated sets a checkbox or a radio as a click does: turned is whether that changed it,
@@ -71,11 +72,12 @@ Object.defineProperty(HTMLButtonElement.prototype, "type", {
     return type === "submit" && commands && !says ? "button" : type;
   },
 });
-const buttonActs = (button, type) => {
+const buttonActs = (button, type, on) => {
+  if (!button.isConnected || button.disabled) return;
   const form = formOwner(button);
-  if (!form || !button.isConnected || button.disabled) return;
-  if (type === "submit" || type === "image") requestSubmit(form, button);
-  else if (type === "reset") resetForm(form);
+  if (form && (type === "submit" || type === "image")) requestSubmit(form, button);
+  else if (form && type === "reset") resetForm(form);
+  else popoverActs(button, on);
 };
 // labelClicked has the click on a label click its control, which a person's gives the focus too.
 const labelClicked = (label, click) => {
@@ -112,7 +114,7 @@ const activated = (node, turn, click) => {
     dispatch(node, trusted(new Event("input", { bubbles: true, composed: true })));
     dispatch(node, trusted(new Event("change", { bubbles: true })));
   } else if (node instanceof HTMLLabelElement) labelClicked(node, click);
-  else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
+  else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type, click.target);
   else if (detailsOpenedBy(node)) detailsOpenedBy(node).toggleAttribute("open");
   else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? acts : -1);
 };
