@@ -70,6 +70,20 @@ type Loader struct {
 	// Fonts keeps the pages' fonts from one page to the next, nil to
 	// ask for them on every page.
 	Fonts *httpcache.Cache
+	// Elements is how many elements a page of HTML is read up to, 0 for
+	// PageElements.
+	Elements int
+}
+
+// PageElements is how many elements a page is read up to where nothing says it.
+const PageElements = 200_000
+
+func (l *Loader) elements() int {
+	if l.Elements == 0 {
+		return PageElements
+	}
+
+	return l.Elements
 }
 
 // inlineAddress is the address of a frame's srcdoc.
@@ -449,16 +463,20 @@ func language(header string) string {
 func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
-		root, prefixes, err := ParseXML(cut(page.Source))
+		root, prefixes, extent, err := parseXMLUpTo(cut(page.Source), l.elements())
 		if err != nil {
 			return nil, nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
 		}
+		page.extent = extent
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()
-	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts)
+	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts, l.elements())
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
+	}
+	if len(page.Source) > maxBytes {
+		extent.textRanOut(root)
 	}
 	page.strays, page.extent = strays, extent
 	return root, nil, nil
