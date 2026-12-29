@@ -97,6 +97,12 @@ func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
+// markChanged says a person changed the control n, by a click the page acted on (activated).
+func (r *Runtime) markChanged(n *ui.Node, _ arguments) (any, error) {
+	r.doc.MarkChanged(n)
+	return nothing()
+}
+
 func (r *Runtime) selected(n *ui.Node, _ arguments) (any, error) { return r.doc.Selected(n), nil }
 
 func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {

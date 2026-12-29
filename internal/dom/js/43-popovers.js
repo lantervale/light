@@ -91,19 +91,18 @@ const checkPopover = (element, showing, throws, home = null) => {
 // the last new one, as HTML's popover toggle event task does.
 const pendingToggles = new WeakMap();
 
-// toggled tells of a popover's toggle in a later task.
-const toggled = (element, oldState, newState) => {
-  const pending = pendingToggles.get(element);
-  if (pending) {
-    pending.newState = newState;
-    return;
-  }
-  const toggle = { oldState, newState };
-  pendingToggles.set(element, toggle);
-  setTimeout(() => {
-    pendingToggles.delete(element);
-    dispatch(element, new ToggleEvent("toggle", toggle));
+// toggled tells of a popover's toggle in a later task, or a details' (43-details.js), pending
+// among its own kind's.
+const toggled = (element, oldState, newState, kind = pendingToggles) => {
+  const pending = kind.get(element);
+  if (pending) clearTimeout(pending.task);
+
+  const toggle = { oldState: pending ? pending.oldState : oldState, newState };
+  const task = setTimeout(() => {
+    kind.delete(element);
+    dispatch(element, trusted(new ToggleEvent("toggle", toggle)));
   }, 0);
+  kind.set(element, { oldState: toggle.oldState, task });
 };
 
 // popoverAncestor is the open popover element is shown under, by the tree

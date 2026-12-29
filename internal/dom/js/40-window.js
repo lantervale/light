@@ -825,6 +825,7 @@ const declareIn = (top) => {
     }
     for (const child of kidsOf(template.content)) insert(root, child, null);
     detach(template);
+    cameOpen([root]);
     declareIn(root);
   }
 };

@@ -290,6 +290,8 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// carried is set as the page's script takes a click on itself (press.go).
+	carried bool
 	// capture is the element the pointer was given to (capture.go).
 	capture capture
 	// hovered is what the page last heard the pointer is over, innermost
@@ -455,7 +457,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed, page.Tree.Selected = r.pressed, r.selectionMoved
+	page.Tree.Pressed, page.Tree.Selected, page.Tree.Written = r.pressed, r.selectionMoved, r.uiWrote
 	return r, nil
 }
 
@@ -544,6 +546,7 @@ func (r *Runtime) start() {
 		}
 	}
 	r.enter("declareShadows")
+	r.enter("cameOpen")
 
 	for _, s := range r.page.Scripts {
 		switch {
@@ -850,6 +853,7 @@ func (r *Runtime) Close() {
 		r.host.Objects.Forget()
 	}
 	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
+	r.tree.Written = nil
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)
