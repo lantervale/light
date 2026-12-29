@@ -35,24 +35,44 @@ func keysClicking(n *ui.Node) clicksBy {
 	return clicksBy{}
 }
 
-// clickedByKey tells the scripts of Enter or Space pressed on what has the focus, with the click
-// that Enter makes there: Space clicks as it comes up (released). It reports whether it was theirs
-// to hear, then whether ui must leave the key: a script prevented it or its click.
-func (r *Runtime) clickedByKey(e ui.Event, held Keys) (bool, bool) {
-	n := e.Node
+// clicksByKey reports whether e is Enter or Space on an element that the keys click: clickedByKey
+// then tells of all of it.
+func (r *Runtime) clicksByKey(e ui.Event, held Keys) bool {
 	enters := e.Key == device.KeyEnter || e.Key == device.KeyPadEnter
-	if !enters && e.Key != device.KeySpace || !r.clicksAt(n, held) {
-		return false, false
-	}
 
-	r.byKey, r.spaced = nil, nil
+	return (enters || e.Key == device.KeySpace) && r.clicksAt(e.Node, held)
+}
+
+// clickedByKey tells the scripts of Enter or Space pressed on what has the focus, with the click
+// that Enter makes there: Space clicks as it comes up (released). It reports whether ui must leave
+// the key: a script prevented it or its click. It is told inTime where ui has not acted on the key
+// yet.
+func (r *Runtime) clickedByKey(e ui.Event, held Keys, inTime bool) bool {
+	r.byKey, r.spaced, r.spaceLeft = nil, nil, false
 	s := strokeTold(e, held)
 	r.keysDown[e.Key] = s
-	if enters {
-		return true, r.entered(n, s, held)
+	if e.Key != device.KeySpace {
+		return r.heldBack(e.Node, r.entered(e.Node, s, held, inTime), inTime)
 	}
 
-	return true, r.spacePressed(n, s, held)
+	r.spaceLeft = r.spacePressed(e.Node, s, held)
+
+	return r.spaceLeft
+}
+
+// heldBack is left, whether ui must leave a key's click on n. Where ui did not wait for the scripts,
+// what it sent or followed since is held back by it.
+func (r *Runtime) heldBack(n *ui.Node, left, inTime bool) bool {
+	if left && !inTime {
+		r.activation = activation{
+			target:    n,
+			prevented: true,
+			standing:  r.standing(),
+			focus:     r.doc.FocusedElement(),
+		}
+	}
+
+	return left
 }
 
 // clicksAt reports whether n is one whose Enter and Space are told with
@@ -67,7 +87,7 @@ func (r *Runtime) clicksAt(n *ui.Node, held Keys) bool {
 
 // entered is Enter on n. A link is followed as it hears the keydown, but not again as the key
 // repeats; anything else is clicked by the keypress, which goes to what has the focus by then.
-func (r *Runtime) entered(n *ui.Node, s stroke, held Keys) bool {
+func (r *Runtime) entered(n *ui.Node, s stroke, held Keys, inTime bool) bool {
 	if r.fired(n, "keydown", s.carries(held)) {
 		return true
 	}
@@ -75,7 +95,7 @@ func (r *Runtime) entered(n *ui.Node, s stroke, held Keys) bool {
 	target := r.keyTarget()
 	link := target.TagName() == webdom.A
 	if link && target == n && !s.repeat {
-		return r.keyClicked(n, held)
+		return r.keyClicked(n, held, inTime)
 	}
 	if r.fired(target, "keypress", s.typing(held)) || link {
 		return true
@@ -83,7 +103,7 @@ func (r *Runtime) entered(n *ui.Node, s stroke, held Keys) bool {
 
 	clicked := r.keyTarget()
 
-	return keysClicking(clicked).enter && r.keyClicked(clicked, held)
+	return keysClicking(clicked).enter && r.keyClicked(clicked, held, inTime)
 }
 
 // spacePressed is Space on n as it goes down. What the scripts do with its keypress changes
@@ -102,21 +122,23 @@ func (r *Runtime) spacePressed(n *ui.Node, s stroke, held Keys) bool {
 
 // spaceReleased is Space let go of, which clicks what it went down on where that has the focus
 // still. It reports whether ui must leave the click.
-func (r *Runtime) spaceReleased(s stroke, held Keys) bool {
+func (r *Runtime) spaceReleased(s stroke, held Keys, inTime bool) bool {
 	n := r.spaced
 	r.spaced = nil
 	prevented := r.fired(r.keyTarget(), "keyup", s.carries(held))
 
-	return prevented || n != nil && r.keyTarget() == n && r.keyClicked(n, held)
+	left := prevented || r.keyTarget() == n && r.keyClicked(n, held, inTime)
+
+	return r.heldBack(n, left, inTime)
 }
 
 // keyClicked tells the scripts of a key's click on n and of the submit it
 // makes, and reports whether ui must leave the key: they prevented either, or
 // acted on the click themselves. Else ui acts on the key next: what it then
 // asks of n is of this click.
-func (r *Runtime) keyClicked(n *ui.Node, held Keys) bool {
+func (r *Runtime) keyClicked(n *ui.Node, held Keys, inTime bool) bool {
 	click := with(held, byKeyboard())
-	click[carries] = true
+	click[carries] = inTime
 	if r.fired(n, "click", click) {
 		return true
 	}
