@@ -62,17 +62,19 @@ func TestAPageThatIsCutSaysSo(t *testing.T) {
 }
 
 func TestAPageWhoseTextIsTooLongNamesHowMuchIsRead(t *testing.T) {
-	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<20))})
+	paragraph := "<p>" + strings.Repeat("words ", 200)
+	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", strings.Repeat(paragraph, 1200))})
 	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+	s.configure(func(c *config.Config) { c.PageText = 1 })
 
 	s.visit(srv.URL + "/text")
 	s.frame()
 
 	require.NotNil(t, s.doc.ByID("cut"))
-	assert.Equal(t, "This page is very long. light shows its first 4 MB of text, and not its end.",
+	assert.Equal(t, "This page is very long. light shows its first 1 MB of text, and not its end.",
 		s.doc.ByID("cut-says").Text())
 
-	s.configure(func(c *config.Config) { c.PageText = 8 })
+	s.configure(func(c *config.Config) { c.PageText = 2 })
 	s.visit(srv.URL + "/text?again")
 	s.frame()
 

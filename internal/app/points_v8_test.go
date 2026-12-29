@@ -14,8 +14,15 @@ import (
 )
 
 // pointsProbe names what is at a point: all the elements there and the first of them, and the
-// caret as a position and as a range.
+// caret as a position and as a range. ch is how wide a letter of the pages in monospace is, which
+// is another font on each system: a point in a text is given in letters, none near the middle of
+// one, where the caret goes to its other side.
 const pointsProbe = `
+	const ruler = document.createElement("i");
+	ruler.style = "position:absolute;width:10ch;font:20px/30px monospace";
+	document.body.append(ruler);
+	const ch = ruler.getBoundingClientRect().width / 10;
+	ruler.remove();
 	const nodeName = (node) => {
 		if (node === null) return "null";
 		if (node instanceof Text) return "text(" + node.data + ") of " + (node.parentNode.id || node.parentNode.localName);
@@ -77,12 +84,12 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		{
 			"inline",
 			`<p id=p style='font:20px/30px monospace'>ab<b id=b>cd<i id=i>ef</i></b></p>`,
-			`all(65,15)`,
+			`all(5.4*ch,15)`,
 			"i,b,p,body,html / i",
 		},
 		{
 			"inline on two lines",
-			`<p id=p style='font:20px/30px monospace;width:60px'><b id=b>abcd efgh</b></p>`,
+			`<p id=p style='font:20px/30px monospace;width:5.5ch'><b id=b>abcd efgh</b></p>`,
 			`all(5,45)`,
 			"b,p,body,html / b",
 		},
@@ -145,7 +152,7 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		{
 			"caret in a text",
 			`<p id=p style='font:20px/30px monospace'>abcdef</p>`,
-			`caret(30,15)`,
+			`caret(2.2*ch,15)`,
 			"text(abcdef) of p 2 / text(abcdef) of p 2",
 		},
 		{
@@ -156,14 +163,14 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"caret on the second line",
-			`<p id=p style='font:20px/30px monospace;width:60px'>abcd efgh</p>`,
-			`caret(30,45)`,
+			`<p id=p style='font:20px/30px monospace;width:5.5ch'>abcd efgh</p>`,
+			`caret(2.2*ch,45)`,
 			"text(abcd efgh) of p 7 / text(abcd efgh) of p 7",
 		},
 		{
 			"caret in a deeper text",
 			`<p id=p style='font:20px/30px monospace'>ab<b id=b>cdef</b></p>`,
-			`caret(54,15)`,
+			`caret(4.2*ch,15)`,
 			"text(cdef) of b 2 / text(cdef) of b 2",
 		},
 		{
@@ -181,13 +188,13 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		{
 			"caret in a field",
 			`<input id=t value=abcdef style='font:20px/30px monospace;padding:0;border:0'>`,
-			`caret(30,15)`,
+			`caret(2.2*ch,15)`,
 			"t 2 / body 0",
 		},
 		{
 			"caret in a textarea",
 			`<textarea id=t style='font:20px/30px monospace;padding:0;border:0'>abcdef</textarea>`,
-			`caret(30,15)`,
+			`caret(2.2*ch,15)`,
 			"t 2 / body 0",
 		},
 		{
@@ -200,32 +207,32 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 			"caret under what takes no pointer",
 			`<p id=p style='font:20px/30px monospace'>abc</p>` +
 				`<div id=o style='position:absolute;inset:0;pointer-events:none'></div>`,
-			`caret(15,15)`,
+			`caret(1.2*ch,15)`,
 			"text(abc) of p 1 / text(abc) of p 1",
 		},
 		{
 			"caret on an overlay",
 			`<p id=p style='font:20px/30px monospace'>abc</p><div id=o style='position:absolute;inset:0'></div>`,
-			`caret(15,15)`,
+			`caret(1.2*ch,15)`,
 			"o 0 / o 0",
 		},
 		{
 			"caret where none is selected",
 			`<p id=p style='font:20px/30px monospace;user-select:none'>abc</p>`,
-			`caret(15,15)`,
+			`caret(1.2*ch,15)`,
 			"text(abc) of p 1 / text(abc) of p 1",
 		},
 		{
 			"caret on a picture",
 			`<p id=p style='font:20px/30px monospace'>ab<img id=m width=40 height=20 ` +
 				`src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='>cd</p>`,
-			`caret(34,20)`,
+			`caret(2*ch+10,10)`,
 			"p 1 / p 1",
 		},
 		{
 			"caret on a button",
 			`<button id=u style='font:20px/30px monospace;padding:0;border:0'>abcdef</button>`,
-			`caret(30,15)`,
+			`caret(2.2*ch,15)`,
 			"text(abcdef) of u 2 / text(abcdef) of u 2",
 		},
 		{

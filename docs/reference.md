@@ -499,6 +499,21 @@ clicked.
   with what it holds (a key range); it counts what it lists and has Refresh.
 - The sidebar's and the detail's edges are dividers like a column's (`storage.side`, `storage.detail`).
 
+#### Caches
+
+The Caches tab shows what light keeps so as to draw again faster, read twice a second while the tab shows.
+
+- **The table** has a line a cache: its scope (each page has one of its own, whose figures are added up, or all pages
+  share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
+  was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
+  with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+- **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
+  draw, and the pages look the same.
+- **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
+  the way to [Tuning](#tuning), where their limits are set.
+- **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
+  while the tab showed, and the pages open.
+
 #### Performance
 
 The Performance tab records what each frame of the shown tab's page costs, and why.

@@ -17,8 +17,10 @@ import (
 // put sets an attribute of n, and what of n's state it stands for.
 func (r *Runtime) put(n *webdom.Node, name, value string) {
 	_, had := attribute(n, name)
+	follow := r.retyping(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
+	follow()
 	if name == "src" || name == "srcset" {
 		r.watchImage(n)
 	}
@@ -42,7 +44,9 @@ func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	if u := r.tree.Node(n); u != nil && name == checked {
 		r.doc.SetChecked(u, false)
 	}
+	follow := r.retyping(n, name)
 	r.tree.RemoveAttr(n, name)
+	follow()
 	return nothing()
 }
 
@@ -80,6 +84,30 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 		return true
 	}
 	return false
+}
+
+// retyping is asked before the attribute name of n changes, and answers what to do after: an
+// input that held what was typed and becomes a button, a box to tick or a hidden field has it
+// written on it, as its value. What the other changes of type do is ui's.
+func (r *Runtime) retyping(n *webdom.Node, name string) func() {
+	if name != "type" || !webdom.IsHTML(n, input) || !r.holdsTyped(n) {
+		return func() {}
+	}
+
+	typed := r.doc.Value(n)
+
+	return func() {
+		if typed != "" && !r.takesText(n) {
+			r.tree.SetAttr(n, "value", typed)
+		}
+	}
+}
+
+// holdsTyped reports whether n's value is its own, neither what is written on it nor its files.
+func (r *Runtime) holdsTyped(n *ui.Node) bool {
+	kind, _ := n.Attr("type")
+
+	return r.takesText(n) && !strings.EqualFold(kind, "file")
 }
 
 func (r *Runtime) setValue(n *ui.Node, a arguments) (any, error) {

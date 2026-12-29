@@ -7,6 +7,9 @@ import (
 
 	"github.com/lantervale/ember/caches"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/devtools"
+	"github.com/lantervale/light/internal/web"
 )
 
 const (
@@ -60,12 +63,21 @@ func (c *cacheState) add(st caches.Stats) {
 	c.Drops += st.Drops
 }
 
+// keptDocument is a Document light holds, and what to call the page it is of.
+type keptDocument struct {
+	of  string
+	doc *ui.Document
+}
+
+// windowsOwn is what the Document of a window itself is called among the pages.
+const windowsOwn = "light"
+
 // documents are the Documents light holds: each window's own, the pages
 // its tabs keep, and those their frames show.
-func (p *Profile) documents() []*ui.Document {
-	var docs []*ui.Document
+func (p *Profile) documents() []keptDocument {
+	var docs []keptDocument
 	for _, s := range p.screens {
-		docs = append(docs, s.doc)
+		docs = append(docs, keptDocument{of: windowsOwn, doc: s.doc})
 		for _, session := range s.sessions {
 			docs = append(docs, session.documents()...)
 		}
@@ -73,22 +85,32 @@ func (p *Profile) documents() []*ui.Document {
 	return docs
 }
 
-// documents are those of the pages the tab keeps and of their frames.
-func (s *session) documents() []*ui.Document {
-	var docs []*ui.Document
-	for _, page := range s.pages {
+// documents are those of the pages the tab keeps and of their frames,
+// which go by the name of the page they are in.
+func (s *session) documents() []keptDocument {
+	var docs []keptDocument
+	for address, page := range s.pages {
 		if page.Doc != nil {
-			docs = append(docs, page.Doc)
+			docs = append(docs, keptDocument{of: calledAs(page, address), doc: page.Doc})
 		}
 	}
-	for _, set := range s.frames {
+	for page, set := range s.frames {
 		for _, f := range set.frameList() {
 			if f.page != nil && f.page.Doc != nil {
-				docs = append(docs, f.page.Doc)
+				docs = append(docs, keptDocument{of: calledAs(page, page.Address), doc: f.page.Doc})
 			}
 		}
 	}
 	return docs
+}
+
+// calledAs is the title of page, else its address.
+func calledAs(page *web.Page, address string) string {
+	if page.Title != "" {
+		return page.Title
+	}
+
+	return address
 }
 
 // cacheStates are the states of the caches of ember and of light, the
@@ -111,20 +133,54 @@ func (p *Profile) cacheStates() []*cacheState {
 	fonts := p.fonts.Stats()
 	fonts.Name = fontsKept
 	add(fonts, true)
-	for _, doc := range p.documents() {
-		for _, st := range doc.Caches().Stats() {
+	for _, kept := range p.documents() {
+		for _, st := range kept.doc.Caches().Stats() {
 			add(st, false)
 		}
 	}
 	return states
 }
 
+// cachesHeld are the caches as the developer tools list them: what each page keeps, by its name,
+// and what all share.
+func (p *Profile) cachesHeld() devtools.Caches {
+	held := devtools.Caches{}
+	at := map[cacheKey]int{}
+	add := func(page string, st caches.Stats, shared bool) {
+		key := cacheKey{name: st.Name, shared: shared}
+		if _, listed := at[key]; !listed {
+			at[key] = len(held.List)
+			held.List = append(held.List, devtools.Cache{Name: st.Name, Shared: shared})
+		}
+		cache := &held.List[at[key]]
+		cache.Parts = append(cache.Parts, devtools.CachePart{Page: page, Stats: st})
+	}
+
+	for _, st := range caches.Shared.Stats() {
+		add("", st, true)
+	}
+	fonts := p.fonts.Stats()
+	fonts.Name = fontsKept
+	add("", fonts, true)
+
+	for _, s := range p.screens {
+		held.Pages += len(s.browser.Tabs)
+	}
+	for _, kept := range p.documents() {
+		for _, st := range kept.doc.Caches().Stats() {
+			add(kept.of, st, false)
+		}
+	}
+
+	return held
+}
+
 // emptyCache empties the caches of key.
 func (p *Profile) emptyCache(key cacheKey) {
 	switch {
 	case !key.shared:
-		for _, doc := range p.documents() {
-			doc.Caches().Empty(key.name)
+		for _, kept := range p.documents() {
+			kept.doc.Caches().Empty(key.name)
 		}
 	case key.name == fontsKept:
 		p.fonts.Empty()
@@ -137,8 +193,8 @@ func (p *Profile) emptyCache(key cacheKey) {
 func (p *Profile) emptyCaches() {
 	caches.Shared.EmptyAll()
 	p.fonts.Empty()
-	for _, doc := range p.documents() {
-		doc.Caches().EmptyAll()
+	for _, kept := range p.documents() {
+		kept.doc.Caches().EmptyAll()
 	}
 }
 

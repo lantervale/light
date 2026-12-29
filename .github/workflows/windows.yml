@@ -49,4 +49,5 @@ jobs:
         run: go test -tags v8 ./pkg/script/... ./internal/dom/...
 
       - name: Test the rest
-        run: go test -tags v8 $(go list ./... | grep -v -e /pkg/script -e /internal/dom)
+        # internal/app takes seven to ten minutes here, and Go ends a package at ten.
+        run: go test -timeout 20m -tags v8 $(go list ./... | grep -v -e /pkg/script -e /internal/dom)

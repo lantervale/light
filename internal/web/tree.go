@@ -448,7 +448,6 @@ func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 		before = webdom.NextSibling(child)
 	}
 	t.Remove(child)
-	t.settleStrays(child)
 	webdom.InsertBefore(parent, child, before)
 	t.changes++
 	t.rehold(parent)
@@ -502,7 +501,6 @@ func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 	webdom.SetAttr(n, name, value)
 	t.renamed(n, before)
 	t.b.heed(n, name, value)
-	t.restray(n, name)
 	t.rehold(n)
 }
 
@@ -513,7 +511,6 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 	before := t.keysOf(n)
 	webdom.RemoveAttr(n, name)
 	t.renamed(n, before)
-	t.restray(n, name)
 	t.rehold(n)
 }
 

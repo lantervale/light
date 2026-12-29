@@ -30,6 +30,7 @@ var pictures = map[string]string{
 	"result":     `<path d="M10 3.5 5.5 8l4.5 4.5"/>`,
 	"folded":     `<path d="M6 4l4 4-4 4z"/>`,
 	"open-fold":  `<path d="M4 6l4 4 4-4z"/>`,
+	"sliders":    `<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6M10 3.5v3M6 9.5v3"/>`,
 	"up":         `<path d="M4.5 9.5 8 6l3.5 3.5"/>`,
 	"down":       `<path d="M4.5 6.5 8 10l3.5-3.5"/>`,
 }

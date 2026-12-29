@@ -58,6 +58,12 @@ type shown struct {
 	// by.
 	world  *world.World
 	closed int
+	// caches are what the Caches tab is told, emptied the caches it asked to empty, limits the
+	// times it asked for where the limits are set, and framesIn how soon it asked for frames.
+	caches   devtools.Caches
+	emptied  []string
+	limits   int
+	framesIn []time.Duration
 	// exported counts the times the screen was asked to save a HAR file,
 	// profiles those it was asked to save a CPU profile.
 	exported int
@@ -169,6 +175,12 @@ func show(t *testing.T) *shown {
 		Clock: func() time.Duration {
 			return time.Duration(float64(s.world.Time().RealElapsed) * float64(time.Second))
 		},
+		Caches: func() devtools.Caches { return s.caches },
+		EmptyCache: func(name string, shared bool) {
+			s.emptied = append(s.emptied, name+" "+strconv.FormatBool(shared))
+		},
+		Limits:  func() { s.limits++ },
+		FrameIn: func(in time.Duration) { s.framesIn = append(s.framesIn, in) },
 		Resized: func(height int) { s.resized = append(s.resized, height) },
 		Width:   func(key string) int { return s.widths[key] },
 		SetWidth: func(key string, width int) {
