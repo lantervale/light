@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -162,8 +161,10 @@ func TestReferencesFollowTheBaseAScriptMakes(t *testing.T) {
 	}
 	head := firstUnder(tree.Root(), func(n *webdom.Node) bool { return webdom.AtomOf(n) == atom.Head })
 	made := func(href string) *webdom.Node {
-		return &webdom.Node{Type: webdom.KindElement, DataAtom: atom.Base, Data: "base",
-			Attr: []html.Attribute{{Key: "href", Val: href}}}
+		base := webdom.NewElementNS(webdom.NamespaceHTML, "base")
+		webdom.SetAttr(base, "href", href)
+
+		return base
 	}
 
 	reads("with no base", "/dir/page")

@@ -5,8 +5,6 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )

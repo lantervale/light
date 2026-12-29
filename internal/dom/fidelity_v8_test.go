@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -34,22 +32,18 @@ func outline(out *strings.Builder, n *webdom.Node, depth int) {
 	pad := strings.Repeat(" ", max(depth, 0))
 	switch webdom.KindOf(n) { //nolint:exhaustive // a document's children are these
 	case webdom.KindElement:
-		attributes := make([]string, len(n.Attr))
-		for i, a := range n.Attr {
-			name := a.Key
-			if a.Namespace != "" {
-				name = a.Namespace + ":" + name
-			}
-			attributes[i] = " " + name + "=" + quoted(a.Val)
+		var attributes []string
+		for a := range webdom.AttributesOf(n) {
+			attributes = append(attributes, " "+a.Name+"="+quoted(a.Value))
 		}
 		slices.Sort(attributes)
-		out.WriteString(pad + "<" + n.Data + strings.Join(attributes, "") + ">\n")
+		out.WriteString(pad + "<" + webdom.TagName(n) + strings.Join(attributes, "") + ">\n")
 	case webdom.KindText:
-		out.WriteString(pad + "#text " + quoted(n.Data) + "\n")
+		out.WriteString(pad + "#text " + quoted(webdom.Text(n)) + "\n")
 	case webdom.KindComment:
-		out.WriteString(pad + "#comment " + quoted(n.Data) + "\n")
+		out.WriteString(pad + "#comment " + quoted(webdom.Text(n)) + "\n")
 	case webdom.KindDoctype:
-		out.WriteString(pad + "#doctype " + n.Data + "\n")
+		out.WriteString(pad + "#doctype " + webdom.TagName(n) + "\n")
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		outline(out, c, depth+1)
@@ -63,7 +57,7 @@ func quoted(text string) string {
 
 func parsed(t *testing.T, markup string) string {
 	t.Helper()
-	root, err := html.ParseWithOptions(strings.NewReader(markup), html.ParseOptionEnableScripting(true))
+	root, err := webdom.Parse(markup, true)
 	if err != nil {
 		t.Fatal(err)
 	}

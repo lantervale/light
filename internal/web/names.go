@@ -1,10 +1,6 @@
 package web
 
 import (
-	"strings"
-
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/dom"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -13,39 +9,6 @@ import (
 // Prefixes are the prefixes elements were written or made with, by
 // element: the tree keeps an element under its local name.
 type Prefixes map[*webdom.Node]string
-
-// AttrName is the name of an attribute as the DOM has it: its
-// namespace, "" for none, its prefix and its local name. The tree
-// keeps the attributes of XML, XLink and the declarations of
-// namespaces as HTML's parser does, under those short names when they
-// have their usual prefix, and any other attribute of a namespace
-// under its address, its key the name it was written with.
-func AttrName(a html.Attribute) (string, string, string) {
-	switch a.Namespace {
-	case "":
-		return "", "", a.Key
-	case xmlPrefix:
-		return xmlAddress, xmlPrefix, a.Key
-	case xmlnsPrefix:
-		return xmlnsAddress, xmlnsPrefix, a.Key
-	case xlinkPrefix:
-		return xlinkAddress, xlinkPrefix, a.Key
-	}
-	if before, after, found := strings.Cut(a.Key, ":"); found {
-		return a.Namespace, before, after
-	}
-	return a.Namespace, "", a.Key
-}
-
-// Namespaced reports whether an attribute is of a namespace under its
-// address: one XML or a script gave it, which nothing of HTML reads.
-func Namespaced(a html.Attribute) bool {
-	switch a.Namespace {
-	case "", xmlPrefix, xmlnsPrefix, xlinkPrefix:
-		return false
-	}
-	return true
-}
 
 // AttrNS is the attribute of n of a local name in a namespace, and
 // whether it has one.
@@ -57,30 +20,6 @@ func (t *Tree) AttrNS(n *webdom.Node, space, local string) (string, bool) {
 	}
 
 	return webdom.AttrNS(n, space, local)
-}
-
-// QualifiedAttr is the name of an attribute as its markup writes it.
-func QualifiedAttr(a html.Attribute) string {
-	switch a.Namespace {
-	case xmlPrefix, xmlnsPrefix, xlinkPrefix:
-		return a.Namespace + ":" + a.Key
-	}
-	return a.Key
-}
-
-// NamedAttr is an attribute of a namespace, a prefix and a local name
-// as the tree keeps it.
-func NamedAttr(space, prefix, local, value string) html.Attribute {
-	switch {
-	case space == "":
-		return html.Attribute{Key: local, Val: value}
-	case space == xmlAddress && prefix == xmlPrefix, space == xmlnsAddress && prefix == xmlnsPrefix,
-		space == xlinkAddress && prefix == xlinkPrefix:
-		return html.Attribute{Namespace: prefix, Key: local, Val: value}
-	case prefix == "":
-		return html.Attribute{Namespace: space, Key: local, Val: value}
-	}
-	return html.Attribute{Namespace: space, Key: prefix + ":" + local, Val: value}
 }
 
 // prefixed is the name an attribute of a namespace is written with: of none, a

@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
@@ -34,12 +32,12 @@ func (c *trees) differf(kind string, n *webdom.Node, format string, args ...any)
 	if _, known := c.apart[kind]; known {
 		return
 	}
-	where := "<" + n.Data + ">"
+	where := "<" + webdom.TagName(n) + ">"
 	if webdom.IsText(n) {
-		where = "text " + strconv.Quote(n.Data)
+		where = "text " + strconv.Quote(webdom.Text(n))
 	}
 	if webdom.Parent(n) != nil {
-		where += " in <" + webdom.Parent(n).Data + ">"
+		where += " in <" + webdom.TagName(webdom.Parent(n)) + ">"
 	}
 
 	c.apart[kind] = fmt.Sprintf("%s: %s, after %s", where, fmt.Sprintf(format, args...), c.after)
@@ -91,13 +89,13 @@ func (c *trees) element(n *webdom.Node) {
 	tree := c.s.page.Tree
 	u := tree.Node(n)
 	if u == nil {
-		c.differf("left out: "+n.Data, n, "ui has none")
+		c.differf("left out: "+webdom.TagName(n), n, "ui has none")
 		return
 	}
 	if back := tree.Of(u); back != n {
 		c.differf("not found back", n, "ui's element is not known as its own")
 	}
-	if u.TagName() != n.Data {
+	if u.TagName() != webdom.TagName(n) {
 		c.differf("tag name", n, "ui's is %q", u.TagName())
 	}
 	c.attributes(n, u)
@@ -157,22 +155,22 @@ func (c *trees) children(n *webdom.Node, u *ui.Node) {
 	}
 	for _, k := range got {
 		if !slices.Contains(want, k) {
-			c.differf("added under "+n.Data+": "+k.TagName(), n, "ui holds a <%s> the page does not have there", k.TagName())
+			c.differf("added under "+webdom.TagName(n)+": "+k.TagName(), n, "ui holds a <%s> the page does not have there", k.TagName())
 		}
 	}
 	for _, k := range want {
 		if slices.Contains(got, k) {
 			continue
 		}
-		c.differf("elsewhere under "+n.Data+": "+k.TagName(), n, "ui does not hold its <%s> there", k.TagName())
+		c.differf("elsewhere under "+webdom.TagName(n)+": "+k.TagName(), n, "ui does not hold its <%s> there", k.TagName())
 	}
 }
 
 func (c *trees) text(k *webdom.Node, shown *ui.Node) {
 	switch {
 	case shown == nil:
-		c.differf("text left out of "+webdom.Parent(k).Data, k, "ui has none")
-	case shown.Text() != k.Data:
+		c.differf("text left out of "+webdom.TagName(webdom.Parent(k)), k, "ui has none")
+	case shown.Text() != webdom.Text(k):
 		c.differf("text changed", k, "ui's is %q", shown.Text())
 	}
 }

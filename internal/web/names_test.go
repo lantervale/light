@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -19,9 +17,8 @@ func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 	}
 	r := webdom.FirstChild(root)
 	var got []string
-	for _, a := range r.Attr {
-		space, prefix, local := AttrName(a)
-		got = append(got, strings.Join([]string{space, prefix, local, QualifiedAttr(a), a.Val}, "|"))
+	for a := range webdom.AttributesOf(r) {
+		got = append(got, strings.Join([]string{a.Namespace, a.Prefix, a.Local(), a.Name, a.Value}, "|"))
 	}
 	want := []string{
 		"http://www.w3.org/2000/xmlns/|xmlns|p|xmlns:p|urn:p",
@@ -36,25 +33,10 @@ func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 		t.Errorf("the attributes are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	c, e := webdom.FirstChild(r), webdom.LastChild(r)
-	if prefixes[r] != "p" || prefixes[c] != "" || prefixes[e] != "p" || r.Data != "r" || r.Namespace != "urn:p" ||
-		c.Namespace != "urn:d" {
-		t.Errorf("the prefixes are %q %q %q, the root %s in %s, c in %s", prefixes[r], prefixes[c], prefixes[e], r.Data,
-			r.Namespace, c.Namespace)
-	}
-	for _, c := range []struct{ space, prefix, local, key, in string }{
-		{"", "", "a:b", "a:b", ""},
-		{"urn:x", "", "a", "a", "urn:x"},
-		{"urn:x", "q", "a", "q:a", "urn:x"},
-		{"http://www.w3.org/XML/1998/namespace", "xml", "id", "id", "xml"},
-		{"http://www.w3.org/XML/1998/namespace", "other", "id", "other:id", "http://www.w3.org/XML/1998/namespace"},
-		{"http://www.w3.org/1999/xlink", "", "href", "href", "http://www.w3.org/1999/xlink"},
-	} {
-		a := NamedAttr(c.space, c.prefix, c.local, "v")
-		space, prefix, local := AttrName(a)
-		if a.Key != c.key || a.Namespace != c.in || space != c.space || prefix != c.prefix || local != c.local {
-			t.Errorf("%s %s:%s is kept as %q in %q and read back as %s %s:%s", c.space, c.prefix, c.local, a.Key,
-				a.Namespace, space, prefix, local)
-		}
+	if prefixes[r] != "p" || prefixes[c] != "" || prefixes[e] != "p" || webdom.TagName(r) != "r" ||
+		webdom.NamespaceOf(r) != "urn:p" || webdom.NamespaceOf(c) != "urn:d" {
+		t.Errorf("the prefixes are %q %q %q, the root %s in %s, c in %s", prefixes[r], prefixes[c], prefixes[e],
+			webdom.TagName(r), webdom.NamespaceOf(r), webdom.NamespaceOf(c))
 	}
 }
 
@@ -88,12 +70,12 @@ func TestXMLIsWrittenWithThePrefixesItsNamespacesNeed(t *testing.T) {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, want)
 		}
 	}
-	made := &webdom.Node{Type: webdom.KindElement, Data: "root", Namespace: "uri1", Attr: []html.Attribute{
-		NamedAttr("http://www.w3.org/2000/xmlns/", "xmlns", "p", "uri2"), NamedAttr("uri3", "p", "a", "1"),
-		NamedAttr("uri3", "", "b", "2"), NamedAttr("uri4", "q", "c", "3"),
-	}}
-	child := &webdom.Node{Type: webdom.KindElement, Data: "child", Namespace: "uri5"}
-	made.AppendChild(child)
+	made := webdom.NewElementNS("uri1", "root")
+	webdom.SetAttrNS(made, "http://www.w3.org/2000/xmlns/", "xmlns:p", "uri2")
+	webdom.SetAttrNS(made, "uri3", "p:a", "1")
+	webdom.SetAttrNS(made, "uri3", "b", "2")
+	webdom.SetAttrNS(made, "uri4", "q:c", "3")
+	webdom.Append(made, webdom.NewElementNS("uri5", "child"))
 	prefixed := func(*webdom.Node) string { return "p" }
 	want := `<ns1:root xmlns:ns1="uri1" xmlns:p="uri2" xmlns:ns2="uri3" ns2:a="1" ns2:b="2" xmlns:ns3="uri4" ns3:c="3">` +
 		`<p:child xmlns:p="uri5"/></ns1:root>`

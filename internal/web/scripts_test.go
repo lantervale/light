@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
@@ -197,8 +195,8 @@ func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document
 		t.Errorf("the template's content is %v", content)
 	}
 	without := webdom.NextSibling(webdom.NextSibling(webdom.NextSibling(tree.byID("shown"))))
-	if without.Data != "noscript" || !webdom.IsText(webdom.FirstChild(without)) ||
-		webdom.FirstChild(without).Data != `<p id="without">without</p>` {
+	if webdom.TagName(without) != "noscript" || !webdom.IsText(webdom.FirstChild(without)) ||
+		webdom.Text(webdom.FirstChild(without)) != `<p id="without">without</p>` {
 		t.Errorf("the noscript is %v holding %v", without, webdom.FirstChild(without))
 	}
 	shown := doc.ByID("shown")
@@ -223,16 +221,16 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 		}
 	}
 	nodes := tree.Fragment(`lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`, "div")
-	if len(nodes) != 5 || !webdom.IsText(nodes[0]) || nodes[0].Data != "lead " || attr(nodes[1], "class") != "k" ||
-		webdom.KindOf(nodes[2]) != webdom.KindComment || nodes[3].Data != "script" || webdom.Parent(nodes[3]) != nil ||
-		nodes[4].Data != "cell" {
+	if len(nodes) != 5 || !webdom.IsText(nodes[0]) || webdom.Text(nodes[0]) != "lead " || attr(nodes[1], "class") != "k" ||
+		webdom.KindOf(nodes[2]) != webdom.KindComment || webdom.TagName(nodes[3]) != "script" || webdom.Parent(nodes[3]) != nil ||
+		webdom.Text(nodes[4]) != "cell" {
 		t.Fatalf("the fragment is %d nodes: %v", len(nodes), nodes)
 	}
 	if len(page.Scripts) != 0 {
 		t.Error("a fragment's script is among the page's")
 	}
 	rows := tree.Fragment(`<tr><td>a</td><td>b</td></tr>`, "tbody")
-	if len(rows) != 1 || rows[0].Data != "tr" || webdom.NextSibling(webdom.FirstChild(rows[0])) != webdom.LastChild(rows[0]) {
+	if len(rows) != 1 || webdom.TagName(rows[0]) != "tr" || webdom.NextSibling(webdom.FirstChild(rows[0])) != webdom.LastChild(rows[0]) {
 		t.Errorf("a row read in a tbody is %v", rows)
 	}
 }
@@ -309,7 +307,7 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 	if href, _ := page.Doc.ByID("a").Attr("href"); href != "/next" {
 		t.Errorf("the link's href is %q", href)
 	}
-	if content := page.Tree.Content(page.Tree.byID("t")); content == nil || webdom.FirstChild(content).Data != "b" {
+	if content := page.Tree.Content(page.Tree.byID("t")); content == nil || webdom.TagName(webdom.FirstChild(content)) != "b" {
 		t.Error("the template's content is not kept apart")
 	}
 	srv, seen := answers(t, by)

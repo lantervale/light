@@ -57,8 +57,6 @@ type Tree struct {
 	of    map[*ui.Node]*webdom.Node
 	// changes counts what changed the tree (Changes).
 	changes int
-	// contents is what each template holds.
-	contents map[*webdom.Node]*webdom.Node
 	// templates are the template elements by what they hold.
 	templates map[*webdom.Node]*webdom.Node
 	// ids are the page's elements by id, nil until one is asked for
@@ -168,13 +166,13 @@ func (t *Tree) Tag(u *ui.Node) string {
 }
 
 // Content is what a template element holds, nil for another element.
-func (t *Tree) Content(n *webdom.Node) *webdom.Node { return t.contents[n] }
+func (t *Tree) Content(n *webdom.Node) *webdom.Node { return webdom.ContentOf(n) }
 
 // Element is a new element of that tag, in a namespace ("svg", "math")
 // or in HTML's for "".
 func (t *Tree) Element(tag, namespace string) *webdom.Node {
 	n := webdom.NewElementNS(addressOf(namespace), tag)
-	if webdom.AtomOf(n) == atom.Template {
+	if webdom.IsHTML(n, webdom.Template) {
 		t.GiveContent(n)
 	}
 	return n
@@ -301,6 +299,9 @@ func (w attributeOrder) restore(n *webdom.Node) {
 			webdom.SetAttributes(n, order)
 		}
 	}
+	if content := webdom.ContentOf(n); content != nil {
+		w.restore(content)
+	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		w.restore(c)
 	}
@@ -309,12 +310,11 @@ func (w attributeOrder) restore(n *webdom.Node) {
 // apart sets what the templates under n hold apart from them, as
 // scripts find it: in their content.
 func (t *Tree) apart(n *webdom.Node) {
-	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Template && inHTML(n) && t.contents[n] == nil {
-		content := webdom.NewOfKind(webdom.KindDocument, "", "")
+	if content := webdom.ContentOf(n); content != nil {
 		for c := webdom.FirstChild(n); c != nil; c = webdom.FirstChild(n) {
 			webdom.Append(content, c)
 		}
-		t.hold(n, content)
+		t.GiveContent(n)
 		t.apart(content)
 		return
 	}
@@ -526,8 +526,9 @@ func (t *Tree) Forget(n *webdom.Node) {
 		delete(t.of, u)
 		delete(t.shown, n)
 	}
-	delete(t.templates, t.contents[n])
-	delete(t.contents, n)
+	if content := webdom.ContentOf(n); content != nil {
+		delete(t.templates, content)
+	}
 	delete(t.b.held, n)
 }
 
@@ -539,10 +540,10 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 	from.Remove(n)
 	var each func(c *webdom.Node)
 	each = func(c *webdom.Node) {
-		content := from.contents[c]
+		content := webdom.ContentOf(c)
 		from.Forget(c)
 		if content != nil {
-			t.hold(c, content)
+			t.GiveContent(c)
 			each(content)
 		}
 		for k := webdom.FirstChild(c); k != nil; k = webdom.NextSibling(k) {

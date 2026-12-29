@@ -4,9 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -15,13 +12,12 @@ import (
 // auto read from the text, a bdi's own, else the parent's, ltr at the
 // root.
 func TestDirMatchesHTMLsDirectionality(t *testing.T) {
-	nodes, parseErr := html.ParseFragment(strings.NewReader(`<div id="root">`+
+	nodes, parseErr := webdom.ParseFragment(`<div id="root">`+
 		`<div id="rtl" dir="RTL"><span id="in-rtl"></span><span id="ltr-in-rtl" dir="ltr"></span></div>`+
 		`<div id="auto-he" dir="auto">שלום</div><div id="auto-la" dir="auto">hello</div>`+
 		`<div id="auto-skip" dir="auto"><span id="skipped" dir="rtl">ש</span>abc</div>`+
 		`<div id="auto-empty" dir="auto"></div><bdi id="bdi">ש</bdi>`+
-		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`),
-		&webdom.Node{Type: webdom.KindElement, Data: "body", DataAtom: atom.Body})
+		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`, "body", true)
 	if parseErr != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), parseErr)
 	}

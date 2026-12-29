@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAMetaRefreshIsFoundHoweverItIsWritten(t *testing.T) {
@@ -88,14 +90,14 @@ func TestTheScanMakesNothingOfTagsThatLinkToNothing(t *testing.T) {
 func TestAttributesKeepTheOrderAPageWroteThemIn(t *testing.T) {
 	const page = `<a href="/a" class="x" title="A">a</a><a class="x" href="/b">b</a><b title="c" id="c">c</b>` +
 		`<a title="d" href="/d">d</a>`
-	tree, err := html.Parse(strings.NewReader(page))
+	tree, err := webdom.Parse(page, false)
 	require.NoError(t, err)
 
 	order, _ := writtenIn(page)
 	order.restore(tree)
 
 	var got strings.Builder
-	require.NoError(t, html.Render(&got, tree))
+	require.NoError(t, webdom.Render(&got, tree))
 	assert.Equal(t, "<html><head></head><body>"+page+"</body></html>", got.String())
 }
 

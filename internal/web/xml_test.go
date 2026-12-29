@@ -5,11 +5,26 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/light/internal/webdom"
 )
+
+// shortSpace is the namespace of an element as shape writes it: none for HTML's.
+func shortSpace(n *webdom.Node) string {
+	switch space := webdom.NamespaceOf(n); space {
+	case webdom.NamespaceHTML:
+		return ""
+	case webdom.NamespaceSVG:
+		return "svg|"
+	case webdom.NamespaceMathML:
+		return "math|"
+	case "":
+		return NoNamespace + "|"
+	default:
+		return space + "|"
+	}
+}
 
 // shape is a tree written so a test reads it: an element as
 // <namespace|name attributes>, a text in quotes, a CDATA section in
@@ -20,30 +35,24 @@ func shape(n *webdom.Node) string {
 	write = func(n *webdom.Node) {
 		switch webdom.KindOf(n) { //nolint:exhaustive // the tree has no other
 		case webdom.KindText:
-			if n.Namespace == CDATASection {
-				out.WriteString("[" + n.Data + "]")
-				return
-			}
-			out.WriteString(`"` + n.Data + `"`)
+			out.WriteString(`"` + webdom.Text(n) + `"`)
+			return
+		case webdom.KindCDATA:
+			out.WriteString("[" + webdom.Text(n) + "]")
 			return
 		case webdom.KindComment:
-			if n.Namespace == Instruction {
-				out.WriteString("<?" + InstructionTarget(n) + " " + n.Data + "?>")
-				return
-			}
-			out.WriteString("<!--" + n.Data + "-->")
+			out.WriteString("<!--" + webdom.Text(n) + "-->")
+			return
+		case webdom.KindInstruction:
+			out.WriteString("<?" + webdom.TagName(n) + " " + webdom.Text(n) + "?>")
 			return
 		case webdom.KindDoctype:
-			out.WriteString("<!" + n.Data + " " + attr(n, doctypePublic) + " " + attr(n, doctypeSystem) + ">")
+			out.WriteString("<!" + webdom.TagName(n) + " " + attr(n, doctypePublic) + " " + attr(n, doctypeSystem) + ">")
 			return
 		case webdom.KindElement:
-			out.WriteString("<")
-			if n.Namespace != "" {
-				out.WriteString(n.Namespace + "|")
-			}
-			out.WriteString(n.Data)
-			for _, a := range n.Attr {
-				out.WriteString(" " + QualifiedAttr(a) + "=" + a.Val)
+			out.WriteString("<" + shortSpace(n) + webdom.TagName(n))
+			for a := range webdom.AttributesOf(n) {
+				out.WriteString(" " + a.Name + "=" + a.Value)
 			}
 			out.WriteString(">")
 		}
@@ -201,7 +210,7 @@ func TestAnXMLDocumentIsDecodedByItsMarkItsHeaderThenItsDeclaration(t *testing.T
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if got := webdom.FirstChild(webdom.FirstChild(root)).Data; got != c.want {
+		if got := webdom.Text(webdom.FirstChild(webdom.FirstChild(root))); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -217,9 +226,9 @@ func TestAFragmentOfXMLIsReadWithinItsElement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	holder := &webdom.Node{Type: webdom.KindDocument}
+	holder := webdom.NewOfKind(webdom.KindDocument, "", "")
 	for _, n := range nodes {
-		holder.AppendChild(n)
+		webdom.Append(holder, n)
 	}
 	if got, want := shape(holder), "\"text\"<b>\"bold\"</><svg|g></>[<]\"\u00a0\"<!--c-->"; got != want {
 		t.Fatalf("got %s, want %s", got, want)

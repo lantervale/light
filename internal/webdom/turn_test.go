@@ -1,4 +1,4 @@
-package webdom_test
+package webdom
 
 import (
 	"fmt"
@@ -7,9 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lantervale/ember/dom"
-
-	"github.com/lantervale/light/internal/webdom"
+	"golang.org/x/net/html"
 )
 
 // TestATurnedPageSaysWhatTheParserMade holds the two trees of a page against
@@ -77,13 +75,13 @@ func pagesUnder(t *testing.T, folder string) []string {
 
 func sameWhenTurned(t *testing.T, markup string) {
 	t.Helper()
-	root, err := webdom.Parse(markup, true)
+	root, err := html.ParseWithOptions(strings.NewReader(markup), html.ParseOptionEnableScripting(true))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want := saidByTheDoor(root)
-	got := saidByEmber(webdom.Turned(root))
+	want := saidByTheParser(root)
+	got := saidByEmber(turned(root))
 
 	for i := range max(len(want), len(got)) {
 		if i >= len(want) || i >= len(got) || want[i] != got[i] {
@@ -100,24 +98,45 @@ func at(lines []string, i int) string {
 	return "none"
 }
 
-// saidByTheDoor is a line for each node of the parser's tree, in the order of the
-// page: its depth, what it is, and its attributes.
-func saidByTheDoor(root *webdom.Node) []string {
+// saidByTheParser is a line for each node of the parser's tree, in the order of the
+// page: its depth, what it is, and its attributes, of those written twice the first.
+func saidByTheParser(root *html.Node) []string {
+	kinds := map[html.NodeType]Kind{
+		html.ElementNode: KindElement, html.TextNode: KindText, html.CommentNode: KindComment,
+		html.DoctypeNode: KindDoctype, html.DocumentNode: KindDocument,
+	}
+	spaces := map[string]string{"": NamespaceHTML, "svg": NamespaceSVG, "math": NamespaceMathML}
+	prefixes := map[string]string{"xlink": xlinkAddress, "xml": xmlAddress, "xmlns": xmlnsAddress}
+
 	var lines []string
-	var walk func(n *webdom.Node, depth int)
-	walk = func(n *webdom.Node, depth int) {
-		line := said(depth, int(webdom.KindOf(n)), webdom.NamespaceOf(n), webdom.TagName(n), webdom.Text(n))
+	var walk func(n *html.Node, depth int)
+	walk = func(n *html.Node, depth int) {
+		space, name, text := "", n.Data, ""
+		switch n.Type {
+		case html.ElementNode:
+			space = spaces[n.Namespace]
+		case html.TextNode, html.CommentNode:
+			name, text = "", n.Data
+		case html.DocumentNode:
+			name = ""
+		}
+		line := said(depth, int(kinds[n.Type]), space, name, text)
 		met := map[[2]string]bool{}
-		for a := range webdom.AttributesOf(n) {
-			key := [2]string{a.Namespace, a.Local()}
-			if !met[key] {
-				line += attribute(a.Namespace, a.Prefix, a.Name, a.Value)
+		for _, a := range n.Attr {
+			key := [2]string{a.Namespace, a.Key}
+			if met[key] {
+				continue
 			}
 			met[key] = true
+			written := a.Key
+			if a.Namespace != "" {
+				written = a.Namespace + ":" + a.Key
+			}
+			line += attribute(prefixes[a.Namespace], a.Namespace, written, a.Val)
 		}
 		lines = append(lines, line)
 
-		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			walk(c, depth+1)
 		}
 	}
@@ -126,38 +145,22 @@ func saidByTheDoor(root *webdom.Node) []string {
 	return lines
 }
 
-// saidByEmber is the same of ember's.
-func saidByEmber(root *dom.Node) []string {
-	kinds := map[dom.Kind]webdom.Kind{
-		dom.KindElement: webdom.KindElement, dom.KindText: webdom.KindText, dom.KindComment: webdom.KindComment,
-		dom.KindDoctype: webdom.KindDoctype, dom.KindDocument: webdom.KindDocument,
-		dom.KindInstruction: webdom.KindInstruction, dom.KindCDATA: webdom.KindCDATA,
-	}
-
+// saidByEmber is the same of the nodes it was turned into.
+func saidByEmber(root *Node) []string {
 	var lines []string
-	var walk func(n *dom.Node, depth int)
-	walk = func(n *dom.Node, depth int) {
-		kind := kinds[dom.KindOf(n)]
-		name, text := n.TagName(), ""
-		switch kind {
-		case webdom.KindText, webdom.KindCDATA, webdom.KindComment:
-			name, text = "", n.Text()
-		case webdom.KindInstruction:
-			text = n.Text()
-		case webdom.KindDocument:
-			name = ""
-		}
-		line := said(depth, int(kind), dom.NamespaceOf(n), name, text)
-		for a := range dom.AttributesOf(n) {
+	var walk func(n *Node, depth int)
+	walk = func(n *Node, depth int) {
+		line := said(depth, int(KindOf(n)), NamespaceOf(n), TagName(n), Text(n))
+		for a := range AttributesOf(n) {
 			line += attribute(a.Namespace, a.Prefix, a.Name, a.Value)
 		}
 		lines = append(lines, line)
 
 		holds := n
-		if content := dom.ContentOf(n); content != nil {
+		if content := ContentOf(n); content != nil {
 			holds = content
 		}
-		for c := dom.FirstChild(holds); c != nil; c = dom.NextSibling(c) {
+		for c := FirstChild(holds); c != nil; c = NextSibling(c) {
 			walk(c, depth+1)
 		}
 	}
@@ -174,36 +177,33 @@ func attribute(namespace, prefix, name, value string) string {
 	return fmt.Sprintf(" {%s|%s}%s=%q", namespace, prefix, name, value)
 }
 
-func TestWhatATemplateHoldsIsItsContentWhenTurned(t *testing.T) {
-	template := webdom.Turned(parsed(t, `<template><p>in</p><template>deeper</template></template>`))
+func firstOf(t *testing.T, markup string) *Node {
+	t.Helper()
+	nodes, err := ParseFragment(markup, "body", true)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	content := dom.ContentOf(template)
-	if dom.FirstChild(template) != nil || content == nil {
+	return nodes[0]
+}
+
+func TestWhatATemplateHoldsIsItsContent(t *testing.T) {
+	template := firstOf(t, `<template><p>in</p><template>deeper</template></template>`)
+
+	content := ContentOf(template)
+	if FirstChild(template) != nil || content == nil {
 		t.Fatal("what the template holds is its child")
 	}
-	inner := dom.LastChild(content)
-	if got := dom.ContentOf(inner); got == nil || got.Text() != "deeper" {
+	inner := LastChild(content)
+	if got := ContentOf(inner); got == nil || got.Text() != "deeper" {
 		t.Errorf("the template in it holds %v", got)
 	}
 }
 
-func TestOfAnAttributeWrittenTwiceTheFirstCountsWhenTurned(t *testing.T) {
-	n := webdom.Turned(parsed(t, `<p id=one class=a id=two class=b title=x title=y>`))
+func TestOfAnAttributeWrittenTwiceTheFirstCounts(t *testing.T) {
+	n := firstOf(t, `<p id=one class=a id=two class=b title=x title=y>`)
 
-	if title, _ := n.Attr("title"); n.ID() != "one" || !n.HasClass("a") || n.HasClass("b") || title != "x" {
+	if title, _ := Attr(n, "title"); n.ID() != "one" || !n.HasClass("a") || n.HasClass("b") || title != "x" {
 		t.Errorf("it is %s", saidByEmber(n)[0])
-	}
-}
-
-func TestATurnedInstructionAndCDATASayWhatTheyDid(t *testing.T) {
-	holder := webdom.NewElementNS("urn:x", "item")
-	webdom.Append(holder, webdom.NewOfKind(webdom.KindInstruction, "xml-stylesheet", `href="a.css"`))
-	webdom.Append(holder, webdom.NewOfKind(webdom.KindCDATA, "", "a < b"))
-
-	want := saidByTheDoor(holder)
-	got := saidByEmber(webdom.Turned(holder))
-
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("they are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

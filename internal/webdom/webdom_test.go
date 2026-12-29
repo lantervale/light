@@ -46,18 +46,6 @@ func TestANodeSaysWhatItIs(t *testing.T) {
 	}
 }
 
-func TestAParsedElementIsKnownByItsAtomInSVGToo(t *testing.T) {
-	made := webdom.NewParsedElement(webdom.NamespaceSVG, "title")
-	parsed := webdom.FirstChild(parsed(t, `<svg><title>words</title></svg>`))
-
-	if webdom.AtomOf(made) != atom.Title || webdom.AtomOf(parsed) != atom.Title {
-		t.Errorf("a title of SVG is the atom %v made, %v parsed", webdom.AtomOf(made), webdom.AtomOf(parsed))
-	}
-	if got := webdom.AtomOf(webdom.NewParsedElement("urn:x", "title")); got != 0 {
-		t.Errorf("a title of another namespace is the atom %v", got)
-	}
-}
-
 func TestATextIsBothKindsOfText(t *testing.T) {
 	for _, c := range []struct {
 		kind webdom.Kind
@@ -205,7 +193,7 @@ func TestAnElementOfHTMLIsKnownByItsAtom(t *testing.T) {
 	}{
 		{webdom.NamespaceHTML, "table", atom.Table}, {webdom.NamespaceHTML, "own-thing", 0},
 		{webdom.NamespaceSVG, "svg", atom.Svg}, {webdom.NamespaceSVG, "circle", 0}, {"", "table", 0},
-		{webdom.NamespaceSVG, "title", 0},
+		{webdom.NamespaceSVG, "title", atom.Title},
 	} {
 		if got := webdom.AtomOf(webdom.NewElementNS(c.space, c.tag)); got != c.want {
 			t.Errorf("%s of %q is the atom %v, want %v", c.tag, c.space, got, c.want)

@@ -19,7 +19,7 @@ func TestAPageAtRestIsNotReadForItsSheetsAgain(t *testing.T) {
 	// A text written past the tree, which counts what changes it, shows
 	// whether a frame read the page.
 	text := webdom.FirstChild(s.page.Tree.ByID("own"))
-	text.Data = "#box { width: 200px }"
+	webdom.SetText(text, "#box { width: 200px }")
 	s.wide(100, "a frame with nothing changed")
 
 	box := s.page.Tree.ByID("box")

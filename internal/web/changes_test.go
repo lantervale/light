@@ -3,8 +3,6 @@ package web_test
 import (
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -36,7 +34,7 @@ func TestATreeCountsWhatChangesIt(t *testing.T) {
 			t.Errorf("%s: the tree counts a change is %v, want %v", c.name, changed, c.changes)
 		}
 	}
-	if !webdom.IsText(webdom.FirstChild(box)) || webdom.FirstChild(box).Data != "other" {
-		t.Errorf("the box holds %q, want its new text", webdom.FirstChild(box).Data)
+	if !webdom.IsText(webdom.FirstChild(box)) || webdom.Text(webdom.FirstChild(box)) != "other" {
+		t.Errorf("the box holds %q, want its new text", webdom.Text(webdom.FirstChild(box)))
 	}
 }

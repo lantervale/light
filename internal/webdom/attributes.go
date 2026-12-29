@@ -2,6 +2,7 @@ package webdom
 
 import (
 	"iter"
+	"slices"
 
 	"github.com/lantervale/ember/dom"
 )
@@ -30,8 +31,8 @@ func SetAttr(n *Node, name, value string) { n.SetAttr(name, value) }
 
 // SetAttributes gives n these attributes in that order, in the place of its own.
 func SetAttributes(n *Node, attributes []Attribute) {
-	for _, was := range n.Attrs() {
-		n.RemoveAttr(was.Name)
+	for _, was := range slices.Collect(AttributesOf(n)) {
+		RemoveAttrNS(n, was.Namespace, was.Local())
 	}
 	for _, a := range attributes {
 		SetAttrNS(n, a.Namespace, a.Name, a.Value)

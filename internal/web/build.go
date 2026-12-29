@@ -281,7 +281,7 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, shown: map[*webdom.Node]*ui.Node{}, of: map[*ui.Node]*webdom.Node{},
-			contents: map[*webdom.Node]*webdom.Node{}, templates: map[*webdom.Node]*webdom.Node{}}
+			templates: map[*webdom.Node]*webdom.Node{}}
 	}
 	return b
 }

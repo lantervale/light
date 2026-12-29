@@ -6,8 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -123,8 +121,8 @@ func TestABaseAddedToAPageThatHadNoneIsFound(t *testing.T) {
 func firstNamed(tree *web.Tree, n *webdom.Node, name string) *webdom.Node {
 	own, _ := tree.Attr(n, "name")
 	id, _ := tree.Attr(n, "id")
-	byName := slices.Contains([]string{"form", "img", "object", "iframe"}, n.Data) && own == name
-	byID := (n.Data == "object" || n.Data == "img" && own != "") && id == name
+	byName := slices.Contains([]string{"form", "img", "object", "iframe"}, webdom.TagName(n)) && own == name
+	byID := (webdom.TagName(n) == "object" || webdom.TagName(n) == "img" && own != "") && id == name
 	if byName || byID {
 		return n
 	}
@@ -140,7 +138,7 @@ func firstNamed(tree *web.Tree, n *webdom.Node, name string) *webdom.Node {
 // that name, found by reading the page.
 func holdsFrame(tree *web.Tree, n *webdom.Node, name string) bool {
 	own, _ := tree.Attr(n, "name")
-	if n.Data == "iframe" && own == name {
+	if webdom.TagName(n) == "iframe" && own == name {
 		return true
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {

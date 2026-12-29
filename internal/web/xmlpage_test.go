@@ -89,7 +89,8 @@ func TestADocumentOfXMLThatIsNoPageKeepsItsTreeForScripts(t *testing.T) {
 			t.Fatalf("%s has a tree read as XML for scripts: %t, from %v", path, tree != nil, page.Base)
 		}
 		entry := tree.byID("e")
-		if entry == nil || entry.Data != "entry" || entry.Namespace != "urn:a" || webdom.Parent(entry).Data != "feed" ||
+		if entry == nil || webdom.TagName(entry) != "entry" || webdom.NamespaceOf(entry) != "urn:a" ||
+			webdom.TagName(webdom.Parent(entry)) != "feed" ||
 			webdom.Parent(webdom.Parent(entry)) != tree.Root() {
 			t.Fatalf("%s: the tree holds %v", path, entry)
 		}

@@ -46,10 +46,10 @@ func TestAScriptStandsWhereThePageHasItAndIsNotDrawn(t *testing.T) {
 	for c := webdom.FirstChild(box); c != nil; c = webdom.NextSibling(c) {
 		u := page.Tree.Node(c)
 		if u == nil || u.Parent() != page.Tree.Node(box) {
-			t.Fatalf("ember has the %s elsewhere", c.Data)
+			t.Fatalf("ember has the %s elsewhere", webdom.TagName(c))
 		}
 		boxes, drawn := page.Doc.BoxesOf(u)
-		if c.Data == "script" && drawn && boxes.Border.W > 0 {
+		if webdom.IsHTML(c, webdom.Script) && drawn && boxes.Border.W > 0 {
 			t.Errorf("a script is drawn %v wide", boxes.Border.W)
 		}
 	}
