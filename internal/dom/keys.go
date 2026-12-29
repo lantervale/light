@@ -76,7 +76,13 @@ func (r *Runtime) letGo(e ui.Event, hears, inTime bool) bool {
 	}
 	r.waiting = append(r.waiting, func() { r.Fire(r.keyTarget(), "keyup", s.carries(heldWith(e))) })
 
-	return e.Key == device.KeySpace && r.spaceLeft
+	if e.Key != device.KeySpace || r.spaceLeft == nil {
+		return false
+	}
+	prevented := r.spaceLeft
+	r.spaceLeft = nil
+
+	return r.heldBack(prevented, true, inTime)
 }
 
 func heldWith(e ui.Event) Keys {

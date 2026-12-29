@@ -48,16 +48,18 @@ func (r *Runtime) clicksByKey(e ui.Event, held Keys) bool {
 // the key: a script prevented it or its click. It is told inTime where ui has not acted on the key
 // yet.
 func (r *Runtime) clickedByKey(e ui.Event, held Keys, inTime bool) bool {
-	r.byKey, r.spaced, r.spaceLeft = nil, nil, false
+	r.byKey, r.spaced, r.spaceLeft = nil, nil, nil
 	s := strokeTold(e, held)
 	r.keysDown[e.Key] = s
 	if e.Key != device.KeySpace {
 		return r.heldBack(e.Node, r.entered(e.Node, s, held, inTime), inTime)
 	}
 
-	r.spaceLeft = r.spacePressed(e.Node, s, held)
+	if r.spacePressed(e.Node, s, held) {
+		r.spaceLeft = e.Node
+	}
 
-	return r.spaceLeft
+	return r.spaceLeft != nil
 }
 
 // heldBack is left, whether ui must leave a key's click on n. Where ui did not wait for the scripts,

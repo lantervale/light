@@ -402,8 +402,8 @@ type Runtime struct {
 	byKey *ui.Node
 	// spaced is what Space went down on, until it comes up (keyclicks.go).
 	spaced *ui.Node
-	// spaceLeft is whether the scripts prevented what Space does, the last time it went down.
-	spaceLeft bool
+	// spaceLeft is what Space went down on where a script prevented it, until it comes up.
+	spaceLeft *ui.Node
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them.
 	breaking *ui.Node
