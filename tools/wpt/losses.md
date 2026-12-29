@@ -14,6 +14,7 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-multicol/multicol-span-all-dynamic-add-008.html` | lantervale/ember#1780 | 2 pixels, by one level of 255. The cause is not found | it is more than that |
 | `css/css-ruby/root-block-ruby.xhtml` | lantervale/light#574 | It passed by luck: light drew neither the page nor its reference, as a text straight under the `html` of an XHTML page was lost. Both are shown now, and `display: block ruby` is drawn as `block`, which ember has not learnt | ember knows `block ruby` |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
+| `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
 
 ## Chrome fails these too, so they cannot be won
 
