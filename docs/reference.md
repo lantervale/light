@@ -18,7 +18,7 @@ Around the page: tabs in the title bar (macOS), several windows, back, forward, 
 folders (the star of the address field), a history by day, downloads, a menu (new tab, new window, bookmarks,
 history, downloads, zoom, full screen, find in page, save page as, developer tools, settings), a menu of the
 right click, zoom from 80 % to 200 %, text you can select and copy, developer tools (Inspector, Console, Network
-with HAR export, Performance, Warnings, Storage with IndexedDB) and a page of values to tune (`light://tuning`). light's own pages are light or dark as the system is, and change with it;
+with HAR export, Performance, Warnings, Storage with IndexedDB, Caches) and a page of values to tune (`light://tuning`). light's own pages are light or dark as the system is, and change with it;
 a click on the logo of the start page sets the other one than shown, whatever the system's, and the settings
 bring the system's back. Pages of the web stay as their sites made them.
 
@@ -507,12 +507,20 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
   was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
   with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+- **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
+  in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
+- **A click on a line** opens a pane beside the table with what the cache keeps, a warning when it overflows, its
+  figures (held, limit, entries, reused, made and dropped) and, for one that each page has, what each holds of it, its
+  frames counted with it. The cross or a second click closes it; its edge is a divider (`caches.detail`).
 - **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
   draw, and the pages look the same.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
   the way to [Tuning](#tuning), where their limits are set.
+- **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
+  under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
+  red line at each overflow; the pointer over it tells how long ago that was, what was held and what was dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
 - **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
-  while the tab showed, and the pages open.
+  while the tab showed or recorded, the pages open and whether it records.
 
 #### Performance
 
@@ -640,14 +648,8 @@ The other values are limits of memory, which no preset moves:
 | Text of a page (`page_text_mb`, 1 to 64 MB): how much of a very long page's text is read, its markup with it; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 4 MB | Higher: longer pages are whole, for about 0.4 s and 70 to 100 MB of memory each MB, and the window does not move in that time; typing then answers more slowly in a page of very many elements, and not in a long article; a shorter page costs nothing more. Lower: a very long page shows sooner and takes less memory; more long pages lose their end |
 | Pages you left (`left_pages_mb`, 0 to 4096 MB): the pages the tabs of a window left, kept so that Back and Forward show them at once; past it the one left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled in stays | 256 MB | Higher: more pages are there at once, for more memory. Lower: less memory; 0 keeps none, and Back always fetches the page again |
 
-Under each of the first three, the cache it bounds says what it holds against its limit, and its hits, misses and drops
-since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)
-once, a glyph atlas summed over the faces, and those each document has of its own summed over light's windows and the
-pages and frames its tabs keep. No limit is said while the documents have not all the same. The page says it all again
-twice a second.
-
-Each cache has an Empty button, and Empty all empties every one. A cache emptied fills again as the pages draw, which
-look the same. Changing a setting empties the font cache, as it did.
+What the caches hold against these limits is in the [Caches](#caches) tab of the developer tools, which a button of
+the page opens. Changing a setting empties the font cache.
 
 ### What light tells a site
 
@@ -778,6 +780,9 @@ of different origins share no object: what one knows of the other goes through l
   and quitting: the page hears nothing of these. On macOS the menu bar takes its keys before any window does, so a
   page does not hear those there yet. What Backspace takes with Option or Command held has its `inputType`; a paste
   and a cut are an `input` with none.
+- **A field with `autofocus`** takes the focus as its page opens, one in a frame too, where that frame and those around
+  it are of the page's own origin. It is given once, to the first that asks, and not where something has the focus by
+  then, the page was opened at a place in it, or the reader pressed in it or types an address.
 - **A document's identity** is set by light when it is shown and never read from its scripts: its origin (that
   of the address its answer came from, the parent's for a `srcdoc`, `null` in a sandbox without
   `allow-same-origin`), `window.origin`, the `Origin`, `Referer` and `Sec-Fetch-Site` of its requests, the origin

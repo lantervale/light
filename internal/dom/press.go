@@ -215,6 +215,7 @@ func (r *Runtime) clicked(n *ui.Node, at Point, held Keys, inTime bool) bool {
 	click["isPrimary"] = false
 	click[carries] = inTime
 	prevented := r.Fire(n, "click", click)
+	r.pickedByHand(n)
 
 	r.byKey = nil
 	r.activation = activation{target: n, prevented: prevented, standing: r.standing()}
