@@ -59,40 +59,37 @@ func (f *frame) ofItsPage() bool {
 }
 
 // focusAsked gives the focus to the first element of f's document with autofocus that takes it,
-// and to the frames it is in, and reports whether one did.
+// and to the frames it is in, and reports whether there is one.
 func (f *frame) focusAsked() bool {
 	asking := asksForFocus(f.page)
-	if len(asking) == 0 {
+	if asking == nil {
 		return false
 	}
 
 	for at := f; at != nil; at = at.parent {
 		at.in.Doc.Focus(at.node)
 	}
-	for _, n := range asking {
-		f.page.Doc.Focus(n)
-		if f.page.Doc.Focused(n) {
-			return true
-		}
-	}
+	f.page.Doc.Focus(asking)
 
-	f.set.top.Doc.Blur()
-
-	return false
+	return true
 }
 
-func asksForFocus(page *web.Page) []*ui.Node {
-	var asking []*ui.Node
+// asksForFocus is the first element of a page with autofocus that takes the focus and shows, nil
+// for none.
+func asksForFocus(page *web.Page) *ui.Node {
 	for n := range page.Doc.HTML().Descendants() {
 		if n.IsText() {
 			continue
 		}
-		if _, asks := n.Attr("autofocus"); asks {
-			asking = append(asking, n)
+		if _, asks := n.Attr("autofocus"); !asks || !web.TakesFocus(n) {
+			continue
+		}
+		if _, shows := page.Doc.BoxOf(n); shows {
+			return n
 		}
 	}
 
-	return asking
+	return nil
 }
 
 // giveKeys has the scripts of one document of the page hear the keys, and no others: none for nil.

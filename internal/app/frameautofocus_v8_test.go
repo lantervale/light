@@ -67,6 +67,43 @@ func TestAFieldInAFrameOfThePagesOriginIsGivenTheFocus(t *testing.T) {
 	}
 }
 
+// TestAFrameWithNothingToFocusTakesNoFocus has what cannot take the focus ask for it, in a frame of
+// a frame: the page hears of no focus then.
+func TestAFrameWithNothingToFocusTakesNoFocus(t *testing.T) {
+	type held struct{ page, middle, told string }
+	for field, want := range map[string]held{
+		`<input id="inner" autofocus>`:                           {"f", "g", "in"},
+		`<input id="inner" autofocus disabled>`:                  {"BODY", "BODY", ""},
+		`<div id="inner" autofocus>no</div>`:                     {"BODY", "BODY", ""},
+		`<input id="inner" autofocus style="display:none">`:      {"BODY", "BODY", ""},
+		`<input autofocus disabled><input id="inner" autofocus>`: {"f", "g", "in"},
+	} {
+		t.Run(field, func(t *testing.T) {
+			_, transport := framingOf(t, map[string]answer{
+				"site.test/": {body: `<iframe id="f" src="/middle"></iframe><script>
+					const told = [];
+					addEventListener("focus", () => told.push("in"), true);
+					addEventListener("blur", () => told.push("out"), true);
+					</script>`},
+				"site.test/middle": {body: `<iframe id="g" src="/field"></iframe><script></script>`},
+				"site.test/field":  {body: field + `<script></script>`},
+			})
+			s := showWith(t, Options{Transport: transport, Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+			s.visit("https://site.test/")
+			s.running("", "f")
+			s.until("the inner frame ran", func() bool {
+				return s.within("f", `document.getElementById("g").contentDocument.readyState`) == "complete"
+			})
+			for range 6 {
+				s.frame()
+			}
+
+			const at = `document.activeElement.id || document.activeElement.nodeName`
+			assert.Equal(t, want, held{s.within("", at), s.within("f", at), s.within("", `told.join()`)})
+		})
+	}
+}
+
 // TestAFrameTakesNoFocusFromItsReader has the frame's document come while the address is typed in,
 // and after a press in the page.
 func TestAFrameTakesNoFocusFromItsReader(t *testing.T) {
