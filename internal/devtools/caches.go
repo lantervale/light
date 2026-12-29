@@ -48,6 +48,8 @@ type Caches struct {
 // and its colour.
 type known struct {
 	id, name, keeps, colour string
+	// fills is set for a cache that is to be full: what it lets go of is its use, and no fault.
+	fills bool
 }
 
 // cacheKey is a cache by its name, and whether it is shared.
@@ -58,14 +60,61 @@ type cacheKey struct {
 
 //nolint:gochecknoglobals // a table
 var knownCaches = map[cacheKey]known{
-	{"glyph atlases", false}:    {"letters", "Letters", "each letter, drawn once", "#c9bdf0"},
-	{"parsed sheets", true}:     {"sheets", "Stylesheets", "sheets already read", "#b9d0f2"},
-	{"measured text", false}:    {"measured", "Measured text", "the width of each word", "#bfe3c6"},
-	{"shaped runs", false}:      {"shaped", "Shaped text", "lines with letters in place", "#f5dc8a"},
-	{"gradient ramps", true}:    {"ramps", "Gradient colours", "colours between two stops", "#f2c98a"},
-	{"fonts", true}:             {"fonts", "Fonts", "fonts that sites brought", "#f0b8c4"},
-	{"gradient pictures", true}: {"pictures", "Gradient pictures", "gradients already drawn", "#a9dfe0"},
-	{"glyph atlas", true}:       {"own", "Letters of light", "the window itself", "#d8d4c8"},
+	{"glyph atlases", false}: {
+		id:     "letters",
+		name:   "Letters",
+		keeps:  "each letter, drawn once",
+		colour: "#c9bdf0",
+	},
+	{"parsed sheets", true}: {
+		id:     "sheets",
+		name:   "Stylesheets",
+		keeps:  "sheets already read",
+		colour: "#b9d0f2",
+	},
+	{"measured text", false}: {
+		id:     "measured",
+		name:   "Measured text",
+		keeps:  "the width of each word",
+		colour: "#bfe3c6",
+	},
+	{"shaped runs", false}: {
+		id:     "shaped",
+		name:   "Shaped text",
+		keeps:  "lines with letters in place",
+		colour: "#f5dc8a",
+	},
+	{"gradient ramps", true}: {
+		id:     "ramps",
+		name:   "Gradient colours",
+		keeps:  "colours between two stops",
+		colour: "#f2c98a",
+	},
+	{"fonts", true}: {
+		id:     "fonts",
+		name:   "Fonts",
+		keeps:  "fonts that sites brought",
+		colour: "#f0b8c4",
+	},
+	{"gradient pictures", true}: {
+		id:     "pictures",
+		name:   "Gradient pictures",
+		keeps:  "gradients already drawn",
+		colour: "#a9dfe0",
+	},
+	{"pages left", true}: {
+		id:     "left",
+		name:   "Pages you left",
+		keeps:  "pages that Back shows at once",
+		colour: "#b5cdb0",
+		fills:  true,
+	},
+	{"glyph atlas", true}: {
+		id:     "own",
+		name:   "Letters of light",
+		keeps:  "the window itself",
+		colour: "#d8d4c8",
+	},
 }
 
 // knownAs is what the tab says of c, by its own name for one the table does not hold.
@@ -120,9 +169,6 @@ func (c Cache) fullest() float64 {
 	return min(most, 1)
 }
 
-// overflows reports whether something was let go of to make room, since the cache was emptied.
-func overflows(st caches.Stats) bool { return st.Drops > 0 }
-
 // reused is the share of what was asked for that was there, below 0 where nothing was asked.
 func reused(st caches.Stats) float64 {
 	asked := st.Hits + st.Misses
@@ -171,12 +217,12 @@ type drop struct {
 type cachesTool struct {
 	p    *Panel
 	kept Caches
-	// lines are the rows shown, by the ID of their cache, and drops what each cache had let go
-	// of when it was last read.
-	lines map[string]*cacheLine
-	drops map[string]uint64
-	last  drop
-	next  time.Duration
+	// lines are the rows shown, by the ID of their cache, and watches what
+	// was seen of each cache since it was emptied.
+	lines   map[string]*cacheLine
+	watches map[string]*cacheWatch
+	last    drop
+	next    time.Duration
 	// recording is what was held over the last minute, sampled only while it is on, and the
 	// switch in the bar turns it on and off as the one in the pane.
 	recording cacheRecording
@@ -201,7 +247,12 @@ func init() {
 }
 
 func newCaches(p *Panel) Tool {
-	c := &cachesTool{p: p, lines: map[string]*cacheLine{}, drops: map[string]uint64{}, scopes: map[string]*ui.Node{}}
+	c := &cachesTool{
+		p:       p,
+		lines:   map[string]*cacheLine{},
+		watches: map[string]*cacheWatch{},
+		scopes:  map[string]*ui.Node{},
+	}
 	c.table = p.Table(CachesTab, cacheColumns)
 	c.table.SortBy(heldPlace, true)
 	c.table.Sorted = func(int, bool) { c.list() }
@@ -377,16 +428,28 @@ func (c *cachesTool) read() {
 	}
 }
 
-// noteDrops sees which caches let go of something since the last look.
+// noteDrops sees which caches let go of something since the last look, and which overflow.
 func (c *cachesTool) noteDrops() {
 	for _, cache := range c.kept.List {
 		is := knownAs(cache)
-		now := cache.sum().Drops
-		if before, seen := c.drops[is.id]; seen && now > before {
+		watch := c.watches[is.id]
+		if watch == nil {
+			watch = &cacheWatch{}
+			c.watches[is.id] = watch
+		}
+		if watch.look(cache) {
 			c.last = drop{at: c.p.now(), name: is.name}
 		}
-		c.drops[is.id] = now
 	}
+}
+
+// overflows reports whether cache was seen to let go of something to make room, where that tells of
+// a cache that is too small.
+func (c *cachesTool) overflows(cache Cache) bool {
+	is := knownAs(cache)
+	watch := c.watches[is.id]
+
+	return watch != nil && watch.overflows && !is.fills
 }
 
 // listed are the caches of the scope chosen that the filter keeps.
@@ -423,7 +486,7 @@ func (c *cachesTool) list() {
 			line = c.line(cache, is)
 			c.lines[is.id] = line
 		}
-		rows[i] = line.say(cache)
+		rows[i] = line.say(cache, c.overflows(cache))
 	}
 	c.table.Refill(rows)
 	c.strip.say(c.inOrder(listed))
@@ -451,10 +514,10 @@ func (c *cachesTool) sayChosen() {
 
 	at := slices.IndexFunc(c.kept.List, func(cache Cache) bool { return knownAs(cache).id == chosen })
 	if at < 0 {
-		c.pane.say(nil)
+		c.pane.say(nil, false)
 		return
 	}
-	c.pane.say(&c.kept.List[at])
+	c.pane.say(&c.kept.List[at], c.overflows(c.kept.List[at]))
 	is := knownAs(c.kept.List[at])
 	c.pane.lane.say(c.recording.lane(is.id, is.colour), c.recording.on)
 }
@@ -485,7 +548,7 @@ func (c *cachesTool) empty(cache Cache) {
 		c.p.host.EmptyCache(cache.Name, cache.Shared)
 	}
 	// Its count starts over: what it lets go of next is news again.
-	delete(c.drops, knownAs(cache).id)
+	delete(c.watches, knownAs(cache).id)
 }
 
 // sayFoot says of the caches listed how many overflow and how much was reused, then the last drop
@@ -497,7 +560,7 @@ func (c *cachesTool) sayFoot(listed []Cache) {
 		sum := cache.sum()
 		all.Hits += sum.Hits
 		all.Misses += sum.Misses
-		if overflows(sum) {
+		if c.overflows(cache) {
 			overflowing++
 		}
 	}
@@ -572,7 +635,7 @@ func (c *cachesTool) line(cache Cache, is known) *cacheLine {
 }
 
 // say has the line tell what cache holds now, and is the row of it.
-func (l *cacheLine) say(cache Cache) Row {
+func (l *cacheLine) say(cache Cache, overflows bool) Row {
 	sum := cache.sum()
 	share := reused(sum)
 	setText(l.held, heldOf(sum))
@@ -585,7 +648,7 @@ func (l *cacheLine) say(cache Cache) Row {
 	toggle(l.meter, "away", sum.Limit == 0)
 	css.SetStyle(l.filled, "width: "+percent(cache.fullest()))
 	css.SetStyle(l.share, "width: "+percent(max(share, 0)))
-	toggle(l.row, "dt-overflows", overflows(sum))
+	toggle(l.row, "dt-overflows", overflows)
 	toggle(l.row, "dt-unused", sum.Entries == 0 && sum.Bytes == 0)
 
 	return Row{

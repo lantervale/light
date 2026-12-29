@@ -41,11 +41,11 @@ func (r *Runtime) setAttr(n *webdom.Node, a arguments) (any, error) {
 
 func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	name := a.text(1)
-	if u := r.tree.Node(n); u != nil && name == checked {
-		r.doc.SetChecked(u, false)
-	}
 	follow := r.changing(n, name)
 	r.tree.RemoveAttr(n, name)
+	if name == checked {
+		r.tickedAsWritten(n)
+	}
 	follow()
 	return nothing()
 }
@@ -102,7 +102,15 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 		}
 	}
 
-	return r.retyping(n, name)
+	retyped := r.retyping(n, name)
+	reticked := r.retick(n, name)
+	started := r.startsCaret(n, name)
+
+	return func() {
+		retyped()
+		reticked()
+		started()
+	}
 }
 
 // retyping is asked before the attribute name of n changes, and answers what to do after: an
@@ -122,6 +130,20 @@ func (r *Runtime) retyping(n *webdom.Node, name string) func() {
 	}
 }
 
+// startsCaret is asked before the attribute name of n changes, and answers what to do after: an
+// input that told no caret and tells one now has it before its text.
+func (r *Runtime) startsCaret(n *webdom.Node, name string) func() {
+	if name != "type" || !webdom.IsHTML(n, input) || r.hasCaret(n) {
+		return func() {}
+	}
+
+	return func() {
+		if r.hasCaret(n) {
+			r.doc.SetSelectionRange(n, 0, 0)
+		}
+	}
+}
+
 // holdsTyped reports whether n's value is its own, neither what is written on it nor its files.
 func (r *Runtime) holdsTyped(n *ui.Node) bool {
 	kind, _ := n.Attr("type")
@@ -135,13 +157,6 @@ func (r *Runtime) setValue(n *ui.Node, a arguments) (any, error) {
 	} else {
 		n.SetAttr("value", a.text(1))
 	}
-	return nothing()
-}
-
-func (r *Runtime) checked(n *ui.Node, _ arguments) (any, error) { return r.doc.Checked(n), nil }
-
-func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetChecked(n, a.flag(1))
 	return nothing()
 }
 
@@ -216,15 +231,45 @@ func (r *Runtime) selectNoText(arguments) (any, error) {
 	return nothing()
 }
 
+// selection is where a field's selection begins and ends, in the UTF-16 units that scripts count.
 func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	from, to := r.doc.SelectionRange(n)
-	return []int{from, to}, nil
+	text := []rune(r.doc.Value(n))
+
+	return []int{unitsIn(text, from), unitsIn(text, to)}, nil
+}
+
+// unitsIn is how many UTF-16 units the first characters of text take.
+func unitsIn(text []rune, characters int) int {
+	return len(utf16.Encode(text[:min(characters, len(text))]))
+}
+
+// tellsCaret answers a script whether n tells its selection, and lets it be set.
+func (r *Runtime) tellsCaret(n *ui.Node, _ arguments) (any, error) { return r.hasCaret(n), nil }
+
+// hasCaret reports whether scripts know of a selection in n: in a line of text of any kind but an
+// e-mail address, and in a textarea.
+func (r *Runtime) hasCaret(n *ui.Node) bool {
+	if r.tagOf(n) != input {
+		return r.tagOf(n) == "textarea"
+	}
+
+	kind, _ := n.Attr("type")
+	switch strings.ToLower(kind) {
+	case "email", "number", "date", "month", "week", "time", "datetime-local", "range", "color", "file":
+		return false
+	}
+
+	return r.takesText(n)
 }
 
 // selectRange selects a field's text from one place to another, where the caret
 // stands: a selection backward ends before it begins.
 func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetSelectionRange(n, int(a.number(1)), int(a.number(2)))
+	text := r.doc.Value(n)
+	from, to := charactersIn(text, int(a.number(1))), charactersIn(text, int(a.number(2)))
+	r.doc.SetSelectionRange(n, from, to)
+
 	return nothing()
 }
 
@@ -471,6 +516,48 @@ func (r *Runtime) laid(n *ui.Node, _ arguments) (any, error) {
 	r.reflow(n)
 	_, shown := r.doc.BoxOf(n)
 	return shown, nil
+}
+
+// scrolls answers whether n holds more than it shows a way its user scrolls it.
+func (r *Runtime) scrolls(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+
+	return r.scrollsFurther(n), nil
+}
+
+// scroller is the first element in n that scrolls further than it shows, none for no such.
+func (r *Runtime) scroller(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	r.reflow(n)
+	for inside := range n.Descendants() {
+		if r.scrollsFurther(inside) {
+			return r.refOf(inside), nil
+		}
+	}
+
+	return nothing()
+}
+
+// scrollsFurther reports of n, as it was last laid out, what scrolls answers. It asks for a style
+// only where something overflows, as a page has thousands of elements and few such.
+func (r *Runtime) scrollsFurther(n *ui.Node) bool {
+	boxes, laid := r.doc.BoxesOf(n)
+	if !laid {
+		return false
+	}
+	client := geom.V2(boxes.Padding.W, boxes.Padding.H).Sub(boxes.Scrollbar)
+
+	return boxes.Scrollable.Y > client.Y && r.scrollsBy(n, "overflow-y") ||
+		boxes.Scrollable.X > client.X && r.scrollsBy(n, "overflow-x")
+}
+
+// scrollsBy reports whether n's user scrolls it, by the overflow property of one axis.
+func (r *Runtime) scrollsBy(n *ui.Node, property string) bool {
+	const asNeeded, always = "auto", "scroll"
+	value, _ := css.ComputedValue(r.doc, n, property)
+
+	return value == asNeeded || value == always
 }
 
 // scrolled is how far n's content is scrolled, in px: its scrollLeft

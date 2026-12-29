@@ -290,7 +290,23 @@ class CSSStyleRule extends CSSGroupingRule {
   }
   set cssText(_) {}
   get selectorText() { return cssBlock(this._text)[0]; }
-  set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
+  // A text that is no selector changes nothing, and says nothing.
+  set selectorText(selector) {
+    const written = String(selector).trim();
+    const opensABlock = cssBlock(`${written} {}`)[0] !== written;
+    if (written === "" || opensABlock) return;
+    if (this._sheet && !sheetHost("readsSelector", this._sheet._id, written, this._isNested())) return;
+
+    this._changed(`${written} { ${cssBlock(this._text)[1] || ""} }`);
+  }
+  // _isNested reports whether the rule stands in a style rule or in an
+  // @scope, however far up.
+  _isNested() {
+    for (let rule = this._parent; rule; rule = rule._parent) {
+      if (rule instanceof CSSStyleRule || /^@scope\b/i.test(rule._text)) return true;
+    }
+    return false;
+  }
   get style() {
     if (!this._style) this._style = ruleStyle(this, () => this._lead, (body) => this._restyle(body), true);
     return this._style;
@@ -858,12 +874,14 @@ class StyleSheetList extends Array {
   item(i) { return this[i] === undefined ? null : this[i]; }
 }
 
-Object.defineProperty(HTMLStyleElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
-Object.defineProperty(HTMLStyleElement.prototype, "disabled", {
-  get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
-  set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
-  configurable: true,
-});
+for (const { prototype } of [HTMLStyleElement, SVGStyleElement]) {
+  Object.defineProperty(prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
+  Object.defineProperty(prototype, "disabled", {
+    get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
+    set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
+    configurable: true,
+  });
+}
 Object.defineProperty(HTMLLinkElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
 
 let adopted = Object.freeze([]);

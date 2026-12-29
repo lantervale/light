@@ -4,6 +4,7 @@ import (
 	"errors"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/lantervale/ember/dom"
@@ -213,13 +214,16 @@ func disabled(control *ui.Node) bool {
 }
 
 // TakesFocus reports whether n is one of the elements that take the focus: a control that is not
-// disabled, a link, or one that asks to by its tabindex.
+// disabled, a link, the summary of a details, or one that asks to by its tabindex. None does in an
+// inert part of the page, nor one that contenteditable alone makes a field, as ember types in none.
 func TakesFocus(n *ui.Node) bool {
-	if disabled(n) {
+	if disabled(n) || isInert(n) {
 		return false
 	}
-	if _, asks := n.Attr("tabindex"); asks {
-		return true
+	if index, asks := n.Attr("tabindex"); asks {
+		if _, err := strconv.Atoi(strings.TrimSpace(index)); err == nil {
+			return true
+		}
 	}
 
 	switch htmlName(n) {
@@ -231,6 +235,34 @@ func TakesFocus(n *ui.Node) bool {
 		_, links := n.Attr("href")
 
 		return links
+	case webdom.Summary:
+		return opensDetails(n)
+	}
+
+	return false
+}
+
+func isInert(n *ui.Node) bool {
+	for at := n; at != nil; at = at.Parent() {
+		if _, inert := at.Attr("inert"); inert {
+			return true
+		}
+	}
+
+	return false
+}
+
+// opensDetails reports whether a summary is the first of a details, the one that opens it.
+func opensDetails(summary *ui.Node) bool {
+	details := summary.Parent()
+	if details == nil || htmlName(details) != "details" {
+		return false
+	}
+
+	for _, held := range details.Children() {
+		if !held.IsText() && htmlName(held) == webdom.Summary {
+			return held == summary
+		}
 	}
 
 	return false

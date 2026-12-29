@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 // The scenarios of the bench, those the strategy names (ember#748): each
@@ -74,7 +76,7 @@ func scenarioFits(name string, tg target, hasField bool) bool {
 // readyScenario readies s for the scenario called name, before its
 // recording: the Inspector is opened on an element. The others start from
 // the page as it is.
-func readyScenario(ctx context.Context, s *session, name string) error {
+func readyScenario(ctx context.Context, s *driver.Session, name string) error {
 	if name != ScenarioInspector {
 		return nil
 	}
@@ -85,7 +87,7 @@ func readyScenario(ctx context.Context, s *session, name string) error {
 // runScenario runs the scenario called name on s, the page loaded, with
 // the recording under way; load and reload are run by the caller, as
 // they open the page and wait for it.
-func runScenario(ctx context.Context, s *session, name string) error {
+func runScenario(ctx context.Context, s *driver.Session, name string) error {
 	switch name {
 	case ScenarioRest:
 		return pause(ctx, restFor)
@@ -110,7 +112,7 @@ func runScenario(ctx context.Context, s *session, name string) error {
 
 // scroll turns the wheel down the page a notch a tick, and goes back to
 // the top.
-func scroll(ctx context.Context, s *session) error {
+func scroll(ctx context.Context, s *driver.Session) error {
 	if err := s.Perform(ctx, wheelActions(wheelNotch, wheelTicks)); err != nil {
 		return err
 	}
@@ -120,7 +122,7 @@ func scroll(ctx context.Context, s *session) error {
 }
 
 // sweep moves the pointer across the page's view, corner to corner.
-func sweep(ctx context.Context, s *session) error {
+func sweep(ctx context.Context, s *driver.Session) error {
 	width, height, err := viewSize(ctx, s)
 	if err != nil {
 		return err
@@ -131,7 +133,7 @@ func sweep(ctx context.Context, s *session) error {
 
 // viewSize is the page's view, in CSS pixels: the window less light's own
 // bars.
-func viewSize(ctx context.Context, s *session) (int, int, error) {
+func viewSize(ctx context.Context, s *driver.Session) (int, int, error) {
 	raw, err := s.Execute(ctx, "return [window.innerWidth, window.innerHeight]")
 	if err != nil {
 		return 0, 0, err
@@ -146,7 +148,7 @@ func viewSize(ctx context.Context, s *session) (int, int, error) {
 
 // hover puts the pointer on the first link, rests, takes it off, rests,
 // a few rounds.
-func hover(ctx context.Context, s *session) error {
+func hover(ctx context.Context, s *driver.Session) error {
 	x, y, ok, err := firstLinkMiddle(ctx, s)
 	if err != nil {
 		return err
@@ -159,7 +161,7 @@ func hover(ctx context.Context, s *session) error {
 }
 
 // resizeSweep narrows the window step by step and widens it back.
-func resizeSweep(ctx context.Context, s *session) error {
+func resizeSweep(ctx context.Context, s *driver.Session) error {
 	for _, width := range resizeWidths(windowWidth, resizeTo, resizeStep) {
 		if err := s.SetWindowRect(ctx, width, windowHeight); err != nil {
 			return err
@@ -174,7 +176,7 @@ func resizeSweep(ctx context.Context, s *session) error {
 
 // splitDrag opens the developer tools and drags their split down and
 // up, as a hand does, then closes them.
-func splitDrag(ctx context.Context, s *session) error {
+func splitDrag(ctx context.Context, s *driver.Session) error {
 	if err := s.SetDevtools(ctx, true, splitFrom); err != nil {
 		return err
 	}
@@ -192,7 +194,7 @@ func splitDrag(ctx context.Context, s *session) error {
 
 // typing focuses the page's first field and types in it, then empties
 // it.
-func typing(ctx context.Context, s *session, between time.Duration) error {
+func typing(ctx context.Context, s *driver.Session, between time.Duration) error {
 	if _, err := s.Execute(ctx, focusFieldScript); err != nil {
 		return err
 	}
@@ -211,7 +213,7 @@ const fieldSelector = `input[type=search], input[type=text], input:not([type]), 
 const focusFieldScript = `var f = document.querySelector('` + fieldSelector + `'); if (f) f.focus(); return !!f`
 
 // hasField reports whether the page has a field to type in.
-func hasField(ctx context.Context, s *session) (bool, error) {
+func hasField(ctx context.Context, s *driver.Session) (bool, error) {
 	raw, err := s.Execute(ctx, "return !!document.querySelector('"+fieldSelector+"')")
 	if err != nil {
 		return false, err
@@ -223,7 +225,7 @@ func hasField(ctx context.Context, s *session) (bool, error) {
 // firstLinkMiddle is where the first link in view has its middle, ok
 // when the page has one: a link placed off the view, as a skip link is,
 // is passed over.
-func firstLinkMiddle(ctx context.Context, s *session) (float64, float64, bool, error) {
+func firstLinkMiddle(ctx context.Context, s *driver.Session) (float64, float64, bool, error) {
 	raw, err := s.Execute(ctx, `for (var a of document.querySelectorAll('a[href]')) {
 	var r = a.getBoundingClientRect();
 	if (r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth &&

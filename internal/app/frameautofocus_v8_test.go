@@ -72,11 +72,22 @@ func TestAFieldInAFrameOfThePagesOriginIsGivenTheFocus(t *testing.T) {
 func TestAFrameWithNothingToFocusTakesNoFocus(t *testing.T) {
 	type held struct{ page, middle, told string }
 	for field, want := range map[string]held{
-		`<input id="inner" autofocus>`:                           {"f", "g", "in"},
-		`<input id="inner" autofocus disabled>`:                  {"BODY", "BODY", ""},
-		`<div id="inner" autofocus>no</div>`:                     {"BODY", "BODY", ""},
-		`<input id="inner" autofocus style="display:none">`:      {"BODY", "BODY", ""},
-		`<input autofocus disabled><input id="inner" autofocus>`: {"f", "g", "in"},
+		`<input id="inner" autofocus>`:                                                                 {"f", "g", "in"},
+		`<input id="inner" autofocus disabled>`:                                                        {"BODY", "BODY", ""},
+		`<div id="inner" autofocus>no</div>`:                                                           {"BODY", "BODY", ""},
+		`<details><summary id="inner" autofocus>s</summary>t</details>`:                                {"f", "g", "in"},
+		`<summary id="inner" autofocus>s</summary>`:                                                    {"BODY", "BODY", ""},
+		`<details><summary>a</summary><summary id="inner" autofocus>s</summary></details>`:             {"BODY", "BODY", ""},
+		`<input id="inner" autofocus style="visibility:hidden">`:                                       {"BODY", "BODY", ""},
+		`<div style="visibility:hidden"><input id="inner" autofocus></div>`:                            {"BODY", "BODY", ""},
+		`<div style="visibility:hidden"><input id="inner" autofocus style="visibility:visible"></div>`: {"f", "g", "in"},
+		`<div inert><input id="inner" autofocus></div>`:                                                {"BODY", "BODY", ""},
+		`<p id="inner" autofocus tabindex="-1">t</p>`:                                                  {"f", "g", "in"},
+		`<p id="inner" autofocus tabindex="no">t</p>`:                                                  {"BODY", "BODY", ""},
+		`<a id="inner" autofocus href="/">l</a>`:                                                       {"f", "g", "in"},
+		`<a id="inner" autofocus>l</a>`:                                                                {"BODY", "BODY", ""},
+		`<input id="inner" autofocus style="display:none">`:                                            {"BODY", "BODY", ""},
+		`<input autofocus disabled><input id="inner" autofocus>`:                                       {"f", "g", "in"},
 	} {
 		t.Run(field, func(t *testing.T) {
 			_, transport := framingOf(t, map[string]answer{

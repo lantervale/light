@@ -87,16 +87,65 @@ func favicon(address, contentType string, data []byte) []byte {
 	return content.Drawable(data)
 }
 
-func titleOf(n *webdom.Node) string {
-	if isAlsoSVG(n, webdom.Title) && webdom.FirstChild(n) != nil {
-		return strings.Join(strings.Fields(webdom.Text(webdom.FirstChild(n))), " ")
+// titleOf is what the document root is called: the first title of HTML in it, or, where it is an
+// svg, that svg's own title. The titles of pictures in a page name the pictures.
+func titleOf(root *webdom.Node) string {
+	isTitle := func(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Title) }
+	if svg := childOf(root, func(n *webdom.Node) bool { return webdom.IsSVG(n, webdom.Svg) }); svg != nil {
+		title := childOf(svg, func(n *webdom.Node) bool { return webdom.IsSVG(n, webdom.Title) })
+
+		return spaced(title)
 	}
+
+	return spaced(firstIn(root, isTitle))
+}
+
+// spaced is the text of a title with one space for each run of them, "" for none.
+func spaced(title *webdom.Node) string {
+	if title == nil {
+		return ""
+	}
+
+	return strings.Join(strings.Fields(textIn(title)), " ")
+}
+
+// textIn is all the text that an element holds, in its elements too.
+func textIn(n *webdom.Node) string {
+	var text strings.Builder
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-		if t := titleOf(c); t != "" {
-			return t
+		switch webdom.KindOf(c) { //nolint:exhaustive // the others say nothing
+		case webdom.KindText, webdom.KindCDATA:
+			text.WriteString(webdom.Text(c))
+		case webdom.KindElement:
+			text.WriteString(textIn(c))
 		}
 	}
-	return ""
+
+	return text.String()
+}
+
+func childOf(n *webdom.Node, is func(*webdom.Node) bool) *webdom.Node {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if is(c) {
+			return c
+		}
+	}
+
+	return nil
+}
+
+// firstIn is the first node under n, in the order of the document, that is what is asked for.
+func firstIn(n *webdom.Node, is func(*webdom.Node) bool) *webdom.Node {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if is(c) {
+			return c
+		}
+		if found := firstIn(c, is); found != nil {
+			return found
+		}
+	}
+
+	return nil
 }
 
 // stylesheet is a sheet's text and the address it came from.

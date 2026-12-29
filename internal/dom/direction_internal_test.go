@@ -17,7 +17,7 @@ func TestDirMatchesHTMLsDirectionality(t *testing.T) {
 		`<div id="auto-he" dir="auto">שלום</div><div id="auto-la" dir="auto">hello</div>`+
 		`<div id="auto-skip" dir="auto"><span id="skipped" dir="rtl">ש</span>abc</div>`+
 		`<div id="auto-empty" dir="auto"></div><bdi id="bdi">ש</bdi>`+
-		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`, "body", true)
+		`<div id="bad" dir="foo"></div><input id="field" dir="auto" value="ש"></div>`, webdom.Within{Name: "body"}, true)
 	if parseErr != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), parseErr)
 	}

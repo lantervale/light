@@ -95,7 +95,7 @@ func (c *cachePane) figures() *ui.Node {
 }
 
 // say has the pane tell of cache, or leaves it for nil.
-func (c *cachePane) say(cache *Cache) {
+func (c *cachePane) say(cache *Cache, overflows bool) {
 	toggle(c.node, "shown", cache != nil)
 	if cache == nil {
 		return
@@ -105,8 +105,8 @@ func (c *cachePane) say(cache *Cache) {
 	sum := cache.sum()
 	setText(c.name, is.name)
 	setText(c.keeps, is.keeps)
-	toggle(c.warning, "away", !overflows(sum))
-	setText(c.warned, "Fills up: "+times(sum.Drops)+" dropped to make room")
+	toggle(c.warning, "away", !overflows)
+	setText(c.warned, "Fills up, and drops some to make room")
 
 	setText(c.facts[heldFact], heldOf(sum))
 	setText(c.facts[limitFact], limitOf(sum))

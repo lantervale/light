@@ -505,8 +505,8 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
 
 - **The table** has a line a cache: its scope (each page has one of its own, whose figures are added up, or all pages
   share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
-  was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
-  with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+  was there, and how much was let go of. A cache that overflows stands out with a triangle; one that holds nothing is
+  dimmed. It opens sorted by what each holds, the largest first.
 - **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
   in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
 - **A click on a line** opens a pane beside the table with what the cache keeps, a warning when it overflows, its
@@ -514,11 +514,19 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   frames counted with it. The cross or a second click closes it; its edge is a divider (`caches.detail`).
 - **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
   draw, and the pages look the same.
+- **Pages you left** are those kept for Back and Forward: a page reused is one a step back or forward found there. Its bin
+  lets go of them, and Back fetches them again, but not of a page with a field you filled in, nor of the answer of a
+  form you sent, which fetching would not give back. They are to fill what they are given, so they are never said to
+  overflow.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
   the way to [Tuning](#tuning), where their limits are set.
 - **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
   under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
-  red line at each overflow; the pointer over it tells how long ago that was, what was held and what was dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+  red line where it dropped something; the pointer over it tells how long ago that was, what was held and what was
+  dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+- **A cache is said to overflow** where what it let go of grew while it stood at 90 % of its limit or more, until it is
+  emptied. What is let go of as stale, as a page's fonts change, counts as dropped and warns of nothing. An overflow
+  that began and was over within half a second may be missed.
 - **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
   while the tab showed or recorded, the pages open and whether it records.
 
@@ -984,7 +992,9 @@ with two buttons, and the tab's name goes italic:
   somewhere in the window (the address, a field of the page, a field of the developer tools): the bar then takes
   no focus, and Tab reaches it from there.
 - **Stop it** ends that script, with the Console's "ran too long" line. The page stays, and its next timers,
-  events and messages run. A timer that repeats runs no more once one of its turns was stopped, and the Console says so.
+  events and messages run. A timer that repeats runs no more once you stopped one of its turns, and the Console says so.
+  In a hidden or driven light, where a script is stopped after two seconds and nobody is asked, it goes on until three
+  turns in a row were stopped.
   There is no choice to stop every script of the page.
 
 While the script runs:
@@ -1220,7 +1230,7 @@ components with `toMatrix()`) and its style maps (an element's `attributeStyleMa
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule` and an `@function` rule as a `CSSFunctionRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule` and an `@function` rule as a `CSSFunctionRule`), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; popovers (`showPopover()`, `hidePopover()`, `togglePopover()`, and a button with `popovertarget`, clicked by the reader or a script, all told by `beforetoggle` and `toggle`; a press outside and Esc close one without telling the page yet); dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
 ([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
 messages (`MessageChannel` and its ports, a port sent through a port,
@@ -1477,6 +1487,9 @@ What does not:
   are missing too, and an `IntersectionObserver` does not see what covers its target (`trackVisibility`,
   `isVisible` always false) nor what a `clip-path` cuts of it. What an SVG's `foreignObject` holds has no box, so it
   is never in view.
+- **`focus()`** on an element is taken by the controls, a link, what has a `tabindex`, an `iframe`, a `dialog`, the first
+  `summary` of a `details`, and whatever scrolls further than it shows. On any other it does nothing: the focus stays
+  where it is. Not yet: an element that is `contenteditable`, an `audio` with its controls, an `area`.
 - **Keys**: in a focused text field, scripts hear typed characters and Enter, not the other keys. A key event
   says the modifiers held with it (`shiftKey`, `altKey`, `ctrlKey`, `metaKey`, `getModifierState()`), so a page
   that sends on Enter lets Shift+Enter break a textarea's line. Cmd+Enter (Ctrl+Enter off macOS) in a textarea

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -84,12 +85,22 @@ func asksForFocus(page *web.Page) *ui.Node {
 		if _, asks := n.Attr("autofocus"); !asks || !web.TakesFocus(n) {
 			continue
 		}
-		if _, shows := page.Doc.BoxOf(n); shows {
+		if isShown(page.Doc, n) {
 			return n
 		}
 	}
 
 	return nil
+}
+
+// isShown reports whether n has a box, and one that visibility leaves in sight.
+func isShown(doc *ui.Document, n *ui.Node) bool {
+	if _, laid := doc.BoxOf(n); !laid {
+		return false
+	}
+	visibility, _ := css.ComputedValue(doc, n, "visibility")
+
+	return visibility == "visible"
 }
 
 // giveKeys has the scripts of one document of the page hear the keys, and no others: none for nil.

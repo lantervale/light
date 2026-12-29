@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 // fakeInspector answers the commands that select an element in the
@@ -53,7 +55,7 @@ func text(value any) string {
 func (f *fakeInspector) found(selector string) []map[string]string {
 	elements := []map[string]string{}
 	add := func(reference string) {
-		elements = append(elements, map[string]string{elementKey: reference})
+		elements = append(elements, map[string]string{driver.ElementKey: reference})
 	}
 
 	switch selector {
@@ -77,7 +79,7 @@ func inspected(t *testing.T, fake *fakeInspector) error {
 	t.Helper()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
-	s := &session{base: server.URL, id: "s1", client: server.Client()}
+	s := driver.At(server.URL, "s1", server.Client())
 
 	return openInspector(t.Context(), s)
 }

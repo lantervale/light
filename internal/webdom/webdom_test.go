@@ -145,12 +145,34 @@ func TestAPageIsParsedWithItsScriptsRunningOrNot(t *testing.T) {
 
 func TestAFragmentIsParsedAsWhatAnElementHolds(t *testing.T) {
 	for within, want := range map[string]string{"tr": "td", "div": ""} {
-		nodes, err := webdom.ParseFragment(`<td>words</td>`, within, true)
+		nodes, err := webdom.ParseFragment(`<td>words</td>`, webdom.Within{Name: within}, true)
 		if err != nil || len(nodes) != 1 {
 			t.Fatalf("in a %s, %d nodes, %v", within, len(nodes), err)
 		}
 		if got := webdom.TagName(nodes[0]); got != want {
 			t.Errorf("in a %s a cell is %q, want %q", within, got, want)
+		}
+	}
+}
+
+func TestAFragmentIsParsedInTheNamespaceOfWhatHoldsIt(t *testing.T) {
+	for _, c := range []struct{ namespace, within, markup, name, of string }{
+		{webdom.NamespaceSVG, "g", "<clippath/>", "clipPath", webdom.NamespaceSVG},
+		{webdom.NamespaceSVG, "g", "<p>", "p", webdom.NamespaceHTML},
+		{webdom.NamespaceSVG, "foreignObject", "<circle/>", "circle", webdom.NamespaceHTML},
+		{webdom.NamespaceMathML, "math", "<mi>x</mi>", "mi", webdom.NamespaceMathML},
+		{webdom.NamespaceHTML, "div", "<circle/>", "circle", webdom.NamespaceHTML},
+		{"urn:own", "own", "<circle/>", "circle", webdom.NamespaceHTML},
+	} {
+		within := webdom.WithinOf(webdom.NewElementNS(c.namespace, c.within))
+
+		nodes, err := webdom.ParseFragment(c.markup, within, true)
+
+		if err != nil || len(nodes) != 1 {
+			t.Fatalf("%s in %v: %d nodes, %v", c.markup, within, len(nodes), err)
+		}
+		if name, of := webdom.TagName(nodes[0]), webdom.NamespaceOf(nodes[0]); name != c.name || of != c.of {
+			t.Errorf("%s in %v is a %s of %s", c.markup, within, name, of)
 		}
 	}
 }

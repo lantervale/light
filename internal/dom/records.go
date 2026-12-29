@@ -25,8 +25,14 @@ type nodeRecord struct {
 	// loose is a node out of any tree that a template's document made.
 	loose bool
 	// byHand is whether a script or the reader chose the option it is, or let go of it: its
-	// selected attribute says no more then whether it is chosen (options.go).
+	// selected attribute says no more then whether it is chosen (options.go). So it is with the
+	// checked attribute of an input (ticks.go).
 	byHand bool
+	// ticked is whether an input that shows nothing of it is ticked (ticks.go).
+	ticked bool
+	// undecided is whether a script said of the input it is that it shows neither state
+	// (undecided.go).
+	undecided bool
 }
 
 // blank reports whether a record says nothing: who keeps a node is known by

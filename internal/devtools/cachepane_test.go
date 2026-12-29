@@ -30,7 +30,7 @@ func TestAClickOnALineOpensThePaneOfItsCache(t *testing.T) {
 
 	s.expect("its name", s.node("dt-caches-name").Text(), "Shaped text")
 	s.expect("what it keeps", s.node("dt-caches-keeps").Text(), "lines with letters in place")
-	s.expect("the warning", s.node("dt-caches-warning").Text(), "Fills up: 49,152 dropped to make room")
+	s.expect("the warning", s.node("dt-caches-warning").Text(), "Fills up, and drops some to make room")
 	s.expect("its figures", s.read("dt-caches-facts"),
 		"Held | 4 MB | Limit | 8,192 | Entries | 8,293 | Reused | 40 | Made | 60 | Dropped | 49,152")
 	s.expect("its pages, the frame of one in it", s.read("dt-caches-pages"),

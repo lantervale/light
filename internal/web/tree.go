@@ -188,9 +188,9 @@ func addressOf(namespace string) string {
 	return namespace
 }
 
-// Fragment is markup read as the children of an element of the tag
-// within. Its scripts are not the page's.
-func (t *Tree) Fragment(markup, within string) []*webdom.Node {
+// Fragment is markup read as the children of an element. Its scripts are
+// not the page's.
+func (t *Tree) Fragment(markup string, within webdom.Within) []*webdom.Node {
 	nodes, err := webdom.ParseFragment(cut(markup), within, true)
 	if err != nil {
 		return nil
