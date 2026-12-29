@@ -205,6 +205,25 @@ const trimmedAs = (field, value) => {
   if (type === "url" || ownAttr(field, "multiple") === null) return trimmed(value);
   return value.split(",").map(trimmed).join(",");
 };
+// ways are, by field, the selection a script made last and which way it goes: a
+// selection the reader made since has none, as ui does not say it.
+const ways = new WeakMap();
+const wayOf = (field) => {
+  const [from, to] = host("selection", field[REF]);
+  const kept = ways.get(field);
+  return kept && kept.from === from && kept.to === to ? kept.way : "none";
+};
+// selectIn selects the text of a field between two places, each kept within its
+// value and the start before the end.
+const selectIn = (field, start, end, way) => {
+  const length = field.value.length;
+  const to = Math.min(end >>> 0, length);
+  const from = Math.min(start >>> 0, to);
+  const backward = way === "backward";
+  if (backward) host("select", field[REF], to, from);
+  else host("select", field[REF], from, to);
+  ways.set(field, { from, to, way: backward || way === "forward" ? way : "none" });
+};
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
 const valued = {
@@ -229,12 +248,22 @@ const valued = {
   },
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },
-  selectionStart: { get() { return host("selection", this[REF])[0]; }, set(at) { this.setSelectionRange(at, this.selectionEnd); } },
-  selectionEnd: { get() { return host("selection", this[REF])[1]; }, set(at) { this.setSelectionRange(this.selectionStart, at); } },
+  selectionStart: {
+    get() { return host("selection", this[REF])[0]; },
+    set(at) { selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this)); },
+  },
+  selectionEnd: {
+    get() { return host("selection", this[REF])[1]; },
+    set(at) { selectIn(this, this.selectionStart, at, wayOf(this)); },
+  },
+  selectionDirection: {
+    get() { return wayOf(this); },
+    set(way) { selectIn(this, this.selectionStart, this.selectionEnd, String(way)); },
+  },
 };
 const valuedMethods = {
-  select() { host("select", this[REF], 0, -1); },
-  setSelectionRange(from, to) { host("select", this[REF], Number(from) || 0, Number(to) || 0); },
+  select() { selectIn(this, 0, this.value.length, "none"); },
+  setSelectionRange(from, to, way) { selectIn(this, from, to, String(way)); },
 };
 
 class HTMLInputElement extends HTMLElement {
@@ -444,7 +473,7 @@ const requestSubmit = (form, submitter) => {
   sendForm(form, submitter, false);
 };
 const resetForm = (form) => {
-  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
     if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
     else if (isFileField(field)) forgetFiles(field);

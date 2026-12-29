@@ -113,16 +113,15 @@ func (s *shown) label() string {
 // translation of a text or of a page.
 func (s *shown) nothingTranslates(where string) {
 	s.t.Helper()
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if n.IsText() || !s.seen(n) {
-			return !n.IsText()
+			continue
 		}
 		if id := n.ID(); strings.HasPrefix(id, "translat") || strings.HasPrefix(id, "set-translat") ||
 			id == "menu-translate" {
-			s.t.Errorf("%s: the screen shows <%s id=%q>", where, n.Tag(), id)
+			s.t.Errorf("%s: the screen shows <%s id=%q>", where, n.TagName(), id)
 		}
-		return true
-	})
+	}
 	text := s.doc.Body().Text()
 	for _, said := range []string{"Translation", "nothing is sent", "always translated", translatePage} {
 		if strings.Contains(text, said) && s.browser.Tab().Current() != translatePage {
@@ -221,7 +220,7 @@ func TestATranslatedPageKeepsItsMarksItsLinksAndWhatNoReaderReads(t *testing.T) 
 	title, _ := page.ByID("arms").Attr("title")
 	if got := strings.Join(strings.Fields(written(when)), " "); got != "The new ferry should |enter service in "+
 		"2028|, once the |charging arms| are installed." || href != "/bras" || title != "Les bras" ||
-		len(when.Children()) != 5 || when.Children()[1].Tag().String() != "b" {
+		len(when.Children()) != 5 || when.Children()[1].TagName() != "b" {
 		t.Fatalf("the paragraph with a link reads %q, its link to %q", got, href)
 	}
 	cost := page.ByID("cost")

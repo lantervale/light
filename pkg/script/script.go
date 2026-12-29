@@ -64,6 +64,13 @@ type Context interface {
 	// Unbounded runs do, whose runs and calls have no budget: for what
 	// the host runs of its own, which is none of the page's time.
 	Unbounded(do func())
+	// Allowed runs do, whose runs and calls each stop at that limit, in the place of
+	// the budget and without asking Late: for work of the host's that calls what a
+	// page may have replaced.
+	Allowed(limit time.Duration, do func())
+	// Outside tells the engine how many bytes of the host's memory stay for the objects of
+	// its scripts, all in all: it collects them in time for that, too.
+	Outside(bytes int64)
 	// Close frees the context; it is safe to call twice.
 	Close()
 }

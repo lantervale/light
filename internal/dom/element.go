@@ -98,6 +98,12 @@ func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
+// markChanged says a person changed the control n, by a click the page acted on (activated).
+func (r *Runtime) markChanged(n *ui.Node, _ arguments) (any, error) {
+	r.doc.MarkChanged(n)
+	return nothing()
+}
+
 func (r *Runtime) selected(n *ui.Node, _ arguments) (any, error) { return r.doc.Selected(n), nil }
 
 func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
@@ -175,14 +181,10 @@ func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	return []int{from, to}, nil
 }
 
-// selectRange selects a field's text between two places, to its end
-// for -1.
+// selectRange selects a field's text from one place to another, where the caret
+// stands: a selection backward ends before it begins.
 func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
-	from, to := int(a.number(1)), int(a.number(2))
-	if to < 0 {
-		to = len([]rune(r.doc.Value(n)))
-	}
-	r.doc.SetSelectionRange(n, from, to)
+	r.doc.SetSelectionRange(n, int(a.number(1)), int(a.number(2)))
 	return nothing()
 }
 
@@ -542,7 +544,7 @@ var raw = map[string]bool{
 // outer markup, as a browser writes it.
 func (r *Runtime) html(n *webdom.Node, a arguments) (any, error) {
 	if r.xmlOf(n) {
-		return web.MarkupXML(n, a.flag(1), r.prefixOf), nil
+		return web.MarkupXML(n, a.flag(1)), nil
 	}
 	var out strings.Builder
 	if a.flag(1) {

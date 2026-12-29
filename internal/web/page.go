@@ -14,6 +14,7 @@ import (
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/content"
+	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/localnet"
 )
 
@@ -76,18 +77,24 @@ type Page struct {
 	references *references
 	// strays are the fields its parser gave a form they are not in.
 	strays strayFields
+	// posted is whether it answered a form sent with a POST, and filled whether the reader
+	// changed one of its fields (OneOfItsKind).
+	posted, filled bool
+	// answer is what a form sent with a POST was answered, nil for another page and where its
+	// site would have it stored nowhere.
+	answer *fetch.Answer
 	// extent is how much of it was read, nil for a page that is no
 	// Document.
 	extent *extent
 }
 
-// Cut reports whether the page has more elements than it is read up to:
+// Cut reports whether the page has more elements, or more text, than it is read up to:
 // its end is then not shown. It is false once the reader was told
 // (ToldOfCut), and is asked on the frame.
 func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent.lacks(p.Tree) }
 
 // ReadUpTo is how many elements of the page were read at most, where Cut says that more
-// were left out.
+// were left out, 0 where its text was too long before.
 func (p *Page) ReadUpTo() int { return p.extent.most }
 
 // ToldOfCut has Cut answer false from now on: the reader closed what said so.

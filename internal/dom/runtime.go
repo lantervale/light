@@ -33,8 +33,6 @@ var sources embed.FS
 const origin = "light:dom"
 
 const (
-	// sweepEvery is how often the nodes scripts let go of are forgotten.
-	sweepEvery = 2 * time.Second
 	// maxNodes is how many nodes a page's scripts may make.
 	maxNodes = 500_000
 )
@@ -153,6 +151,9 @@ type Host struct {
 	// its history when replace is set, and Reload fetches the page again.
 	Navigate func(address string, replace bool)
 	Reload   func()
+	// Refill gives the page's fields what was left in them, where the reader came back to the
+	// page: it is called once the page heard of its load, and before pageshow.
+	Refill func()
 	// Post sends the page's tab where a form goes with a POST.
 	Post func(sent web.Submission)
 	// Aimed opens where a form a script sent goes in a window of its own
@@ -160,9 +161,10 @@ type Host struct {
 	// none, every form goes in the page's tab.
 	Aimed func(sent web.Submission) bool
 	// Moved says the page is at another address without having left:
-	// how is "push" or "replace". Travel goes that many steps through
+	// how is "push" or "replace", and place whether only a place in the page was asked for,
+	// and not a state (history.pushState). Travel goes that many steps through
 	// the tab's history, and Steps is how many it holds.
-	Moved  func(how, address string)
+	Moved  func(how, address string, place bool)
 	Travel func(delta int)
 	Steps  func() int
 	// Fetch asks for a request off the frame; done may be called from
@@ -288,6 +290,8 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// carried is set as the page's script takes a click on itself (press.go).
+	carried bool
 	// capture is the element the pointer was given to (capture.go).
 	capture capture
 	// hovered is what the page last heard the pointer is over, innermost
@@ -378,7 +382,7 @@ type Runtime struct {
 	// focusing is the element a script gave the focus to that ui has not
 	// drawn yet, and so gives it to later.
 	focusing *ui.Node
-	swept    time.Time
+	sweepAt  time.Time
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key
@@ -453,7 +457,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed, page.Tree.Selected = r.pressed, r.selectionMoved
+	page.Tree.Pressed, page.Tree.Selected, page.Tree.Written = r.pressed, r.selectionMoved, r.uiWrote
 	return r, nil
 }
 
@@ -542,6 +546,7 @@ func (r *Runtime) start() {
 		}
 	}
 	r.enter("declareShadows")
+	r.enter("cameOpen")
 
 	for _, s := range r.page.Scripts {
 		switch {
@@ -707,10 +712,10 @@ func (r *Runtime) frame() bool {
 	}
 	r.nextTimer = next
 	r.tellWatches(changed || r.sheets.changes != began)
-	if time.Since(r.swept) > sweepEvery {
-		r.swept = time.Now()
-		r.enter("sweep")
+	if time.Now().After(r.sweepAt) {
+		r.sweep()
 	}
+	r.weigh()
 	if r.repaged() {
 		r.syncSheets()
 	}
@@ -820,7 +825,7 @@ func (r *Runtime) Arrived(address string) {
 func (r *Runtime) Nodes() int { return len(r.nodes) }
 
 // Sweep forgets now the nodes scripts let go of.
-func (r *Runtime) Sweep() { r.whenFree(func() { r.enter("sweep") }) }
+func (r *Runtime) Sweep() { r.whenFree(r.sweep) }
 
 // Close stops the page's scripts for good and frees their context.
 func (r *Runtime) Close() {
@@ -848,6 +853,7 @@ func (r *Runtime) Close() {
 		r.host.Objects.Forget()
 	}
 	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
+	r.tree.Written = nil
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)

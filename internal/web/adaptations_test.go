@@ -439,8 +439,10 @@ func anSvgElementIsAPicture(t *testing.T) {
 			t.Errorf("the picture lacks %s: %s", want, picture)
 		}
 	}
-	if markup := doc.ByID("sized").Markup(); !strings.Contains(markup, `xlink:href="#in-svg"`) {
-		t.Errorf("the markup is %s", markup)
+	address, _ = ui.PictureOf(doc.ByID("sized"))
+	picture, _ = url.PathUnescape(address)
+	if !strings.Contains(picture, `xlink:href="#in-svg"`) {
+		t.Errorf("the picture is %s", picture)
 	}
 	if warns := doc.Warnings(); len(warns) > 0 {
 		t.Errorf("an svg element warns: %v", warns)
@@ -800,5 +802,21 @@ func TestAPageOfXMLIsReadUpToItsLengthToo(t *testing.T) {
 		if n := len(page.Doc.Body().Children()); n != 1000 || page.Cut() != cut {
 			t.Errorf("of %d lines %d are read, told as cut: %v", lines, n, page.Cut())
 		}
+	}
+}
+
+// TestAPageWhoseTextIsCutSaysSo reads a page of more text than is read, and fewer elements than are.
+func TestAPageWhoseTextIsCutSaysSo(t *testing.T) {
+	const line = `<p class="a-line-of-a-long-page">some words of it</p>`
+	long := strings.Repeat(line, maxBytes/len(line)+100)
+	loader := &Loader{Frame: &Frame{}, Scripts: true}
+
+	page := loader.Local("https://site.test/", long, Links{})
+	if !page.Cut() || page.ReadUpTo() != 0 {
+		t.Errorf("a page of %d bytes is told as cut: %v, after %d elements", len(long), page.Cut(), page.ReadUpTo())
+	}
+
+	if short := loader.Local("https://site.test/", long[:maxBytes], Links{}); short.Cut() {
+		t.Error("a page of as much text as is read is told as cut")
 	}
 }

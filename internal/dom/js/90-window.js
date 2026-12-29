@@ -248,7 +248,7 @@ const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? docu
 let matedAsOf = -1;
 const mate = (refs, moved) => {
   const mates = [];
-  let fresh = moved;
+  let fresh = false;
   for (const ref of refs) {
     const kept = wrappers.get(ref);
     const weak = kept instanceof WeakRef;
@@ -259,7 +259,14 @@ const mate = (refs, moved) => {
     wrappers.set(ref, new WeakRef(node));
     fresh = true;
   }
-  if (fresh) for (const node of mates) tie(node, mates);
+  if (fresh || moved && !matedAlready(mates)) for (const node of mates) tie(node, mates);
+};
+// matedAlready reports whether mates, in the order of their numbers, are those of a
+// tree as the last sweep left it: most are, whatever else of the page moves.
+const matedAlready = (mates) => {
+  const known = mates.length > 0 ? matesOf(mates[0]) : undefined;
+  if (known === undefined || known.length !== mates.length) return false;
+  return mates.every((node, at) => known[at] === node && matesOf(node) === known);
 };
 
 // sweep lets go of the objects of nodes that left the page: those of a tree
@@ -280,8 +287,9 @@ const sweep = () => {
   for (const [ref, node] of wrappers) {
     if (node instanceof WeakRef && node.deref() === undefined) dead.push(ref);
   }
-  for (const ref of dead) wrappers.delete(ref);
+  // Light's first: a sweep stopped between the two leaves them to the next one.
   if (dead.length) host("release", dead);
+  for (const ref of dead) wrappers.delete(ref);
   matedAsOf = bag.places;
   return wrappers.size;
 };
@@ -302,16 +310,19 @@ const calls = {
   permission: permissionAnswered,
   noteClicked,
   // event fires an event at a node, the window or the document, and
-  // says whether its default was prevented.
+  // says whether ember must leave its default: it was prevented, or
+  // acted on here (carries).
   event(ref, type, init) {
     const target = targetOf(ref);
     if (!target) return false;
     if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
-    checking = Boolean(init && init.checks);
+    const event = eventOf(type, init || {});
+    const outer = carrying;
+    carrying = Boolean(init && init.carries);
     try {
-      return !dispatch(target, eventOf(type, init || {}));
+      return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
-      checking = false;
+      carrying = outer;
     }
   },
   // sendForm sends a form as its reader asked.
@@ -377,6 +388,10 @@ const calls = {
   script(ref) { document.currentScript = wrap(ref); },
   // declareShadows gives the page the shadow roots its markup declares.
   declareShadows() { declareShadows(document); },
+  // cameOpen tells of the details the page's markup has open, and uiWrote of an attribute ember
+  // wrote.
+  cameOpen() { cameOpen([document]); },
+  uiWrote,
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;
@@ -384,6 +399,7 @@ const calls = {
     if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
     if (state === "complete") {
       dispatch(window, new Event("load"));
+      host("refill");
       dispatch(window, new PageTransitionEvent("pageshow"));
     }
   },

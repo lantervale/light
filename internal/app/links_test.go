@@ -50,12 +50,11 @@ func (s *shown) middle(id string) geom.Vec2 {
 func (s *shown) ownLink(name string) geom.Vec2 {
 	s.t.Helper()
 	var link *ui.Node
-	s.node("own-pages").Walk(func(n *ui.Node) bool {
+	for n := range s.node("own-pages").Descendants() {
 		if address, _ := n.Attr(linked); !n.IsText() && address == tabs.Page(name) {
 			link = n
 		}
-		return !n.IsText()
-	})
+	}
 	if link == nil {
 		s.t.Fatalf("light's own pages list none named %q", name)
 	}

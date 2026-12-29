@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"iter"
 	"net/url"
 	"strings"
 
@@ -133,21 +134,15 @@ func (t *Tree) Submission(form, submitter *ui.Node, entries []Entry) (Submission
 // button is disabled, nor without a button when the form has several fields
 // Enter could send it from.
 func EnterSends(form *ui.Node) (*ui.Node, bool) {
-	var button *ui.Node
 	fields := 0
-	top(form).Walk(func(n *ui.Node) bool {
+	for n := range pageOf(form) {
 		switch {
-		case n.IsText() || button != nil || FormOf(n) != form:
+		case n.IsText() || FormOf(n) != form:
 		case submitting(n):
-			button = n
+			return n, !disabled(n)
 		case submitsImplicitly(n):
 			fields++
 		}
-
-		return button == nil
-	})
-	if button != nil {
-		return button, !disabled(button)
 	}
 
 	return nil, fields <= 1
@@ -265,14 +260,12 @@ func FormOf(control *ui.Node) *ui.Node {
 		}
 	}
 	if id, named := control.Attr("form"); named {
-		var form *ui.Node
-		top(control).Walk(func(n *ui.Node) bool {
-			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.TagName() == tagForm {
-				form = n
+		for n := range pageOf(control) {
+			if of, _ := n.Attr("id"); of == id && n.TagName() == tagForm {
+				return n
 			}
-			return form == nil
-		})
-		return form
+		}
+		return nil
 	}
 	for at := control.Parent(); at != nil; at = at.Parent() {
 		if !at.IsText() && at.TagName() == tagForm {
@@ -282,12 +275,24 @@ func FormOf(control *ui.Node) *ui.Node {
 	return nil
 }
 
-// top is the element n's page hangs from.
-func top(n *ui.Node) *ui.Node {
-	for n.Parent() != nil {
-		n = n.Parent()
+// pageOf goes through all that is in one page with n, from what the page hangs from down.
+func pageOf(n *ui.Node) iter.Seq[*ui.Node] {
+	top := n
+	for top.Parent() != nil {
+		top = top.Parent()
 	}
-	return n
+
+	return func(yield func(*ui.Node) bool) {
+		if !yield(top) {
+			return
+		}
+
+		for inside := range top.Descendants() {
+			if !yield(inside) {
+				return
+			}
+		}
+	}
 }
 
 // stated is what the form says of how it is sent under name, which its
@@ -372,16 +377,16 @@ func (b *builder) framed() *Frame {
 func (b *builder) entries(form, submitter *ui.Node) []Entry {
 	var out []Entry
 	doc := b.doc
-	top(form).Walk(func(n *ui.Node) bool {
+	for n := range pageOf(form) {
 		if n.IsText() || n == form {
-			return true
+			continue
 		}
 		name, _ := n.Attr("name")
 		_, disabled := n.Attr("disabled")
 		tag := n.TagName()
 		if name == "" || disabled || (tag != tagButton && tag != tagInput && tag != tagSelect && tag != tagTextarea) ||
 			FormOf(n) != form {
-			return true
+			continue
 		}
 		value, _ := n.Attr("value")
 		switch {
@@ -413,7 +418,6 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 				out = append(out, Entry{Name: name, Value: doc.Value(n)})
 			}
 		}
-		return true
-	})
+	}
 	return out
 }

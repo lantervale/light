@@ -197,7 +197,7 @@ func TestAPostIsRedirectedAsItsStatusSays(t *testing.T) {
 	}
 }
 
-func TestAPostedPageIsFetchedAgainWithAGet(t *testing.T) {
+func TestAPostedPageIsReloadedByItsFormOnceTheReaderSaysSo(t *testing.T) {
 	n, got := consenting(t, http.StatusSeeOther)
 	s := showWith(t, Options{Downloads: t.TempDir(), Transport: n.transport})
 	const form, echo = "http://consent.site.test/form", "http://consent.site.test/echo"
@@ -205,8 +205,10 @@ func TestAPostedPageIsFetchedAgainWithAGet(t *testing.T) {
 	s.clickAt(s.inPage("echo"))
 	s.until("the form was answered", func() bool { return s.title(echo) == "POST echo" })
 	s.at(echo)
+	first := s.shownPage()
 	s.click("reload")
-	s.until("the page was fetched again", func() bool { return s.title(echo) == "GET echo" })
+	s.saysSend()
+	s.until("the form was sent again", func() bool { return s.shownPage() != nil && s.shownPage() != first })
 	s.click("back")
 	s.until("the form is back", func() bool { return s.title(form) == "GET form" })
 	s.clickAt(s.inPage("again"))
@@ -216,8 +218,9 @@ func TestAPostedPageIsFetchedAgainWithAGet(t *testing.T) {
 		t.Errorf("the tab went through %d pages, want the start page, the form's and the echo", s.browser.Tab().Len())
 	}
 	s.click("reload")
-	s.until("the page was fetched again", func() bool { return s.title(form) == "GET form" })
+	s.click("resend-cancel")
 	want := []string{"/echo | application/x-www-form-urlencoded | http://consent.site.test | " + form + " |  | b=2",
+		"/echo | application/x-www-form-urlencoded | http://consent.site.test | " + form + " |  | b=2",
 		"/form | application/x-www-form-urlencoded | http://consent.site.test | " + form + " |  | a=1"}
 	if posts := got.lines(); !slices.Equal(posts, want) {
 		t.Fatalf("the site was sent\n%s\nwant\n%s", strings.Join(posts, "\n"), strings.Join(want, "\n"))

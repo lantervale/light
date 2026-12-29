@@ -100,7 +100,7 @@ func wordingsOf(doc *ui.Document) []*wording {
 		}
 		open = nil
 	}
-	doc.Body().Walk(func(n *ui.Node) bool {
+	walk(doc.Body(), func(n *ui.Node) bool {
 		if !n.IsText() {
 			if tag := n.TagName(); unread(tag) || breaks(tag) {
 				end()

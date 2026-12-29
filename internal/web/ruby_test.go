@@ -10,7 +10,7 @@ func TestAPagesRubyElementsAreRubies(t *testing.T) {
 	doc, _ := built(t, `<p><ruby id="ruby"><rb id="rb">漢</rb><rp id="rp">(</rp><rt id="rt">kan</rt><rp>)</rp>`+
 		`<rtc id="rtc"><rt>ji</rt></rtc></ruby></p>`, nil)
 	for id, want := range map[string]string{"ruby": "ruby", "rb": "rb", "rp": "rp", "rt": "rt", "rtc": "rtc"} {
-		if n := doc.ByID(id); n == nil || n.Tag().String() != want {
+		if n := doc.ByID(id); n == nil || n.TagName() != want {
 			t.Errorf("#%s is not a %s", id, want)
 		}
 	}

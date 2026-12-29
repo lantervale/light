@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/input"
-	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/tabs"
 )
@@ -42,17 +41,15 @@ func (s *shown) chips() string {
 func (s *shown) bookmarks() string {
 	s.t.Helper()
 	var out []string
-	s.node("bookmarks-list").Walk(func(n *ui.Node) bool {
+	for n := range s.node("bookmarks-list").Descendants() {
 		switch {
 		case n.IsText():
-		case n.Tag().String() == "h2":
+		case n.TagName() == "h2":
 			out = append(out, "["+n.Text()+"]")
 		case n.HasClass("visit"):
 			out = append(out, n.Children()[1].Text()+" "+n.Children()[2].Text())
-			return false
 		}
-		return true
-	})
+	}
 	return strings.Join(out, " | ")
 }
 
@@ -97,8 +94,9 @@ func TestASiteLightHoldsNoIconOfShowsALetter(t *testing.T) {
 	s.visit(srv.URL + "/")
 	s.click("star")
 	tile := s.node("bookmark-tile").Children()[0]
-	if tile.Text() != "1" || tile.Children()[0].Tag().String() == "img" || !strings.Contains(tile.Style(), "background") {
-		t.Fatalf("the tile of 127.0.0.1 shows %q, styled %q", tile.Text(), tile.Style())
+	if tile.Text() != "1" || tile.Children()[0].TagName() == "img" ||
+		!strings.Contains(attr(tile, "style"), "background") {
+		t.Fatalf("the tile of 127.0.0.1 shows %q, styled %q", tile.Text(), attr(tile, "style"))
 	}
 	s.clean()
 }

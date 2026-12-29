@@ -2,14 +2,6 @@ package dom
 
 import "github.com/lantervale/light/internal/webdom"
 
-// prefixOf is the prefix n was written with, or made with by a script.
-func (r *Runtime) prefixOf(n *webdom.Node) string {
-	if prefix := about(n).prefix; prefix != "" {
-		return prefix
-	}
-	return r.tree.Prefixes()[n]
-}
-
 // written is the name of an element as HTML's markup writes it: its
 // local name for HTML's, SVG's and MathML's, with its prefix for any
 // other.
@@ -19,7 +11,7 @@ func (r *Runtime) written(n *webdom.Node) string {
 	case webdom.NamespaceHTML, webdom.NamespaceSVG, webdom.NamespaceMathML:
 		return name
 	}
-	if prefix := r.prefixOf(n); prefix != "" {
+	if prefix := webdom.Prefix(n); prefix != "" {
 		return prefix + ":" + name
 	}
 	return name
