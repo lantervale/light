@@ -130,29 +130,29 @@ func (c *trees) attributes(n *webdom.Node, u *ui.Node) {
 	}
 }
 
-// children compares what n holds, but its comments, with what ui's element
-// holds: the same nodes, in the same order.
-func (c *trees) children(n *webdom.Node, u *ui.Node) {
+// children compares what n holds with what ui's element holds, comments and their like too:
+// the same nodes, in the same order.
+func (c *trees) children(n *html.Node, u *ui.Node) {
 	tree := c.s.page.Tree
 	var want []*ui.Node
-	for k := webdom.FirstChild(n); k != nil; k = webdom.NextSibling(k) {
-		if webdom.KindOf(k) != webdom.KindElement && !webdom.IsText(k) {
-			continue
-		}
-
+	for k := n.FirstChild; k != nil; k = k.NextSibling {
 		shown := tree.Node(k)
-		if webdom.IsText(k) {
-			c.text(k, shown)
+		if k.Type != html.ElementNode {
+			c.said(k, shown)
 		}
 		if shown != nil {
 			want = append(want, shown)
 		}
 	}
 
-	got := u.Children()
+	var got []*ui.Node
+	for k := dom.FirstChild(u); k != nil; k = dom.NextSibling(k) {
+		got = append(got, k)
+	}
 	if slices.Equal(got, want) {
 		return
 	}
+
 	for _, k := range got {
 		if !slices.Contains(want, k) {
 			c.differf("added under "+webdom.TagName(n)+": "+k.TagName(), n, "ui holds a <%s> the page does not have there", k.TagName())
@@ -166,12 +166,22 @@ func (c *trees) children(n *webdom.Node, u *ui.Node) {
 	}
 }
 
-func (c *trees) text(k *webdom.Node, shown *ui.Node) {
+// said compares a node that is no element with what ui has of it: what it is, and what it
+// says.
+func (c *trees) said(k *html.Node, shown *ui.Node) {
+	kind := webdom.KindOf(k)
+	kinds := map[webdom.Kind]dom.Kind{
+		webdom.KindText: dom.KindText, webdom.KindCDATA: dom.KindCDATA, webdom.KindComment: dom.KindComment,
+		webdom.KindInstruction: dom.KindInstruction,
+	}
+
 	switch {
 	case shown == nil:
-		c.differf("text left out of "+webdom.TagName(webdom.Parent(k)), k, "ui has none")
+		c.differf(fmt.Sprintf("kind %d left out of %s", kind, k.Parent.Data), k, "ui has none")
+	case dom.KindOf(shown) != kinds[kind]:
+		c.differf(fmt.Sprintf("kind %d changed", kind), k, "ui's is %d", dom.KindOf(shown))
 	case shown.Text() != webdom.Text(k):
-		c.differf("text changed", k, "ui's is %q", shown.Text())
+		c.differf(fmt.Sprintf("kind %d says otherwise", kind), k, "ui's is %q", shown.Text())
 	}
 }
 
@@ -351,6 +361,19 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 		{
 			name:  "a shadow root",
 			act:   `root().attachShadow({ mode: "open" }).innerHTML = "<b>dark</b>"`,
+			known: nil,
+		},
+		{
+			name: "comments and instructions",
+			act: `
+				const said = document.createComment("one");
+				document.body.prepend(said);
+				said.data = "two";
+				const told = document.createProcessingInstruction("sort", "by name");
+				document.body.insertBefore(told, said);
+				document.body.firstElementChild.append(said);
+				document.documentElement.append(document.createComment("last"))
+			`,
 			known: nil,
 		},
 		{
