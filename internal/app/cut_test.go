@@ -61,6 +61,17 @@ func TestAPageThatIsCutSaysSo(t *testing.T) {
 	assert.Nil(t, s.doc.ByID("cut"), "the next page is whole")
 }
 
+func TestAPageWhoseTextIsTooLongSaysSoWithoutANumber(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<20))})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+
+	s.visit(srv.URL + "/text")
+	s.frame()
+
+	require.NotNil(t, s.doc.ByID("cut"))
+	assert.Equal(t, "This page is very long. light does not show its end.", s.doc.ByID("cut-says").Text())
+}
+
 func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {
 	s, at := longPages(t)
 	s.configure(func(c *config.Config) { c.Appearance = config.AppearanceDark })

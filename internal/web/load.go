@@ -475,6 +475,9 @@ func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
 	}
+	if len(page.Source) > maxBytes {
+		extent.textRanOut(root)
+	}
 	page.strays, page.extent = strays, extent
 	return root, nil, nil
 }
