@@ -377,6 +377,10 @@ const calls = {
   script(ref) { document.currentScript = wrap(ref); },
   // declareShadows gives the page the shadow roots its markup declares.
   declareShadows() { declareShadows(document); },
+  // cameOpen tells of the details the page's markup has open, and uiWrote of an attribute ember
+  // wrote.
+  cameOpen() { cameOpen(foundIn(document, "details[open]")); },
+  uiWrote,
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;

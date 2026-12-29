@@ -85,6 +85,9 @@ type Tree struct {
 	// Selected, when set, is told that the text selected in the page
 	// changed.
 	Selected func()
+	// Written, when set, is told of an attribute ui wrote on n by itself, as a person opened a
+	// details or resized an element: what it was, and whether it was there.
+	Written func(n *ui.Node, name, was string, had bool)
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
@@ -319,6 +322,17 @@ func (t *Tree) bind(root *webdom.Node, doc *ui.Document) {
 	t.b.hangAll(root)
 	t.hearKeys(root)
 	t.hearSelection(root)
+	t.hearWrites(root)
+}
+
+func (t *Tree) hearWrites(page *webdom.Node) {
+	ui.OnAttributeWritten(func(e ui.Event) {
+		t.changes++
+		t.rehold(e.Node)
+		if t.Written != nil {
+			t.Written(e.Node, e.Attribute, e.Value, e.Had)
+		}
+	}).Apply(page)
 }
 
 func (t *Tree) hearSelection(page *webdom.Node) {
