@@ -71,6 +71,8 @@ type Tree struct {
 	head *ui.Node
 	// contents is what each template holds.
 	contents map[*webdom.Node]*webdom.Node
+	// templates are the template elements by what they hold.
+	templates map[*webdom.Node]*webdom.Node
 	// ids are the page's elements by id, nil until one is asked for
 	// (ByID).
 	ids index
@@ -188,7 +190,7 @@ func (t *Tree) Content(n *webdom.Node) *webdom.Node { return t.contents[n] }
 func (t *Tree) Element(tag, namespace string) *webdom.Node {
 	n := webdom.NewElementNS(addressOf(namespace), tag)
 	if webdom.AtomOf(n) == atom.Template {
-		t.contents[n] = webdom.NewOfKind(webdom.KindDocument, "", "")
+		t.GiveContent(n)
 	}
 	return n
 }
@@ -327,7 +329,7 @@ func (t *Tree) apart(n *webdom.Node) {
 		for c := webdom.FirstChild(n); c != nil; c = webdom.FirstChild(n) {
 			webdom.Append(content, c)
 		}
-		t.contents[n] = content
+		t.hold(n, content)
 		t.apart(content)
 		return
 	}
@@ -510,6 +512,7 @@ func (t *Tree) Forget(n *webdom.Node) {
 		delete(t.of, u)
 		delete(t.shown, n)
 	}
+	delete(t.templates, t.contents[n])
 	delete(t.contents, n)
 	delete(t.b.held, n)
 }
@@ -525,7 +528,7 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 		content := from.contents[c]
 		from.Forget(c)
 		if content != nil {
-			t.contents[c] = content
+			t.hold(c, content)
 			each(content)
 		}
 		for k := webdom.FirstChild(c); k != nil; k = webdom.NextSibling(k) {
@@ -578,15 +581,7 @@ func (t *Tree) ShowMade(made func(address string) ([]byte, bool)) { t.scriptPict
 // InTemplate reports whether top, the last node above another, is what a
 // template holds.
 func (t *Tree) InTemplate(top *webdom.Node) bool {
-	if webdom.KindOf(top) != webdom.KindDocument {
-		return false
-	}
-	for _, content := range t.contents {
-		if content == top {
-			return true
-		}
-	}
-	return false
+	return t.templates[top] != nil
 }
 
 // Connected reports whether n is in the page.

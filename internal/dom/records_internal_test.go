@@ -137,3 +137,20 @@ func TestACopyOfADocumentCountsItsOwnNodes(t *testing.T) {
 		t.Errorf("the copy is %+v, want one node of its own", *of)
 	}
 }
+
+func TestWhatATemplateHoldsIsOfTheTreeOfTheTemplate(t *testing.T) {
+	r, _ := kinOfTwo()
+	loader := &web.Loader{Frame: &web.Frame{}, Scripts: true}
+	r.tree = loader.Local("https://site.test/", "", web.Links{}).Tree
+	top := webdom.NewElementNS(webdom.NamespaceHTML, "div")
+	outer, inner := r.tree.Element("template", ""), r.tree.Element("template", "")
+	webdom.Append(top, outer)
+	webdom.Append(r.tree.Content(outer), inner)
+	alone := webdom.NewElementNS(webdom.NamespaceHTML, "p")
+
+	outside := outsideTemplates(map[*webdom.Node]*Runtime{r.tree.Content(inner): r, r.tree.Content(outer): r, alone: r})
+
+	if len(outside) != 2 || outside[top] != r || outside[alone] != r {
+		t.Errorf("the trees are %v, want the one of the outer template and the one alone", outside)
+	}
+}
