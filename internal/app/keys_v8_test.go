@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lantervale/ember/input"
 )
 
 var (
@@ -77,4 +79,35 @@ func chord(modifier, key string) string {
 	}
 
 	return `{"actions":[{"type":"key","id":"k","actions":[` + strings.Join(steps, ",") + `]}]}`
+}
+
+// TestAFieldRefusesALetterAndKeepsTheFigures types "2b3" in one frame, as a slow page sees a fast
+// typist, in a field whose page refuses all but figures, at each of the three moments it may.
+func TestAFieldRefusesALetterAndKeepsTheFigures(t *testing.T) {
+	for _, moment := range []string{"keydown", "keypress", "beforeinput"} {
+		t.Run(moment, func(t *testing.T) {
+			d := drive(t)
+			d.begin("{}")
+			d.open(siteOfOne(t, `<input id="i" autofocus><script>const heard = [];
+				i.addEventListener("`+moment+`", (e) => {
+					const typed = e.data ?? e.key;
+					heard.push(typed);
+					if (!/[0-9]/.test(typed)) e.preventDefault();
+				});</script>`))
+			d.frame()
+			d.frame()
+
+			for _, k := range []input.Key{input.Key2, input.KeyB, input.Key3} {
+				d.in.SetKey(k, true)
+			}
+			for _, character := range "2b3" {
+				d.in.AddText(character)
+			}
+			d.frame()
+			d.frame()
+
+			assert.Equal(t, `"2b3 23"`, d.ok("POST", "/{s}/execute/sync",
+				`{"script":"return heard.join('') + ' ' + i.value","args":[]}`))
+		})
+	}
 }

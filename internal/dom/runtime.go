@@ -296,12 +296,10 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
-	// keysDown are the keys the scripts heard go down and not come up, toldAhead how many of
-	// the keys to come were told with one before them, and editing what the last changes
-	// (keys.go). keysStopped are those the scripts prevented as they last went down.
+	// keysDown are the keys the scripts heard go down and not come up, and editing what the last
+	// changes (keys.go). keysStopped are those the scripts prevented as they last went down.
 	keysDown    map[device.Key]stroke
 	keysStopped map[device.Key]bool
-	toldAhead   int
 	editing     edit
 	// carried is set as the page's script takes a click on itself (press.go).
 	carried bool
@@ -705,7 +703,7 @@ func (r *Runtime) frame() bool {
 		return true
 	}
 	r.activation = activation{}
-	r.toldAhead, r.editing = 0, edit{}
+	r.editing = edit{}
 	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++

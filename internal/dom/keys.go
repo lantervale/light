@@ -33,12 +33,7 @@ func (r *Runtime) pressed(e ui.Event) bool {
 		return false
 	}
 
-	strokes := r.strokesOf(e, held)
-	r.whenFree(func() {
-		for _, s := range strokes {
-			prevented = r.struck(e.Key, s, held) || prevented
-		}
-	})
+	r.whenFree(func() { prevented = r.struck(e.Key, strokeTold(e, held), held) })
 	r.keysStopped[e.Key] = prevented
 
 	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0
@@ -126,9 +121,8 @@ func (s stroke) typing(held Keys) map[string]any {
 	return told
 }
 
-// strokesOf are the keys e tells of: one, but where a slow frame saw several typed. ui gives what
-// they typed with the first of them then, and the others without a text.
-func (r *Runtime) strokesOf(e ui.Event, held Keys) []stroke {
+// strokeTold is the key e tells of.
+func strokeTold(e ui.Event, held Keys) stroke {
 	s := strokeOf(e.Key, held.Shift)
 	s.repeat = e.Repeat
 	typed := []rune(e.Text)
@@ -136,18 +130,8 @@ func (r *Runtime) strokesOf(e ui.Event, held Keys) []stroke {
 	case s.key == enterKey && !held.Ctrl && !held.Meta:
 		s.types = '\r'
 	case keyboard.Name(e.Key) != "" || held.Ctrl || held.Meta:
-	case len(typed) == 1:
+	case len(typed) > 0:
 		s.key, s.types = e.Text, typed[0]
-	case len(typed) > 1:
-		r.toldAhead = len(typed) - 1
-		r.keysDown[e.Key] = s
-
-		return strokesTyping(typed)
-	case r.toldAhead > 0:
-		r.toldAhead--
-		r.keysDown[e.Key] = s
-
-		return nil
 	default:
 		s.number = composingNumber
 		if held.Alt {
@@ -155,29 +139,13 @@ func (r *Runtime) strokesOf(e ui.Event, held Keys) []stroke {
 		}
 	}
 
-	return []stroke{s}
-}
-
-func strokesTyping(typed []rune) []stroke {
-	strokes := make([]stroke, 0, len(typed))
-	for _, character := range typed {
-		s := stroke{}
-		if k, shift, known := keyboard.Typing(character); known {
-			s = strokeOf(k, shift)
-		}
-		s.key, s.types = string(character), character
-		strokes = append(strokes, s)
-	}
-
-	return strokes
+	return s
 }
 
 // struck tells the scripts of a stroke of the key k as it goes down, and reports whether they
 // prevented what it does.
 func (r *Runtime) struck(k device.Key, s stroke, held Keys) bool {
-	if _, ahead := r.keysDown[k]; !ahead || s.repeat {
-		r.keysDown[k] = s
-	}
+	r.keysDown[k] = s
 	if r.fired(r.keyTarget(), "keydown", s.carries(held)) {
 		return true
 	}
