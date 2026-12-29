@@ -1,40 +1,75 @@
 package dom
 
 import (
+	"strings"
+
 	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/keyboard"
 	"github.com/lantervale/light/internal/webdom"
 )
 
 // pressed is told of a key pressed in the page before ui acts on it
-// (web.Tree.Pressed), and reports whether ui must not: the scripts are
-// told at once, when the page hears the keys, of a key that types
-// nothing, as keydown then keyup. The keys that type are told with
-// their text by the screen, a field's by its own handlers (Tree.Heard).
-// Enter and Space on what they click are told at once too, with the click.
-// Esc on a dialog shown modal is the page's, and on a popover: its
-// script closes it or not, ui nothing.
+// (web.Tree.Pressed), and reports whether ui must not. The scripts are told
+// at once, when the page hears the keys: keydown, then keypress for a key
+// that types, then beforeinput for one that edits the field it is in, each
+// once no script prevented the one before. Enter and Space on what they
+// click are told with the click, and Enter in a field by the field's own
+// handlers (heard, breakLine). Esc on a dialog shown modal is the page's,
+// and on a popover: its script closes it or not, ui nothing.
 func (r *Runtime) pressed(e ui.Event) bool {
-	if r.closed || !r.hears() {
+	if r.closed || !r.hears() || e.Key == device.KeyUnknown || r.host.Keeps != nil && r.host.Keeps(e) {
 		return false
 	}
-	held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
-	told, prevented := false, false
+	held := heldWith(e)
+	prevented := false
 	r.carried = false
-	r.whenFree(func() { told, prevented = r.clickedByKey(e, held) })
-	if told || r.carried {
+	if r.clicksByKey(e, held) {
+		inTime := true
+		r.whenFree(func() { prevented = r.clickedByKey(e, held, inTime) })
+		inTime = false
 		return prevented || r.carried
 	}
-
-	name, silent := named(e.Key)
-	if !silent || inField(e.Node) {
+	if entersIn(e) {
 		return false
 	}
+
 	escapes := e.Key == device.KeyEscape && r.escapes()
-	r.whenFree(func() { prevented = r.keyed(name, name, held) })
+	r.whenFree(func() { prevented = r.struck(e.Key, strokeTold(e, held), held) })
+	r.keysStopped[e.Key] = prevented
 
 	return prevented || escapes
+}
+
+// KeyPrevented reports whether the scripts prevented what the key k does, the last time it went
+// down.
+func (r *Runtime) KeyPrevented(k device.Key) bool { return r.keysStopped[k] }
+
+// released is told of a key let go of (web.Tree.Released): the scripts hear of one they heard
+// go down. It waits its turn as the key itself did, where a script runs long.
+func (r *Runtime) released(e ui.Event) {
+	if r.closed {
+		return
+	}
+
+	hears := r.hears()
+	r.whenFree(func() { r.letGo(e, hears) })
+}
+
+func (r *Runtime) letGo(e ui.Event, hears bool) {
+	s, down := r.keysDown[e.Key]
+	delete(r.keysDown, e.Key)
+	if !down || !hears {
+		return
+	}
+
+	s.repeat = false
+	r.waiting = append(r.waiting, func() { r.Fire(r.keyTarget(), "keyup", s.carries(heldWith(e))) })
+}
+
+func heldWith(e ui.Event) Keys {
+	return Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
 }
 
 // hears reports whether the page hears the keys pressed in the window.
@@ -42,49 +77,174 @@ func (r *Runtime) hears() bool {
 	return r.host.Hears == nil || r.host.Hears()
 }
 
-// inField reports whether n is a field, whose keys ui tells its own
-// handlers of.
-func inField(n *ui.Node) bool {
-	if n == nil {
+// entersIn reports whether e is Enter in a field that takes it, of which ui tells the field's own
+// handlers (web.Tree.Heard).
+func entersIn(e ui.Event) bool {
+	if e.Node == nil || e.Key != device.KeyEnter && e.Key != device.KeyPadEnter {
 		return false
 	}
-	switch n.TagName() {
-	case webdom.Input, webdom.Textarea, webdom.Select:
-		return true
-	}
-	return false
+	name := e.Node.TagName()
+
+	return name == webdom.Input || name == webdom.Textarea
 }
 
 // enterKey is Enter as scripts name it, its key and its code.
 const enterKey = "Enter"
 
-// named is the name of a key that types nothing, as scripts know it,
-// and whether k is one.
-func named(k device.Key) (string, bool) {
-	switch k { //nolint:exhaustive // only the keys that type nothing are named here
-	case device.KeyEnter, device.KeyPadEnter:
-		return enterKey, true
-	case device.KeyEscape:
-		return "Escape", true
-	case device.KeyBackspace:
-		return "Backspace", true
-	case device.KeyTab:
-		return "Tab", true
-	case device.KeyDelete:
-		return "Delete", true
-	case device.KeyLeft:
-		return "ArrowLeft", true
-	case device.KeyRight:
-		return "ArrowRight", true
-	case device.KeyUp:
-		return "ArrowUp", true
-	case device.KeyDown:
-		return "ArrowDown", true
-	case device.KeyHome:
-		return "Home", true
-	case device.KeyEnd:
-		return "End", true
-	default:
-		return "", false
+// composingNumber is the number of a key whose character is not made yet: an accent that waits
+// for its letter, or what an input method composes.
+const composingNumber = 229
+
+// stroke is a key as scripts are told of it.
+type stroke struct {
+	key, code        string
+	number, location int
+	// types is the character of its keypress, 0 for a key that has none.
+	types  rune
+	repeat bool
+}
+
+func strokeOf(k device.Key, shift bool) stroke {
+	name := keyboard.Name(k)
+	if name == "" {
+		name = keyboard.Typed(k, shift)
 	}
+
+	return stroke{key: name, code: keyboard.Code(k), number: keyboard.Number(k), location: keyboard.Location(k)}
+}
+
+// carries is what the stroke's keydown and keyup say, with the keys held.
+func (s stroke) carries(held Keys) map[string]any {
+	return with(held, map[string]any{
+		keyField:   s.key,
+		codeField:  s.code,
+		"keyCode":  s.number,
+		"location": s.location,
+		"repeat":   s.repeat,
+	})
+}
+
+// typing is what its keypress says.
+func (s stroke) typing(held Keys) map[string]any {
+	told := s.carries(held)
+	told["keyCode"], told["charCode"] = int(s.types), int(s.types)
+
+	return told
+}
+
+// strokeTold is the key e tells of.
+func strokeTold(e ui.Event, held Keys) stroke {
+	s := strokeOf(e.Key, held.Shift)
+	s.repeat = e.Repeat
+	typed := []rune(e.Text)
+	switch {
+	case s.key == enterKey && !held.Ctrl && !held.Meta:
+		s.types = '\r'
+	case keyboard.Name(e.Key) != "" || held.Ctrl || held.Meta:
+	case len(typed) > 0:
+		s.key, s.types = e.Text, typed[0]
+	default:
+		s.number = composingNumber
+		if held.Alt {
+			s.key = "Dead"
+		}
+	}
+
+	return s
+}
+
+// struck tells the scripts of a stroke of the key k as it goes down, and reports whether they
+// prevented what it does.
+func (r *Runtime) struck(k device.Key, s stroke, held Keys) bool {
+	r.keysDown[k] = s
+	if r.fired(r.keyTarget(), "keydown", s.carries(held)) {
+		return true
+	}
+
+	switch deletes := deletion(k, held); {
+	case deletes != "":
+		return r.edits(deletes, nil)
+	case s.types == 0:
+		return false
+	case r.fired(r.keyTarget(), "keypress", s.typing(held)):
+		return true
+	case s.types == '\r':
+		return false
+	}
+
+	return r.edits(insertText, s.key)
+}
+
+// insertText is the inputType of a character typed.
+const insertText = "insertText"
+
+// deletion is the inputType of what k takes out of a field, "" for a key that takes nothing.
+func deletion(k device.Key, held Keys) string {
+	way := "Backward"
+	switch {
+	case k == device.KeyDelete:
+		way = "Forward"
+	case k != device.KeyBackspace:
+		return ""
+	}
+
+	switch {
+	case held.Alt:
+		return "deleteWord" + way
+	case held.Meta:
+		return "deleteSoftLine" + way
+	}
+
+	return "deleteContent" + way
+}
+
+// edit is a change ui is about to make in a field, for the input event that comes of it.
+type edit struct {
+	field *ui.Node
+	kind  string
+	data  any
+}
+
+// edits asks the scripts whether the field that has the focus may change so, by the text that is
+// inserted or nil, and reports whether they prevented it.
+func (r *Runtime) edits(kind string, inserted any) bool {
+	field := r.keyTarget()
+	if !r.typedIn(field) {
+		return false
+	}
+	if r.fired(field, "beforeinput", map[string]any{inputTypeField: kind, "data": inserted}) {
+		return true
+	}
+
+	before, typedBefore := r.editing.data.(string)
+	text, types := inserted.(string)
+	if types && typedBefore && r.editing.field == field {
+		inserted = before + text
+	}
+	r.editing = edit{field: field, kind: kind, data: inserted}
+
+	return false
+}
+
+// typedIn reports whether what is typed on n changes it.
+func (r *Runtime) typedIn(n *ui.Node) bool {
+	name := n.TagName()
+	if name != webdom.Input && name != webdom.Textarea || !r.takesText(n) {
+		return false
+	}
+	_, fixed := n.Attr("readonly")
+	kind, _ := n.Attr("type")
+
+	return !fixed && !strings.EqualFold(kind, "range") && !strings.EqualFold(kind, "file")
+}
+
+// edited is what the input event of field carries, nil where no key made the change.
+func (r *Runtime) edited(field *ui.Node) map[string]any {
+	made := r.editing
+	if made.field != field {
+		return nil
+	}
+	r.editing = edit{}
+
+	return map[string]any{inputTypeField: made.kind, "data": made.data}
 }

@@ -119,8 +119,8 @@ runs them on your machine only.
 - A few web platform checks that passed on v0.2.18 fail now, most of them on XML pages or on the look of a drop-down
   list. The [table in the pull request](https://github.com/lantervale/light/pull/589) names each with its reason, and
   [the known losses](https://github.com/lantervale/light/blob/main/tools/wpt/losses.md) say which stay.
-- A page's scripts hear the letters and Enter in a text field, and no other key: the arrows do not move through a site's
-  suggestions and Escape does not close them (#625).
+- On macOS a page's scripts do not hear the keys of light's own menus, as Cmd+F, and hear nothing of a word while an
+  input method composes it.
 - The macOS app for Apple silicon was built from this code and run by hand before the release: pages, forms, the
   keyboard, a dialog, Back and Forward, a very long page, Tuning and the settings. The archives themselves were built
   and not run.

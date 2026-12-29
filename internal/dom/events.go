@@ -75,8 +75,8 @@ func (r *Runtime) submitted(n *ui.Node) (*ui.Node, *ui.Node) {
 	return nil, nil
 }
 
-// keyboard is what a click made without the pointer carries.
-func keyboard() map[string]any {
+// byKeyboard is what a click made without the pointer carries.
+func byKeyboard() map[string]any {
 	return map[string]any{
 		"detail":    0,
 		"pointerId": -1,
@@ -120,7 +120,7 @@ func (r *Runtime) submit(form, submitter *ui.Node) {
 		return
 	}
 	r.waiting = append(r.waiting, func() {
-		if !r.Fire(submitter, "click", keyboard()) && !r.Fire(form, submit, r.by(submitter)) {
+		if !r.Fire(submitter, "click", byKeyboard()) && !r.Fire(form, submit, r.by(submitter)) {
 			r.send(form, submitter)
 		}
 	})
@@ -142,26 +142,32 @@ func (r *Runtime) refocus(n *ui.Node) {
 // key, then, unless they prevented it, the submit of the field's form
 // when it has one.
 func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
-	if event == "input" {
+	if event == input {
 		r.choseByHand(field)
 	}
-	if event == "input" && r.breaking == field {
+	if event == input && r.breaking == field {
 		r.breaking = nil
 		broke := r.broke
 		r.waiting = append(r.waiting, func() {
-			r.Fire(field, event, map[string]any{"inputType": insertLineBreak})
+			r.Fire(field, event, map[string]any{inputTypeField: insertLineBreak})
 			r.Fire(field, "keyup", enter(broke))
 		})
 		return
 	}
+	var carried map[string]any
+	if event == input {
+		carried = r.edited(field)
+		if !r.typedIn(field) {
+			carried = map[string]any{"plain": true} // no text of it changed
+		}
+	}
 	r.waiting = append(r.waiting, func() {
 		if event != submit {
-			r.Fire(field, event, nil)
+			r.Fire(field, event, carried)
 			return
 		}
-		prevented := r.Fire(field, "keydown", enter(held))
-		r.Fire(field, "keyup", enter(held))
-		if prevented {
+		defer r.Fire(field, "keyup", enter(held))
+		if r.entersField(field, held) {
 			return
 		}
 		form := dom.FormOf(field)
@@ -173,13 +179,23 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 		if !sends {
 			return
 		}
-		if pressed != nil && r.Fire(pressed, "click", keyboard()) {
+		if pressed != nil && r.Fire(pressed, "click", byKeyboard()) {
 			return
 		}
 		if !r.Fire(form, submit, r.by(pressed)) {
 			r.send(form, pressed)
 		}
 	})
+}
+
+// entersField tells the scripts of Enter in a field of one line, and reports whether they
+// prevented what it does.
+func (r *Runtime) entersField(field *ui.Node, held Keys) bool {
+	typed := enter(held)
+	typed["charCode"] = '\r'
+
+	return r.Fire(field, "keydown", enter(held)) || r.Fire(field, "keypress", typed) ||
+		r.Fire(field, "beforeinput", map[string]any{inputTypeField: insertLineBreak})
 }
 
 // selectionMoved is the page's selection changed, by the reader or by a
@@ -199,7 +215,7 @@ func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
 		pressed := enter(held)
 		pressed["charCode"] = '\r'
 		prevented = r.fired(field, "keydown", enter(held)) || r.fired(field, "keypress", pressed) ||
-			r.fired(field, "beforeinput", map[string]any{"inputType": insertLineBreak})
+			r.fired(field, "beforeinput", map[string]any{inputTypeField: insertLineBreak})
 	})
 	if !prevented {
 		r.breaking, r.broke = field, held
@@ -217,6 +233,8 @@ const insertLineBreak = "insertLineBreak"
 const (
 	keyField  = "key"
 	codeField = "code"
+	// inputTypeField names what a beforeinput or an input changes.
+	inputTypeField = "inputType"
 )
 
 // enter is what the events of Enter carry, with the keys held.
@@ -285,7 +303,7 @@ func (r *Runtime) follows(a *ui.Node, follow func()) {
 		return
 	}
 	r.waiting = append(r.waiting, func() {
-		if !r.Fire(a, "click", keyboard()) {
+		if !r.Fire(a, "click", byKeyboard()) {
 			follow()
 		}
 	})

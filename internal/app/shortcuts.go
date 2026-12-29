@@ -2,9 +2,11 @@ package app
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/lantervale/ember/html"
+	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/tabs"
@@ -38,6 +40,9 @@ const (
 type doing struct {
 	name, keys string
 	do         func()
+	// kept is whether its keys are light's alone, as Chrome's are: the page hears nothing of
+	// them. It hears any other first, and may prevent what they do.
+	kept bool
 }
 
 // commands is what light does by its keys and its menus, each named once
@@ -52,29 +57,29 @@ func (s *Screen) commands() []doing {
 	keys := chordsOf(runtime.GOOS)
 
 	return []doing{
-		{newTabName, newTabKeys, s.newTab},
-		{"New window", newWindowKeys, func() { s.newWindow(s.config.StartPage) }},
-		{openFileName, openFileKeys, s.openFile},
-		{closeTabName, "Cmd+W", func() { s.closeTab(s.browser.Active) }},
-		{savePageName, savePageKeys, s.savePage},
-		{"Address", "Cmd+L", func() { s.doc.Focus(s.address) }},
-		{reloads, "Cmd+R", s.reloadOrStop},
-		{backName, keys.back, func() { s.move((*tabs.Tab).Back) }},
-		{forwardName, keys.forward, func() { s.move((*tabs.Tab).Forward) }},
-		{bookmarkName, bookmarkKeys, s.bookmark},
-		{bookmarked, "", func() { s.Open(bookmarksPage) }},
-		{findName, findKeys, s.openFind},
-		{"Find next", findNextKeys, func() { s.stepFind(1) }},
-		{"Find previous", findPreviousKeys, func() { s.stepFind(-1) }},
-		{visited, keys.visited, func() { s.Open(historyPage) }},
-		{saves, keys.saves, func() { s.Open(downloadsPage) }},
-		{sourceName, keys.source, s.viewSource},
-		{toolsName, keys.tools, s.toggleTools},
-		{settings, settingsKeys, func() { s.Open(configPage) }},
-		{"Zoom in", zoomInKeys, func() { s.zoom(1) }},
-		{"Zoom out", zoomOutKeys, func() { s.zoom(-1) }},
-		{"Actual size", "Cmd+0", func() { s.zoom(0) }},
-		{"Quit", quitKeys, func() { s.quitting = true }},
+		{name: newTabName, keys: newTabKeys, do: s.newTab, kept: true},
+		{name: "New window", keys: newWindowKeys, do: func() { s.newWindow(s.config.StartPage) }, kept: true},
+		{name: openFileName, keys: openFileKeys, do: s.openFile},
+		{name: closeTabName, keys: "Cmd+W", do: func() { s.closeTab(s.browser.Active) }, kept: true},
+		{name: savePageName, keys: savePageKeys, do: s.savePage},
+		{name: "Address", keys: "Cmd+L", do: func() { s.doc.Focus(s.address) }},
+		{name: reloads, keys: "Cmd+R", do: s.reloadOrStop},
+		{name: backName, keys: keys.back, do: func() { s.move((*tabs.Tab).Back) }},
+		{name: forwardName, keys: keys.forward, do: func() { s.move((*tabs.Tab).Forward) }},
+		{name: bookmarkName, keys: bookmarkKeys, do: s.bookmark},
+		{name: bookmarked, keys: "", do: func() { s.Open(bookmarksPage) }},
+		{name: findName, keys: findKeys, do: s.openFind},
+		{name: "Find next", keys: findNextKeys, do: func() { s.stepFind(1) }},
+		{name: "Find previous", keys: findPreviousKeys, do: func() { s.stepFind(-1) }},
+		{name: visited, keys: keys.visited, do: func() { s.Open(historyPage) }},
+		{name: saves, keys: keys.saves, do: func() { s.Open(downloadsPage) }},
+		{name: sourceName, keys: keys.source, do: s.viewSource},
+		{name: toolsName, keys: keys.tools, do: s.toggleTools},
+		{name: settings, keys: settingsKeys, do: func() { s.Open(configPage) }},
+		{name: "Zoom in", keys: zoomInKeys, do: func() { s.zoom(1) }},
+		{name: "Zoom out", keys: zoomOutKeys, do: func() { s.zoom(-1) }},
+		{name: "Actual size", keys: "Cmd+0", do: func() { s.zoom(0) }},
+		{name: "Quit", keys: quitKeys, do: func() { s.quitting = true }, kept: true},
 	}
 }
 
@@ -92,12 +97,77 @@ func (s *Screen) shortcuts() *ui.Node {
 			ui.Attr("role", "menuitem"),
 			ui.Attr("aria-keyshortcuts", c.keys),
 			ui.Text(c.name),
-			ui.OnClick(c.do),
+			ui.OnClick(func() { s.byKeys(c) }),
 		)
 		menu.Append(item)
 	}
 
 	return menu
+}
+
+// byKeys does what a command's keys do: at once for those light keeps, else once the page that has
+// the keyboard heard them and prevented nothing (heeded).
+func (s *Screen) byKeys(c doing) {
+	if c.kept || s.listener() == nil {
+		c.do()
+		return
+	}
+
+	s.wanted = append(s.wanted, c)
+}
+
+// heeded does what the keys pressed in the last frame ask of light, unless the page prevented it.
+func (s *Screen) heeded() {
+	wanted := s.wanted
+	s.wanted = nil
+	live := s.listener()
+	for _, c := range wanted {
+		if live == nil || !slices.ContainsFunc(keysNamed(c.keys), live.rt.KeyPrevented) {
+			c.do()
+		}
+	}
+}
+
+// keysNamed are the keys of the shortcuts that keys names, without their modifiers.
+func keysNamed(keys string) []input.Key {
+	var named []input.Key
+	for one := range strings.FieldsSeq(keys) {
+		if chord, ok := chordOf(one, runtime.GOOS); ok {
+			named = append(named, chord.Key)
+		}
+	}
+
+	return named
+}
+
+// listener are the scripts of the document that hears the keys, nil for none.
+func (s *Screen) listener() *running {
+	if !s.hearing() || s.host == nil || !s.doc.Focused(s.host) {
+		return nil
+	}
+	set := s.session().frames[s.shownWeb()]
+	for _, live := range s.scripted(set) {
+		if live.keyboard && !live.rt.Closed() {
+			return live
+		}
+	}
+
+	return nil
+}
+
+// ownKey reports whether the key pressed is one of a command that light keeps from pages.
+func (s *Screen) ownKey(e ui.Event) bool {
+	for _, c := range s.commands() {
+		if !c.kept {
+			continue
+		}
+		chord, ok := chordOf(c.keys, runtime.GOOS)
+		if ok && chord.Key == e.Key && e.Command && !e.Shift && !e.Alt {
+			return true
+		}
+	}
+
+	return false
 }
 
 // The shortcuts every system has, as ui reads them: Cmd is Command on
