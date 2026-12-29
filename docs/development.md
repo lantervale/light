@@ -199,7 +199,8 @@ packs the binary with `light-model` and the wgpu-native library, checked against
 `tools/release/wgpu-native.sha256`, into a `.dmg` holding `light.app` on macOS (its SBOM made there, from the app:
 syft reads no DMG), a `.tar.gz` on Linux and a `.zip` on Windows; the next job adds the other archives' SBOMs, the
 source archive and the checksums (`tools/release/assemble.sh`), and the last signs them and publishes the GitHub
-release, once every target built.
+release (`tools/release/publish.sh`), once every target built. Under the notes GitHub lists what changed since the last
+release published.
 Run by hand from the Actions tab, the workflow does the same as a snapshot and publishes nothing, unless it runs on
 a `v*` tag with `publish` set.
 
