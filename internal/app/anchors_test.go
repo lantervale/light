@@ -63,6 +63,18 @@ func (s *shown) shows(id string) bool {
 	return inView(s.t, page.Doc, id, host.H)
 }
 
+// allLoaded reports whether each tab has its page.
+func (s *shown) allLoaded() bool {
+	for tab, session := range s.sessions {
+		page := session.pages[tab.Current()]
+		if session.pending != nil || page == nil || page.Doc == nil {
+			return false
+		}
+	}
+
+	return true
+}
+
 // topmost reports, a few frames on, whether the shown page of the web has
 // its element id at the top of its view.
 func (s *shown) topmost(id string) bool {
@@ -403,7 +415,7 @@ func TestAFragmentLinkOpensInATabOfItsOwnByTheKeys(t *testing.T) {
 	if got, want := s.opened(), "["+srv.URL+"/] "+srv.URL+"/#low "+srv.URL+"/#named"; got != want {
 		t.Fatalf("the tabs are %s, want %s", got, want)
 	}
-	s.until("the tabs behind loaded", func() bool { return seen.count("/") == 3 })
+	s.until("the tabs behind loaded", func() bool { return seen.count("/") == 3 && s.allLoaded() })
 	if s.shows("low") {
 		t.Fatal("a link opened in another tab scrolled the page it is in")
 	}
