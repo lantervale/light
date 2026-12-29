@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
@@ -123,8 +122,8 @@ func (t *Tree) Handled(event string) bool { return t.handlers["on"+event] }
 // that run, and those the page is read by.
 //
 //nolint:gochecknoglobals,exhaustive // the elements kept, not every element there is
-var kept = map[atom.Atom]bool{
-	atom.Script: true, atom.Style: true, atom.Link: true, atom.Meta: true, atom.Title: true, atom.Base: true,
+var kept = map[string]bool{
+	webdom.Script: true, webdom.Style: true, webdom.Link: true, webdom.Meta: true, webdom.Title: true, webdom.Base: true,
 }
 
 // Root is the document node of the tree: its children are the page's
@@ -206,10 +205,10 @@ func (t *Tree) Fragment(markup, within string) []*webdom.Node {
 // name as it reads them.
 //
 //nolint:gochecknoglobals,exhaustive // the elements sorted, not every element there is
-var formatting = map[atom.Atom]bool{
-	atom.A: true, atom.B: true, atom.Big: true, atom.Code: true, atom.Em: true, atom.Font: true, atom.I: true,
-	atom.Nobr: true, atom.S: true, atom.Small: true, atom.Strike: true, atom.Strong: true, atom.Tt: true,
-	atom.U: true,
+var formatting = map[string]bool{
+	webdom.A: true, webdom.B: true, webdom.Big: true, webdom.Code: true, webdom.Em: true, webdom.Font: true, webdom.I: true,
+	webdom.Nobr: true, webdom.S: true, webdom.Small: true, webdom.Strike: true, webdom.Strong: true, webdom.Tt: true,
+	webdom.U: true,
 }
 
 // attributeOrder is the order a page wrote the attributes of its formatting
@@ -257,12 +256,12 @@ func writtenIn(markup string) (attributeOrder, []int) {
 			continue
 		}
 		name, more := z.TagName()
-		tag := atom.Lookup(name)
+		tag := string(name)
 		met.met(tag, ends)
 		if ends || !more || !formatting[tag] {
 			continue
 		}
-		written := string(name)
+		written := tag
 		attributes = attributes[:0]
 		for more {
 			var key, value []byte
@@ -284,7 +283,7 @@ func (w attributeOrder) restore(n *webdom.Node) {
 	if len(w) == 0 {
 		return
 	}
-	if formatting[webdom.AtomOf(n)] && inHTML(n) {
+	if formatting[htmlName(n)] {
 		attributes := slices.Collect(webdom.AttributesOf(n))
 		if order := w[signature(webdom.TagName(n), attributes)]; len(attributes) > 1 && order != nil {
 			webdom.SetAttributes(n, order)
@@ -411,7 +410,7 @@ func (t *Tree) enter(n *webdom.Node, entered []*webdom.Node) []*webdom.Node {
 	if webdom.KindOf(n) != webdom.KindElement {
 		return entered
 	}
-	if kept[webdom.AtomOf(n)] && inHTML(n) {
+	if kept[htmlName(n)] {
 		return append(entered, n)
 	}
 
@@ -524,7 +523,7 @@ func heard(field *ui.Node) {
 	for _, told := range []struct {
 		event ui.EventType
 		name  string
-	}{{ui.EventInput, atom.Input.String()}, {ui.EventChange, "change"}, {ui.EventSubmit, "submit"}} {
+	}{{ui.EventInput, webdom.Input}, {ui.EventChange, "change"}, {ui.EventSubmit, "submit"}} {
 		ui.On(field, told.event, func() {
 			b := builderOf(field)
 			if b.tree.Heard != nil {

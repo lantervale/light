@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/dom"
 
@@ -32,9 +31,9 @@ const (
 )
 
 //nolint:gochecknoglobals,exhaustive // the elements a form owns, not every element there is
-var owned = map[atom.Atom]bool{
-	atom.Button: true, atom.Fieldset: true, atom.Img: true, atom.Input: true, atom.Object: true, atom.Output: true,
-	atom.Select: true, atom.Textarea: true,
+var owned = map[string]bool{
+	webdom.Button: true, webdom.Fieldset: true, webdom.Img: true, webdom.Input: true, webdom.Object: true, webdom.Output: true,
+	webdom.Select: true, webdom.Textarea: true,
 }
 
 // tags are what a pass over the tags of a page tells of its forms: whether
@@ -47,16 +46,16 @@ type tags struct {
 
 // met tells of a tag, and answers the mark of a form or of a field of one,
 // "" for any other.
-func (t *tags) met(name atom.Atom, ends bool) string {
+func (t *tags) met(name string, ends bool) string {
 	switch {
-	case name == atom.Template && ends:
+	case name == webdom.Template && ends:
 		t.templates = max(t.templates-1, 0)
-	case name == atom.Template:
+	case name == webdom.Template:
 		t.templates++
 	case t.templates > 0:
-	case name == atom.Form && ends:
+	case name == webdom.Form && ends:
 		t.open = false
-	case name == atom.Form && !t.open:
+	case name == webdom.Form && !t.open:
 		t.open = true
 		t.fields = append(t.fields, 0)
 		return formMark
@@ -100,7 +99,7 @@ func parseUpTo(text string, scripts bool) (*webdom.Node, strayFields, *extent, e
 
 // formed reports whether a form is under n.
 func formed(n *webdom.Node) bool {
-	return firstUnder(n, func(n *webdom.Node) bool { return webdom.AtomOf(n) == atom.Form }) != nil
+	return firstUnder(n, func(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Form) }) != nil
 }
 
 // within counts the fields that are in each form under n.
@@ -109,12 +108,12 @@ func within(n *webdom.Node) []int {
 	var walk func(n *webdom.Node, form int)
 	walk = func(n *webdom.Node, form int) {
 		switch {
-		case webdom.AtomOf(n) == atom.Template:
+		case webdom.IsHTML(n, webdom.Template):
 			return
-		case webdom.AtomOf(n) == atom.Form:
+		case webdom.IsHTML(n, webdom.Form):
 			form = len(counts)
 			counts = append(counts, 0)
-		case form >= 0 && owned[webdom.AtomOf(n)]:
+		case form >= 0 && owned[htmlName(n)]:
 			counts[form]++
 		}
 		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
@@ -143,7 +142,7 @@ func markFields(markup string) string {
 		// Reading the name of a tag writes it in lower case where it is.
 		raw := bytes.Clone(z.Raw())
 		name, _ := z.TagName()
-		mark := met.met(atom.Lookup(name), kind == html.EndTagToken)
+		mark := met.met(string(name), kind == html.EndTagToken)
 		if mark == "" {
 			_, _ = out.Write(raw)
 			continue
@@ -162,7 +161,7 @@ func unmark(root *webdom.Node) strayFields {
 	forms := map[string]*webdom.Node{}
 	var walk func(n, in *webdom.Node)
 	walk = func(n, in *webdom.Node) {
-		if number, marked := unmarked(n, formMark); marked && webdom.AtomOf(n) == atom.Form {
+		if number, marked := unmarked(n, formMark); marked && webdom.IsHTML(n, webdom.Form) {
 			forms[number] = n
 		}
 		if number, marked := unmarked(n, fieldMark); marked {
@@ -171,7 +170,7 @@ func unmark(root *webdom.Node) strayFields {
 				dom.SetFormOf(n, form)
 			}
 		}
-		if webdom.AtomOf(n) == atom.Form {
+		if webdom.IsHTML(n, webdom.Form) {
 			in = n
 		}
 		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {

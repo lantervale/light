@@ -5,8 +5,6 @@
 package webdom
 
 import (
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/dom"
 )
 
@@ -73,18 +71,6 @@ func TagName(n *Node) string {
 // NamespaceOf is the address of an element's namespace, "" for one of none and
 // for a node that is no element.
 func NamespaceOf(n *Node) string { return dom.NamespaceOf(n) }
-
-// AtomOf is the number HTML's parser knows an element of HTML, SVG or MathML by;
-// 0 for one it does not know, and for a node that is no element. It goes with the
-// last who ask for it: IsHTML asks for a name.
-func AtomOf(n *Node) atom.Atom {
-	switch NamespaceOf(n) {
-	case NamespaceHTML, NamespaceSVG, NamespaceMathML:
-		return atom.Lookup([]byte(n.TagName()))
-	}
-
-	return 0
-}
 
 // Text is what a text, a comment, a CDATA section or a processing instruction
 // says itself, and "" for another node.

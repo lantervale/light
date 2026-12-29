@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -138,13 +136,17 @@ func TestTheElementsOfXHTMLAreThoseHTMLIsReadInto(t *testing.T) {
 	}
 	top := webdom.FirstChild(root)
 	body := webdom.LastChild(top)
-	if webdom.AtomOf(top) != atom.Html || webdom.AtomOf(webdom.FirstChild(top)) != atom.Head || webdom.AtomOf(body) != atom.Body {
-		t.Fatalf("html, head and body are %v, %v, %v", webdom.AtomOf(top), webdom.AtomOf(webdom.FirstChild(top)), webdom.AtomOf(body))
+	if !webdom.IsHTML(top, "html") || !webdom.IsHTML(webdom.FirstChild(top), webdom.Head) || !webdom.IsHTML(body, webdom.Body) {
+		t.Fatalf("html, head and body are %s, %s, %s",
+			webdom.TagName(top), webdom.TagName(webdom.FirstChild(top)), webdom.TagName(body))
 	}
-	if upper, other := webdom.FirstChild(body), webdom.LastChild(body); webdom.AtomOf(upper) != 0 || webdom.AtomOf(other) != 0 ||
-		webdom.AtomOf(webdom.NextSibling(webdom.FirstChild(body))) != atom.Svg {
-		t.Fatalf("DIV is %v, svg %v, another namespace's div %v", webdom.AtomOf(upper), webdom.AtomOf(webdom.NextSibling(webdom.FirstChild(body))),
-			webdom.AtomOf(other))
+
+	upper := webdom.FirstChild(body)
+	svg := webdom.NextSibling(upper)
+	other := webdom.LastChild(body)
+	if webdom.IsHTML(upper, "div") || !webdom.IsSVG(svg, webdom.Svg) || webdom.IsHTML(other, "div") {
+		t.Fatalf("DIV is %s, svg %s, another namespace's div %s",
+			webdom.TagName(upper), webdom.TagName(svg), webdom.NamespaceOf(other))
 	}
 	if got := titleOf(root); got != "T" {
 		t.Fatalf("the title is %q", got)

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
@@ -252,7 +251,7 @@ func options() []ui.DocumentOption {
 // linked reports whether n is a link to a sheet the page is shown with:
 // one with no href, or an empty one, links to nothing, as HTML has it.
 func linked(n *webdom.Node) bool {
-	sheet := webdom.AtomOf(n) == atom.Link && strings.EqualFold(attr(n, "rel"), "stylesheet")
+	sheet := webdom.IsHTML(n, webdom.Link) && strings.EqualFold(attr(n, "rel"), "stylesheet")
 	addressed := strings.TrimSpace(attr(n, "href")) != ""
 	return sheet && addressed && attr(n, "media") != "print"
 }
@@ -302,7 +301,7 @@ func metaRefresh(page string, scripts bool) string {
 	}
 	var find func(n *webdom.Node) string
 	find = func(n *webdom.Node) string {
-		if webdom.AtomOf(n) == atom.Meta && strings.EqualFold(attr(n, "http-equiv"), "refresh") {
+		if webdom.IsHTML(n, webdom.Meta) && strings.EqualFold(attr(n, "http-equiv"), "refresh") {
 			return attr(n, "content")
 		}
 		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {

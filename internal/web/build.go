@@ -11,8 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
@@ -41,7 +39,7 @@ func (b *builder) icons(root *webdom.Node, from *url.URL) []string {
 	var refs []string
 	var walk func(n *webdom.Node)
 	walk = func(n *webdom.Node) {
-		if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Link &&
+		if webdom.IsHTML(n, webdom.Link) &&
 			slices.Contains(strings.Fields(strings.ToLower(attr(n, "rel"))), "icon") {
 			refs = append(refs, attr(n, "href"))
 		}
@@ -90,7 +88,7 @@ func favicon(address, contentType string, data []byte) []byte {
 }
 
 func titleOf(n *webdom.Node) string {
-	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Title && webdom.FirstChild(n) != nil {
+	if isAlsoSVG(n, webdom.Title) && webdom.FirstChild(n) != nil {
 		return strings.Join(strings.Fields(webdom.Text(webdom.FirstChild(n))), " ")
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
@@ -230,10 +228,10 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 			switch {
 			case n == base:
 				b.references.follow(base, b.base)
-			case webdom.AtomOf(n) == atom.Style && webdom.FirstChild(n) != nil:
+			case isAlsoSVG(n, webdom.Style) && webdom.FirstChild(n) != nil:
 				b.sheets = append(b.sheets, stylesheet{text: webdom.Text(webdom.FirstChild(n)), from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
-			case webdom.AtomOf(n) == atom.Script && b.tree != nil:
+			case isAlsoSVG(n, webdom.Script) && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
 				if address := b.resolve(attr(n, "href")); address != "" {
@@ -350,7 +348,7 @@ func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer
 
 func countStyles(n *webdom.Node) int {
 	count := 0
-	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Style {
+	if isAlsoSVG(n, webdom.Style) {
 		count = 1
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {

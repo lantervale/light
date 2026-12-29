@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -186,17 +184,20 @@ func TestSetTextGivesATextItsWords(t *testing.T) {
 	}
 }
 
-func TestAnElementOfHTMLIsKnownByItsAtom(t *testing.T) {
+func TestAnElementIsKnownByItsNameAndNamespace(t *testing.T) {
 	for _, c := range []struct {
 		space, tag string
-		want       atom.Atom
+		html, svg  bool
 	}{
-		{webdom.NamespaceHTML, "table", atom.Table}, {webdom.NamespaceHTML, "own-thing", 0},
-		{webdom.NamespaceSVG, "svg", atom.Svg}, {webdom.NamespaceSVG, "circle", 0}, {"", "table", 0},
-		{webdom.NamespaceSVG, "title", atom.Title},
+		{webdom.NamespaceHTML, "title", true, false},
+		{webdom.NamespaceHTML, "TITLE", false, false},
+		{webdom.NamespaceSVG, "title", false, true},
+		{webdom.NamespaceMathML, "title", false, false},
+		{"", "title", false, false},
 	} {
-		if got := webdom.AtomOf(webdom.NewElementNS(c.space, c.tag)); got != c.want {
-			t.Errorf("%s of %q is the atom %v, want %v", c.tag, c.space, got, c.want)
+		n := webdom.NewElementNS(c.space, c.tag)
+		if html, svg := webdom.IsHTML(n, webdom.Title), webdom.IsSVG(n, webdom.Title); html != c.html || svg != c.svg {
+			t.Errorf("%s of %q is HTML's title %v, SVG's %v", c.tag, c.space, html, svg)
 		}
 	}
 }

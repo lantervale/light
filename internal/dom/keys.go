@@ -1,10 +1,10 @@
 package dom
 
 import (
-	"golang.org/x/net/html/atom"
-
 	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // pressed is told of a key pressed in the page before ui acts on it
@@ -48,7 +48,7 @@ func inField(n *ui.Node) bool {
 		return false
 	}
 	switch n.TagName() {
-	case atom.Input.String(), atom.Textarea.String(), atom.Select.String():
+	case webdom.Input, webdom.Textarea, webdom.Select:
 		return true
 	}
 	return false

@@ -3,8 +3,6 @@ package web
 import (
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -116,7 +114,7 @@ func (b *builder) heed(n *webdom.Node, name, value string) {
 			b.tree.handlers = map[string]bool{}
 		}
 		b.tree.handlers[name] = true
-	case name == hrefAttr && webdom.AtomOf(n) == atom.A:
+	case name == hrefAttr && webdom.IsHTML(n, webdom.A):
 		if _, holds := CodeIn(value); holds {
 			b.tree.linksCode = true
 		}

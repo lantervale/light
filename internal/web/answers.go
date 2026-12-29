@@ -1,8 +1,6 @@
 package web
 
 import (
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -48,7 +46,7 @@ func (t *Tree) HasFrame(name string) bool {
 // frameName is the name of an iframe, "" for none and for any other
 // element.
 func frameName(n *webdom.Node) string {
-	if webdom.AtomOf(n) != atom.Iframe || !inHTML(n) {
+	if !webdom.IsHTML(n, webdom.Iframe) {
 		return ""
 	}
 	name, _ := plainAttr(n, "name")
@@ -74,15 +72,30 @@ func (t *Tree) settleBase() {
 	}
 }
 
-func isBase(n *webdom.Node) bool { return webdom.AtomOf(n) == atom.Base && inHTML(n) }
+// htmlName is the name of an element of HTML, "" for any other node.
+func htmlName(n *webdom.Node) string {
+	if !inHTML(n) {
+		return ""
+	}
+
+	return webdom.TagName(n)
+}
+
+// isAlsoSVG reports whether n is the element of that name of HTML, or of SVG.
+func isAlsoSVG(n *webdom.Node, name string) bool {
+	return webdom.IsHTML(n, name) || webdom.IsSVG(n, name)
+}
+
+func isBase(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Base) }
 
 // namedInDocument reports whether the document answers n by its name.
 func namedInDocument(n *webdom.Node) bool {
-	if !inHTML(n) {
-		return false
+	switch htmlName(n) {
+	case webdom.Form, webdom.Img, webdom.Embed, webdom.Object, webdom.Iframe:
+		return true
 	}
-	is := webdom.AtomOf(n)
-	return is == atom.Form || is == atom.Img || is == atom.Embed || is == atom.Object || is == atom.Iframe
+
+	return false
 }
 
 // knownAs are the names the document answers n for, "" for each it has
@@ -94,7 +107,7 @@ func knownAs(n *webdom.Node) (string, string) {
 	}
 
 	name, _ := plainAttr(n, "name")
-	byID := webdom.AtomOf(n) == atom.Object || webdom.AtomOf(n) == atom.Img && name != ""
+	byID := webdom.IsHTML(n, webdom.Object) || webdom.IsHTML(n, webdom.Img) && name != ""
 	if !byID {
 		return name, ""
 	}

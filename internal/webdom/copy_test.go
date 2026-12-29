@@ -14,7 +14,7 @@ func TestACopyIsAsItsNodeAndHoldsNothing(t *testing.T) {
 	made := webdom.CopyOf(svg)
 
 	if webdom.KindOf(made) != webdom.KindElement || webdom.TagName(made) != "svg" ||
-		webdom.NamespaceOf(made) != webdom.NamespaceSVG || webdom.AtomOf(made) != webdom.AtomOf(svg) {
+		webdom.NamespaceOf(made) != webdom.NamespaceSVG {
 		t.Errorf("the copy is a %s of %q", webdom.TagName(made), webdom.NamespaceOf(made))
 	}
 	if webdom.Parent(made) != nil || webdom.FirstChild(made) != nil || webdom.NextSibling(made) != nil {

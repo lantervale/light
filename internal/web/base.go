@@ -5,8 +5,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -74,7 +72,7 @@ func firstBase(root *webdom.Node) *webdom.Node {
 
 func inTemplate(n *webdom.Node) bool {
 	for at := webdom.Parent(n); at != nil; at = webdom.Parent(at) {
-		if webdom.AtomOf(at) == atom.Template {
+		if webdom.IsHTML(at, webdom.Template) {
 			return true
 		}
 	}
