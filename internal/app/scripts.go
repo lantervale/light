@@ -505,6 +505,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 				by(func() { s.Open(address) })
 			})
 		},
+		Refill:        func() { session.refill(live.page) },
 		Reload:        func() { later(func() { s.reloadByPage(tab, live.page) }) },
 		Notifications: s.pageNotifications(tab, live),
 		Post: func(sent web.Submission) {

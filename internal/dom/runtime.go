@@ -151,6 +151,9 @@ type Host struct {
 	// its history when replace is set, and Reload fetches the page again.
 	Navigate func(address string, replace bool)
 	Reload   func()
+	// Refill gives the page's fields what was left in them, where the reader came back to the
+	// page: it is called once the page heard of its load, and before pageshow.
+	Refill func()
 	// Post sends the page's tab where a form goes with a POST.
 	Post func(sent web.Submission)
 	// Aimed opens where a form a script sent goes in a window of its own
