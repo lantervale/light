@@ -142,10 +142,10 @@ func (r *Runtime) refocus(n *ui.Node) {
 // key, then, unless they prevented it, the submit of the field's form
 // when it has one.
 func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
-	if event == "input" {
+	if event == input {
 		r.choseByHand(field)
 	}
-	if event == "input" && r.breaking == field {
+	if event == input && r.breaking == field {
 		r.breaking = nil
 		broke := r.broke
 		r.waiting = append(r.waiting, func() {
@@ -155,7 +155,7 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 		return
 	}
 	var carried map[string]any
-	if event == "input" {
+	if event == input {
 		carried = r.edited(field)
 		if !r.typedIn(field) {
 			carried = map[string]any{"plain": true} // no text of it changed

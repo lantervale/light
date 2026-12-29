@@ -23,10 +23,12 @@ func (r *Runtime) pressed(e ui.Event) bool {
 		return false
 	}
 	held := heldWith(e)
-	told, prevented := false, false
+	prevented := false
 	r.carried = false
-	r.whenFree(func() { told, prevented = r.clickedByKey(e, held) })
-	if told || r.carried {
+	if r.clicksByKey(e, held) {
+		inTime := true
+		r.whenFree(func() { prevented = r.clickedByKey(e, held, inTime) })
+		inTime = false
 		return prevented || r.carried
 	}
 	if entersIn(e) {
@@ -45,11 +47,20 @@ func (r *Runtime) pressed(e ui.Event) bool {
 func (r *Runtime) KeyPrevented(k device.Key) bool { return r.keysStopped[k] }
 
 // released is told of a key let go of (web.Tree.Released): the scripts hear of one they heard
-// go down.
+// go down. It waits its turn as the key itself did, where a script runs long.
 func (r *Runtime) released(e ui.Event) {
+	if r.closed {
+		return
+	}
+
+	hears := r.hears()
+	r.whenFree(func() { r.letGo(e, hears) })
+}
+
+func (r *Runtime) letGo(e ui.Event, hears bool) {
 	s, down := r.keysDown[e.Key]
 	delete(r.keysDown, e.Key)
-	if !down || r.closed || !r.hears() {
+	if !down || !hears {
 		return
 	}
 
