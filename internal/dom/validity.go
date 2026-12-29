@@ -198,14 +198,22 @@ func boxed(n *webdom.Node) bool {
 	return webdom.TagName(n) == input && (kind == checkbox || kind == radios)
 }
 
-func radio(n *webdom.Node) bool {
-	kind, _ := attribute(n, "type")
-	return webdom.TagName(n) == input && strings.EqualFold(kind, radios)
+func radio(n *webdom.Node) bool { return inputOf(n, radios) }
+
+// inputOf reports whether n is an input of that type.
+func inputOf(n *webdom.Node, kind string) bool {
+	said, _ := attribute(n, "type")
+
+	return webdom.TagName(n) == input && strings.EqualFold(said, kind)
 }
 
-// undecided reports whether n shows neither state: a radio button of a
-// group none of which is chosen, a progress bar that has no value.
+// undecided reports whether n shows neither state: a checkbox of which a
+// script says so, a radio button of a group none of which is chosen, a
+// progress bar that has no value.
 func undecided(n *webdom.Node, m matcher) bool {
+	if showsNeither(n) {
+		return true
+	}
 	if webdom.TagName(n) == "progress" {
 		return !has(n, "value")
 	}
@@ -265,7 +273,7 @@ func controlStates() map[string]func(*webdom.Node, matcher) bool {
 			if webdom.TagName(n) == option {
 				return m.chosen != nil && m.chosen(n)
 			}
-			return m.checked != nil && m.checked(n)
+			return m.checked != nil && m.checked(n) && !showsNeither(n)
 		},
 		"valid": func(n *webdom.Node, m matcher) bool {
 			return m.said.valid[n] || grouped(n) && !holds(n, m.said.invalid)

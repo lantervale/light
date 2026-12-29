@@ -46,6 +46,7 @@ func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	}
 	follow := r.changing(n, name)
 	r.tree.RemoveAttr(n, name)
+	r.staysIndeterminate(n)
 	follow()
 	return nothing()
 }
@@ -142,6 +143,8 @@ func (r *Runtime) checked(n *ui.Node, _ arguments) (any, error) { return r.doc.C
 
 func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 	r.doc.SetChecked(n, a.flag(1))
+	r.staysIndeterminate(n)
+
 	return nothing()
 }
 
