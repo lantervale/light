@@ -66,16 +66,10 @@ func (t *tags) met(name string, ends bool) string {
 	return ""
 }
 
-// parsePage reads the HTML of a page up to maxElements, and which of its fields are
+// parseUpTo reads the HTML of a page up to so many elements, and which of its fields are
 // stray. The page's extent says where it was cut.
-func parsePage(text string, scripts bool) (*webdom.Node, strayFields, error) {
-	root, strays, _, err := parseUpTo(text, scripts)
-
-	return root, strays, err
-}
-
-func parseUpTo(text string, scripts bool) (*webdom.Node, strayFields, *extent, error) {
-	root, last, err := webdom.ParseUpTo(text, scripts, maxElements)
+func parseUpTo(text string, scripts bool, most int) (*webdom.Node, strayFields, *extent, error) {
+	root, last, err := webdom.ParseUpTo(text, scripts, most)
 	if err != nil {
 		return nil, strayFields{}, nil, err
 	}
@@ -88,13 +82,13 @@ func parseUpTo(text string, scripts bool) (*webdom.Node, strayFields, *extent, e
 	}
 
 	if !slices.Equal(written, within(root)) {
-		if marked, end, failed := webdom.ParseUpTo(markFields(text), scripts, maxElements); failed == nil {
+		if marked, end, failed := webdom.ParseUpTo(markFields(text), scripts, most); failed == nil {
 			root, strays, last = marked, unmark(marked), end
 		}
 	}
 	order.restore(root)
 
-	return root, strays, &extent{last: last}, nil
+	return root, strays, &extent{last: last, most: most}, nil
 }
 
 // formed reports whether a form is under n.
