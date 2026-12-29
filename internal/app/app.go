@@ -210,6 +210,8 @@ type Screen struct {
 	leftPages []leftPage
 	// answersKept counts the answers of forms kept so far.
 	answersKept int
+	// resending is the question whether a form is sent again, its node nil while none is asked.
+	resending resending
 	// landed brings what ended off the frame to the screen's frame,
 	// which runs it.
 	landed chan func()
@@ -492,6 +494,7 @@ func (s *Screen) tick() {
 	s.followComplete()
 	s.followPicked()
 	s.followFind()
+	s.followSendAgain()
 	s.runScripts()
 	s.tellCut()
 	s.lendKeys()

@@ -621,7 +621,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			later(func() { s.postFrom(f, live, sent, user) })
 		},
 		Aimed: s.formAimed(f, live, later),
-		Moved: func(how, address string) {
+		Moved: func(how, address string, _ bool) {
 			live.at = address
 			if f.run == live {
 				s.renamed(f, how, address)
