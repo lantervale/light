@@ -505,8 +505,8 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
 
 - **The table** has a line a cache: its scope (each page has one of its own, whose figures are added up, or all pages
   share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
-  was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
-  with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+  was there, and how much was let go of. A cache that overflows stands out with a triangle; one that holds nothing is
+  dimmed. It opens sorted by what each holds, the largest first.
 - **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
   in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
 - **A click on a line** opens a pane beside the table with what the cache keeps, a warning when it overflows, its
@@ -518,7 +518,11 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   the way to [Tuning](#tuning), where their limits are set.
 - **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
   under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
-  red line at each overflow; the pointer over it tells how long ago that was, what was held and what was dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+  red line where it dropped something; the pointer over it tells how long ago that was, what was held and what was
+  dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+- **A cache is said to overflow** where what it let go of grew while it stood at 90 % of its limit or more, until it is
+  emptied. What is let go of as stale, as a page's fonts change, counts as dropped and warns of nothing. An overflow
+  that began and was over within half a second may be missed.
 - **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
   while the tab showed or recorded, the pages open and whether it records.
 
