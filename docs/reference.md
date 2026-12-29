@@ -505,8 +505,8 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
 
 - **The table** has a line a cache: its scope (each page has one of its own, whose figures are added up, or all pages
   share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
-  was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
-  with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+  was there, and how much was let go of. A cache that overflows stands out with a triangle; one that holds nothing is
+  dimmed. It opens sorted by what each holds, the largest first.
 - **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
   in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
 - **A click on a line** opens a pane beside the table with what the cache keeps, a warning when it overflows, its
@@ -521,7 +521,11 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   the way to [Tuning](#tuning), where their limits are set.
 - **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
   under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
-  red line at each overflow; the pointer over it tells how long ago that was, what was held and what was dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+  red line where it dropped something; the pointer over it tells how long ago that was, what was held and what was
+  dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+- **A cache is said to overflow** where what it let go of grew while it stood at 90 % of its limit or more, until it is
+  emptied. What is let go of as stale, as a page's fonts change, counts as dropped and warns of nothing. An overflow
+  that began and was over within half a second may be missed.
 - **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
   while the tab showed or recorded, the pages open and whether it records.
 
@@ -981,7 +985,9 @@ with two buttons, and the tab's name goes italic:
   somewhere in the window (the address, a field of the page, a field of the developer tools): the bar then takes
   no focus, and Tab reaches it from there.
 - **Stop it** ends that script, with the Console's "ran too long" line. The page stays, and its next timers,
-  events and messages run. A timer that repeats runs no more once one of its turns was stopped, and the Console says so.
+  events and messages run. A timer that repeats runs no more once you stopped one of its turns, and the Console says so.
+  In a hidden or driven light, where a script is stopped after two seconds and nobody is asked, it goes on until three
+  turns in a row were stopped.
   There is no choice to stop every script of the page.
 
 While the script runs:
