@@ -207,7 +207,7 @@ func TestAPostedPageIsReloadedByItsFormOnceTheReaderSaysSo(t *testing.T) {
 	s.at(echo)
 	first := s.shownPage()
 	s.click("reload")
-	s.click("resend-send")
+	s.saysSend()
 	s.until("the form was sent again", func() bool { return s.shownPage() != nil && s.shownPage() != first })
 	s.click("back")
 	s.until("the form is back", func() bool { return s.title(form) == "GET form" })

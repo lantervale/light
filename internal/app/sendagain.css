@@ -58,6 +58,10 @@
 	color: #ffffff;
 }
 
+#resend-buttons button:disabled {
+	opacity: 0.5;
+}
+
 #resend.dark {
 	border-color: #3a3d42;
 	background: #1d1f23;

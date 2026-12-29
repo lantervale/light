@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/tabs"
@@ -79,7 +81,15 @@ func (s *Screen) keepAnswer(tab *tabs.Tab, page *web.Page, sent *web.Submission)
 func (session *session) answersForm(address string) bool {
 	page := session.pages[shownBy(address)]
 
-	return page != nil && page.Posted()
+	return page != nil && (page.Posted() || errors.Is(page.Err, errAnswerGone))
+}
+
+// forgetHandedOver forgets the form, or the answer, that a move to address was given for the
+// load it begins, which has it by now. Where none began, as the tab waited for that address
+// already, a later load would send that form, which no one asked for.
+func (session *session) forgetHandedOver(address string) {
+	delete(session.posts, address)
+	delete(session.answered, address)
 }
 
 // recall readies the page of the step that tab is about to stand on: that of the answer of a

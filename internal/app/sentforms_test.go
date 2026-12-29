@@ -5,7 +5,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -15,11 +17,15 @@ import (
 type ordering struct {
 	*shown
 	asked *asked
+	// takes is how long the shop takes to answer, in nanoseconds.
+	takes *atomic.Int64
 }
+
+func (s *ordering) slow(wait time.Duration) { s.takes.Store(int64(wait)) }
 
 func orderingAt(t *testing.T, cache, script string) *ordering {
 	t.Helper()
-	seen := &asked{}
+	seen, takes := &asked{}, &atomic.Int64{}
 	n := names(t, func(w http.ResponseWriter, r *http.Request) {
 		sent, _ := io.ReadAll(r.Body)
 		if r.URL.Path != "/favicon.ico" {
@@ -27,6 +33,7 @@ func orderingAt(t *testing.T, cache, script string) *ordering {
 			seen.paths = append(seen.paths, r.Method+" "+r.URL.Path)
 			seen.Unlock()
 		}
+		time.Sleep(time.Duration(takes.Load()))
 		w.Header().Set("Content-Type", "text/html")
 		switch r.URL.Path {
 		case "/order":
@@ -42,7 +49,7 @@ func orderingAt(t *testing.T, cache, script string) *ordering {
 		}
 	})
 	options := Options{Downloads: t.TempDir(), Transport: n.transport, ScriptBudget: waitAtMost}
-	s := &ordering{shown: showWith(t, options), asked: seen}
+	s := &ordering{shown: showWith(t, options), asked: seen, takes: takes}
 	s.visit(shop + "/order")
 	s.clickAt(s.inPage("send"))
 	s.until("the form is answered", func() bool { return s.title(shop+"/done") == "POST what=tea" })

@@ -3,6 +3,7 @@ package app //nolint:testpackage // light's own question and page are driven thr
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -12,6 +13,13 @@ import (
 
 // sends is how many times the shop was sent the form.
 func (s *ordering) sends() int { return strings.Count(s.lines(), "POST /done") }
+
+// saysSend presses "Send again", once it takes a press.
+func (s *shown) saysSend() {
+	s.t.Helper()
+	s.until("the question takes a yes", func() bool { return !s.disabled("resend-send") })
+	s.click("resend-send")
+}
 
 func (s *ordering) asks() bool { return s.doc.ByID("resend") != nil }
 
@@ -106,7 +114,7 @@ func TestReloadSendsTheFormOnceTheReaderSaysSo(t *testing.T) {
 	page := s.shownPage()
 
 	s.click("reload")
-	s.click("resend-send")
+	s.saysSend()
 	s.until("the form is answered again", func() bool { return s.shownPage() != nil && s.shownPage() != page })
 
 	assert.Equal(t, 2, s.sends())
@@ -133,5 +141,52 @@ func TestTheQuestionGoesWithItsPage(t *testing.T) {
 	s.waits()
 
 	assert.False(t, s.asks())
+	assert.Equal(t, 1, s.sends())
+}
+
+func TestTheQuestionTakesNoYesAsItComes(t *testing.T) {
+	s := orderingAt(t, "", asScripted)
+
+	s.click("reload")
+	s.click("resend-send")
+	s.waits()
+
+	assert.True(t, s.asks(), "a press meant for the page is no yes")
+	assert.Equal(t, 1, s.sends())
+
+	s.saysSend()
+	s.until("the form is sent", func() bool { return s.sends() == 2 })
+}
+
+// TestAFormIsSentOnceHoweverOftenItsButtonIsPressed presses it twice while the site takes its time.
+func TestAFormIsSentOnceHoweverOftenItsButtonIsPressed(t *testing.T) {
+	s := goneAt(t)
+	s.click("back")
+	s.waits()
+
+	s.slow(300 * time.Millisecond)
+	s.click("send-again")
+	require.NotNil(t, s.doc.ByID("send-again"), "the page waits for the answer")
+	s.click("send-again")
+	assert.Empty(t, s.session().posts)
+	s.until("the form is answered again", func() bool { return s.title(shop+"/done") == "POST what=tea" })
+
+	s.visit(shop + "/other")
+	s.visit(shop + "/done")
+
+	assert.Equal(t, "GET", s.shownPage().Title)
+	assert.Equal(t, 2, s.sends())
+}
+
+func TestALinkToTheAddressOfAGoneAnswerAsksForThePage(t *testing.T) {
+	s := goneAt(t)
+	s.click("back")
+	s.waits()
+	s.moves("back")
+	s.at(shop + "/order")
+
+	s.visit(shop + "/done")
+
+	assert.Equal(t, "GET", s.shownPage().Title)
 	assert.Equal(t, 1, s.sends())
 }

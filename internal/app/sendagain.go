@@ -3,6 +3,7 @@ package app
 import (
 	_ "embed"
 	"errors"
+	"time"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/html"
@@ -23,10 +24,17 @@ var errAnswerGone = errors.New("light no longer has the answer of its form")
 // answerYes is the value the question closes with when the reader has the form sent again.
 const answerYes = "send"
 
+// takesNoPress is how long the question takes no yes after it shows: a page chooses when it
+// comes, and could have the reader press where it will stand.
+const takesNoPress = 500 * time.Millisecond
+
 // resending is the question whether the form that page answered is sent again.
 type resending struct {
 	page *web.Page
 	node *ui.Node
+	// yes is its button that sends, disabled until then.
+	yes  *ui.Node
+	then time.Time
 	// styled is whether the window has the sheet of the question and of the page.
 	styled bool
 }
@@ -65,7 +73,7 @@ func (s *Screen) canSendAgain(tab *tabs.Tab) bool {
 // sendAgain sends the form that the shown page answers once more, as the reader said.
 func (s *Screen) sendAgain() {
 	tab, session := s.browser.Tab(), s.session()
-	if !s.canSendAgain(tab) {
+	if !s.canSendAgain(tab) || s.loading() {
 		return
 	}
 
@@ -135,9 +143,12 @@ func (s *Screen) askToSendAgain(page *web.Page) {
 		ui.Text("Send again"),
 		ui.Value(answerYes),
 		ui.Attr("formmethod", "dialog"),
+		ui.Attr("disabled", ""),
 	)
 
 	q.page = page
+	q.yes, q.then = send, time.Now().Add(takesNoPress)
+	s.win.RequestFrameAt(q.then)
 	q.node = html.Dialog(
 		ui.ID("resend"),
 		ui.Attr("role", "alertdialog"),
@@ -170,7 +181,7 @@ func (s *Screen) answeredSendAgain(e ui.Event) {
 func (s *Screen) unaskSendAgain() {
 	q := &s.resending
 	node := q.node
-	q.page, q.node = nil, nil
+	q.page, q.node, q.yes = nil, nil, nil
 	s.doc.Close(node, "")
 	node.Remove()
 }
@@ -181,8 +192,11 @@ func (s *Screen) followSendAgain() {
 	session := s.session()
 	shown := session.pages[shownBy(s.browser.Tab().Current())]
 	if s.resending.node != nil {
-		if s.resending.page != shown {
+		switch q := &s.resending; {
+		case q.page != shown:
 			s.unaskSendAgain()
+		case !time.Now().Before(q.then):
+			q.yes.RemoveAttr("disabled")
 		}
 		return
 	}
