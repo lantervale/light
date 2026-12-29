@@ -24,7 +24,7 @@ const (
 	maxPicture  = 8 << 20
 	maxSheets   = 64
 	maxScripts  = 64
-	maxElements = 32000
+	maxElements = 10_000_000
 	// maxIcons is how many of a site's icons are tried.
 	maxIcons = 3
 )
