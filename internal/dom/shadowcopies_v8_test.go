@@ -67,6 +67,15 @@ func TestACopyOfAHostHasItsShadowTreeWhereItIsClonable(t *testing.T) {
 			want: "<p>changed</p>|<p>changed</p>",
 		},
 		{
+			name: "whatever a class in it makes of cloneNode",
+			script: `customElements.define("x-in", class extends HTMLElement { cloneNode() { return new Text("not this"); } });
+				attach($("host")).innerHTML = "<x-in><i>a</i></x-in>"; const range = new Range();
+				range.selectNodeContents($("host").shadowRoot); return [inside($("host").cloneNode()),
+				range.cloneContents().firstChild.localName,
+				document.importNode($("host").shadowRoot.firstChild).localName].join("|")`,
+			want: "<x-in><i>a</i></x-in>|x-in|x-in",
+		},
+		{
 			name: "and classes build what it holds",
 			script: `customElements.define("x-in", class extends HTMLElement {
 				constructor() { super(); this.built = "built"; } });

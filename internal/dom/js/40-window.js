@@ -777,7 +777,7 @@ const copyShadows = (element, copy, deep) => {
   if (root && root.clonable) {
     const made = attachShadow(copy, root);
     shadowStates.get(made).declared = shadowStates.get(root).declared;
-    for (const child of kidsOf(root)) insert(made, child.cloneNode(true), null);
+    for (const child of kidsOf(root)) insert(made, nodeCopy(child, true), null);
   }
   if (!deep) return;
 
