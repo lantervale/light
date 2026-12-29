@@ -166,8 +166,10 @@ func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
 			page = `<table><form method="post" action="/save"><tr><td><input name="q" id="q"><input name="r"></td></tr>
 				<tr><td><button id="go">Go</button></td></tr></form></table>`
 		case "/another's":
-			page = `<table><form method="post" action="/wrong"><tr><td><input name="q" id="q" form="own"><input name="r"></td></tr>
-				<tr><td><button id="go" form="own">Go</button></td></tr></form></table><form id="own" method="post" action="/save"></form>`
+			page = `<table><form method="post" action="/wrong">
+				<tr><td><input name="q" id="q" form="own"><input name="r"></td></tr>
+				<tr><td><button id="go" form="own">Go</button></td></tr></form></table>
+				<form id="own" method="post" action="/save"></form>`
 		}
 		_, _ = w.Write([]byte(page))
 	}))
