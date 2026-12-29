@@ -98,7 +98,6 @@ func (r *Runtime) elementOps() map[string]op {
 		"isChosen":     r.of(r.isChosen),
 		"options":      r.of(r.options),
 		"leavesChosen": r.of(r.leavesChosen),
-		"unlessMarked": r.of(r.chosenUnlessMarked),
 		"markChanged":  r.on(r.markChanged),
 		"carried":      r.carry,
 		"selectedText": r.selectedText,

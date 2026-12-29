@@ -225,6 +225,20 @@ const kinWatch = () => {
 let observing = () => false;
 // choiceLeaves is told of an option, or a group of them, about to leave its select (30-html.js).
 let choiceLeaves = () => {};
+// takenTogether has does take nodes out of their parent: options say then what they were before
+// the first of them went.
+let leavingTogether = false;
+const isOffered = (node) => node instanceof HTMLOptionElement || node instanceof HTMLOptGroupElement;
+const takenTogether = (nodes, does) => {
+  for (const node of nodes) if (isOffered(node)) choiceLeaves(node);
+  const outer = leavingTogether;
+  leavingTogether = true;
+  try {
+    does();
+  } finally {
+    leavingTogether = outer;
+  }
+};
 
 // observed tells the mutation observers of a change (60-observers.js),
 // and watching is whether there is any to tell.
@@ -611,7 +625,7 @@ const detach = (child) => {
   if (shownAs.size > 0) {
     popoversLeaving(child);
   }
-  if (child instanceof HTMLOptionElement || child instanceof HTMLOptGroupElement) choiceLeaves(child);
+  if (!leavingTogether && isOffered(child)) choiceLeaves(child);
   const leaving = customLeaving([child]);
   // Only an observer, a hook and a slot need the parent: light removes a
   // node without one as nothing.
@@ -826,7 +840,9 @@ const parentMethods = {
     const added = nodes instanceof DocumentFragment ? kidsOf(nodes) : nodes ? [nodes] : [];
     if (nodes && nodes.parentNode && nodes.parentNode !== this && !(nodes instanceof DocumentFragment)) detach(nodes);
     hushing(() => {
-      for (const child of removed) if (child.parentNode === this) detach(child);
+      takenTogether(removed, () => {
+        for (const child of removed) if (child.parentNode === this) detach(child);
+      });
       if (nodes) insert(this, nodes, null);
     });
     if (watching && (added.length || removed.length)) {

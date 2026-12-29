@@ -348,9 +348,7 @@ class HTMLOptionElement extends HTMLElement {
   get selected() {
     if (selectOf(this)) return host("isChosen", this[REF]);
     const marked = this.hasAttribute("selected"), loose = looseChoices.get(this);
-    if (!loose || loose.marked !== marked && !host("byHand", this[REF])) return marked;
-    if (loose.left) [loose.on, loose.left] = [host("unlessMarked", loose.left[REF]), null];
-    return loose.on;
+    return loose && (loose.marked === marked || host("byHand", this[REF])) ? loose.on : marked;
   }
   set selected(on) {
     if (selectOf(this)) host("turn", this[REF], this.index, Boolean(on));
@@ -376,13 +374,12 @@ const selectOf = (option) => {
 const optionsIn = (select) => host("options", select[REF]).map(wrap);
 
 // looseChoices are the options in no select that are chosen or not otherwise than their markup
-// says, as a script or the select they left has it: on, and what the markup said then. Of one that
-// may have been the chosen one of the select it left, that is left, and on is asked once it is
-// needed. The select they come to hears of it. anyLoose is whether there ever was one.
+// says, as a script or the select they left has it: on, and what the markup said then. The select
+// they come to hears of it. anyLoose is whether there ever was one.
 const looseChoices = new WeakMap();
 let anyLoose = false;
-const choosesLater = (option, on, left = null) => {
-  looseChoices.set(option, { on, marked: option.hasAttribute("selected"), left });
+const choosesLater = (option, on) => {
+  looseChoices.set(option, { on, marked: option.hasAttribute("selected") });
   anyLoose = true;
 };
 const optionsAt = (node) => (node instanceof HTMLOptionElement ? [node]
@@ -392,8 +389,7 @@ choiceLeaves = (child) => {
   for (const option of optionsAt(child)) {
     const on = host("leavesChosen", option[REF]);
     if (on === undefined || on === null) continue;
-    if (on === "maybe") choosesLater(option, true, selectOf(option));
-    else if (on !== option.hasAttribute("selected")) choosesLater(option, on);
+    if (on !== option.hasAttribute("selected")) choosesLater(option, on);
   }
 };
 // choiceBefore is what a select had chosen before child comes to it, with the options that come

@@ -107,6 +107,50 @@ func TestAnOptionChosenByHandKeepsItsChoice(t *testing.T) {
 				s.prepend(a)`,
 			want: "a",
 		},
+		"the first out, and then the marked one": {
+			options: marked,
+			script: `a.remove();
+				b.remove();
+				said.push(a.selected)`,
+			want: "false,c",
+		},
+		"the first out, and then the mark off": {
+			options: marked,
+			script: `a.remove();
+				b.removeAttribute("selected");
+				said.push(a.selected)`,
+			want: "false,b",
+		},
+		"all out at once": {
+			options: marked,
+			script: `s.replaceChildren();
+				said.push(a.selected, b.selected)`,
+			want: "false,true",
+		},
+		"all out and into another select": {
+			options: marked,
+			script: `s.replaceChildren();
+				const q = document.createElement("select");
+				q.append(b, c, a);
+				said.push(q.value)`,
+			want: "b",
+		},
+		"the chosen first out, and then another marked": {
+			options: marked,
+			script: `b.removeAttribute("selected");
+				a.remove();
+				c.setAttribute("selected", "");
+				said.push(a.selected)`,
+			want: "true,c",
+		},
+		"and back": {
+			options: marked,
+			script: `b.removeAttribute("selected");
+				a.remove();
+				c.setAttribute("selected", "");
+				s.append(a)`,
+			want: "a",
+		},
 		"a group out and back": {
 			options: "<option>a<optgroup id=g><option>b<option>c",
 			script: `s.selectedIndex = 2;

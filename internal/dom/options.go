@@ -55,16 +55,12 @@ func offeredIn(n *webdom.Node, grouped bool, options []*webdom.Node) []*webdom.N
 		if webdom.KindOf(c) != webdom.KindElement {
 			continue
 		}
-		switch htmlNameOf(c) {
-		case option:
+		switch {
+		case webdom.IsHTML(c, option):
 			options = append(options, c)
-		case selects, "hr", "datalist":
-		case optgroup:
-			if !grouped {
-				options = offeredIn(c, true, options)
-			}
+		case countsNone(c) || grouped && webdom.IsHTML(c, optgroup):
 		default:
-			options = offeredIn(c, grouped, options)
+			options = offeredIn(c, grouped || webdom.IsHTML(c, optgroup), options)
 		}
 	}
 
@@ -74,6 +70,17 @@ func offeredIn(n *webdom.Node, grouped bool, options []*webdom.Node) []*webdom.N
 // options are the options of a select, for its scripts.
 func (r *Runtime) options(list *webdom.Node, _ arguments) (any, error) {
 	return r.found(optionsOf(list), true), nil
+}
+
+// countsNone reports whether a select counts no option within n: in one inside it, a separator or
+// a datalist.
+func countsNone(n *webdom.Node) bool {
+	switch htmlNameOf(n) {
+	case selects, "hr", "datalist":
+		return true
+	}
+
+	return false
 }
 
 // htmlNameOf is the name of an element of HTML, "" for another.
@@ -142,8 +149,8 @@ func (r *Runtime) isChosen(o *webdom.Node, _ arguments) (any, error) {
 }
 
 // leavesChosen answers whether the option o is chosen as it leaves its select, nothing for one that
-// is in none, "maybe" for one of
-// a select that goes by its markup: it is then, where no other is marked (chosenUnlessMarked).
+// is in none. In a select that goes by its markup, one without a mark is chosen only as the first
+// that may be, and with no mark on another.
 func (r *Runtime) leavesChosen(o *webdom.Node, _ arguments) (any, error) {
 	list := selectOf(o)
 	switch {
@@ -155,7 +162,7 @@ func (r *Runtime) leavesChosen(o *webdom.Node, _ arguments) (any, error) {
 		return false, nil
 	}
 
-	return "maybe", nil
+	return !holdsMarked(list, false), nil
 }
 
 // firstOffered reports whether no option before o among its siblings may be chosen by itself.
@@ -169,10 +176,26 @@ func firstOffered(o *webdom.Node) bool {
 	return true
 }
 
-// chosenUnlessMarked answers whether an option that may have been the chosen one of the select list
-// as it left was: nobody steered the select, so it was unless another is marked.
-func (r *Runtime) chosenUnlessMarked(list *webdom.Node, _ arguments) (any, error) {
-	return !slices.ContainsFunc(optionsOf(list), func(o *webdom.Node) bool { return has(o, selectedMark) }), nil
+// holdsMarked reports whether an option that a select counts under n has the mark: as offeredIn, but
+// without a list, as it is asked for each option that leaves.
+func holdsMarked(n *webdom.Node, grouped bool) bool {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) != webdom.KindElement {
+			continue
+		}
+		group := webdom.IsHTML(c, optgroup)
+		switch {
+		case webdom.IsHTML(c, option):
+			if has(c, selectedMark) {
+				return true
+			}
+		case webdom.FirstChild(c) == nil || group && grouped || countsNone(c):
+		case holdsMarked(c, grouped || group):
+			return true
+		}
+	}
+
+	return false
 }
 
 // chooses has a select choose these options alone, and with none its first that may be chosen,
