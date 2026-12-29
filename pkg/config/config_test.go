@@ -19,6 +19,9 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 64,
 		MeasuredText: 16,
 		FontCache:    32,
+		PageElements: 200_000,
+		PageText:     4,
+		LeftPages:    256,
 		Preset:       config.PresetBalanced,
 		RenderScale:  100,
 		ScriptMemory: 512,
@@ -242,6 +245,66 @@ func TestTheMeasuredTextIsSixteenMegabytesAPageUnlessSetWithinItsBounds(t *testi
 		c.MeasuredText = set
 		if got := c.Valid().MeasuredText; got != want {
 			t.Errorf("%d MB is kept as %d", set, got)
+		}
+	}
+}
+
+func TestAPageIsReadUpToTwoHundredThousandElementsUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.PageElements != 200_000 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.PageElements, err)
+	}
+	for set, want := range map[int]int{
+		config.MinPageElements:     config.MinPageElements,
+		32_000:                     32_000,
+		config.MaxPageElements:     config.MaxPageElements,
+		config.MinPageElements - 1: 200_000,
+		config.MaxPageElements + 1: 200_000,
+	} {
+		c := config.Default()
+		c.PageElements = set
+		if got := c.Valid().PageElements; got != want {
+			t.Errorf("%d elements are kept as %d", set, got)
+		}
+	}
+}
+
+func TestAPagesTextIsReadUpToFourMegabytesUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.PageText != 4 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.PageText, err)
+	}
+	for set, want := range map[int]int{
+		config.MinPageText:     config.MinPageText,
+		32:                     32,
+		config.MaxPageText:     config.MaxPageText,
+		config.MinPageText - 1: 4,
+		config.MaxPageText + 1: 4,
+	} {
+		c := config.Default()
+		c.PageText = set
+		if got := c.Valid().PageText; got != want {
+			t.Errorf("%d megabytes are kept as %d", set, got)
+		}
+	}
+}
+
+func TestThePagesLeftHoldTwoHundredAndFiftySixMegabytesUnlessSetWithinTheirBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.LeftPages != 256 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.LeftPages, err)
+	}
+	for set, want := range map[int]int{
+		config.MinLeftPages:     config.MinLeftPages,
+		1024:                    1024,
+		config.MaxLeftPages:     config.MaxLeftPages,
+		config.MinLeftPages - 1: 256,
+		config.MaxLeftPages + 1: 256,
+	} {
+		c := config.Default()
+		c.LeftPages = set
+		if got := c.Valid().LeftPages; got != want {
+			t.Errorf("%d megabytes are kept as %d", set, got)
 		}
 	}
 }

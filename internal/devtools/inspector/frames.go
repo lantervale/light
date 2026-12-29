@@ -35,9 +35,6 @@ func (in *Inspector) pageOf(n *ui.Node) Page {
 // docOf is the Document that styles and lays n out.
 func (in *Inspector) docOf(n *ui.Node) *ui.Document { return in.pageOf(n).Doc }
 
-// isHead reports whether n is the head of its page.
-func (in *Inspector) isHead(n *ui.Node) bool { return n != nil && n == in.pageOf(n).Head }
-
 // shows is the page the iframe n shows now, nil for none and for what
 // is no iframe.
 func (in *Inspector) shows(n *ui.Node) *framed {
@@ -51,16 +48,14 @@ func (in *Inspector) shows(n *ui.Node) *framed {
 		in.forget(n)
 		return nil
 	}
-	if was != nil && was.Root == page.Root && was.Head == page.Head {
+	if was != nil && was.Root == page.Root {
 		was.Page = page
 		return was
 	}
 	in.forget(n)
 	now := &framed{Page: page, frame: n, outer: in.of(n)}
 	in.inner[n], in.roots[page.Root] = now, now
-	if page.Head != nil {
-		in.roots[page.Head] = now
-	}
+
 	return now
 }
 
@@ -69,7 +64,6 @@ func (in *Inspector) forget(n *ui.Node) {
 	if was := in.inner[n]; was != nil {
 		delete(in.inner, n)
 		delete(in.roots, was.Root)
-		delete(in.roots, was.Head)
 	}
 }
 
@@ -119,7 +113,7 @@ func (in *Inspector) discover(n *ui.Node) {
 	for top.Parent() != nil {
 		top = top.Parent()
 	}
-	if in.of(n) != nil || in.page.Root == nil || top == in.page.Root || top == in.page.Head {
+	if in.of(n) != nil || in.page.Root == nil || top == in.page.Root {
 		return
 	}
 	var walk func(n *ui.Node)

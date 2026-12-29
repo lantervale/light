@@ -7,7 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/net/html"
+
+	"github.com/lantervale/ember/dom"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
@@ -37,47 +40,40 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, scripts := range []bool{true, false} {
-				root, strays, err := parsePage(c.page, scripts)
+				root, strays, _, err := parseUpTo(c.page, scripts, PageElements)
 				require.NoError(t, err)
 
-				var got []string
-				for field, form := range strays.form {
-					got = append(got, attr(field, "id")+" of "+attr(form, "id"))
-				}
-				slices.Sort(got)
+				got := strayUnder(root)
 				assert.Equal(t, c.want, got)
+				assert.Equal(t, len(c.want) > 0, strays)
 
-				var out strings.Builder
-				require.NoError(t, html.Render(&out, root))
-				assert.NotContains(t, out.String(), formMark)
+				assert.NotContains(t, strings.Join(attributesIn(root), " "), formMark)
 			}
 		})
 	}
 }
 
-func TestEachFormWithoutAnIDIsNamedApart(t *testing.T) {
-	page := `<table><form id=f><tr><td><input></form><form id=g><tr><td><input></form></table>`
-	root, strays, err := parsePage(page, true)
-	require.NoError(t, err)
-
-	var names []string
-	firstUnder(root, func(n *html.Node) bool {
-		if strays.ids[n] != "" {
-			n.Attr = nil
-			strays.ids[n] = strays.named(n)
-			names = append(names, strays.ids[n])
+// strayUnder are the elements under n that are of a form they are not in, each with its form.
+func strayUnder(n *webdom.Node) []string {
+	var found []string
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) != webdom.KindElement {
+			continue
 		}
-		return false
-	})
+		if form := dom.FormOf(c); form != nil && !slices.Contains(slices.Collect(form.Descendants()), c) {
+			found = append(found, attr(c, "id")+" of "+attr(form, "id"))
+		}
+		found = append(found, strayUnder(c)...)
+	}
+	slices.Sort(found)
 
-	require.Len(t, names, 2)
-	assert.NotEqual(t, names[0], names[1])
+	return found
 }
 
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {
 	made := func(around string) float64 {
 		page := "<" + around + "><input name=q><button>Go</button></" + around + ">" + article()
-		return testing.AllocsPerRun(5, func() { _, _, _ = parsePage(page, true) })
+		return testing.AllocsPerRun(5, func() { _, _, _, _ = parseUpTo(page, true, PageElements) })
 	}
 
 	assert.InDelta(t, made("div"), made("form"), 100)

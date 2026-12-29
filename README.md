@@ -50,7 +50,7 @@ Everything borrowed is listed in the [reference](docs/reference.md#under-the-hoo
 ## What you get
 
 - **A browser around the page**: tabs, windows, bookmarks, history, downloads, find in page, zoom, view source.
-- **Developer tools**: Inspector, Console, Network with HAR export, Performance, Warnings, and Storage with
+- **Developer tools**: Inspector, Console, Network with HAR export, Performance, Warnings, Caches, and Storage with
   IndexedDB; every table sorts by its headers, and every column and pane is sized by dragging its edge.
 - **It rests**: a window draws only when something changed, so a still page draws no frame and takes next to no
   CPU, and `light://tuning` trades memory for speed where you choose.

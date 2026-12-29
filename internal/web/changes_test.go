@@ -3,7 +3,7 @@ package web_test
 import (
 	"testing"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestATreeCountsWhatChangesIt(t *testing.T) {
@@ -21,7 +21,7 @@ func TestATreeCountsWhatChangesIt(t *testing.T) {
 		{"an insertion", func() { tree.Insert(box, added, nil) }, true},
 		{"a removal", func() { tree.Remove(added) }, true},
 		{"a removal of what is nowhere", func() { tree.Remove(added) }, false},
-		{"a text", func() { tree.SetData(box.FirstChild, "other") }, true},
+		{"a text", func() { tree.SetData(webdom.FirstChild(box), "other") }, true},
 		{"an attribute", func() { tree.SetAttr(box, "class", "b") }, true},
 		{"an attribute removed", func() { tree.RemoveAttr(box, "class") }, true},
 		{"an attribute of a namespace", func() { tree.SetAttrNS(box, "", "", "title", "x") }, true},
@@ -34,7 +34,7 @@ func TestATreeCountsWhatChangesIt(t *testing.T) {
 			t.Errorf("%s: the tree counts a change is %v, want %v", c.name, changed, c.changes)
 		}
 	}
-	if box.FirstChild.Type != html.TextNode || box.FirstChild.Data != "other" {
-		t.Errorf("the box holds %q, want its new text", box.FirstChild.Data)
+	if !webdom.IsText(webdom.FirstChild(box)) || webdom.Text(webdom.FirstChild(box)) != "other" {
+		t.Errorf("the box holds %q, want its new text", webdom.Text(webdom.FirstChild(box)))
 	}
 }

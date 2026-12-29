@@ -10,9 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // errSelector is a selector that is none.
@@ -20,26 +19,28 @@ var errSelector = errors.New("is not a valid selector")
 
 // matcher is what matching asks of the page beside its tree.
 type matcher struct {
-	checked, focused func(*html.Node) bool
+	checked, focused func(*webdom.Node) bool
+	// chosen reports whether an option is, in its select.
+	chosen func(*webdom.Node) bool
 	// value is what a control holds now.
-	value func(*html.Node) string
+	value func(*webdom.Node) string
 	// said is what the page's rules said of its controls' values.
 	said validity
 	// target reports whether an element is the one the page's address
 	// names.
-	target func(*html.Node) bool
+	target func(*webdom.Node) bool
 	// document reports whether a node is a document, not a fragment.
-	document func(*html.Node) bool
+	document func(*webdom.Node) bool
 	// xml reports whether a node is of a document read by XML's rules.
-	xml func(*html.Node) bool
+	xml func(*webdom.Node) bool
 	// scope is the element :scope stands for.
-	scope *html.Node
+	scope *webdom.Node
 	// anchor is the element the :has() being matched tests.
-	anchor *html.Node
+	anchor *webdom.Node
 	// shown reports whether the page as shown puts an element in a
 	// pseudo-class only the pointer, the keys and the pickers set
 	// (shownStates).
-	shown func(n *html.Node, pseudo string) bool
+	shown func(n *webdom.Node, pseudo string) bool
 }
 
 // selectors is a selector list: an element matches when one of them
@@ -57,12 +58,12 @@ type complexSelector struct {
 // the rest.
 type compound struct {
 	tag   string
-	tests []func(n *html.Node, m matcher) bool
+	tests []func(n *webdom.Node, m matcher) bool
 	// element is the pseudo-element the compound ends with, "" for none.
 	element string
 }
 
-func (s selectors) matches(n *html.Node, m matcher) bool {
+func (s selectors) matches(n *webdom.Node, m matcher) bool {
 	for _, c := range s {
 		if c.matches(n, m, len(c.compounds)-1) {
 			return true
@@ -73,8 +74,8 @@ func (s selectors) matches(n *html.Node, m matcher) bool {
 
 // matches reports whether n passes the compound at and what is left of
 // it does, through the combinator between.
-func (c complexSelector) matches(n *html.Node, m matcher, at int) bool {
-	if n == nil || n.Type != html.ElementNode || !c.compounds[at].matches(n, m) {
+func (c complexSelector) matches(n *webdom.Node, m matcher, at int) bool {
+	if n == nil || webdom.KindOf(n) != webdom.KindElement || !c.compounds[at].matches(n, m) {
 		return false
 	}
 	if at == 0 {
@@ -82,7 +83,7 @@ func (c complexSelector) matches(n *html.Node, m matcher, at int) bool {
 	}
 	switch c.combinators[at-1] {
 	case '>':
-		return c.matches(n.Parent, m, at-1)
+		return c.matches(webdom.Parent(n), m, at-1)
 	case '+':
 		return c.matches(previous(n), m, at-1)
 	case '~':
@@ -93,7 +94,7 @@ func (c complexSelector) matches(n *html.Node, m matcher, at int) bool {
 		}
 		return false
 	}
-	for p := n.Parent; p != nil; p = p.Parent {
+	for p := webdom.Parent(n); p != nil; p = webdom.Parent(p) {
 		if c.matches(p, m, at-1) {
 			return true
 		}
@@ -101,8 +102,8 @@ func (c complexSelector) matches(n *html.Node, m matcher, at int) bool {
 	return false
 }
 
-func (c compound) matches(n *html.Node, m matcher) bool {
-	if c.tag != "" && n.Data != c.tag && (n.Namespace == "" || !strings.EqualFold(n.Data, c.tag)) {
+func (c compound) matches(n *webdom.Node, m matcher) bool {
+	if c.tag != "" && webdom.TagName(n) != c.tag && (ofHTML(n) || !strings.EqualFold(webdom.TagName(n), c.tag)) {
 		return false
 	}
 	for _, test := range c.tests {
@@ -114,9 +115,9 @@ func (c compound) matches(n *html.Node, m matcher) bool {
 }
 
 // subsequent is the element after n among its parent's.
-func subsequent(n *html.Node) *html.Node {
-	for c := n.NextSibling; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode {
+func subsequent(n *webdom.Node) *webdom.Node {
+	for c := webdom.NextSibling(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement {
 			return c
 		}
 	}
@@ -124,27 +125,48 @@ func subsequent(n *html.Node) *html.Node {
 }
 
 // previous is the element before n among its parent's.
-func previous(n *html.Node) *html.Node {
-	for c := n.PrevSibling; c != nil; c = c.PrevSibling {
-		if c.Type == html.ElementNode {
+func previous(n *webdom.Node) *webdom.Node {
+	for c := webdom.PreviousSibling(n); c != nil; c = webdom.PreviousSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement {
 			return c
 		}
 	}
 	return nil
 }
 
-// attribute is n's attribute name, and whether it has one.
-func attribute(n *html.Node, name string) (string, bool) {
-	for _, a := range n.Attr {
-		if a.Key == name && !web.Namespaced(a) {
-			return a.Val, true
+// xmlPrefix is the prefix of XML's own attributes: xml:lang.
+const xmlPrefix = "xml"
+
+// plain reports whether an attribute is one the parser of HTML writes: of no
+// namespace, or of one of its three with the usual prefix. Those of another
+// namespace, which XML or a script gave, nothing of HTML reads.
+func plain(a webdom.Attribute) bool {
+	switch a.Prefix {
+	case "":
+		return a.Namespace == ""
+	case xmlPrefix:
+		return a.Namespace == "http://www.w3.org/XML/1998/namespace"
+	case "xmlns":
+		return a.Namespace == "http://www.w3.org/2000/xmlns/"
+	case "xlink":
+		return a.Namespace == "http://www.w3.org/1999/xlink"
+	}
+
+	return false
+}
+
+// attribute is n's attribute name, its prefix left out, and whether it has one.
+func attribute(n *webdom.Node, name string) (string, bool) {
+	for a := range webdom.AttributesOf(n) {
+		if a.Local() == name && plain(a) {
+			return a.Value, true
 		}
 	}
 	return "", false
 }
 
 // classed reports whether class is one of n's.
-func classed(n *html.Node, class string) bool {
+func classed(n *webdom.Node, class string) bool {
 	all, _ := attribute(n, "class")
 	for at := strings.Index(all, class); at >= 0; {
 		end := at + len(class)
@@ -330,7 +352,7 @@ func (r *reader) name() string {
 }
 
 // simple reads one test of a compound, nil at its end.
-func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
+func (r *reader) simple() (func(*webdom.Node, matcher) bool, error) {
 	if next := r.peek(); r.element != "" && (next == '#' || next == '.' || next == '[') {
 		return nil, errSelector
 	}
@@ -341,14 +363,14 @@ func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
 		if id == "" {
 			return nil, errSelector
 		}
-		return func(n *html.Node, _ matcher) bool { return web.IDOf(n) == id }, nil
+		return func(n *webdom.Node, _ matcher) bool { return web.IDOf(n) == id }, nil
 	case '.':
 		r.at++
 		class := r.ident()
 		if class == "" {
 			return nil, errSelector
 		}
-		return func(n *html.Node, _ matcher) bool { return classed(n, class) }, nil
+		return func(n *webdom.Node, _ matcher) bool { return classed(n, class) }, nil
 	case '[':
 		r.at++
 		return r.attribute()
@@ -364,7 +386,7 @@ func (r *reader) simple() (func(*html.Node, matcher) bool, error) {
 }
 
 // attribute reads what follows "[" up to its "]".
-func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
+func (r *reader) attribute() (func(*webdom.Node, matcher) bool, error) {
 	r.space()
 	star := r.peek() == '*'
 	if star {
@@ -401,8 +423,8 @@ func (r *reader) attribute() (func(*html.Node, matcher) bool, error) {
 	}
 	folded := lowerASCII(value)
 	caseless := flag == "" && caselessAttrs[name]
-	return func(n *html.Node, m matcher) bool {
-		fold := flag == "i" || caseless && n.Namespace == "" && (m.xml == nil || !m.xml(n))
+	return func(n *webdom.Node, m matcher) bool {
+		fold := flag == "i" || caseless && ofHTML(n) && (m.xml == nil || !m.xml(n))
 		for _, got := range attributeValues(n, name, every) {
 			if fold && compare(lowerASCII(got), folded) || !fold && compare(got, value) {
 				return true
@@ -457,14 +479,14 @@ func (r *reader) value() string {
 }
 
 // pseudo reads a pseudo-class after its colon.
-func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
+func (r *reader) pseudo() (func(*webdom.Node, matcher) bool, error) {
 	name := strings.ToLower(r.ident())
 	legacy := r.peek() != '(' && pseudoElements()[name]
 	if legacy {
 		if !r.enters(name) {
 			return nil, errSelector
 		}
-		return func(*html.Node, matcher) bool { return false }, nil
+		return func(*webdom.Node, matcher) bool { return false }, nil
 	}
 	if r.element != "" && !r.follows(name) {
 		return nil, errSelector
@@ -481,7 +503,7 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 	r.at++
 	r.depth++
 	defer func() { r.depth-- }()
-	var test func(*html.Node, matcher) bool
+	var test func(*webdom.Node, matcher) bool
 	var err error
 	switch name {
 	case "is", "where", "matches":
@@ -511,18 +533,18 @@ func (r *reader) pseudo() (func(*html.Node, matcher) bool, error) {
 	return test, nil
 }
 
-func (r *reader) nested(negated bool) (func(*html.Node, matcher) bool, error) {
+func (r *reader) nested(negated bool) (func(*webdom.Node, matcher) bool, error) {
 	list, err := r.list()
 	if err != nil {
 		return nil, err
 	}
-	return func(n *html.Node, m matcher) bool { return list.matches(n, m) != negated }, nil
+	return func(n *webdom.Node, m matcher) bool { return list.matches(n, m) != negated }, nil
 }
 
 // has reads :has()'s relative selectors, each led by its combinator,
 // a descendant when none: each is a complex selector whose first
 // compound is the element :has() tests.
-func (r *reader) has() (func(*html.Node, matcher) bool, error) {
+func (r *reader) has() (func(*webdom.Node, matcher) bool, error) {
 	var relative selectors
 	reachesSiblings := false
 	for {
@@ -550,17 +572,17 @@ func (r *reader) has() (func(*html.Node, matcher) bool, error) {
 		}
 		r.at++
 	}
-	return func(n *html.Node, m matcher) bool {
+	return func(n *webdom.Node, m matcher) bool {
 		m.anchor = n
-		found := func(d *html.Node) bool { return relative.matches(d, m) }
-		if !walk(n, func(d *html.Node) bool { return !found(d) }) {
+		found := func(d *webdom.Node) bool { return relative.matches(d, m) }
+		if !walk(n, func(d *webdom.Node) bool { return !found(d) }) {
 			return true
 		}
 		if !reachesSiblings {
 			return false
 		}
 		for s := subsequent(n); s != nil; s = subsequent(s) {
-			if found(s) || !walk(s, func(d *html.Node) bool { return !found(d) }) {
+			if found(s) || !walk(s, func(d *webdom.Node) bool { return !found(d) }) {
 				return true
 			}
 		}
@@ -572,13 +594,13 @@ func (r *reader) has() (func(*html.Node, matcher) bool, error) {
 // element :has() tests.
 //
 //nolint:gochecknoglobals // a compound no selector writes
-var anchored = compound{tests: []func(*html.Node, matcher) bool{
-	func(n *html.Node, m matcher) bool { return n == m.anchor },
+var anchored = compound{tests: []func(*webdom.Node, matcher) bool{
+	func(n *webdom.Node, m matcher) bool { return n == m.anchor },
 }}
 
 // nth reads an+b, odd or even, and counts among the siblings, those of
 // the element's tag only when typed, from the last when last.
-func (r *reader) nth(last, typed bool) (func(*html.Node, matcher) bool, error) {
+func (r *reader) nth(last, typed bool) (func(*webdom.Node, matcher) bool, error) {
 	end := strings.IndexByte(r.src[r.at:], ')')
 	if end < 0 {
 		end = len(r.src) - r.at
@@ -588,7 +610,7 @@ func (r *reader) nth(last, typed bool) (func(*html.Node, matcher) bool, error) {
 		return nil, errSelector
 	}
 	r.at += end
-	return func(n *html.Node, _ matcher) bool {
+	return func(n *webdom.Node, _ matcher) bool {
 		at := position(n, last, typed)
 		if a == 0 {
 			return at == b
@@ -630,14 +652,14 @@ func step(text string) (int, int, bool) {
 }
 
 // position is n's place from 1 among its siblings.
-func position(n *html.Node, last, typed bool) int {
-	step := func(c *html.Node) *html.Node { return c.PrevSibling }
+func position(n *webdom.Node, last, typed bool) int {
+	step := webdom.PreviousSibling
 	if last {
-		step = func(c *html.Node) *html.Node { return c.NextSibling }
+		step = webdom.NextSibling
 	}
 	at := 1
 	for c := step(n); c != nil; c = step(c) {
-		if c.Type == html.ElementNode && (!typed || c.Data == n.Data) {
+		if webdom.KindOf(c) == webdom.KindElement && (!typed || webdom.TagName(c) == webdom.TagName(n)) {
 			at++
 		}
 	}
@@ -645,40 +667,44 @@ func position(n *html.Node, last, typed bool) int {
 }
 
 // states are the pseudo-classes without arguments.
-func states() map[string]func(*html.Node, matcher) bool {
-	never := func(*html.Node, matcher) bool { return false }
-	nth := func(last, typed bool) func(*html.Node, matcher) bool {
-		return func(n *html.Node, _ matcher) bool { return position(n, last, typed) == 1 }
+func states() map[string]func(*webdom.Node, matcher) bool {
+	never := func(*webdom.Node, matcher) bool { return false }
+	nth := func(last, typed bool) func(*webdom.Node, matcher) bool {
+		return func(n *webdom.Node, _ matcher) bool { return position(n, last, typed) == 1 }
 	}
-	only := func(typed bool) func(*html.Node, matcher) bool {
-		return func(n *html.Node, _ matcher) bool {
+	only := func(typed bool) func(*webdom.Node, matcher) bool {
+		return func(n *webdom.Node, _ matcher) bool {
 			return position(n, false, typed) == 1 && position(n, true, typed) == 1
 		}
 	}
-	empty := func(n *html.Node, _ matcher) bool {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			if c.Type == html.ElementNode || c.Type == html.TextNode && c.Data != "" {
+	empty := func(n *webdom.Node, _ matcher) bool {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+			if webdom.KindOf(c) == webdom.KindElement || webdom.IsText(c) && webdom.Text(c) != "" {
 				return false
 			}
 		}
 		return true
 	}
-	all := map[string]func(*html.Node, matcher) bool{
+	all := map[string]func(*webdom.Node, matcher) bool{
 		"first-child": nth(false, false), "last-child": nth(true, false), "only-child": only(false),
 		"first-of-type": nth(false, true), "last-of-type": nth(true, true), "only-of-type": only(true),
 		"empty":   empty,
-		"heading": func(n *html.Node, _ matcher) bool { return headingTag(n) > 0 },
-		"root": func(n *html.Node, m matcher) bool {
-			return n.Parent != nil && n.Parent.Type == html.DocumentNode && (m.document == nil || m.document(n.Parent))
+		"heading": func(n *webdom.Node, _ matcher) bool { return headingTag(n) > 0 },
+		"root": func(n *webdom.Node, m matcher) bool {
+			parent := webdom.Parent(n)
+			if parent == nil || webdom.KindOf(parent) != webdom.KindDocument {
+				return false
+			}
+			return m.document == nil || m.document(parent)
 		},
-		"scope":   func(n *html.Node, m matcher) bool { return n == m.scope },
-		"focus":   func(n *html.Node, m matcher) bool { return m.focused != nil && m.focused(n) },
-		"target":  func(n *html.Node, m matcher) bool { return m.target != nil && m.target(n) },
+		"scope":   func(n *webdom.Node, m matcher) bool { return n == m.scope },
+		"focus":   func(n *webdom.Node, m matcher) bool { return m.focused != nil && m.focused(n) },
+		"target":  func(n *webdom.Node, m matcher) bool { return m.target != nil && m.target(n) },
 		"visited": never, "autofill": never, "-webkit-autofill": never,
 		hostClass: never, "has-slotted": never, "current": never, "past": never, "future": never,
 	}
 	for _, pseudo := range shownStates {
-		all[pseudo] = func(n *html.Node, m matcher) bool { return m.shown != nil && m.shown(n, pseudo) }
+		all[pseudo] = func(n *webdom.Node, m matcher) bool { return m.shown != nil && m.shown(n, pseudo) }
 	}
 	maps.Copy(all, controlStates())
 	return all

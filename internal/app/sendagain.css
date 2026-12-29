@@ -1,0 +1,81 @@
+#send-again {
+	height: 32px;
+	margin-top: 4px;
+	padding: 0 16px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: transparent;
+	color: inherit;
+}
+
+#send-again:hover {
+	background: var(--rule);
+}
+
+#resend {
+	box-sizing: border-box;
+	width: 420px;
+	max-width: 90%;
+	padding: 20px;
+	border: 1px solid #dadce0;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #202124;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+#resend h2 {
+	margin: 0 0 8px;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+#resend p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+
+#resend-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+#resend-buttons button {
+	min-width: 72px;
+	height: 30px;
+	padding: 0 14px;
+	border: 1px solid #dadce0;
+	border-radius: 15px;
+	background: #ffffff;
+	color: #202124;
+}
+
+#resend-buttons #resend-send {
+	border-color: #302b42;
+	background: #302b42;
+	color: #ffffff;
+}
+
+#resend-buttons button:disabled {
+	opacity: 0.5;
+}
+
+#resend.dark {
+	border-color: #3a3d42;
+	background: #1d1f23;
+	color: #f1f3f4;
+}
+
+#resend.dark #resend-buttons button {
+	border-color: #3a3d42;
+	background: #121316;
+	color: #f1f3f4;
+}
+
+#resend.dark #resend-buttons #resend-send {
+	border-color: #b3a1f4;
+	background: #b3a1f4;
+	color: #1d1f23;
+}

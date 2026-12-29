@@ -19,12 +19,11 @@ import (
 func (s *shown) clickOn(id, class string) {
 	s.t.Helper()
 	var found *ui.Node
-	s.node(id).Walk(func(n *ui.Node) bool {
+	for n := range s.node(id).Descendants() {
 		if found == nil && n.HasClass(class) {
 			found = n
 		}
-		return true
-	})
+	}
 	if found == nil {
 		s.t.Fatalf("nothing of class %q in %q", class, id)
 	}
@@ -61,7 +60,7 @@ func (s *shown) drag(by float32) {
 }
 
 func (s *shown) height() float32 {
-	return s.panel.Node().Box().H
+	return s.doc.BorderBox(s.panel.Node()).H
 }
 
 func TestTheHandleOnThePanelsEdgeSizesIt(t *testing.T) {
@@ -70,7 +69,7 @@ func TestTheHandleOnThePanelsEdgeSizesIt(t *testing.T) {
 		t.Fatalf("the panel starts %v high, given %d", s.height(), s.panel.Height())
 	}
 	s.drag(-100)
-	if box := s.panel.Node().Box(); box.H != 380 || box.Y+box.H != 680 || s.panel.Height() != 380 {
+	if box := s.doc.BorderBox(s.panel.Node()); box.H != 380 || box.Y+box.H != 680 || s.panel.Height() != 380 {
 		t.Fatalf("dragged 100 up the panel is at %v", box)
 	}
 	if len(s.resized) != 1 || s.resized[0] != 380 {
@@ -215,12 +214,11 @@ func TestAnHTTPSRowShowsALock(t *testing.T) {
 	s.frame()
 	locks := 0
 	for _, row := range s.node("dt-rows").Children()[1:] {
-		row.Children()[2].Walk(func(n *ui.Node) bool {
+		for n := range row.Children()[2].Descendants() {
 			if src, _ := n.Attr("src"); src == "dt-lock.svg" {
 				locks++
 			}
-			return true
-		})
+		}
 	}
 	if got := s.column("domain"); locks != 1 || got[0] != "secure.test" {
 		t.Fatalf("%d locks for the sites %q", locks, got)

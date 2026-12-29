@@ -32,7 +32,8 @@ func TestASheetAScriptLinksToIsFetchedAppliedAndListedAsAStylesheet(t *testing.T
 	s.until("the linked sheet loaded", func() bool { return s.pageText("said") == "loaded 3" })
 	s.frame()
 	s.frame()
-	if box := s.session().pages[s.browser.Tab().Current()].Doc.ByID("said").Box(); box.W != 240 || box.H != 40 {
+	doc := s.session().pages[s.browser.Tab().Current()].Doc
+	if box := doc.BorderBox(doc.ByID("said")); box.W != 240 || box.H != 40 {
 		t.Errorf("the paragraph is %v by %v, want 240 by 40", box.W, box.H)
 	}
 	var sheet netlog.Row

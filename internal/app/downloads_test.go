@@ -328,7 +328,7 @@ func TestDownloadsAreReachedByTheMenuTheirKeysAndARightClick(t *testing.T) {
 	s.at(downloadsPage)
 	s.Open("light://guide")
 	s.frame()
-	s.rightClickAt(s.node("page").Children()[0].Box().Center())
+	s.rightClickAt(s.doc.BorderBox(s.node("page").Children()[0]).Center())
 	s.choose("Downloads")
 	s.at(downloadsPage)
 }

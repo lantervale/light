@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -145,6 +146,7 @@ func (s *Screen) runScripts() {
 		}
 	}
 	s.runFrames(set)
+	s.offerFocus(set)
 	if set != nil {
 		set.deliver()
 	}
@@ -373,6 +375,9 @@ func (s *Screen) within(live *running, over pointed) (*ui.Node, geom.Vec2) {
 
 // pressIn tells the scripts under the pointer of a press.
 func (s *Screen) pressIn(over pointed, set *framed) {
+	if set != nil {
+		set.focusOffered = true
+	}
 	for _, other := range s.scripted(set) {
 		other.pressed, other.keyboard = false, false
 	}
@@ -491,18 +496,23 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Hold: &s.modalOf(tab).hold,
 		Slow: s.pageSlowed(tab, live), Patience: s.patience(),
 		Cleared: session.said.Clear,
+		Stopped: func(what string) { s.noteStopped(live.page, what) },
 		Wake:    s.wake,
 		Navigate: func(address string, replace bool) {
 			by := live.by(s)
 			later(func() {
 				if replace {
-					by(func() { s.depart(address, false, func() { tab.Redirect(tab.Current(), address) }) })
+					by(func() {
+						fresh := s.session().answersForm(address)
+						s.depart(address, fresh, func() { tab.Redirect(tab.Current(), address) })
+					})
 					return
 				}
 				by(func() { s.Open(address) })
 			})
 		},
-		Reload:        func() { later(s.reloadOrStop) },
+		Refill:        func() { session.refill(live.page) },
+		Reload:        func() { later(func() { s.reloadByPage(tab, live.page) }) },
 		Notifications: s.pageNotifications(tab, live),
 		Post: func(sent web.Submission) {
 			by := live.by(s)
@@ -516,12 +526,18 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			later(func() { by(func() { s.targeted(tab, sent.Address, sent.Target, &sent) }) })
 			return true
 		},
-		Moved: func(how, address string) {
+		Moved: func(how, address string, place bool) {
 			if how == "replace" {
 				tab.Redirect(tab.Current(), address)
+				session.renameAnswer(tab)
 			} else {
 				s.keep(tab)
+				from := tab.At()
 				tab.Push(address)
+				session.carryAnswer(tab, from)
+			}
+			if !place {
+				session.nameAnswer(tab)
 			}
 			session.pages[address], live.at = live.page, address
 			later(s.showNavigation)
@@ -772,4 +788,11 @@ func (s *Screen) evaluated(live *running, source string) (string, error) {
 		return "", errors.New("the line ran too long and was stopped")
 	}
 	return value, err
+}
+
+// noteStopped writes that a script was stopped where a run that nobody watches is read afterwards.
+func (s *Screen) noteStopped(page *web.Page, what string) {
+	if s.opts.Driven {
+		log.Printf("light: %s: %s", page.Address, what)
+	}
 }

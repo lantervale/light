@@ -48,10 +48,13 @@ func (s *Screen) openCut(page *web.Page) {
 		css.AddSheet(s.doc, cutSheet)
 	}
 
-	shown := thousands(web.Elements)
+	shown := thousands(page.ReadUpTo()) + " elements"
+	if text := page.TextUpTo(); text > 0 {
+		shown = strconv.Itoa(text>>20) + " MB of text"
+	}
 	says := html.Span(
 		ui.ID("cut-says"),
-		ui.Text("This page is very long. light shows its first "+shown+" elements, and not its end."),
+		ui.Text("This page is very long. light shows its first "+shown+", and not its end."),
 	)
 	dismiss := html.Button(
 		ui.ID("cut-close"),
@@ -80,11 +83,12 @@ func (s *Screen) closeCut() {
 	bar.page, bar.node = nil, nil
 }
 
-// thousands writes n, of a thousand or more, with a comma before its last
-// three figures.
+// thousands writes n with a comma before each three of its figures.
 func thousands(n int) string {
 	figures := strconv.Itoa(n)
-	at := len(figures) - 3
+	for at := len(figures) - 3; at > 0; at -= 3 {
+		figures = figures[:at] + "," + figures[at:]
+	}
 
-	return figures[:at] + "," + figures[at:]
+	return figures
 }

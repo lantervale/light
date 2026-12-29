@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"runtime"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func (s *shown) box(id string) geom.Rect {
 	if n == nil {
 		s.t.Fatalf("no element %q", id)
 	}
-	return n.Box()
+	return s.doc.BorderBox(n)
 }
 
 func (s *shown) command(k input.Key) {
@@ -44,6 +45,22 @@ func (s *shown) command(k input.Key) {
 func src(n *ui.Node) string {
 	v, _ := n.Attr("src")
 	return v
+}
+
+// shapesOf is what the svg n holds, as the picture it shows has it.
+func shapesOf(n *ui.Node) string {
+	address, _ := ui.PictureOf(n)
+	picture, _ := url.PathUnescape(address)
+	_, inside, _ := strings.Cut(picture, ">")
+
+	return inside
+}
+
+// attr is an attribute of n as written, "" without one.
+func attr(n *ui.Node, name string) string {
+	value, _ := n.Attr(name)
+
+	return value
 }
 
 func TestTheTabStripKeepsClearOfTheTitleBar(t *testing.T) {
@@ -97,7 +114,7 @@ func TestTabsShrinkAsTheyMultiply(t *testing.T) {
 		t.Fatalf("the + is at %v, want after the last tab (%v) and before the tab list's button (%v)", add, last, all)
 	}
 	face := s.doc.ByID("tab-0").Children()[0].Children()
-	name, closer := face[len(face)-2].Box(), s.box("close-0")
+	name, closer := s.doc.BorderBox(face[len(face)-2]), s.box("close-0")
 	if name.X+name.W > closer.X || closer.X+closer.W > first.X+first.W {
 		t.Fatalf("the tab's name runs to %v, its × stands at %v, in a tab ending at %v", name.X+name.W, closer,
 			first.X+first.W)
@@ -262,12 +279,11 @@ func TestTheStatusBubbleShowsOverThePageOnlyWhenItHasSomethingToSay(t *testing.T
 		t.Fatalf("the view is %v: the page stops short of the window's bottom edge (%v)", view, size)
 	}
 	var link *ui.Node
-	s.doc.ByID("page").Walk(func(n *ui.Node) bool {
+	for n := range s.doc.ByID("page").Descendants() {
 		if n.HasClass("link") && link == nil {
 			link = n
 		}
-		return true
-	})
+	}
 	at, _ := s.doc.BoxOf(link)
 	s.in.SetMouse(at.Center())
 	s.frame()

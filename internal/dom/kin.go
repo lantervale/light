@@ -141,6 +141,8 @@ func (k *Kin) leave(r *Runtime) {
 	k.members = slices.DeleteFunc(k.members, func(of *Runtime) bool { return of == r })
 	gone, _ := r.lights("leave")
 	r.unkept(gone)
+	r.unnoted()
+	reweigh(k.members)
 }
 
 // lights calls light's own script in r's document for what runs nothing

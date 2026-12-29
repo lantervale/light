@@ -15,10 +15,10 @@ import (
 	"strings"
 
 	_ "golang.org/x/image/webp" // and WebP
-	"golang.org/x/net/html"
 
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/cookies"
 	"github.com/lantervale/light/pkg/fetch"
@@ -70,6 +70,33 @@ type Loader struct {
 	// Fonts keeps the pages' fonts from one page to the next, nil to
 	// ask for them on every page.
 	Fonts *httpcache.Cache
+	// Elements is how many elements a page of HTML is read up to, 0 for
+	// PageElements.
+	Elements int
+	// Text is how many bytes of a page's text are read, 0 for PageText.
+	Text int
+}
+
+// PageElements is how many elements a page is read up to where nothing says it.
+const PageElements = 200_000
+
+// PageText is how many bytes of a page's text are read where nothing says it.
+const PageText = 4 << 20
+
+func (l *Loader) elements() int {
+	if l.Elements == 0 {
+		return PageElements
+	}
+
+	return l.Elements
+}
+
+func (l *Loader) text() int {
+	if l.Text == 0 {
+		return PageText
+	}
+
+	return l.Text
 }
 
 // inlineAddress is the address of a frame's srcdoc.
@@ -204,14 +231,42 @@ func (l *Loader) Post(ctx context.Context, sent Submission, links Links) *Page {
 	return l.load(fetch.Referring(ctx, sent.Referrer), sent.Address, sent.Form, links)
 }
 
+// Again makes the page at address of the answer that a page was made of before (SentAnswer):
+// what it needs is fetched, and it is not. A script may have named the page otherwise since.
+func (l *Loader) Again(ctx context.Context, address string, answer *fetch.Answer, links Links) *Page {
+	at, err := url.Parse(address)
+	if err != nil {
+		return &Page{Address: address, Err: err}
+	}
+	again := *answer
+	again.Address, again.URL = address, at
+
+	page := guarded(ctx, address, func() *Page { return l.read(ctx, &again, links, nil) })
+	page.answer = answer
+
+	return page
+}
+
+// guarded is the page that made makes, or one that says what broke it.
+//
 //nolint:nonamedreturns // a page that breaks the build is answered from the recover
-func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, links Links) (page *Page) {
+func guarded(ctx context.Context, address string, made func() *Page) (page *Page) {
 	defer func() {
 		if r := recover(); r != nil {
 			page = &Page{Address: address, Err: fmt.Errorf("the page broke light: %v", r)}
 		}
 		page.Timing = timingOf(ctx)
 	}()
+
+	return made()
+}
+
+func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, links Links) *Page {
+	return guarded(ctx, address, func() *Page { return l.loadFollowing(ctx, address, form, links) })
+}
+
+// loadFollowing is load, through the redirects and the refreshes on the way.
+func (l *Loader) loadFollowing(ctx context.Context, address string, form *fetch.Form, links Links) *Page {
 	timing := timingOf(ctx)
 	for hops := 0; ; hops++ {
 		timing.Mark(Asked)
@@ -324,6 +379,8 @@ func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links, fr
 		Space:      answer.Space,
 		TLS:        answer.TLS,
 		references: from,
+		posted:     answer.Posted,
+		answer:     sentAnswer(answer),
 	}
 	status := fmt.Sprintf("%d %s", answer.Status, http.StatusText(answer.Status))
 	switch {
@@ -365,13 +422,13 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 	if !l.Scripts || !IsXML(page.Media) {
 		return
 	}
-	root, prefixes, err := ParseXML(cut(DecodeXML(answer.Body, answer.Header.Get("Content-Type"))))
+	root, err := ParseXML(cut(DecodeXML(answer.Body, answer.Header.Get("Content-Type"))))
 	if err != nil {
 		return
 	}
 	b := newBuilder(l, answer.URL, links)
 	b.doc = ui.NewDocument(options()...)
-	b.tree.xml, b.tree.prefixes, b.tree.unshown = true, prefixes, true
+	b.tree.xml, b.tree.unshown = true, true
 	b.tree.root, b.tree.doc = root, b.doc
 	page.Tree, page.Frames, page.Base = b.tree, b.frames, answer.URL
 	page.references = b.references
@@ -380,7 +437,7 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 // build reads an HTML answer and builds its Document, its sheets and its
 // icon fetched meanwhile: a frame's document has no icon.
 func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, links Links) {
-	root, prefixes, err := l.parse(page, answer)
+	root, err := l.parse(page, answer)
 	if err != nil {
 		page.Err = err
 		return
@@ -396,7 +453,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	b.xml = IsXML(page.Media)
 	b.quirks = !b.xml && page.Address != inlineAddress && Quirks(root)
 	if b.tree != nil {
-		b.tree.xml, b.tree.prefixes = b.xml, prefixes
+		b.tree.xml = b.xml
 	}
 	b.charset = EncodingOf(answer.Body, answer.Header.Get("Content-Type"))
 	if !b.xml {
@@ -425,10 +482,11 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	if lang := language(answer.Header.Get("Content-Language")); lang != "" {
 		page.Doc.SetLanguage(lang)
 	}
+	page.followFields()
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures, page.references, page.extent = b.watch, b.references, b.extent
+	page.pictures, page.references = b.watch, b.references
 	if err = ctx.Err(); err != nil {
 		page.Err = err
 	}
@@ -445,23 +503,42 @@ func language(header string) string {
 }
 
 // parse reads an answer into its tree: by XML's rules for a document
-// sent as XML, which is shown whole or not at all, else as HTML.
-func (l *Loader) parse(page *Page, answer *fetch.Answer) (*html.Node, Prefixes, error) {
+// sent as XML, which shows nothing where it is not well-formed, else as
+// HTML. Either is read up to the loader's elements and text.
+func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, error) {
+	root, err := l.parseText(page, answer)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(page.Source) > l.text() {
+		page.extent.textRanOut(root, l.text())
+	}
+
+	return root, nil
+}
+
+func (l *Loader) parseText(page *Page, answer *fetch.Answer) (*webdom.Node, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
-		root, prefixes, err := ParseXML(cut(page.Source))
+		text := upTo(page.Source, l.text())
+		root, extent, err := parseXMLUpTo(text, l.elements(), len(text) < len(page.Source))
 		if err != nil {
-			return nil, nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
+			return nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
 		}
-		return root, prefixes, nil
+		page.extent = extent
+
+		return root, nil
 	}
+
 	page.Source = answer.Text()
-	root, strays, err := parsePage(cut(page.Source), l.Scripts)
+	root, strays, extent, err := parseUpTo(upTo(page.Source, l.text()), l.Scripts, l.elements())
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
+		return nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	page.strays = strays
-	return root, nil, nil
+	page.strays, page.extent = strays, extent
+
+	return root, nil
 }
 
 // refresh is where an answer says to go at once, in a Refresh header or,

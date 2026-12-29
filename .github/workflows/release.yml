@@ -164,11 +164,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          pre=
-          case "$TAG" in *-*) pre=--prerelease ;; esac
-          gh release create "$TAG" dist/* --verify-tag --title "$TAG" $pre \
-            --notes-file tools/release/notes.md --generate-notes
+        run: sh tools/release/publish.sh "$TAG" dist
 
   # The tap's own hourly check runs when GitHub gets to it; this starts it as soon as the release is out. Starting a
   # workflow in another repository takes a token of its own, TAP_DISPATCH_TOKEN: without it the release stands and

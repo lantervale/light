@@ -1,10 +1,10 @@
 package dom
 
 import (
-	"golang.org/x/net/html/atom"
-
 	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // pressed is told of a key pressed in the page before ui acts on it
@@ -21,9 +21,10 @@ func (r *Runtime) pressed(e ui.Event) bool {
 	}
 	held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
 	told, prevented := false, false
+	r.carried = false
 	r.whenFree(func() { told, prevented = r.clickedByKey(e, held) })
-	if told {
-		return prevented
+	if told || r.carried {
+		return prevented || r.carried
 	}
 
 	name, silent := named(e.Key)
@@ -47,8 +48,8 @@ func inField(n *ui.Node) bool {
 	if n == nil {
 		return false
 	}
-	switch n.Tag().String() {
-	case atom.Input.String(), atom.Textarea.String(), atom.Select.String():
+	switch n.TagName() {
+	case webdom.Input, webdom.Textarea, webdom.Select:
 		return true
 	}
 	return false

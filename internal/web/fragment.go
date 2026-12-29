@@ -59,16 +59,15 @@ func namesOf(fragment string) []string {
 
 // anchored is the first a element under root with that name.
 func anchored(root *ui.Node, name string) *ui.Node {
-	var found *ui.Node
-	root.Walk(func(n *ui.Node) bool {
-		if found == nil && !n.IsText() && n.Tag().String() == "a" {
-			if of, _ := n.Attr("name"); of == name {
-				found = n
-			}
+	for n := range root.Descendants() {
+		if n.TagName() != "a" {
+			continue
 		}
-		return found == nil
-	})
-	return found
+		if of, _ := n.Attr("name"); of == name {
+			return n
+		}
+	}
+	return nil
 }
 
 // Target makes the element address names after its "#" doc's target,

@@ -8,11 +8,10 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
+	"time"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/cookies"
 )
 
@@ -27,23 +26,57 @@ func (r *Runtime) viewport(arguments) (any, error) {
 	return []float32{width, height}, nil
 }
 
-// titleElement is the page's title element, nil for none.
-func (r *Runtime) titleElement() *html.Node { return element(r.head(), atom.Title) }
+// titleElement is the first title of the document, nil for none: the head's, and where the
+// head has none, the first anywhere, looked for once a change of the tree.
+func (r *Runtime) titleElement() *webdom.Node {
+	if title := element(r.head(), webdom.Title); title != nil {
+		return title
+	}
+	if now := r.tree.Changes(); !r.strayTitle.known || r.strayTitle.asOf != now {
+		r.strayTitle = strayTitle{known: true, asOf: now, node: firstTitle(r.tree.Root())}
+	}
 
+	return r.strayTitle.node
+}
+
+// strayTitle is the first title out of the head, nil for none, as the tree was after so many
+// changes.
+type strayTitle struct {
+	known bool
+	asOf  int
+	node  *webdom.Node
+}
+
+func firstTitle(root *webdom.Node) *webdom.Node {
+	var title *webdom.Node
+	walk(root, func(n *webdom.Node) bool {
+		if webdom.IsHTML(n, webdom.Title) {
+			title = n
+		}
+
+		return title == nil
+	})
+
+	return title
+}
+
+// titleNow is what the browser names the page by: its title, or what it was named as it came.
 func (r *Runtime) titleNow() string {
 	if e := r.titleElement(); e != nil {
-		return strings.Join(strings.Fields(textOf(e)), " ")
+		return titleText(e)
 	}
 	return r.page.Title
 }
 
-// title is the document's title: of a document shown as text, which
-// the browser names by its file, what its tree says alone.
+func titleText(title *webdom.Node) string { return strings.Join(strings.Fields(textOf(title)), " ") }
+
+// title is the document's title, "" for one that has none.
 func (r *Runtime) title(arguments) (any, error) {
-	if r.tree.Unshown() && r.titleElement() == nil {
-		return "", nil
+	if e := r.titleElement(); e != nil {
+		return titleText(e), nil
 	}
-	return r.titleNow(), nil
+
+	return "", nil
 }
 
 func (r *Runtime) setTitle(a arguments) (any, error) {
@@ -116,6 +149,25 @@ func (r *Runtime) clear(arguments) (any, error) {
 	return nothing()
 }
 
+// stopsInARow is how many turns in a row of a timer that repeats are stopped before it runs no more.
+const stopsInARow = 3
+
+// timerStopped reports whether a timer that repeats runs no more, as so many of its turns in a row
+// were stopped, and tells it. One is enough where the user did it: they would be asked at each turn.
+func (r *Runtime) timerStopped(a arguments) (any, error) {
+	times := int(a.number(0))
+	if times < stopsInARow && !r.asksTheUser() {
+		return false, nil
+	}
+
+	every := time.Duration(a.number(1)) * time.Millisecond
+	told := fmt.Sprintf("a timer set for every %s runs no more: its turns ran too long", every)
+	r.say("warn", told, "")
+	r.stopped(told)
+
+	return true, nil
+}
+
 func (r *Runtime) uncaught(a arguments) (any, error) {
 	source, line, _ := where(a.text(1))
 	r.fault("Uncaught "+a.text(0), source, line, a.text(1))
@@ -130,6 +182,15 @@ func (r *Runtime) where(a arguments) (any, error) {
 func (r *Runtime) navigate(a arguments) (any, error) {
 	if r.host.Navigate != nil && r.sends(a.text(0), false) {
 		r.host.Navigate(a.text(0), a.flag(1))
+	}
+	return nothing()
+}
+
+// refill has what a reader left in the page's fields given back, as they came to it by the
+// tab's history.
+func (r *Runtime) refill(arguments) (any, error) {
+	if r.host.Refill != nil {
+		r.host.Refill()
 	}
 	return nothing()
 }
@@ -152,7 +213,7 @@ func (r *Runtime) history(a arguments) (any, error) {
 		return 1, nil
 	default:
 		if r.here = a.text(1); r.host.Moved != nil {
-			r.host.Moved(how, r.here)
+			r.host.Moved(how, r.here, a.flag(2))
 		}
 		if a.flag(2) {
 			web.Reveal(r.doc, r.here)

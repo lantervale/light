@@ -30,7 +30,7 @@ func (m *member) gives(t *testing.T, cases ...[2]string) {
 // shows is the text ui shows of a document of the family.
 func (m *member) shows() string {
 	m.page.Doc.Layout(geom.Vec2{X: 800, Y: 600})
-	return strings.Join(strings.Fields(m.page.Doc.Body().Text()), " ")
+	return strings.Join(strings.Fields(wordsUnder(m.page.Doc.Body())), " ")
 }
 
 func TestANodeMovesBetweenTheDocumentsOfKin(t *testing.T) {
@@ -131,14 +131,17 @@ func TestANodeMovesBetweenTheDocumentsOfKin(t *testing.T) {
 
 	top.gives(t, [2]string{`window.born = d.createElement("em"); born.textContent = "born"; born.id = "born";
 		document.body.appendChild(born); window.left = document.createElement("q"); left.textContent = "left";
-		d.body.appendChild(left); born.ownerDocument === document && left.ownerDocument === d`, "true"})
+		d.body.appendChild(left); window.over = document.createElement("i"); over.textContent = "over";
+		d.body.appendChild(over); born.ownerDocument === document && left.ownerDocument === d`, "true"})
 	one.rt.Close()
 	if !one.rt.Closed() {
 		t.Fatal("the frame's document did not close")
 	}
 	top.gives(t, [2]string{`[document.getElementById("born").textContent, document.body.lastChild.id,
 		document.body.lastChild.ownerDocument === document].join()`, "born,born,true"},
-		[2]string{`left.textContent = "still"; left.textContent + left.tagName`, "stillQ"})
+		[2]string{`left.textContent = "still"; left.textContent + left.tagName`, "stillQ"},
+		[2]string{`window.made = new DOMParser().parseFromString("<p>own", "text/html"); made.body.append(over);
+		[over.ownerDocument === made, over.isConnected, made.body.lastChild === over].join()`, "true,true,true"})
 	if got := top.shows(); !strings.Contains(got, "born") {
 		t.Errorf("the page shows %q, want the node the closed frame's document made", got)
 	}

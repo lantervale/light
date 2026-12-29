@@ -8,10 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/script"
 )
@@ -67,7 +65,7 @@ func newModuleMap() moduleMap {
 
 // moduleElement is a module script element and the module it runs.
 type moduleElement struct {
-	element  *html.Node
+	element  *webdom.Node
 	root     *moduleScript
 	external bool
 }
@@ -152,7 +150,7 @@ func (r *Runtime) stillShowing() bool {
 // load fetches what a module script element runs, its own text or what
 // its src names, and every module that imports; then is called once
 // all of it came, or could not.
-func (r *Runtime) load(element *html.Node, source, address string, external bool, then func(*moduleElement)) {
+func (r *Runtime) load(element *webdom.Node, source, address string, external bool, then func(*moduleElement)) {
 	credentials := credentialsOf(element)
 	e := &moduleElement{element: element, external: external}
 	if !external {
@@ -171,7 +169,7 @@ func (r *Runtime) load(element *html.Node, source, address string, external bool
 
 // credentialsOf is how the modules of a script element or a link are
 // fetched, by its crossorigin.
-func credentialsOf(element *html.Node) string {
+func credentialsOf(element *webdom.Node) string {
 	if mode, _ := attribute(element, "crossorigin"); strings.EqualFold(strings.TrimSpace(mode), "use-credentials") {
 		return include
 	}
@@ -396,10 +394,10 @@ func (r *Runtime) imported(from string, what script.Import, done func(script.Mod
 
 // preload fetches the modules the page's links say it will need.
 func (r *Runtime) preload() {
-	walk(r.tree.Root(), func(n *html.Node) bool {
+	walk(r.tree.Root(), func(n *webdom.Node) bool {
 		rel, _ := attribute(n, "rel")
 		href, linked := attribute(n, "href")
-		if n.DataAtom != atom.Link || !linked || !strings.EqualFold(strings.TrimSpace(rel), "modulepreload") {
+		if !webdom.IsHTML(n, webdom.Link) || !linked || !strings.EqualFold(strings.TrimSpace(rel), "modulepreload") {
 			return true
 		}
 		if address := r.resolve(href); address != "" {

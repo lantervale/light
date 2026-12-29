@@ -23,6 +23,25 @@
 	padding-right: 6px; border-bottom: 1px solid var(--dt-rule); background: var(--dt-bar); }
 #devtools .dt-tab { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 29px;
 	padding: 0 12px; border-top: 2px solid transparent; border-bottom: 2px solid transparent; border-radius: 0; }
+
+/* Where the tabs have not the room they want, their names shorten, and the picture of each stays. */
+#devtools .dt-tab {
+	flex: 0 1 auto;
+	min-width: 40px;
+}
+
+.dt-tab > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dt-tools > .dt-check {
+	flex: none;
+	white-space: nowrap;
+}
+
 #devtools .dt-tab.chosen { border-top-color: var(--dt-accent); background: var(--dt-bg); color: var(--dt-strong); }
 .dt-space { flex: 1; }
 .dt-check { display: flex; align-items: center; gap: 5px; padding: 0 8px; color: var(--dt-faint); cursor: pointer; }
@@ -1134,4 +1153,303 @@
 #dt-storage-table {
 	position: relative;
 	z-index: 0;
+}
+
+#dt-table-caches .dt-trow > .dt-cell {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#dt-table-caches .dt-trow > .dt-number {
+	justify-content: flex-end;
+}
+
+#dt-table-caches .dt-trow > .dt-binned {
+	padding: 0 3px;
+	border-right: 0;
+}
+
+#dt-table-caches .dt-overflows {
+	background: var(--dt-warn);
+	color: var(--dt-warn-ink);
+}
+
+#dt-table-caches .dt-unused {
+	color: var(--dt-faint);
+}
+
+#dt-table-caches .dt-trow:not(.dt-overflows, .dt-thead) .dt-icon[src="dt-warn.svg"] {
+	display: none;
+}
+
+#dt-table-caches .dt-unused .dt-dot {
+	background: var(--dt-hair) !important;
+}
+
+.dt-dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+}
+
+.dt-meter {
+	position: absolute;
+	right: 6px;
+	bottom: 1px;
+	left: 6px;
+	height: 2px;
+	background: var(--dt-hair);
+}
+
+.dt-meter > span,
+.dt-share > span {
+	display: block;
+	height: 100%;
+	background: var(--dt-accent);
+}
+
+.dt-share {
+	flex: none;
+	width: 44px;
+	height: 4px;
+	background: var(--dt-hair);
+}
+
+#dt-foot.dt-parts {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#dt-caches-over {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	color: var(--dt-warn-ink);
+}
+
+#dt-caches {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+#dt-caches-strip {
+	display: flex;
+	flex: none;
+	box-sizing: border-box;
+	height: 65px;
+	border-bottom: 1px solid var(--dt-rule);
+}
+
+.dt-caches-total {
+	display: flex;
+	flex: none;
+	box-sizing: border-box;
+	min-width: 96px;
+	flex-direction: column;
+	justify-content: center;
+	padding: 0 10px;
+	border-right: 1px solid var(--dt-rule);
+}
+
+#dt-caches-held {
+	color: var(--dt-strong);
+	font-family: monospace;
+	font-size: 17px;
+	line-height: 22px;
+	white-space: nowrap;
+}
+
+#dt-caches-count {
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+#dt-caches-blocks {
+	display: flex;
+	flex: 1;
+	gap: 1px;
+	min-width: 0;
+	padding: 12px 10px;
+}
+
+.dt-block {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 3px;
+	height: 40px;
+	overflow: hidden;
+	color: #15141a;
+	font-size: 11px;
+	line-height: 40px;
+}
+
+.dt-block-label {
+	display: inline-block;
+	padding: 0 6px;
+	white-space: nowrap;
+}
+
+/* Out of sight where it does not fit, and still laid out, to be measured. */
+.dt-tight > .dt-block-label {
+	position: absolute;
+	visibility: hidden;
+}
+
+.dt-block.chosen {
+	box-shadow: inset 0 0 0 2px var(--dt-accent);
+}
+
+#dt-caches-detail {
+	position: relative;
+	display: none;
+	flex: none;
+	flex-direction: column;
+	box-sizing: border-box;
+	border-left: 1px solid var(--dt-rule);
+}
+
+#dt-caches-detail.shown {
+	display: flex;
+}
+
+.dt-caches-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	height: 24px;
+	padding-left: 10px;
+	border-bottom: 1px solid var(--dt-rule);
+	background: var(--dt-bar);
+	white-space: nowrap;
+}
+
+#dt-caches-name {
+	flex: none;
+	color: var(--dt-strong);
+	font-family: monospace;
+}
+
+#dt-caches-keeps {
+	min-width: 0;
+	color: var(--dt-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dt-caches-body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+#dt-caches-warning {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 10px;
+	border-bottom: 1px solid var(--dt-hair);
+	background: var(--dt-warn);
+	color: var(--dt-warn-ink);
+}
+
+.dt-caches-part {
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--dt-hair);
+}
+
+.dt-caches-part:last-child {
+	border-bottom: 0;
+}
+
+.dt-caches-part h4 {
+	margin: 0 0 5px;
+	color: var(--dt-strong);
+	font-size: 12px;
+}
+
+#dt-caches-facts {
+	display: grid;
+	grid-template-columns: 62px minmax(0, 1fr) 62px minmax(0, 1fr);
+	gap: 1px 8px;
+	font-family: monospace;
+	line-height: 16px;
+	user-select: text;
+}
+
+#dt-caches-facts .dt-name {
+	color: var(--dt-accent);
+}
+
+#dt-caches-pages {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 62px 48px 32px;
+	align-items: center;
+	column-gap: 6px;
+	font-family: monospace;
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+#dt-caches-pages .dt-share {
+	width: 32px;
+}
+
+.dt-caches-page {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dt-caches-figure {
+	text-align: right;
+}
+
+.dt-caches-watched {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.dt-caches-watched h4 {
+	margin: 0;
+}
+
+.dt-caches-chart {
+	position: relative;
+	margin-top: 6px;
+}
+
+.dt-caches-chart .dt-perf-tip {
+	top: auto;
+	bottom: calc(100% + 2px);
+}
+
+#dt-caches-lane svg {
+	display: block;
+	width: 100%;
+	height: 28px;
+	background: var(--dt-hair);
+}
+
+#dt-caches-live {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 5px;
+	margin-left: auto;
+}
+
+#dt-caches-live:not(.dt-recording) .dt-perf-dot {
+	background: var(--dt-faint);
+}
+
+#devtools #dt-caches-record {
+	height: 24px;
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 )
@@ -138,7 +139,7 @@ func TestEachButtonOfAConsentPageSendsItsOwnForm(t *testing.T) {
 	const common = "gl=FR&continue=https%3A%2F%2Fwww.site.test%2F&"
 	for button, fields := range map[string]string{"no": "set_eom=true", "yes": "set_eom=false&set_sc=true"} {
 		want := common + fields
-		form := FormOf(b.doc.ByID(button))
+		form := dom.FormOf(b.doc.ByID(button))
 		got, err := b.submission(form, b.doc.ByID(button))
 		if err != nil || got.Form == nil {
 			t.Fatalf("#%s: %v, %v", button, got, err)
@@ -161,9 +162,15 @@ func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		page := `<form method="post" action="/save"><input name="q" id="q"><input name="r">
 			<button id="go">Go</button></form>`
-		if r.URL.Path == "/table" {
+		switch r.URL.Path {
+		case "/table":
 			page = `<table><form method="post" action="/save"><tr><td><input name="q" id="q"><input name="r"></td></tr>
 				<tr><td><button id="go">Go</button></td></tr></form></table>`
+		case "/another's":
+			page = `<table><form method="post" action="/wrong">
+				<tr><td><input name="q" id="q" form="own"><input name="r"></td></tr>
+				<tr><td><button id="go" form="own">Go</button></td></tr></form></table>
+				<form id="own" method="post" action="/save"></form>`
 		}
 		_, _ = w.Write([]byte(page))
 	}))
@@ -179,7 +186,7 @@ func TestEachWayOfSendingAFormSendsItOnce(t *testing.T) {
 			s.in.SetKey(input.KeyEnter, false)
 		}},
 	} {
-		for _, written := range []string{"/", "/table"} {
+		for _, written := range []string{"/", "/table", "/another's"} {
 			t.Run(c.name+written, func(t *testing.T) {
 				s := show(t)
 				doc := s.visit(srv.URL + written)

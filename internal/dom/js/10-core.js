@@ -8,10 +8,11 @@ const window = globalThis;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
-const treeReads = new Set(["doc", "top", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
-  "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "selected", "selectedText",
+const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children", "child", "sibling", "connected", "contains", "above", "placing",
+  "holdsAny", "elementCount", "unnumber",
+  "compare", "text", "html", "query", "matches", "closest", "drawn", "formOf", "strayFields", "byId", "byName", "base", "global", "attr", "attrs", "value", "chosen", "isChosen", "options", "leavesChosen", "byHand", "selectedText",
   "selectedEnds", "selectText", "selectNoText",
-  "checked", "selection", "active", "validity", "box", "laid", "at", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
+  "checked", "selection", "active", "validity", "box", "laid", "at", "allAt", "caretAt", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges",
   "keepObject", "revokeObject"]);
@@ -666,6 +667,9 @@ class EventTarget {
 // shadowsMade says that a script made a shadow root: until then an event
 // takes the short way, up its target's ancestors.
 let shadowsMade = false;
+// clonableShadows says that one of them is copied with its host: until then a copy of a node
+// has none to look for.
+let clonableShadows = false;
 
 // viewAbove is the window an event goes on to from top, the last node of
 // its path, null for none: a load does not reach the window.

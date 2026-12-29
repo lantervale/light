@@ -110,7 +110,7 @@ func TestWhatTheBrowserAnswersAScriptRunsOnTheFramesGoroutine(t *testing.T) {
 		Window:   func() dom.Window { where("window"); return dom.Window{Width: 900, Height: 700, X: 10, Y: 20} },
 		Ratio:    func() float32 { where("ratio"); return 2 },
 		Titled:   func(string) { where("titled") },
-		Moved:    func(string, string) { where("moved") },
+		Moved:    func(string, string, bool) { where("moved") },
 		Steps:    func() int { where("steps"); return 2 },
 		Storage:  func(string) dom.Storage { where("storage"); return stored },
 		Cookies:  jar{where},

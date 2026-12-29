@@ -1,0 +1,113 @@
+multiple fresh:  i=-1 v= o=000 a=000
+multiple two by selected: 0,2 i=0 v=1 o=101 a=000
+multiple one off: 2 i=2 v=3 o=001 a=000
+multiple selectedIndex: 1 i=1 v=2 o=010 a=000
+multiple selectedIndex -1:  i=-1 v= o=000 a=000
+multiple value: 1 i=1 v=2 o=010 a=000
+multiple value of none:  i=-1 v= o=000 a=000
+multiple attribute: 1 i=1 v=2 o=010 a=010
+multiple attribute after touched: 0,1 i=0 v=1 o=110 a=010
+multiple attribute taken:  i=-1 v= o=000 a=000
+multiple defaultSelected: 2 i=2 v=3 o=001 a=001
+multiple append selected: 0,3 i=0 v=1 o=1001 a=0001
+multiple append selected only: 3 i=3 v=4 o=0001 a=0000
+multiple remove a chosen: 0 i=0 v=1 o=10 a=00
+multiple remove before: 1 i=1 v=3 o=01 a=00
+multiple multiple off: 0 i=0 v=1 o=100 a=000
+multiple multiple on: 0,2 i=0 v=1 o=101 a=000
+multiple reset: 1 i=1 v=2 o=010 a=010
+multiple all off:  i=-1 v= o=000 a=000
+multiple disabled: 0 i=0 v=1 o=100 a=000
+multiple clone:  i=-1 v= o=000 a=000
+   data n,1|n,3
+multiple form data: 0,2 i=0 v=1 o=101 a=000
+   live 2 true
+multiple live list: 0,1 i=0 v=1 o=110 a=000
+multiple optgroup: 1,2 i=1 v=b o=011 a=000
+   :checked 2
+multiple :checked: 0,2 i=0 v=1 o=101 a=000
+single fresh: 0 i=0 v=1 o=100 a=000
+single two by selected: 2 i=2 v=3 o=001 a=000
+single one off: 0 i=0 v=1 o=100 a=000
+single selectedIndex: 1 i=1 v=2 o=010 a=000
+single selectedIndex -1:  i=-1 v= o=000 a=000
+single value: 1 i=1 v=2 o=010 a=000
+single value of none:  i=-1 v= o=000 a=000
+single attribute: 1 i=1 v=2 o=010 a=010
+single attribute after touched: 1 i=1 v=2 o=010 a=010
+single attribute taken: 0 i=0 v=1 o=100 a=000
+single defaultSelected: 2 i=2 v=3 o=001 a=001
+single append selected: 3 i=3 v=4 o=0001 a=0001
+single append selected only: 3 i=3 v=4 o=0001 a=0000
+single remove a chosen: 0 i=0 v=1 o=10 a=00
+single remove before: 1 i=1 v=3 o=01 a=00
+single multiple off: 0 i=0 v=1 o=100 a=000
+single multiple on: 0,2 i=0 v=1 o=101 a=000
+single reset: 1 i=1 v=2 o=010 a=010
+single all off: 0 i=0 v=1 o=100 a=000
+single disabled: 0 i=0 v=1 o=100 a=000
+single clone: 0 i=0 v=1 o=100 a=000
+   data n,1
+single form data: 0 i=0 v=1 o=100 a=000
+   live 1 true
+single live list: 0 i=0 v=1 o=100 a=000
+single optgroup: 2 i=2 v=c o=001 a=000
+   :checked 1
+single :checked: 0 i=0 v=1 o=100 a=000
+list fresh:  i=-1 v= o=000 a=000
+list two by selected: 2 i=2 v=3 o=001 a=000
+list one off:  i=-1 v= o=000 a=000
+list selectedIndex: 1 i=1 v=2 o=010 a=000
+list selectedIndex -1:  i=-1 v= o=000 a=000
+list value: 1 i=1 v=2 o=010 a=000
+list value of none:  i=-1 v= o=000 a=000
+list attribute: 1 i=1 v=2 o=010 a=010
+list attribute after touched: 1 i=1 v=2 o=010 a=010
+list attribute taken:  i=-1 v= o=000 a=000
+list defaultSelected: 2 i=2 v=3 o=001 a=001
+list append selected: 3 i=3 v=4 o=0001 a=0001
+list append selected only: 3 i=3 v=4 o=0001 a=0000
+list remove a chosen: 0 i=0 v=1 o=10 a=00
+list remove before: 1 i=1 v=3 o=01 a=00
+list multiple off: 0 i=0 v=1 o=100 a=000
+list multiple on: 0,2 i=0 v=1 o=101 a=000
+list reset: 1 i=1 v=2 o=010 a=010
+list all off:  i=-1 v= o=000 a=000
+list disabled: 0 i=0 v=1 o=100 a=000
+list clone:  i=-1 v= o=000 a=000
+   data n,1
+list form data: 0 i=0 v=1 o=100 a=000
+   live 1 true
+list live list: 0 i=0 v=1 o=100 a=000
+list optgroup: 2 i=2 v=c o=001 a=000
+   :checked 1
+list :checked: 0 i=0 v=1 o=100 a=000
+markup multiple: 0,2 i=0 v=1 o=101 a=101
+markup single: 1 i=1 v=2 o=010 a=110
+never shown: 0,1 i=0 v=1 o=110 a=000
+loose, neither: false false
+loose, marked: false true
+loose, chosen: true false
+loose, set: true false
+loose, set off: false true
+comes marked, not chosen: 0 i=0 v=1 o=1000 a=0001
+comes marked, not chosen, in a list:  i=-1 v= o=0000 a=0001
+comes in an optgroup: 3 i=3 v=4 o=0001 a=0000
+comes in a fragment: 3 i=3 v=4 o=00010 a=00000
+comes by add: 0 i=0 v=4 o=1000 a=0000
+comes by its place: 1 i=1 v=4 o=010 a=000
+two come chosen: 4 i=4 v=5 o=00001 a=00000
+taken out and back: 2 i=2 v=2 o=001 a=000
+first disabled, off: 2 i=2 v=3 o=0010 a=0000
+first disabled, reset: 1 i=1 v=2 o=010 a=000
+list, reset to none:  i=-1 v= o=000 a=000
+two marked, reset: 1 i=1 v=2 o=010 a=110
+index past the end:  i=-1 v= o=000 a=000
+:checked of a pop-up: 2
+remove by place: 0 i=0 v=2 o=10 a=00 |  i=-1 v= o= a= true
+remove itself: false
+marked, not chosen, comes to a list: 1 i=1 v=2 o=0100 a=0001
+marked, not chosen, comes to a pop-up: 2 i=2 v=2 o=0010 a=1000
+marked, not chosen, and another chosen: 1,5 i=1 v=5 o=010001 a=100000
+one marked comes with one that is not chosen: 3 i=3 v= o=00010 a=00011
+chosen again, let go of twice: 1 i=1 v=2 o=010 a=000

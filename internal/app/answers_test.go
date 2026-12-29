@@ -120,7 +120,7 @@ func TestAQuestionInTheAddressBarAsksTheModelAboutThePageAsData(t *testing.T) {
 		t.Fatalf("while the model reads, the card is titled %q and says %q", got, s.node("answer-sub").Text())
 	}
 	card, star := s.box("answer"), s.box("star")
-	if notch := s.replying.root.Children()[0].Box().Center().X; notch < star.X || notch > star.X+star.W ||
+	if notch := s.doc.BorderBox(s.replying.root.Children()[0]).Center().X; notch < star.X || notch > star.X+star.W ||
 		card.Y < star.Y+star.H {
 		t.Fatalf("the card %v does not hang from the end of the address field, the star at %v", card, star)
 	}
@@ -306,7 +306,7 @@ func TestAnAnswerThatFailsSaysWhyAndIsShownAsTextOnly(t *testing.T) {
 	}
 	for _, n := range append(title.Children(), text.Children()...) {
 		if !n.IsText() {
-			t.Fatalf("the answer holds a %s element", n.Tag())
+			t.Fatalf("the answer holds a %s element", n.TagName())
 		}
 	}
 	if s.browser.Tab().Current() != address {

@@ -38,7 +38,7 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 		document.fonts instanceof FontFaceSet].join()`); got != "loading,false,true,true" {
 		t.Errorf("while the font is on its way: %s", got)
 	}
-	plain := s.byID("text").Box().W
+	plain := s.page.Doc.BorderBox(s.byID("text")).W
 	close(release)
 	s.frames("the fonts' end", func() bool {
 		told := s.eval(`log.join()`)
@@ -58,7 +58,7 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 	); got != "loaded,true,true" {
 		t.Errorf("once the fonts are there: %s", got)
 	}
-	if heavy := s.byID("text").Box().W; heavy <= plain {
+	if heavy := s.page.Doc.BorderBox(s.byID("text")).W; heavy <= plain {
 		t.Errorf("the text is %v wide in the page's font, %v before", heavy, plain)
 	}
 	if got := s.eval(

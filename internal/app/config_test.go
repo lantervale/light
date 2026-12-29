@@ -41,7 +41,7 @@ func TestTheSettingsAreReachedByTheMenuTheirKeysAndARightClick(t *testing.T) {
 	s.at(configPage)
 	s.Open(tabs.Page(guideName))
 	s.frame()
-	s.rightClickAt(s.node("page").Children()[0].Box().Center())
+	s.rightClickAt(s.doc.BorderBox(s.node("page").Children()[0]).Center())
 	s.choose("Settings")
 	s.at(configPage)
 }

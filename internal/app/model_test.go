@@ -12,7 +12,6 @@ import (
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
-	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/model"
@@ -92,12 +91,11 @@ func (s *shown) nothingOfTheModel() {
 			s.t.Errorf("with the model off the screen has #%s", id)
 		}
 	}
-	s.doc.Body().Walk(func(n *ui.Node) bool {
+	for n := range s.doc.Body().Descendants() {
 		if src, _ := n.Attr("src"); strings.Contains(src, "robot") && s.doc.ByID("model-title") == nil {
 			s.t.Errorf("with the model off the screen shows %s in %s", src, n.Parent().ID())
 		}
-		return true
-	})
+	}
 }
 
 func TestALightGivenNoModelShowsNothingOfOne(t *testing.T) {
@@ -163,7 +161,7 @@ func TestTurningTheModelOnProposesOneAndDownloadsNothingBeforeItIsAgreedTo(t *te
 		t.Fatalf("the row left the card open %v, the menu open %v", s.cardShown(), s.choosing())
 	}
 	card, button := s.box("model"), s.box("menu")
-	if notch := s.card.root.Children()[0].Box().Center().X; notch < button.X || notch > button.X+button.W ||
+	if notch := s.doc.BorderBox(s.card.root.Children()[0]).Center().X; notch < button.X || notch > button.X+button.W ||
 		card.Y < button.Y+button.H {
 		t.Fatalf("the card %v does not hang from the menu's button %v", card, button)
 	}
@@ -240,7 +238,7 @@ func TestAModelAgreedToIsDownloadedShownComingAndCancelled(t *testing.T) {
 			s.doc.ByID("robot") != nil)
 	}
 	card, mark := s.box("model"), s.box("robot")
-	if notch := s.card.root.Children()[0].Box().Center().X; notch < mark.X || notch > mark.X+mark.W {
+	if notch := s.doc.BorderBox(s.card.root.Children()[0]).Center().X; notch < mark.X || notch > mark.X+mark.W {
 		t.Fatalf("once on the card %v does not hang from the mark %v", card, mark)
 	}
 	if got := s.node("model-title").Text(); got != "Downloading" {
@@ -345,8 +343,8 @@ func TestTheMarkInTheHeaderSaysWhatTheModelDoes(t *testing.T) {
 		s.frame()
 		robot := s.node("robot")
 		if label, _ := robot.Attr("aria-label"); label != "Model on this device: "+strings.ToLower(want[1]) ||
-			!robot.HasClass(want[0]) || len(robot.Classes()) != 1 {
-			t.Errorf("%v: the mark says %q with the classes %v", state, label, robot.Classes())
+			!robot.HasClass(want[0]) || len(strings.Fields(attr(robot, "class"))) != 1 {
+			t.Errorf("%v: the mark says %q with the classes %v", state, label, attr(robot, "class"))
 		}
 		shapes[src(s.node("robot-dot"))] = true
 		s.click("menu")
@@ -717,7 +715,7 @@ func TestTheCardStaysOpenWhileThePointerMovesOverThePage(t *testing.T) {
 	s.rewrite()
 	s.frame()
 	s.click("robot")
-	at := s.node("continue").Children()[1].Children()[0].Box().Center()
+	at := s.doc.BorderBox(s.node("continue").Children()[1].Children()[0]).Center()
 	for i := range 20 {
 		s.in.SetMouse(geom.V2(962-float32(i)*20, 64+float32(i)*22))
 		s.frame()

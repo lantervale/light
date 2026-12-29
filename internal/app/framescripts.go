@@ -155,12 +155,14 @@ func (set *framed) within(parent *frame) []*frame {
 	}
 	var out []*frame
 	if len(held) > 0 {
-		in.Doc.HTML().Walk(func(n *ui.Node) bool {
+		for n := range in.Doc.HTML().Descendants() {
 			if f := held[n]; f != nil {
 				out = append(out, f)
 			}
-			return len(out) < len(held)
-		})
+			if len(out) == len(held) {
+				break
+			}
+		}
 	}
 	return out
 }
@@ -484,12 +486,7 @@ func (w *windows) Focus(to int) {
 	if !ok || asking == nil || !asking.acting && !asking.keyboard {
 		return
 	}
-	for _, other := range w.s.scripted(set) {
-		other.keyboard = false
-	}
-	if live != nil {
-		live.keyboard = true
-	}
+	w.s.giveKeys(set, live)
 	if target != nil && target.in.Doc != nil {
 		target.in.Doc.Focus(target.node)
 	}
@@ -619,7 +616,7 @@ func (s *Screen) frameHost(f *frame, live *running) dom.Host {
 			later(func() { s.postFrom(f, live, sent, user) })
 		},
 		Aimed: s.formAimed(f, live, later),
-		Moved: func(how, address string) {
+		Moved: func(how, address string, _ bool) {
 			live.at = address
 			if f.run == live {
 				s.renamed(f, how, address)

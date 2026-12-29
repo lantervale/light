@@ -189,6 +189,13 @@ type Host struct {
 	// Copy puts a value it holds on the clipboard; Copy may be nil.
 	Storage func() Stored
 	Copy    func(text string)
+	// Caches are what light keeps to draw again faster, for the Caches tab (caches.go), and
+	// EmptyCache empties one by its name and whether it is shared. Limits shows where their
+	// limits are set, and FrameIn asks for a frame that soon. They may be nil.
+	Caches     func() Caches
+	EmptyCache func(name string, shared bool)
+	Limits     func()
+	FrameIn    func(in time.Duration)
 	// Export saves the requests the Network tab lists as a HAR file
 	// (har.go), Title is the title of the page at address, "" when it
 	// has none, and Version light's, for the file to say.
@@ -365,10 +372,18 @@ func (p *Panel) SetLabel(id, label string) {
 
 // SetFoot changes the line under the tool, which "" hides.
 func (p *Panel) SetFoot(text string) {
-	if p.foot.Text() != text {
+	if p.foot.Text() != text || p.foot.HasClass("dt-parts") {
 		p.foot.SetText(text)
 	}
+	p.foot.RemoveClass("dt-parts")
 	toggle(p.foot, "away", text == "")
+}
+
+// fillFoot has the line under the tool hold elements of the tab's own.
+func (p *Panel) fillFoot(children ...*ui.Node) {
+	fill(p.foot, children...)
+	p.foot.AddClass("dt-parts")
+	p.foot.RemoveClass("away")
 }
 
 // SetDark draws the panel dark, or light as a light page is.
@@ -446,7 +461,7 @@ func (p *Panel) follow() {
 			p.SetHeight(max(minHeight, int(math.Round(float64(p.grabbedH+p.grabbed-at.Y)))))
 		}
 	case down && !p.held && p.doc.ElementAt(at) == p.handle:
-		p.dragging, p.moved, p.grabbed, p.grabbedH = true, false, at.Y, p.root.Box().H
+		p.dragging, p.moved, p.grabbed, p.grabbedH = true, false, at.Y, p.doc.BorderBox(p.root).H
 		p.root.AddClass("sizing")
 	case p.height > 0 && p.fit(p.height) != p.height:
 		p.SetHeight(p.height)

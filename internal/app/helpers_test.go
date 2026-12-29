@@ -234,7 +234,7 @@ func (s *shown) choose(label string) {
 	s.t.Helper()
 	for _, item := range s.menu.Node().Children() {
 		if item.Text() == label {
-			s.clickAt(item.Box().Center())
+			s.clickAt(s.doc.BorderBox(item).Center())
 			s.frame()
 			return
 		}

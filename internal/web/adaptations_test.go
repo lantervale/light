@@ -35,14 +35,14 @@ var tested = map[string]func(t *testing.T){
 	"svg pictures":        svgPicturesAreDrawn,
 	"svg elements":        anSvgElementIsAPicture,
 	"linked sheets":       onlyScreenSheetsAreFetched,
-	"elements left out":   scriptsAndTheLikeBuildNothing,
+	"elements not shown":  whatLightDoesNotPlayShowsNothing,
 	"scripts":             scriptsAreKeptOnlyWhenTheyRun,
 	"noscript":            aNoscriptIsThePagesWithoutScripts,
 	"unknown elements":    anUnknownElementIsOneOfItsName,
 	"links":               linksOpenFromThePagesAddress,
 	"download links":      aLinkWithDownloadIsSaved,
 	"forms":               aFormIsSentWithAGet,
-	"attributes left out": handlersAndTheLikeAreNotCopied,
+	"attributes left out": handlersAreLeftOutWithoutScripts,
 	"refresh":             anImmediateRefreshIsFollowed,
 	"quirks mode":         TestThePicturesOfACellStayOnOneLineInQuirksMode,
 	"limits":              aLongPageIsCut,
@@ -151,7 +151,7 @@ func aSitesSheetIsReadAsABrowserReadsIt(t *testing.T) {
 		"edge": geom.V2(130, 21), // its border's, by the -webkit- name; the view is 1024 wide
 		"go":   geom.V2(80, 33),  // a button's border's, as in a browser
 	} {
-		if got := doc.ByID(id).Box(); geom.V2(got.W, got.H) != want {
+		if got := doc.BorderBox(doc.ByID(id)); geom.V2(got.W, got.H) != want {
 			t.Errorf("#%s is %v by %v, want %v", id, got.W, got.H, want)
 		}
 	}
@@ -269,7 +269,7 @@ func theViewportScrolls(t *testing.T) {
 	if !doc.ScrollingViewport() {
 		t.Fatal("the page's viewport doesn't scroll")
 	}
-	page := doc.HTML().Box()
+	page := doc.BorderBox(doc.HTML())
 	if last := box(t, doc, "last"); page.Y != 0 || page.H != last.Y+last.H || page.H <= 4000 {
 		t.Fatalf("html is %v, as high as the view and not the page: its bottom right is where "+
 			"body's picture goes, and #last ends at %v", page, last.Y+last.H)
@@ -281,7 +281,7 @@ func theViewportScrolls(t *testing.T) {
 	for range glide {
 		s.frame()
 	}
-	first := -doc.HTML().Box().Y
+	first := -doc.BorderBox(doc.HTML()).Y
 	if first <= 0 {
 		t.Fatal("the wheel over the page doesn't scroll it")
 	}
@@ -295,7 +295,7 @@ func theViewportScrolls(t *testing.T) {
 	for range glide {
 		s.frame()
 	}
-	if end := doc.HTML().Box(); end.Y+end.H != host.H {
+	if end := doc.BorderBox(doc.HTML()); end.Y+end.H != host.H {
 		t.Errorf("at its end the page's box is %v in a view %v high: its bottom, the picture's, isn't the view's",
 			end, host.H)
 	}
@@ -404,9 +404,13 @@ func aNoscriptIsThePagesWithoutScripts(t *testing.T) {
 	}
 	with, _ := scripted(t, map[string]answer{"/": markup(page)}, "/")
 	with.Doc.Layout(geom.V2(400, 300))
-	if with.Doc.ByID("without") != nil || strings.TrimSpace(with.Doc.Body().Text()) != "cover" ||
-		box(t, with.Doc, "cover").W == 50 {
-		t.Errorf("with scripts a noscript is shown: %q", with.Doc.Body().Text())
+	for _, n := range with.Doc.Body().Children() {
+		if display, _ := css.ComputedValue(with.Doc, n, "display"); n.TagName() == "noscript" && display != "none" {
+			t.Errorf("with scripts a noscript is of display %s", display)
+		}
+	}
+	if with.Doc.ByID("without") != nil || box(t, with.Doc, "cover").W == 50 {
+		t.Error("with scripts a noscript's elements or sheets are the page's")
 	}
 }
 
@@ -423,8 +427,8 @@ func anSvgElementIsAPicture(t *testing.T) {
 			t.Errorf("#%s is %v by %v, want %v", id, r.W, r.H, want)
 		}
 	}
-	if doc.ByID("in-svg") != nil || strings.Contains(doc.Body().Text(), "lost") {
-		t.Error("what an svg holds was built as elements of the page")
+	if held := doc.ByID("in-svg"); held == nil || held.Parent() != doc.ByID("logo") {
+		t.Errorf("what an svg holds stands as %v", held)
 	}
 	find := doc.ByID("find")
 	address, _ := ui.PictureOf(find)
@@ -435,44 +439,42 @@ func anSvgElementIsAPicture(t *testing.T) {
 			t.Errorf("the picture lacks %s: %s", want, picture)
 		}
 	}
-	if markup := doc.ByID("sized").Markup(); !strings.Contains(markup, `xlink:href="#in-svg"`) {
-		t.Errorf("the markup is %s", markup)
+	address, _ = ui.PictureOf(doc.ByID("sized"))
+	picture, _ = url.PathUnescape(address)
+	if !strings.Contains(picture, `xlink:href="#in-svg"`) {
+		t.Errorf("the picture is %s", picture)
 	}
 	if warns := doc.Warnings(); len(warns) > 0 {
 		t.Errorf("an svg element warns: %v", warns)
 	}
 }
 
-func scriptsAndTheLikeBuildNothing(t *testing.T) {
-	markup := map[string]string{
-		"head": `<head id="gone-head"><title>lost</title></head><body><p id="kept">kept</p>`,
-		"meta": `<meta id="gone-meta" name="lost">`, "link": `<link id="gone-link" rel="lost" href="/lost">`,
-		"embed": `<embed id="gone-embed" src="lost.swf">`,
-		"style": `<style id="gone-style">p { top: 0 }</style>`, "script": `<script id="gone-script">lost()</script>`,
+func whatLightDoesNotPlayShowsNothing(t *testing.T) {
+	unplayed := []string{"audio", "embed", "object", "video"}
+	page := `<style>audio, embed, object, video { display: block !important; width: 50px; height: 50px; }</style>
+		<body><p id="kept">kept</p>`
+	for _, tag := range unplayed {
+		page += "<" + tag + ` id="held-` + tag + `"><i>not known here</i></` + tag + ">"
 	}
-	page := markup["head"]
-	for _, tag := range droppedNames() {
-		if _, written := markup[tag]; !written {
-			markup[tag] = "<" + tag + ` id="gone-` + tag + `">lost</` + tag + ">"
-		}
-		if tag != "head" {
-			page += markup[tag]
-		}
-	}
+
 	doc, _ := built(t, page+`<picture><source srcset="a.webp"><img id="shown" alt="shown"></picture>`, nil)
-	if len(droppedNames()) != 10 {
-		t.Errorf("%d elements are left out: %v", len(droppedNames()), droppedNames())
-	}
-	for _, tag := range droppedNames() {
-		if doc.ByID("gone-"+tag) != nil {
-			t.Errorf("a %s was built", tag)
+	doc.Layout(geom.V2(400, 300))
+
+	for _, tag := range unplayed {
+		held := doc.ByID("held-" + tag)
+		if held == nil || held.TagName() != tag {
+			t.Errorf("a %s is held as %v", tag, held)
+			continue
+		}
+		if box, shown := doc.BoxOf(held); shown {
+			t.Errorf("a %s shows, at %v", tag, box)
 		}
 	}
-	if text := doc.Body().Text(); text != "kept" || doc.ByID("shown") == nil {
-		t.Errorf("the page reads %q, want only what it shows, and a picture's img", text)
+	if doc.ByID("shown") == nil {
+		t.Error("the img of a picture is not held")
 	}
 	if warns := doc.Warnings(); len(warns) > 0 {
-		t.Errorf("what is left out warns: %v", warns)
+		t.Errorf("what is not shown warns: %v", warns)
 	}
 }
 
@@ -507,7 +509,7 @@ func aLinkWithDownloadIsSaved(t *testing.T) {
 		"named": srv.URL + "/crypt/files/q3.csv as figures.csv", "bare": srv.URL + "/map.png as ", "place": "",
 	} {
 		s.saved = ""
-		s.in.SetMouse(doc.ByID(id).Box().Center().Add(geom.V2(host.X, host.Y)))
+		s.in.SetMouse(doc.BorderBox(doc.ByID(id)).Center().Add(geom.V2(host.X, host.Y)))
 		s.frame()
 		s.in.SetMouseButton(input.MouseLeft, true)
 		s.frame()
@@ -541,10 +543,10 @@ func linksOpenFromThePagesAddress(t *testing.T) {
 	for i, want := range []string{srv.URL + "/crypt/vaults?x=1", srv.URL + "/top", "http://cdn.test/a",
 		"http://other.test/", srv.URL + "/crypt/index.html#top", "", ""} {
 		a := doc.ByID("a" + strconv.Itoa(i))
-		if href, _ := a.Attr("href"); href != hrefs[i] || a.Box().W != 120 {
-			t.Errorf("a link to %q has the href %q and is %v wide, want :link's 120", hrefs[i], href, a.Box().W)
+		if href, _ := a.Attr("href"); href != hrefs[i] || doc.BorderBox(a).W != 120 {
+			t.Errorf("a link to %q has the href %q and is %v wide, want :link's 120", hrefs[i], href, doc.BorderBox(a).W)
 		}
-		s.in.SetMouse(a.Box().Center().Add(geom.V2(host.X, host.Y)))
+		s.in.SetMouse(doc.BorderBox(a).Center().Add(geom.V2(host.X, host.Y)))
 		s.frame()
 		s.frame()
 		if got := s.status.Text(); got != want {
@@ -557,7 +559,7 @@ func linksOpenFromThePagesAddress(t *testing.T) {
 	s.frame()
 	s.frame()
 	s.at(srv.URL + "/crypt/index.html")
-	s.in.SetMouse(doc.ByID("a1").Box().Center().Add(geom.V2(host.X, host.Y)))
+	s.in.SetMouse(doc.BorderBox(doc.ByID("a1")).Center().Add(geom.V2(host.X, host.Y)))
 	s.frame()
 	s.in.SetMouseButton(input.MouseLeft, true)
 	s.frame()
@@ -624,14 +626,14 @@ func aFormIsSentWithAGet(t *testing.T) {
 	}
 }
 
-func handlersAndTheLikeAreNotCopied(t *testing.T) {
+func handlersAreLeftOutWithoutScripts(t *testing.T) {
 	doc, _ := built(t, `<body onload="go()"><div id="d" class="a b" title="kept" data-x="1" onclick="go()" tabindex="3"
 		href="/nowhere" style="top: 1px"></div><input id="i" autofocus name="q">
 		<img id="m" srcset="a.png 2x" sizes="50vw" alt="map">
 		<a id="a" href="/vaults" onmouseover="go()">vaults</a>`, nil)
 	for id, want := range map[string]map[string]bool{
-		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": true, "href": false},
-		"i": {"name": true, "autofocus": false},
+		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": true, "href": true},
+		"i": {"name": true, "autofocus": true},
 		"m": {"alt": true, "srcset": true, "sizes": true},
 		"a": {"href": true, "onmouseover": false},
 	} {
@@ -647,6 +649,12 @@ func handlersAndTheLikeAreNotCopied(t *testing.T) {
 }
 
 func aLongPageIsCut(t *testing.T) {
+	const elements = 1000
+	loader := testLoader()
+	loader.Elements = elements
+	read := func(address string) *Page {
+		return loader.Load(t.Context(), address, Links{Open: func(string) {}, Over: func(string) {}})
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/big":
@@ -659,20 +667,20 @@ func aLongPageIsCut(t *testing.T) {
 			return
 		case "/whole":
 			w.Header().Set("Content-Type", "text/html")
-			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
+			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", elements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
 			return
 		}
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements+50)))
+		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", elements+50)))
 	}))
 	t.Cleanup(srv.Close)
-	long := load(t, srv.URL)
-	if n := len(long.Doc.Body().Children()); n != maxElements || !long.Cut() {
-		t.Errorf("%d elements built, want %d; told as cut: %v", n, maxElements, long.Cut())
+	long := read(srv.URL)
+	if n := len(long.Doc.Body().Children()); n != elements || !long.Cut() || long.ReadUpTo() != elements {
+		t.Errorf("%d elements built, want %d; told as cut: %v", n, elements, long.Cut())
 	}
-	whole := load(t, srv.URL+"/whole")
+	whole := read(srv.URL + "/whole")
 	if last := whole.Doc.ByID("last"); last == nil || last.Text() != "the end" || whole.Cut() {
-		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", maxElements, last != nil, whole.Cut())
+		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", elements, last != nil, whole.Cut())
 	}
 	if n := len(load(t, srv.URL+"/big").Doc.Body().Text()); n != maxBytes {
 		t.Errorf("%d bytes read, want %d", n, maxBytes)
@@ -759,5 +767,62 @@ func anImmediateRefreshIsFollowed(t *testing.T) {
 	}
 	if page := load(t, srv.URL+"/away"); page.Err == nil || !strings.Contains(page.Err.Error(), "ftp://files.test/") {
 		t.Errorf("a refresh to another scheme gives %v", page.Err)
+	}
+}
+
+func TestAPageIsReadUpToTwoHundredThousandElementsWhereNothingSaysIt(t *testing.T) {
+	text := strings.Repeat("<p>", PageElements+1)
+
+	_, _, extent, err := parseUpTo(text, true, testLoader().elements())
+	if err != nil || extent.last == nil || extent.most != 200_000 {
+		t.Errorf("a page of %d elements is read up to %d, cut: %v, %v", PageElements+1, extent.most, extent.last != nil, err)
+	}
+}
+
+func TestAPageOfXMLIsReadUpToItsLengthToo(t *testing.T) {
+	document := func(lines int) string {
+		body := strings.Repeat("<p>line</p>", lines)
+		return `<html ` + xhtml + `><head><title>T</title></head><body>` + body + "</body></html>"
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xhtml+xml")
+		lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+		_, _ = w.Write([]byte(document(lines)))
+	}))
+	t.Cleanup(srv.Close)
+	loader := testLoader()
+	loader.Elements = 1000
+
+	for lines, cut := range map[int]bool{1000: false, 1050: true} {
+		at := srv.URL + "/?lines=" + strconv.Itoa(lines)
+		page := loader.Load(t.Context(), at, Links{Open: func(string) {}, Over: func(string) {}})
+		if page.Err != nil {
+			t.Fatal(page.Err)
+		}
+		if n := len(page.Doc.Body().Children()); n != 1000 || page.Cut() != cut {
+			t.Errorf("of %d lines %d are read, told as cut: %v", lines, n, page.Cut())
+		}
+	}
+}
+
+// TestAPageWhoseTextIsCutSaysSo reads a page of more text than is read, and fewer elements than are.
+func TestAPageWhoseTextIsCutSaysSo(t *testing.T) {
+	const line = `<p class="a-line-of-a-long-page">some words of it</p>`
+	long := strings.Repeat(line, maxBytes/len(line)+100)
+	loader := &Loader{Frame: &Frame{}, Scripts: true}
+
+	page := loader.Local("https://site.test/", long, Links{})
+	if !page.Cut() || page.ReadUpTo() != 0 || page.TextUpTo() != PageText {
+		t.Errorf("a page of %d bytes is told as cut: %v, after %d elements and %d bytes", len(long), page.Cut(),
+			page.ReadUpTo(), page.TextUpTo())
+	}
+
+	longer := &Loader{Frame: &Frame{}, Scripts: true, Text: len(long)}
+	if whole := longer.Local("https://site.test/", long, Links{}); whole.Cut() {
+		t.Error("a page is told as cut where all its text is read")
+	}
+
+	if short := loader.Local("https://site.test/", long[:maxBytes], Links{}); short.Cut() {
+		t.Error("a page of as much text as is read is told as cut")
 	}
 }

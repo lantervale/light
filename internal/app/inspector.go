@@ -35,9 +35,6 @@ func (s *Screen) inspected() inspector.Page {
 		}
 		shown := inspector.Page{Doc: page.Doc, Root: page.Doc.HTML(), Doctype: true,
 			Area: func() (geom.Rect, bool) { return s.doc.BoxOf(host) }}
-		if page.Tree != nil {
-			shown.Head, shown.Tag = page.Tree.Head(), page.Tree.Tag
-		}
 		shown.Frame = s.inspectedFrame(s.session(), page)
 		return shown
 	}
@@ -59,11 +56,7 @@ func (s *Screen) inspectedFrame(session *session, top *web.Page) func(n *ui.Node
 		if f == nil || f.gone || f.page == nil || f.page.Doc == nil || f.in.Doc.Frame(n) != f.page.Doc {
 			return inspector.Page{}, false
 		}
-		shown := inspector.Page{Doc: f.page.Doc, Root: f.page.Doc.HTML(), Frame: frame}
-		if f.page.Tree != nil {
-			shown.Head, shown.Tag = f.page.Tree.Head(), f.page.Tree.Tag
-		}
-		return shown, true
+		return inspector.Page{Doc: f.page.Doc, Root: f.page.Doc.HTML(), Frame: frame}, true
 	}
 	return frame
 }
@@ -77,14 +70,14 @@ func (s *Screen) documentOf(n *ui.Node) (*frame, bool) {
 		return nil, false
 	}
 	root := rootOf(n)
-	if root == rootOf(page.Doc.Body()) || page.Tree != nil && root == rootOf(page.Tree.Head()) {
+	if root == rootOf(page.Doc.Body()) {
 		return nil, true
 	}
 	for _, f := range session.frames[page].frameList() {
 		if f.gone || f.page == nil || f.page.Doc == nil {
 			continue
 		}
-		if root == rootOf(f.page.Doc.Body()) || f.page.Tree != nil && root == rootOf(f.page.Tree.Head()) {
+		if root == rootOf(f.page.Doc.Body()) {
 			return f, true
 		}
 	}

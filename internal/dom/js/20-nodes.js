@@ -72,6 +72,36 @@ const nodeNamed = (ref, name) => {
   return node;
 };
 
+// The mates of a node are the objects of the nodes in its tree, one out of the page, on each of
+// them: a script that holds one holds all, with what it put on them, as in a
+// browser. They are as the last sweep found them. An object made since for a
+// node of the tree holds them too, but for a text's. A node the page froze
+// takes no mark: its mates stand in a table, which the engine sees through more
+// seldom.
+const MATES = bag.MATES;
+const matesOf = (node) => (Object.isExtensible(node) ? node[MATES] : bag.frozenMates.get(node));
+const tie = (node, mates) => {
+  if (Object.isExtensible(node)) node[MATES] = mates;
+  else bag.frozenMates.set(node, mates);
+};
+const withItsMates = (ref, name) => {
+  if (name[0] !== "~") return nodeNamed(ref, name);
+  const space = name.indexOf(" ");
+  const node = nodeNamed(ref, name.slice(space + 1));
+  const kept = wrappers.get(Number(name.slice(1, space)));
+  const mate = kept instanceof WeakRef ? kept.deref() : kept;
+  if (mate) tie(node, matesOf(mate));
+  return node;
+};
+// movedAgain are the nodes of such trees that a script has moved since: they
+// are held as those of the page until the next sweep.
+const movedAgain = [];
+const moves = (node, ref) => {
+  if (matesOf(node) === undefined) return;
+  wrappers.set(ref, node);
+  movedAgain.push(node);
+};
+
 const wrap = (ref) => {
   if (!ref) return null;
   let node = wrappers.get(ref);
@@ -83,7 +113,7 @@ const wrap = (ref) => {
       return node;
     }
   }
-  node = ref < 0 && !bag.mixed ? new Text(token, ref) : nodeNamed(ref, host("tag", ref));
+  node = ref < 0 && !bag.mixed ? new Text(token, ref) : withItsMates(ref, host("tag", ref));
   wrappers.set(ref, node);
   if (node instanceof HTMLElement) upgrade(node);
   return node;
@@ -98,6 +128,12 @@ const madeElement = (answer) => {
   return node;
 };
 const wrapAll = (refs) => nodeList(refs.map(wrap));
+// fragmentOf are the nodes markup makes as the children of an element of that name.
+const fragmentOf = (markup, ...within) => {
+  const nodes = wrapAll(host("fragment", markup, ...within));
+  if (mayOpen(markup)) cameOpen(nodes);
+  return nodes;
+};
 // kidsOf are the children of a node now, foundIn the elements under it
 // a selector matches: arrays, for light's own code.
 const kidsOf = (node) => host("children", node[REF], false).map(wrap);
@@ -187,6 +223,22 @@ const kinWatch = () => {
   for (const one of all) one.watch(any);
 };
 let observing = () => false;
+// choiceLeaves is told of an option, or a group of them, about to leave its select (30-html.js).
+let choiceLeaves = () => {};
+// takenTogether has does take nodes out of their parent: options say then what they were before
+// the first of them went.
+let leavingTogether = new Set();
+const isOffered = (node) => node instanceof HTMLOptionElement || node instanceof HTMLOptGroupElement;
+const takenTogether = (nodes, does) => {
+  for (const node of nodes) if (isOffered(node)) choiceLeaves(node);
+  const outer = leavingTogether;
+  leavingTogether = new Set(nodes);
+  try {
+    does();
+  } finally {
+    leavingTogether = outer;
+  }
+};
 
 // observed tells the mutation observers of a change (60-observers.js),
 // and watching is whether there is any to tell.
@@ -279,6 +331,14 @@ const parentRef = (node) => {
   return node[PARENT];
 };
 
+// nodeCopy is a copy of node, whatever a page's class makes of cloneNode.
+const nodeCopy = (node, deep) => {
+  const ref = host("clone", node[REF], deep);
+  const copy = clonableShadows ? withShadowsOf(node, ref, deep) : wrap(ref);
+  if (openMet) cameOpen([copy]);
+  return copy;
+};
+
 class Node extends EventTarget {
   constructor(key, ref) {
     super();
@@ -318,7 +378,7 @@ class Node extends EventTarget {
       observed({ type: "childList", target: this, removedNodes: removed, addedNodes: added });
     }
   }
-  hasChildNodes() { return host("child", this[REF], 0, false) !== 0; }
+  hasChildNodes() { return host("holdsAny", this[REF]); }
   getRootNode(options) {
     if (shadowsMade && dictionary(options).composed) {
       const root = this.getRootNode();
@@ -369,7 +429,7 @@ class Node extends EventTarget {
     }
     return old;
   }
-  cloneNode(deep) { return wrap(host("clone", this[REF], Boolean(deep))); }
+  cloneNode(deep) { return nodeCopy(this, Boolean(deep)); }
   get baseURI() { return (this.ownerDocument || document).baseURI; }
   isSameNode(other) { return this === other; }
   isEqualNode(other) { return other instanceof Node && equalNodes(this, other); }
@@ -476,6 +536,14 @@ const admit = (parent, child, before, replaced, leaving = []) => {
     refuse("Only one doctype on document allowed, before its element.");
   }
 };
+// holdsHostOf reports whether child is, or holds, the host of a shadow tree
+// that parent is in: parent would be under itself.
+const holdsHostOf = (child, parent) => {
+  for (let root = parent.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+    if (child === root.host || isAbove(child, root.host)) return true;
+  }
+  return false;
+};
 // insertable refuses a child a parent cannot take before another of
 // its children, and gives the two numbers light knows them by and
 // whether the child has a parent to leave.
@@ -487,7 +555,8 @@ const insertable = (parent, child, before, replaced = null) => {
   if (child instanceof Attr) refuse("An attribute is held by its element only.");
   const ref = refOf(child, "the child");
   const [holds, placed] = host("placing", ref, into);
-  if (child === parent || holds) refuse("The new child element contains the parent.");
+  const round = child === parent || holds || (shadowsMade && holdsHostOf(child, parent));
+  if (round) refuse("The new child element contains the parent.");
   if (before !== null && (!(before instanceof Node) || before.parentNode !== parent)) {
     throw new DOMException("The node before which the new node is to be inserted is not a child of this node.",
       "NotFoundError");
@@ -523,9 +592,13 @@ const insert = (parent, child, before, replaced = null) => {
     return child;
   }
   if (placed) detach(child);
+  if (!placed) moves(child, ref);
+  moves(parent, into);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
-  const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
+  const choice = choiceBefore(parent, child);
+  const found = host("insert", into, ref, before ? before[REF] : 0, movedWithin, groupMet);
+  const entered = found ? found.map(wrap) : [];
   if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
   customEntered([child]);
@@ -535,20 +608,24 @@ const insert = (parent, child, before, replaced = null) => {
       previousSibling: child.previousSibling, nextSibling: child.nextSibling,
     });
   }
-  if (frames) emptyFrames.push(...frames);
+  for (const frame of entered) if (!(frame instanceof HTMLDetailsElement)) emptyFrames.push(frame[REF]);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
+  if (choice) choiceAfter(choice);
+  for (const details of entered) if (details instanceof HTMLDetailsElement) joinsGroup(details);
   return child;
 };
 const detach = (child) => {
   const keeps = bag.mixed && keptBy(child);
   if (keeps) return keeps.detach(child);
+  moves(child, child[REF]);
   if (shownDialogs.length > 0) {
     dialogsLeaving(child);
   }
   if (shownAs.size > 0) {
     popoversLeaving(child);
   }
+  if (isOffered(child) && !leavingTogether.has(child)) choiceLeaves(child);
   const leaving = customLeaving([child]);
   // Only an observer, a hook and a slot need the parent: light removes a
   // node without one as nothing.
@@ -749,7 +826,7 @@ const parentMixin = {
   },
   firstElementChild: { get() { return wrap(host("child", this[REF], 0, true)); } },
   lastElementChild: { get() { return wrap(host("child", this[REF], -1, true)); } },
-  childElementCount: { get() { return host("children", this[REF], true).length; } },
+  childElementCount: { get() { return host("elementCount", this[REF]); } },
 };
 const parentMethods = {
   append(...items) { if (items.length) insert(this, nodesOf(items), null); },
@@ -763,7 +840,9 @@ const parentMethods = {
     const added = nodes instanceof DocumentFragment ? kidsOf(nodes) : nodes ? [nodes] : [];
     if (nodes && nodes.parentNode && nodes.parentNode !== this && !(nodes instanceof DocumentFragment)) detach(nodes);
     hushing(() => {
-      for (const child of removed) if (child.parentNode === this) detach(child);
+      takenTogether(removed, () => {
+        for (const child of removed) if (child.parentNode === this) detach(child);
+      });
       if (nodes) insert(this, nodes, null);
     });
     if (watching && (added.length || removed.length)) {
@@ -1007,6 +1086,7 @@ const styleMethods = {
     const property = kebab(String(name));
     const old = styleMethods.getPropertyValue(style, property);
     const longhands = style.checked ? covered(property) : [property];
+    if (![property, ...longhands].some((one) => holder(style, one) !== undefined)) return old;
     if (style.checked) split(style.map, property, longhands);
     style.map.delete(property);
     for (const longhand of longhands) style.map.delete(longhand);
@@ -1065,8 +1145,7 @@ const styleOf = (element) => {
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
         rewritingStyle.add(element);
-        if (text) element.setAttribute("style", text);
-        else element.removeAttribute("style");
+        element.setAttribute("style", text);
         rewritingStyle.delete(element);
       },
     });
@@ -1086,8 +1165,7 @@ const styleOf = (element) => {
     set(_, name, value) {
       if (typeof name !== "string") return true;
       if (name === "cssText") {
-        if (value) element.setAttribute("style", String(value));
-        else element.removeAttribute("style");
+        element.setAttribute("style", value === null ? "" : String(value));
         return true;
       }
       if (name === "cssFloat") name = "float";
@@ -1143,6 +1221,7 @@ const writeMarkup = (element, markup, { declares = false } = {}) => {
   customLeft(leaving);
   customWrittenIn(element);
   childrenMoved(element);
+  if (mayOpen(markup)) cameOpen([element instanceof HTMLTemplateElement ? element.content : element].flatMap(kidsOf));
 
   if (!watching) return;
   observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
@@ -1180,6 +1259,7 @@ class Element extends Node {
     if (!/^[^\t\n\f\r \0/=>]+$/.test(name)) invalid("attribute name", name);
     const watched = observes(this, name);
     const oldValue = watching || watched ? this.getAttribute(name) : null;
+    const wasOpen = isOpen(this);
     host("setAttr", this[REF], name, String(value));
     if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
@@ -1189,6 +1269,7 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
+    openTurned(this, name, wasOpen);
     slotAttributeChanged(this, name);
   }
   toggleAttribute(name, force) {
@@ -1215,7 +1296,7 @@ class Element extends Node {
     if (!parent) return;
     const next = this.nextSibling;
     const within = parent instanceof Element ? parent : null;
-    const nodes = wrapAll(host("fragment", String(markup), within ? within.localName : "div", within ? within[REF] : 0));
+    const nodes = fragmentOf(String(markup), within ? within.localName : "div", within ? within[REF] : 0);
     detach(this);
     for (const node of nodes) insert(parent, node, next);
   }
@@ -1234,7 +1315,7 @@ class Element extends Node {
     const within = inside ? this : this.parentNode;
     const fragment = document.createDocumentFragment();
     const element = within instanceof Element;
-    for (const node of wrapAll(host("fragment", String(markup), element ? within.localName : "div", element ? within[REF] : 0))) {
+    for (const node of fragmentOf(String(markup), element ? within.localName : "div", element ? within[REF] : 0)) {
       fragment.appendChild(node);
     }
     this.insertAdjacentElement(where, fragment);

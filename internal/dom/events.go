@@ -7,12 +7,12 @@ import (
 	"net/url"
 	"strings"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
@@ -49,7 +49,7 @@ func (r *Runtime) fired(n *ui.Node, kind string, init map[string]any) bool {
 
 // fire tells the page's scripts of an event at a node of the tree, the
 // window for nil.
-func (r *Runtime) fire(n *html.Node, kind string, init map[string]any) bool {
+func (r *Runtime) fire(n *webdom.Node, kind string, init map[string]any) bool {
 	var target any = "window"
 	if n != nil {
 		target = r.ref(n)
@@ -142,6 +142,9 @@ func (r *Runtime) refocus(n *ui.Node) {
 // key, then, unless they prevented it, the submit of the field's form
 // when it has one.
 func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
+	if event == "input" {
+		r.choseByHand(field)
+	}
 	if event == "input" && r.breaking == field {
 		r.breaking = nil
 		broke := r.broke
@@ -161,7 +164,7 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 		if prevented {
 			return
 		}
-		form := web.FormOf(field)
+		form := dom.FormOf(field)
 		if form == nil {
 			r.Fire(field, submit, nil)
 			return
@@ -394,7 +397,7 @@ func (r *Runtime) watchFocus() {
 	}
 	was := r.focused
 	r.focused = now
-	if was != nil && r.ids[r.tree.Of(was)] != 0 {
+	if was != nil && r.number(was) != 0 {
 		r.Fire(was, "blur", nil)
 		r.Fire(was, "focusout", nil)
 	}

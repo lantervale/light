@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // fidelity is a page with what ui shows nothing of among what it
@@ -28,28 +28,28 @@ var fidelityInChrome string
 // line: what scripts must see. An element's attributes are by name,
 // since the parser sorts those of some (a, b, i…) where a browser and
 // light keep them as written, which Chrome's own writing checks.
-func outline(out *strings.Builder, n *html.Node, depth int) {
+func outline(out *strings.Builder, n *webdom.Node, depth int) {
 	pad := strings.Repeat(" ", max(depth, 0))
-	switch n.Type { //nolint:exhaustive // a document's children are these
-	case html.ElementNode:
-		attributes := make([]string, len(n.Attr))
-		for i, a := range n.Attr {
-			name := a.Key
-			if a.Namespace != "" {
-				name = a.Namespace + ":" + name
-			}
-			attributes[i] = " " + name + "=" + quoted(a.Val)
+	switch webdom.KindOf(n) { //nolint:exhaustive // a document's children are these
+	case webdom.KindElement:
+		var attributes []string
+		for a := range webdom.AttributesOf(n) {
+			attributes = append(attributes, " "+a.Name+"="+quoted(a.Value))
 		}
 		slices.Sort(attributes)
-		out.WriteString(pad + "<" + n.Data + strings.Join(attributes, "") + ">\n")
-	case html.TextNode:
-		out.WriteString(pad + "#text " + quoted(n.Data) + "\n")
-	case html.CommentNode:
-		out.WriteString(pad + "#comment " + quoted(n.Data) + "\n")
-	case html.DoctypeNode:
-		out.WriteString(pad + "#doctype " + n.Data + "\n")
+		out.WriteString(pad + "<" + webdom.TagName(n) + strings.Join(attributes, "") + ">\n")
+	case webdom.KindText:
+		out.WriteString(pad + "#text " + quoted(webdom.Text(n)) + "\n")
+	case webdom.KindComment:
+		out.WriteString(pad + "#comment " + quoted(webdom.Text(n)) + "\n")
+	case webdom.KindDoctype:
+		out.WriteString(pad + "#doctype " + webdom.TagName(n) + "\n")
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	holds := n
+	if content := webdom.ContentOf(n); content != nil {
+		holds = content
+	}
+	for c := webdom.FirstChild(holds); c != nil; c = webdom.NextSibling(c) {
 		outline(out, c, depth+1)
 	}
 }
@@ -61,7 +61,7 @@ func quoted(text string) string {
 
 func parsed(t *testing.T, markup string) string {
 	t.Helper()
-	root, err := html.ParseWithOptions(strings.NewReader(markup), html.ParseOptionEnableScripting(true))
+	root, err := webdom.Parse(markup, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,20 +187,23 @@ func TestAPageIsWrittenBackAsChromeWritesIt(t *testing.T) {
 	s.quiet()
 }
 
-func TestWhatUIShowsIsWhatItHasAnElementFor(t *testing.T) {
+func TestWhatUIShowsIsWhatAPageCanShow(t *testing.T) {
 	s := run(t, fidelity)
 	doc := s.page.Doc
-	for _, id := range []string{"data", "g", "foreign", "t", "without"} {
-		if doc.ByID(id) != nil {
-			t.Errorf("ui shows #%s", id)
+	for _, id := range []string{"g", "foreign"} {
+		if doc.ByID(id) == nil {
+			t.Errorf("ui does not hold #%s of the svg", id)
 		}
 	}
-	body := strings.Join(strings.Fields(doc.Body().Text()), " ")
+	if doc.ByID("without") != nil {
+		t.Error("ui holds elements of a noscript")
+	}
+	body := strings.Join(strings.Fields(wordsUnder(doc.Body())), " ")
 	want := `text & <entity> "q" 'r' more x custom kept said cell text <onetwoGo next onetwo kept as written ab moretold`
 	if body != want {
 		t.Errorf("the page shows %q\nwant         %q", body, want)
 	}
 	if n := s.byID("root"); n.Parent() != doc.Body() || len(n.Children()) != 7 {
-		t.Errorf("#root shows %d nodes under %v", len(n.Children()), n.Parent().Tag())
+		t.Errorf("#root shows %d nodes under %v", len(n.Children()), n.Parent().TagName())
 	}
 }

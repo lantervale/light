@@ -152,7 +152,7 @@ func TestTheDeveloperToolsAreEachTabsAndToggledByTheirKeys(t *testing.T) {
 	if !s.toolsShown() {
 		t.Fatal("the keys do not open the tools")
 	}
-	tools, stage := s.node("devtools").Box(), s.box("stage")
+	tools, stage := s.doc.BorderBox(s.node("devtools")), s.box("stage")
 	if tools.H != 280 || tools.Y != stage.Y+stage.H || tools.Y+tools.H != s.win.Size().Y {
 		t.Fatalf("the tools at %v are not docked under the page %v", tools, stage)
 	}

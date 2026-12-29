@@ -3,9 +3,12 @@
 package dom_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const replacedPage = `<!DOCTYPE html><html lang="en" class="old"><head><style>
@@ -41,8 +44,10 @@ func TestABodyAScriptPutsInPlaceOfTheOldIsShown(t *testing.T) {
 			body := s.page.Doc.Body()
 			assert.Equal(t, "New", body.Text())
 			assert.Equal(t, "b", body.ID())
-			assert.Empty(t, body.Classes(), "the old one's class went with it")
-			assert.Empty(t, body.Attrs(), "and its attributes")
+			class, _ := body.Attr("class")
+			assert.Empty(t, class, "the old one's class went with it")
+			attributes := slices.Collect(webdom.AttributesOf(body))
+			assert.Len(t, attributes, 1, "and its attributes, but the new one's id")
 			assert.Equal(t, "true 0px", s.eval(`shown("new") + " " + getComputedStyle(document.body).paddingLeft`))
 		})
 	}
@@ -99,7 +104,8 @@ func TestAnHTMLElementPutInPlaceOfTheOldIsShown(t *testing.T) {
 	s.layout()
 
 	assert.Equal(t, "New", s.page.Doc.Body().Text())
-	assert.Equal(t, []string{"fresh"}, s.page.Doc.HTML().Classes())
+	class, _ := s.page.Doc.HTML().Attr("class")
+	assert.Equal(t, "fresh", class)
 	_, lang := s.page.Doc.HTML().Attr("lang")
 	assert.False(t, lang, "the old one's lang went with it")
 	assert.Equal(t, "true", s.eval(`shown("new")`))

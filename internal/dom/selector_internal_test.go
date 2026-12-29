@@ -5,22 +5,20 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // family is a small tree: ids name its elements.
-func family(t *testing.T) *html.Node {
+func family(t *testing.T) *webdom.Node {
 	t.Helper()
-	nodes, err := html.ParseFragment(strings.NewReader(`<div id="root" class="page">`+
+	nodes, err := webdom.ParseFragment(`<div id="root" class="page">`+
 		`<header id="head" data-role="banner top" lang="en-GB"></header>`+
 		`<ul id="list" class="menu wide"><li id="one" class="item">one</li>`+
 		`<li id="two" class="item chosen"><a id="link" href="https://site.test/a.PDF"></a></li>`+
 		`<li id="three" class="item"><input id="field" type="checkbox" disabled></li><li id="four"></li></ul>`+
 		`<p id="para"><span id="span">text</span> and <em id="em"></em></p><p id="empty"><!-- none --></p>`+
-		`<x-gauge id="gauge"></x-gauge></div>`), &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
+		`<x-gauge id="gauge"></x-gauge></div>`, "body", true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the family is %d nodes: %v", len(nodes), err)
 	}
@@ -28,10 +26,10 @@ func family(t *testing.T) *html.Node {
 }
 
 // each visits root and the elements under it, in the page's order.
-func each(root *html.Node, visit func(*html.Node)) {
+func each(root *webdom.Node, visit func(*webdom.Node)) {
 	visit(root)
-	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode {
+	walk(root, func(n *webdom.Node) bool {
+		if webdom.KindOf(n) == webdom.KindElement {
 			visit(n)
 		}
 		return true
@@ -41,8 +39,8 @@ func each(root *html.Node, visit func(*html.Node)) {
 func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 	root := family(t)
 	view := matcher{
-		checked: func(n *html.Node) bool { return web.IDOf(n) == "field" },
-		focused: func(n *html.Node) bool { return web.IDOf(n) == "link" },
+		checked: func(n *webdom.Node) bool { return web.IDOf(n) == "field" },
+		focused: func(n *webdom.Node) bool { return web.IDOf(n) == "link" },
 		scope:   root,
 	}
 	for selector, want := range map[string]string{
@@ -110,7 +108,7 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 			continue
 		}
 		var got []string
-		each(root, func(n *html.Node) {
+		each(root, func(n *webdom.Node) {
 			if parsed.matches(n, view) {
 				got = append(got, web.IDOf(n))
 			}
@@ -143,7 +141,7 @@ func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
 			continue
 		}
 		var got []string
-		each(root, func(n *html.Node) {
+		each(root, func(n *webdom.Node) {
 			if parsed.matches(n, view) {
 				got = append(got, web.IDOf(n))
 			}
@@ -167,15 +165,15 @@ func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 func TestClosestIsTheNearestAncestorMatching(t *testing.T) {
 	root := family(t)
 	view := matcher{scope: root}
-	var link *html.Node
-	each(root, func(n *html.Node) {
+	var link *webdom.Node
+	each(root, func(n *webdom.Node) {
 		if web.IDOf(n) == "link" {
 			link = n
 		}
 	})
 	parsed, _ := parseSelectors("ul, .page")
 	var chain []string
-	for n := link; n != nil; n = n.Parent {
+	for n := link; n != nil; n = webdom.Parent(n) {
 		if parsed.matches(n, view) {
 			chain = append(chain, web.IDOf(n))
 		}
@@ -186,13 +184,12 @@ func TestClosestIsTheNearestAncestorMatching(t *testing.T) {
 }
 
 func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
-	nodes, err := html.ParseFragment(strings.NewReader(`<div id="root">`+
+	nodes, err := webdom.ParseFragment(`<div id="root">`+
 		`<h1 id="h1"></h1><h3 id="h3"></h3><h7 id="h7"></h7><p id="p" role="heading" aria-level="1"></p>`+
 		`<div headingoffset="2"><h2 id="shifted"></h2>`+
 		`<div headingoffset="3"><h1 id="reset" headingoffset="1" headingreset></h1></div></div>`+
 		`<div headingoffset="8"><h6 id="clamped"></h6></div>`+
-		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`),
-		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
+		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`, "body", true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), err)
 	}
@@ -212,7 +209,7 @@ func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
 			continue
 		}
 		var got []string
-		each(root, func(n *html.Node) {
+		each(root, func(n *webdom.Node) {
 			if parsed.matches(n, matcher{scope: root}) {
 				got = append(got, web.IDOf(n))
 			}
@@ -267,7 +264,7 @@ func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing
 			t.Errorf("%s: %v", selector, err)
 			continue
 		}
-		each(root, func(n *html.Node) {
+		each(root, func(n *webdom.Node) {
 			if parsed.matches(n, matcher{scope: root}) && selector != ":not(:host)" {
 				t.Errorf("%s matches #%s", selector, web.IDOf(n))
 			}
@@ -285,18 +282,21 @@ func TestTheSelectorsOfShadowTreesAndHighlightsAreReadAndMatchNothing(t *testing
 }
 
 func TestAttributeSelectorsMatchWithTheCaseCSSSays(t *testing.T) {
-	element := func(attrs ...html.Attribute) *html.Node {
-		return &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div, Attr: attrs}
+	element := func(attrs ...webdom.Attribute) *webdom.Node {
+		n := webdom.NewElementNS(webdom.NamespaceHTML, "div")
+		webdom.SetAttributes(n, attrs)
+
+		return n
 	}
-	plain := func(key, value string) html.Attribute { return html.Attribute{Key: key, Val: value} }
-	spaced := func(space, key, value string) html.Attribute {
-		return html.Attribute{Namespace: space, Key: key, Val: value}
+	plain := func(name, value string) webdom.Attribute { return webdom.Attribute{Name: name, Value: value} }
+	spaced := func(space, name, value string) webdom.Attribute {
+		return webdom.Attribute{Namespace: space, Name: name, Value: value}
 	}
 	inHTML := matcher{}
-	inXML := matcher{xml: func(*html.Node) bool { return true }}
+	inXML := matcher{xml: func(*webdom.Node) bool { return true }}
 	for _, c := range []struct {
 		selector string
-		n        *html.Node
+		n        *webdom.Node
 		m        matcher
 		want     bool
 	}{
@@ -320,7 +320,8 @@ func TestAttributeSelectorsMatchWithTheCaseCSSSays(t *testing.T) {
 			continue
 		}
 		if got := parsed.matches(c.n, c.m); got != c.want {
-			t.Errorf("%s matches %v: %v, want %v", c.selector, c.n.Attr, got, c.want)
+			attributes := slices.Collect(webdom.AttributesOf(c.n))
+			t.Errorf("%s matches %v: %v, want %v", c.selector, attributes, got, c.want)
 		}
 	}
 	for _, selector := range []string{"[foo='bar' x]", "[foo='bar' i i]", "[foo='bar' is]", "[foo s]", "/* only */"} {

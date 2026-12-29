@@ -63,7 +63,7 @@ func TestTextIsShownAsItWasSentUnwrappedAndSelectable(t *testing.T) {
 		t.Fatalf("the text reads %q…", got[:20])
 	}
 	view, _ := s.doc.BoxOf(s.view)
-	if box := text.Box(); box.W <= view.W || box.H > 80 {
+	if box := s.doc.BorderBox(text); box.W <= view.W || box.H > 80 {
 		t.Fatalf("a line of 4000 letters is laid out %v wide and %v high in a view %v wide: it wrapped", box.W,
 			box.H, view.W)
 	}
@@ -142,7 +142,7 @@ func TestAPagesSourceShowsInANewTabFromTheBytesAlreadyFetched(t *testing.T) {
 		got[lines-1] != strconv.Itoa(lines) {
 		t.Fatalf("the gutter numbers %v for %d lines", got, lines)
 	}
-	gutter, text := s.node("gutter").Box(), s.node("source").Box()
+	gutter, text := s.doc.BorderBox(s.node("gutter")), s.doc.BorderBox(s.node("source"))
 	if gutter.H != text.H || gutter.X+gutter.W > text.X {
 		t.Fatalf("the gutter %v does not run beside the source %v", gutter, text)
 	}
@@ -176,7 +176,7 @@ func TestWhatHasNoSourceSaysSo(t *testing.T) {
 	srv, _ := crypt(t)
 	s := show(t)
 	s.Open("light://guide")
-	s.rightClickAt(s.node("page").Children()[0].Box().Center())
+	s.rightClickAt(s.doc.BorderBox(s.node("page").Children()[0]).Center())
 	s.choose("View page source")
 	s.at("view-source:light://guide")
 	if text := s.node("page").Text(); !strings.Contains(text, "has no source") || !strings.Contains(text,

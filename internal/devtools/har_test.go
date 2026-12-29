@@ -36,17 +36,17 @@ func TestTheNetworkBarHasAButtonThatSavesAHARFile(t *testing.T) {
 		t.Fatalf("after a click the button still says %q under the pointer", s.named)
 	}
 	button := s.node(devtools.ExportID)
-	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.Tag().String() != "button" ||
+	if label, _ := button.Attr("aria-label"); label != "Save all as HAR" || button.TagName() != "button" ||
 		!button.HasClass("dt-glyph") {
-		t.Fatalf("the button is a %s named %q", button.Tag(), label)
+		t.Fatalf("the button is a %s named %q", button.TagName(), label)
 	}
 	bar := button.Parent()
 	if !bar.HasClass("dt-bar") || bar.Children()[0].ID() != "dt-clear" || bar.Children()[1] != button {
 		t.Fatal("the button is not after the bin in the Network bar")
 	}
-	s.in.SetMouse(s.node("dt-filter").Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(s.node("dt-filter")).Center())
 	s.frame()
-	s.in.SetMouse(button.Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(button).Center())
 	s.frame()
 	s.frame()
 	if !strings.Contains(s.named, "cookies and credentials redacted") || !strings.Contains(s.named, "a form's fields") {

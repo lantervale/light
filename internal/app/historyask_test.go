@@ -65,12 +65,11 @@ func (s *shown) recalledRows() []string {
 // strong are the words the matches' passages mark.
 func (s *shown) strong() string {
 	var out []string
-	s.node("history-list").Walk(func(n *ui.Node) bool {
-		if n.Tag().String() == "strong" {
+	for n := range s.node("history-list").Descendants() {
+		if n.TagName() == "strong" {
 			out = append(out, n.Text())
 		}
-		return true
-	})
+	}
 	return strings.Join(out, " ")
 }
 
@@ -125,18 +124,17 @@ func TestWithTheModelOrTheFeatureOffTheHistoryIsAsItIsWithoutAModel(t *testing.T
 				t.Errorf("with %s the page speaks of %q", name, word)
 			}
 		}
-		s.node("page").Walk(func(n *ui.Node) bool {
+		for n := range s.node("page").Descendants() {
 			if n.HasClass("robot-toggle") || n.HasClass("recalled") || strings.HasPrefix(n.ID(), "history-ask") {
-				t.Errorf("with %s the page has %s.%v", name, n.ID(), n.Classes())
+				t.Errorf("with %s the page has %s.%v", name, n.ID(), attr(n, "class"))
 			}
-			return true
-		})
+		}
 		if s.memory.pages.Len() != 0 {
 			t.Errorf("with %s %d pages are remembered", name, s.memory.pages.Len())
 		}
 		s.clean()
 	}
-	if len(want) != 6 || strings.Join(want[:5], " ") != "page history-tools history-filter history-clear history-list" {
+	if len(want) != 5 || strings.Join(want[:4], " ") != "history-tools history-filter history-clear history-list" {
 		t.Fatalf("the page is %q", want)
 	}
 }
@@ -162,10 +160,9 @@ func TestAQuestionIsAnsweredByWhatThePagesSaid(t *testing.T) {
 		t.Fatalf("the robot is pressed %q and says %q", on, s.tooltip("history-robot"))
 	}
 	ticked := false
-	robot.Walk(func(n *ui.Node) bool {
+	for n := range robot.Descendants() {
 		ticked = ticked || src(n) == "tick.svg"
-		return true
-	})
+	}
 	if !ticked {
 		t.Fatal("the robot has no tick")
 	}
@@ -191,30 +188,29 @@ func TestAQuestionIsAnsweredByWhatThePagesSaid(t *testing.T) {
 	}
 	s.clean()
 	var link *ui.Node
-	s.node("history-list").Walk(func(n *ui.Node) bool {
+	for n := range s.node("history-list").Descendants() {
 		if n.HasClass("link") {
 			link = n
+			break
 		}
-		return link == nil
-	})
-	s.clickAt(link.Box().Center())
+	}
+	s.clickAt(s.doc.BorderBox(link).Center())
 	s.until("the match opens", func() bool { return s.browser.Tab().Current() == site+"/charging" })
 }
 
 func TestWhatAPageSaidIsShownAsPlainText(t *testing.T) {
 	s, _, _ := harboured(t)
 	s.questions(batteryQuestion)
-	s.node("history-list").Walk(func(n *ui.Node) bool {
+	for n := range s.node("history-list").Descendants() {
 		if !n.HasClass("said") {
-			return true
+			continue
 		}
 		for _, c := range n.Children() {
-			if !c.IsText() && c.Tag().String() != "strong" {
-				t.Errorf("the passage holds a %s", c.Tag())
+			if !c.IsText() && c.TagName() != "strong" {
+				t.Errorf("the passage holds a %s", c.TagName())
 			}
 		}
-		return false
-	})
+	}
 	s.questions("a token no reader sees")
 	if got := s.recalledRows(); len(got) != 0 {
 		t.Fatalf("a page's script is remembered: %v", got)
@@ -352,13 +348,13 @@ func TestAMatchForgetsItsPageOrExcludesItsSite(t *testing.T) {
 	press := func(class string) {
 		t.Helper()
 		var button *ui.Node
-		s.node("history-list").Walk(func(n *ui.Node) bool {
-			if button == nil && n.HasClass(class) {
+		for n := range s.node("history-list").Descendants() {
+			if n.HasClass(class) {
 				button = n
+				break
 			}
-			return button == nil
-		})
-		s.clickAt(button.Box().Center())
+		}
+		s.clickAt(s.doc.BorderBox(button).Center())
 		s.frame()
 	}
 	first := s.recalledRows()[0]

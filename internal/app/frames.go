@@ -68,6 +68,8 @@ type frame struct {
 	// loads is whether its element is still to hear load: once the
 	// window of the document it shows did.
 	loads bool
+	// offered is whether the document it shows had its chance of the focus (offerFocus).
+	offered bool
 	// telling is whether its element is about to hear that it loaded with
 	// no document in it.
 	telling bool
@@ -137,6 +139,8 @@ type framed struct {
 	// mailTime is how long a frame of the tab may give them their mail,
 	// the package's mailTime when 0.
 	mailTime time.Duration
+	// focusOffered is whether the page's frames had their chance of the focus (offerFocus).
+	focusOffered bool
 }
 
 // frames are the frames of a page of the tab, made when first asked.
@@ -229,7 +233,7 @@ func (f *frame) blank() {
 		}
 	}
 	f.quit()
-	f.page, f.origin = nil, opaqueOrigin
+	f.page, f.origin, f.offered = nil, opaqueOrigin, false
 	if f.in.Doc != nil {
 		f.in.Doc.SetFrame(f.node, nil)
 	}
@@ -706,7 +710,7 @@ func (s *Screen) unshown(f *frame, page *web.Page, why string) {
 // showIn has f show page in place of what it showed.
 func (s *Screen) showIn(f *frame, page *web.Page) {
 	f.blank()
-	f.page, f.held, f.origin, f.loads = page, f.sandbox, opaqueOrigin, false
+	f.page, f.held, f.origin, f.loads, f.offered = page, f.sandbox, opaqueOrigin, false, false
 	f.home, f.first, f.pushed, f.born = f.at, page.Address, nil, 0
 	f.in.Doc.SetFrame(f.node, page.Doc)
 	if web.Fragment(page.Address) != "" {

@@ -50,27 +50,15 @@ type item struct {
 	node, row, under, close *ui.Node
 }
 
-// tag is the name of the element n.
-func (in *Inspector) tag(n *ui.Node) string {
-	switch page := in.pageOf(n); {
-	case n == page.Head:
-		return "head"
-	case page.Tag != nil:
-		return page.Tag(n)
-	}
-	return n.Tag().String()
-}
+const headTag = "head"
 
 // childrenOf are the nodes the tree shows under n: its children but
-// the text that is only white space, after the page's head under its
-// root, and under an iframe the root of the page it shows.
+// the text that is only white space, and under an iframe the root of the
+// page it shows.
 func (in *Inspector) childrenOf(n *ui.Node) []*ui.Node {
 	var out []*ui.Node
 	if shown := in.shows(n); shown != nil {
 		return []*ui.Node{shown.Root}
-	}
-	if page := in.pageOf(n); n == page.Root && page.Head != nil {
-		out = append(out, page.Head)
 	}
 	for _, c := range n.Children() {
 		if c.IsText() && strings.TrimSpace(c.Text()) == "" {
@@ -83,12 +71,10 @@ func (in *Inspector) childrenOf(n *ui.Node) []*ui.Node {
 
 // parentOf is the node n is shown under.
 func (in *Inspector) parentOf(n *ui.Node) *ui.Node {
-	switch page := in.pageOf(n); {
-	case n == page.Head:
-		return page.Root
-	case n == page.Root && in.roots[n] != nil:
+	if n == in.pageOf(n).Root && in.roots[n] != nil {
 		return in.roots[n].frame
 	}
+
 	return n.Parent()
 }
 
@@ -143,7 +129,7 @@ func (in *Inspector) build(n *ui.Node, parent *item) *item {
 	in.make(it)
 	open, set := in.state.toggled[n]
 	if !set {
-		open = it.depth < 2 && !in.isHead(n) && in.of(n) == nil && in.inner[n] == nil
+		open = it.depth < 2 && n.TagName() != headTag && in.of(n) == nil && in.inner[n] == nil
 	}
 	if open && it.expandable {
 		in.open(it)
@@ -171,9 +157,9 @@ func (in *Inspector) said(it *item) string {
 		return n.Text()
 	}
 	var b strings.Builder
-	b.WriteString(in.tag(n))
-	b.WriteString(" #" + n.ID() + " ." + strings.Join(n.Classes(), " ") + " ;" + n.Style())
-	for _, a := range n.Attrs() {
+	b.WriteString(n.TagName())
+	b.WriteString(" #" + n.ID() + " ." + strings.Join(classesOf(n), " ") + " ;" + styleOf(n))
+	for a := range othersOf(n) {
 		b.WriteString(" " + a.Name + "=" + a.Value)
 	}
 	children := in.childrenOf(n)
@@ -225,7 +211,7 @@ func (in *Inspector) say(it *item) {
 		fill(it.row, twist, span("dt-insp-text", cut(spaced(it.n.Text()), long)))
 		return
 	}
-	n, name := it.n, in.tag(it.n)
+	n, name := it.n, it.n.TagName()
 	children := in.childrenOf(n)
 	text, inline := alone(children)
 	it.expandable = len(children) > 0 && !inline
@@ -246,16 +232,16 @@ func (in *Inspector) say(it *item) {
 	if n.ID() != "" {
 		attribute("id", n.ID())
 	}
-	if len(n.Classes()) > 0 {
-		attribute("class", strings.Join(n.Classes(), " "))
+	if len(classesOf(n)) > 0 {
+		attribute("class", strings.Join(classesOf(n), " "))
 	}
-	for _, a := range n.Attrs() {
+	for a := range othersOf(n) {
 		if a.Name != device {
 			attribute(a.Name, a.Value)
 		}
 	}
-	if n.Style() != "" {
-		attribute("style", n.Style())
+	if styleOf(n) != "" {
+		attribute("style", styleOf(n))
 	}
 	parts = append(parts, span("dt-insp-p", ">"))
 	switch {
@@ -267,7 +253,7 @@ func (in *Inspector) say(it *item) {
 		parts = append(parts, closing(name))
 	}
 	it.unstyled = false
-	if _, styled := css.ComputedValue(in.docOf(n), n, "display"); !styled && !in.isHead(n) {
+	if _, styled := css.ComputedValue(in.docOf(n), n, "display"); !styled {
 		it.unstyled = true
 	}
 	for _, badge := range in.badges(n) {
@@ -289,7 +275,7 @@ func closing(name string) *ui.Node {
 // badges name what an element is to its children: a flex or a grid
 // container, and a box that scrolls.
 func (in *Inspector) badges(n *ui.Node) []string {
-	if in.page.Doc == nil || in.isHead(n) {
+	if in.page.Doc == nil {
 		return nil
 	}
 	var out []string
@@ -333,7 +319,7 @@ func (in *Inspector) open(it *item) {
 	it.under = html.Div(ui.Class("dt-insp-kids"))
 	it.close = html.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-close"),
 		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"),
-		html.Span(ui.Class("dt-insp-twist")), closing(in.tag(it.n)))
+		html.Span(ui.Class("dt-insp-twist")), closing(it.n.TagName()))
 	in.rows[it.close] = it
 	it.node.Append(it.under, it.close)
 	in.list(it)
@@ -565,17 +551,17 @@ func (in *Inspector) named(n *ui.Node, query string) bool {
 	case strings.HasPrefix(query, "#"):
 		return strings.EqualFold(n.ID(), query[1:])
 	case strings.HasPrefix(query, "."):
-		return slices.ContainsFunc(n.Classes(), func(c string) bool { return strings.EqualFold(c, query[1:]) })
+		return slices.ContainsFunc(classesOf(n), func(c string) bool { return strings.EqualFold(c, query[1:]) })
 	}
 	var b strings.Builder
-	b.WriteString("<" + in.tag(n))
+	b.WriteString("<" + n.TagName())
 	if n.ID() != "" {
 		b.WriteString(` id="` + n.ID() + `"`)
 	}
-	if len(n.Classes()) > 0 {
-		b.WriteString(` class="` + strings.Join(n.Classes(), " ") + `"`)
+	if len(classesOf(n)) > 0 {
+		b.WriteString(` class="` + strings.Join(classesOf(n), " ") + `"`)
 	}
-	for _, a := range n.Attrs() {
+	for a := range othersOf(n) {
 		b.WriteString(" " + a.Name + `="` + a.Value + `"`)
 	}
 	b.WriteString(">")

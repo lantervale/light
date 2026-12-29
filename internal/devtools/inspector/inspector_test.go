@@ -8,6 +8,7 @@ import (
 
 	"github.com/lantervale/ember"
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/input"
@@ -52,7 +53,7 @@ type shown struct {
 	clicks   int
 	web      *ui.Node
 
-	card, deep, words, button, list, foot *ui.Node
+	head, card, deep, words, button, list, foot *ui.Node
 }
 
 type frames struct{ s *shown }
@@ -75,6 +76,17 @@ func (s *shown) content() []*ui.Node {
 	return []*ui.Node{s.card, s.words, s.button, s.list, html.Div(ui.ID("tall")), s.foot}
 }
 
+// headOf is the head of a page, with one meta in it.
+func headOf(attribute ui.Arg) *ui.Node {
+	const namespace = "http://www.w3.org/1999/xhtml"
+
+	head, meta := dom.NewElementNS(namespace, "head"), dom.NewElementNS(namespace, "meta")
+	attribute.Apply(meta)
+	head.Append(meta)
+
+	return head
+}
+
 func show(t *testing.T, own bool) *shown {
 	t.Helper()
 	s := &shown{t: t, open: true, state: &inspector.State{}}
@@ -92,16 +104,11 @@ func show(t *testing.T, own bool) *shown {
 			css.CSS(pageSheet, ui.From("https://crypt.test/site.css")))
 		page.Body().Append(s.content()...)
 		page.Body().AddClass("home")
-		head := html.Div(html.Div(ui.Attr("charset", "utf-8")))
+		s.head = headOf(ui.Attr("charset", "utf-8"))
+		page.HTML().InsertBefore(s.head, page.Body())
 		s.web = html.Canvas(func(c *twod.Canvas) { page.Draw(c) }, ui.ID("web"))
 		stage.Append(s.web)
-		s.page = inspector.Page{Doc: page, Root: page.HTML(), Head: head, Doctype: true, Area: area,
-			Tag: func(n *ui.Node) string {
-				if n.Parent() == head {
-					return "meta"
-				}
-				return n.Tag().String()
-			}}
+		s.page = inspector.Page{Doc: page, Root: page.HTML(), Doctype: true, Area: area}
 	}
 	win := platform.NewWindow(platform.Size(1100, 700))
 	s.input = win.Input()
@@ -147,7 +154,7 @@ func (s *shown) box(n *ui.Node) geom.Rect {
 	s.t.Helper()
 	box, ok := s.doc.BoxOf(n)
 	if !ok {
-		s.t.Fatalf("%s#%s is not shown", n.Tag(), n.ID())
+		s.t.Fatalf("%s#%s is not shown", n.TagName(), n.ID())
 	}
 	return box
 }
@@ -197,7 +204,7 @@ func (s *shown) row(n *ui.Node) *ui.Node {
 	s.t.Helper()
 	row := s.in.RowOf(n)
 	if row == nil {
-		s.t.Fatalf("the tree has no row for %s#%s", n.Tag(), n.ID())
+		s.t.Fatalf("the tree has no row for %s#%s", n.TagName(), n.ID())
 	}
 	return row
 }
@@ -208,29 +215,32 @@ func (s *shown) twist(n *ui.Node) *ui.Node { return s.row(n).Children()[0] }
 // rows are the rows the tree shows, each as its text.
 func (s *shown) rows() []string {
 	var out []string
-	s.node("dt-insp-tree").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-tree").Descendants() {
 		if n.HasClass("dt-insp-row") {
 			if _, ok := s.doc.BoxOf(n); ok {
 				out = append(out, n.Text())
 			}
-			return false
 		}
-		return true
-	})
+	}
 	return out
 }
 
 // texts are the texts of the elements of that class under the element
 // named id.
-func (s *shown) texts(id, class string) []string {
+func (s *shown) texts(id, class string) []string { return outermost(s.node(id), class) }
+
+// outermost are the texts of n, when it has class, or else of the elements of class in it
+// that stand in no other.
+func outermost(n *ui.Node, class string) []string {
+	if n.HasClass(class) {
+		return []string{n.Text()}
+	}
+
 	var out []string
-	s.node(id).Walk(func(n *ui.Node) bool {
-		if n.HasClass(class) {
-			out = append(out, n.Text())
-			return false
-		}
-		return true
-	})
+	for _, child := range n.Children() {
+		out = append(out, outermost(child, class)...)
+	}
+
 	return out
 }
 
@@ -239,7 +249,7 @@ func (s *shown) onPage(n *ui.Node) geom.Vec2 {
 	s.t.Helper()
 	boxes, ok := s.page.Doc.BoxesOf(n)
 	if !ok {
-		s.t.Fatalf("the page does not show %s#%s", n.Tag(), n.ID())
+		s.t.Fatalf("the page does not show %s#%s", n.TagName(), n.ID())
 	}
 	at := boxes.Border.Center()
 	if s.web != nil {
@@ -301,7 +311,7 @@ func TestATriangleOpensAndClosesAnElement(t *testing.T) {
 	if s.in.RowOf(s.deep) == nil {
 		t.Fatal("opened again, the tree forgot what was open under it")
 	}
-	s.click(s.twist(s.page.Head))
+	s.click(s.twist(s.head))
 	same(t, s.rows()[2:5], []string{"<head>", `<meta charset="utf-8">`, "</head>"})
 }
 
@@ -314,7 +324,7 @@ func TestAPressOnARowSelectsItsNode(t *testing.T) {
 	if !s.row(s.words).HasClass("selected") {
 		t.Fatal("the row of the selected node is not marked")
 	}
-	s.clickAt(s.node("dt-insp-tree").Children()[0].Box().Center())
+	s.clickAt(s.doc.BorderBox(s.node("dt-insp-tree").Children()[0]).Center())
 	if s.in.Selected() != s.words {
 		t.Fatal("a press on the doctype, which is no node, moved the selection")
 	}
@@ -330,7 +340,7 @@ func TestAPressOnARowSelectsItsNode(t *testing.T) {
 		t.Fatalf("selected, the foot of the page is left out of sight at %v", at.Border)
 	}
 	s.click(s.row(s.card))
-	row, pane := s.row(s.card).Box(), s.box(s.node("dt-insp-tree"))
+	row, pane := s.doc.BorderBox(s.row(s.card)), s.box(s.node("dt-insp-tree"))
 	if row.W < pane.W-20 {
 		t.Fatalf("the selected row is %v wide in a pane %v wide", row.W, pane.W)
 	}
@@ -389,12 +399,12 @@ func TestTheRowUnderThePointerOutlinesItsElementOnThePage(t *testing.T) {
 		if want.Border.W != 300 || want.Border.H != 60 {
 			t.Fatalf("the card's border box is %v", want.Border)
 		}
-		border := s.node("dt-insp-hl-border").Box()
+		border := s.doc.BorderBox(s.node("dt-insp-hl-border"))
 		if border.X != want.Border.X+origin.X || border.Y != want.Border.Y+origin.Y || border.W != 300 || border.H != 60 {
 			t.Fatalf("own %t: the border box is outlined at %v, the page has it at %v from %v", own, border,
 				want.Border, origin)
 		}
-		margin, content := s.node("dt-insp-hl-margin").Box(), s.box(s.node("dt-insp-hl-content"))
+		margin, content := s.doc.BorderBox(s.node("dt-insp-hl-margin")), s.box(s.node("dt-insp-hl-content"))
 		if margin.W != 340 || margin.H != 80 || content.W != 286 || content.H != 46 {
 			t.Fatalf("own %t: the margin box is %v and the content box %v", own, margin, content)
 		}
@@ -421,7 +431,7 @@ func TestTheSelectedElementStaysOutlinedWhileTheInspectorShows(t *testing.T) {
 	s.click(s.row(s.words))
 	want, _ := s.page.Doc.BoxesOf(s.words)
 	area := s.box(s.web)
-	outline := s.node("dt-insp-outline").Box()
+	outline := s.doc.BorderBox(s.node("dt-insp-outline"))
 	if outline.X != want.Border.X+area.X || outline.Y != want.Border.Y+area.Y || outline.W != want.Border.W {
 		t.Fatalf("the outline is at %v, the paragraph at %v", outline, want.Border)
 	}
@@ -548,12 +558,11 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 	same(t, from[:3], []string{"inline", "site.css:3", "site.css:5"})
 
 	var lost []string
-	s.node("dt-insp-rules").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-rules").Descendants() {
 		if n.HasClass("overridden") {
 			lost = append(lost, n.Text())
 		}
-		return true
-	})
+	}
 	same(t, lost[:2], []string{"color: red;", "color: blue;"})
 	if swatches := s.texts("dt-insp-rules", "dt-insp-swatch"); len(swatches) < 3 {
 		t.Fatalf("%d colours have a swatch", len(swatches))
@@ -571,12 +580,11 @@ func TestTheRulesOfTheSelectedElementAreListedTheStrongestFirst(t *testing.T) {
 	}
 
 	var link *ui.Node
-	s.node("dt-insp-rules").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-rules").Descendants() {
 		if link == nil && n.HasClass("dt-insp-link") {
 			link = n
 		}
-		return true
-	})
+	}
 	s.click(link)
 	same(t, s.sources, []string{"https://crypt.test/site.css:3"})
 }
@@ -698,12 +706,11 @@ func TestALargePageStaysQuick(t *testing.T) {
 		t.Fatalf("the last of 3000 children selected, the tree shows %d rows", len(rows))
 	}
 	earlier := s.node("dt-insp-tree")
-	earlier.Walk(func(n *ui.Node) bool {
+	for n := range earlier.Descendants() {
 		if n.HasClass("dt-insp-earlier") {
 			earlier = n
 		}
-		return true
-	})
+	}
 	if earlier.Text() != "… 2899 more nodes" {
 		t.Fatalf("the children before those shown read %q", earlier.Text())
 	}

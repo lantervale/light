@@ -6,7 +6,6 @@ import (
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/platform"
-	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/console"
@@ -80,13 +79,12 @@ func TestWhereALineOfTheConsoleIsFromOpensItsSource(t *testing.T) {
 	s.click("dt-tab-console")
 	find := func(class string) geom.Vec2 {
 		var at geom.Vec2
-		s.node("dt-lines").Walk(func(n *ui.Node) bool {
+		for n := range s.node("dt-lines").Descendants() {
 			if n.HasClass(class) {
 				box, _ := s.doc.BoxOf(n)
 				at = box.Center()
 			}
-			return true
-		})
+		}
 		return at
 	}
 	s.newTab()

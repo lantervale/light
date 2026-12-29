@@ -179,7 +179,8 @@ func (s *Screen) placePicked() {
 	if top < 8 {
 		top = max(stage.H-height-8, 8)
 	}
-	if style := fmt.Sprintf("left: %gpx; top: %gpx", left, top); p.root.Style() != style {
+	style := fmt.Sprintf("left: %gpx; top: %gpx", left, top)
+	if shown, _ := p.root.Attr("style"); shown != style {
 		css.SetStyle(p.root, style)
 	}
 }

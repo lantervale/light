@@ -5,8 +5,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // references is where a page's references are read from when that is not
@@ -34,7 +33,7 @@ func (r *references) address() *url.URL {
 
 // follow has the references read from what element, the page's base
 // element or nil, says, its href read from own when there is no holder.
-func (r *references) follow(element *html.Node, own *url.URL) {
+func (r *references) follow(element *webdom.Node, own *url.URL) {
 	fallback := own
 	if r.holder != nil {
 		fallback = r.holder
@@ -44,7 +43,7 @@ func (r *references) follow(element *html.Node, own *url.URL) {
 
 // baseOf is the address a base element gives, nil for one that gives
 // none, as with an address that holds its own data or a script.
-func baseOf(element *html.Node, fallback *url.URL) *url.URL {
+func baseOf(element *webdom.Node, fallback *url.URL) *url.URL {
 	if element == nil || fallback == nil {
 		return nil
 	}
@@ -60,20 +59,20 @@ func baseOf(element *html.Node, fallback *url.URL) *url.URL {
 
 // isBaseWithHref reports whether n is a base element that says where
 // references are read from.
-func isBaseWithHref(n *html.Node) bool {
+func isBaseWithHref(n *webdom.Node) bool {
 	_, has := plainAttr(n, "href")
 	return has && isBase(n)
 }
 
 // firstBase is the first such element of a page not built yet, nil for
 // none: one in a template is not of the page.
-func firstBase(root *html.Node) *html.Node {
-	return firstUnder(root, func(n *html.Node) bool { return isBaseWithHref(n) && !inTemplate(n) })
+func firstBase(root *webdom.Node) *webdom.Node {
+	return firstUnder(root, func(n *webdom.Node) bool { return isBaseWithHref(n) && !inTemplate(n) })
 }
 
-func inTemplate(n *html.Node) bool {
-	for at := n.Parent; at != nil; at = at.Parent {
-		if at.DataAtom == atom.Template {
+func inTemplate(n *webdom.Node) bool {
+	for at := webdom.Parent(n); at != nil; at = webdom.Parent(at) {
+		if webdom.IsHTML(at, webdom.Template) {
 			return true
 		}
 	}

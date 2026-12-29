@@ -18,7 +18,7 @@ Around the page: tabs in the title bar (macOS), several windows, back, forward, 
 folders (the star of the address field), a history by day, downloads, a menu (new tab, new window, bookmarks,
 history, downloads, zoom, full screen, find in page, save page as, developer tools, settings), a menu of the
 right click, zoom from 80 % to 200 %, text you can select and copy, developer tools (Inspector, Console, Network
-with HAR export, Performance, Warnings, Storage with IndexedDB) and a page of values to tune (`light://tuning`). light's own pages are light or dark as the system is, and change with it;
+with HAR export, Performance, Warnings, Storage with IndexedDB, Caches) and a page of values to tune (`light://tuning`). light's own pages are light or dark as the system is, and change with it;
 a click on the logo of the start page sets the other one than shown, whatever the system's, and the settings
 bring the system's back. Pages of the web stay as their sites made them.
 
@@ -144,8 +144,9 @@ What does not, in short:
   `assign`, and an event that leaves by its host, its targets seen from outside. `slotchange` tells of a script's
   changes, not of children the page's markup adds to a host. Its nodes are connected while their host is, and its
   custom elements are built and told of it. Its styles apply nowhere, and a dialog or a popover in it does not open.
-  Markup declares one with `<template shadowrootmode>`, in a page, `setHTMLUnsafe` and `Document.parseHTMLUnsafe`; the
-  page's are there before its first script, and a script in one does not run. `getHTML` writes no shadow root.
+  Markup declares one with `<template shadowrootmode>`, in a page, `setHTMLUnsafe` and `Document.parseHTMLUnsafe`,
+  inside a template too; the page's are there before its first script, and a script in one does not run. `cloneNode`
+  copies a clonable one with its host. `getHTML` writes no shadow root.
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
   leaves the page and of the attributes it observes.
@@ -245,6 +246,22 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   fetched, parsed, its sheets and scripts fetched and its document built. That moment is when the tab *moves*:
   its history, its title, its icon, the visit in light's history and what `history.length` says change then, not
   before. A page of light's own and a page the tab already has show at once, as before.
+- **What a tab keeps.** The pages a tab left stay with it, so that Back and Forward show them at once, where they were
+  left. All those a window's tabs left hold about 256 MB together at most ([Tuning](#tuning)), by their elements and their text: past
+  that, the one left the longest ago is let go of, and fetched again when the tab comes back to it, scrolled to
+  where it was. One with a field you filled in stays as long as its tab: it would not come back the same. A page
+  whose scripts ran is always fetched again.
+- **What you typed.** Back and Forward give a page fetched again what was in its fields: text, checks, choices, dates and
+  colours, silently, between its `load` and its `pageshow`, as Chrome does. Not a password, even one the page shows,
+  nor a field or a form with `autocomplete="off"`, and nothing on Reload. It is kept in memory alone, with the step of the tab's history.
+- **The answer of a form.** What answered a form sent with a POST is kept too, with its step of the tab's history: Back
+  and Forward make the page of it again, and neither send the form nor ask the site. It is kept in memory alone, never
+  on disk, and counts in the 256 MB. A link to that address, or the address typed, always asks for the page.
+- **A form is never sent again without you.** Where light no longer has the answer, as its site marks it `no-store` or
+  it was let go of, Back shows a page of light's that says so, with a button that sends the form again. Reload of an
+  answer asks first: Cancel, Escape and Enter leave the page as it is. After a Cancel a page whose script reloads asks
+  no more, until you press something in it. In a state that the page's script named (`history.pushState`), Reload asks
+  the site for the page, and sends no form.
 - **What a browser does that light does not.** A browser moves at the answer's first bytes and draws the page
   as it comes. light moves when the whole document is built, so the page held is held for the whole load.
 - **What you see.** At once: a line across the top of the page that fills as the load goes (asked, sent,
@@ -482,6 +499,29 @@ clicked.
   with what it holds (a key range); it counts what it lists and has Refresh.
 - The sidebar's and the detail's edges are dividers like a column's (`storage.side`, `storage.detail`).
 
+#### Caches
+
+The Caches tab shows what light keeps so as to draw again faster, read twice a second while the tab shows.
+
+- **The table** has a line a cache: its scope (each page has one of its own, whose figures are added up, or all pages
+  share it), what it holds, its limit with how full the fullest one is under it, the share of what was asked for that
+  was there, and how much was let go of to make room. A cache that let go of something since it was emptied stands out
+  with a triangle; one that holds nothing is dimmed. It opens sorted by what each holds, the largest first.
+- **Above it**, what the caches listed hold together, and one bar with a block for each, as wide as what it holds and
+  in the order of the table. A block reads its name and size where they fit, and says them under the pointer.
+- **A click on a line** opens a pane beside the table with what the cache keeps, a warning when it overflows, its
+  figures (held, limit, entries, reused, made and dropped) and, for one that each page has, what each holds of it, its
+  frames counted with it. The cross or a second click closes it; its edge is a divider (`caches.detail`).
+- **A bin** at the end of a line empties that cache; the one in the bar empties those listed. They fill again as pages
+  draw, and the pages look the same.
+- **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
+  the way to [Tuning](#tuning), where their limits are set.
+- **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
+  under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
+  red line at each overflow; the pointer over it tells how long ago that was, what was held and what was dropped. It stays once stopped, until the next recording. Nothing is noted while it is off.
+- **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
+  while the tab showed or recorded, the pages open and whether it records.
+
 #### Performance
 
 The Performance tab records what each frame of the shown tab's page costs, and why.
@@ -604,15 +644,12 @@ The other values are limits of memory, which no preset moves:
 | Stylesheet cache (`parsed_sheets_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the memory they take, so a sheet read lately, on any site, is not parsed again | 64 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
+| Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
+| Text of a page (`page_text_mb`, 1 to 64 MB): how much of a very long page's text is read, its markup with it; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 4 MB | Higher: longer pages are whole, for about 0.4 s and 70 to 100 MB of memory each MB, and the window does not move in that time; typing then answers more slowly in a page of very many elements, and not in a long article; a shorter page costs nothing more. Lower: a very long page shows sooner and takes less memory; more long pages lose their end |
+| Pages you left (`left_pages_mb`, 0 to 4096 MB): the pages the tabs of a window left, kept so that Back and Forward show them at once; past it the one left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled in stays | 256 MB | Higher: more pages are there at once, for more memory. Lower: less memory; 0 keeps none, and Back always fetches the page again |
 
-Under each of these values, the cache it bounds says what it holds against its limit, and its hits, misses and drops
-since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)
-once, a glyph atlas summed over the faces, and those each document has of its own summed over light's windows and the
-pages and frames its tabs keep. No limit is said while the documents have not all the same. The page says it all again
-twice a second.
-
-Each cache has an Empty button, and Empty all empties every one. A cache emptied fills again as the pages draw, which
-look the same. Changing a setting empties the font cache, as it did.
+What the caches hold against these limits is in the [Caches](#caches) tab of the developer tools, which a button of
+the page opens. Changing a setting empties the font cache.
 
 ### What light tells a site
 
@@ -738,6 +775,9 @@ of different origins share no object: what one knows of the other goes through l
   document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
   frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
   puts in the page with no address loads before the script goes on.
+- **A field with `autofocus`** takes the focus as its page opens, one in a frame too, where that frame and those around
+  it are of the page's own origin. It is given once, to the first that asks, and not where something has the focus by
+  then, the page was opened at a place in it, or the reader pressed in it or types an address.
 - **A document's identity** is set by light when it is shown and never read from its scripts: its origin (that
   of the address its answer came from, the parent's for a `srcdoc`, `null` in a sandbox without
   `allow-same-origin`), `window.origin`, the `Origin`, `Referer` and `Sec-Fetch-Site` of its requests, the origin
@@ -938,7 +978,10 @@ with two buttons, and the tab's name goes italic:
   somewhere in the window (the address, a field of the page, a field of the developer tools): the bar then takes
   no focus, and Tab reaches it from there.
 - **Stop it** ends that script, with the Console's "ran too long" line. The page stays, and its next timers,
-  events and messages run. There is no choice to stop every script of the page.
+  events and messages run. A timer that repeats runs no more once you stopped one of its turns, and the Console says so.
+  In a hidden or driven light, where a script is stopped after two seconds and nobody is asked, it goes on until three
+  turns in a row were stopped.
+  There is no choice to stop every script of the page.
 
 While the script runs:
 
@@ -1242,9 +1285,10 @@ What does not:
 - Workers, service workers, WebSockets,
   drawn shadow trees, canvas contexts, WebGL, media: absent, or answering with
   nothing. An `svg` is in the tree and scripts change it:
-  it is drawn as one picture, again the frame after a change, with `currentColor` the colour of its text, but the
-  page's rules do not reach the shapes inside it (`svg path { fill: … }`), and `foreignObject` and animations
-  are not drawn; scripts run once the whole page is read, so `document.write` writes nothing.
+  it is drawn as one picture, again the frame after a change, with `currentColor` the colour of its text and what it
+  refers to elsewhere in the page (the `symbol` of a `use`, a gradient), but the page's rules do not reach the
+  shapes inside it (`svg path { fill: … }`), and `foreignObject` and animations are not drawn;
+  scripts run once the whole page is read, so `document.write` writes nothing.
 - **Requests**: an answer's bytes reach a script as they came (`arrayBuffer()`, `bytes()`, `blob()`, an
   `XMLHttpRequest` of type `arraybuffer` or `blob`), and are decoded where it asks for text: as UTF-8 by `text()`
   and `json()` whatever the answer says of its encoding, by the answer's charset (or `overrideMimeType`'s) for
@@ -1277,7 +1321,8 @@ What does not:
   namespaces are resolved (`svg` and MathML as in HTML, an `xml:` or `xlink:` attribute under that name). The five
   entities of XML are read, and HTML's named ones under a doctype of XHTML or MathML. The encoding is the byte
   order mark's, else the header's, else the XML declaration's, else UTF-8. A document that is not well-formed is
-  not shown: light says where it stops (line and column) in place of the page, and never reads it as HTML. To
+  not shown: light says where it stops (line and column) in place of the page, and never reads it as HTML. One that is
+  only cut, as its text is longer than light reads ([Tuning](#tuning)), shows what came before. To
   its scripts such a page is a document of XML: `contentType` says its type, `createElement` keeps the case,
   `tagName` and attribute names are as written, `createCDATASection` works, `innerHTML`, `outerHTML` and
   `insertAdjacentHTML` read and write XML (markup that is not well-formed is a `SyntaxError` and changes
@@ -1797,9 +1842,11 @@ Everything else is this repository and ember.
 A page goes through four steps:
 
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
-2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
-3. **Build**: each element becomes the ember element of the same name (`html.Div`, `html.P`, `html.Img`…), with its id,
-   classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
+2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html), and turn what it made into
+   the nodes of ember's `dom` (`internal/webdom`). ember has no HTML parser. From then on there is one tree: the page's
+   scripts read and change the nodes that are shown.
+3. **Build** the ui Document on that tree (`ui.Page`), and hang on it what is light's own: a link's following, a form's
+   sending, an iframe's document. Each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
    by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
 4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
    itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
@@ -1832,7 +1879,8 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `internal/web` | An address turned into a page: the answer read by its kind, HTML built as a ui Document, and every adaptation made to it. |
 | `internal/look` | The default look light gives its Documents, the window and the pages: the sets of ember's `html` and `kit`. |
 | `internal/menu` | The context menu as a ui element. |
-| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the parser's tree, the ui Document following what it shows of it. |
+| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the nodes the page is shown from. |
+| `internal/webdom` | The one door to the nodes of a page, which are ember's (`dom.Node`): what light asks of one, and the parser's tree turned into them. |
 | `internal/devtools` | The developer tools' panel as ui elements. |
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |

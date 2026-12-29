@@ -47,9 +47,9 @@ const containsAbsolute = (element) => {
 // offsetParentOf is an element's offset parent (CSSOM View): the
 // nearest ancestor holding its absolutely positioned boxes, a table or
 // cell round a box that is not positioned, else the body; none for the
-// root, the body, an element not shown and a fixed one.
+// root, any body, an element not shown and a fixed one.
 const offsetParentOf = (element) => {
-  if (!element.isConnected || element === document.body || element === document.documentElement) return null;
+  if (!element.isConnected || element.localName === "body" || element === document.documentElement) return null;
   if (!host("laid", element[REF])) return null;
   const position = computedStyle(element).position || "static";
   if (position === "fixed") return null;
@@ -205,6 +205,25 @@ const trimmedAs = (field, value) => {
   if (type === "url" || ownAttr(field, "multiple") === null) return trimmed(value);
   return value.split(",").map(trimmed).join(",");
 };
+// ways are, by field, the selection a script made last and which way it goes: a
+// selection the reader made since has none, as ui does not say it.
+const ways = new WeakMap();
+const wayOf = (field) => {
+  const [from, to] = host("selection", field[REF]);
+  const kept = ways.get(field);
+  return kept && kept.from === from && kept.to === to ? kept.way : "none";
+};
+// selectIn selects the text of a field between two places, each kept within its
+// value and the start before the end.
+const selectIn = (field, start, end, way) => {
+  const length = field.value.length;
+  const to = Math.min(end >>> 0, length);
+  const from = Math.min(start >>> 0, to);
+  const backward = way === "backward";
+  if (backward) host("select", field[REF], to, from);
+  else host("select", field[REF], from, to);
+  ways.set(field, { from, to, way: backward || way === "forward" ? way : "none" });
+};
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
 const valued = {
@@ -229,12 +248,22 @@ const valued = {
   },
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },
-  selectionStart: { get() { return host("selection", this[REF])[0]; }, set(at) { this.setSelectionRange(at, this.selectionEnd); } },
-  selectionEnd: { get() { return host("selection", this[REF])[1]; }, set(at) { this.setSelectionRange(this.selectionStart, at); } },
+  selectionStart: {
+    get() { return host("selection", this[REF])[0]; },
+    set(at) { selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this)); },
+  },
+  selectionEnd: {
+    get() { return host("selection", this[REF])[1]; },
+    set(at) { selectIn(this, this.selectionStart, at, wayOf(this)); },
+  },
+  selectionDirection: {
+    get() { return wayOf(this); },
+    set(way) { selectIn(this, this.selectionStart, this.selectionEnd, String(way)); },
+  },
 };
 const valuedMethods = {
-  select() { host("select", this[REF], 0, -1); },
-  setSelectionRange(from, to) { host("select", this[REF], Number(from) || 0, Number(to) || 0); },
+  select() { selectIn(this, 0, this.value.length, "none"); },
+  setSelectionRange(from, to, way) { selectIn(this, from, to, String(way)); },
 };
 
 class HTMLInputElement extends HTMLElement {
@@ -268,15 +297,22 @@ define(HTMLButtonElement.prototype, valuedMethods);
 class HTMLSelectElement extends HTMLElement {
   get type() { return this.multiple ? "select-multiple" : "select-one"; }
   get options() {
-    return keptList(this, "options", () => liveList(HTMLOptionsCollection, () => foundIn(this, "option"), { select: this }));
+    return keptList(this, "options", () => liveList(HTMLOptionsCollection, () => optionsIn(this), { select: this }));
   }
   get length() { return this.options.length; }
-  get selectedIndex() { return host("selected", this[REF]); }
-  set selectedIndex(i) { host("setSelected", this[REF], Number(i)); }
+  get selectedIndex() {
+    const [first = -1] = host("chosen", this[REF]);
+    return first;
+  }
+  set selectedIndex(i) {
+    const at = Number(i), option = at >= 0 ? this.options[at] : null;
+    if (option) host("byHand", option[REF], true);
+    host("choose", this[REF], ...(option ? [at] : []));
+  }
   get selectedOptions() {
     return keptList(this, "selectedOptions", () => liveList(HTMLCollection, () => {
-      const chosen = this.options[this.selectedIndex];
-      return chosen ? [chosen] : [];
+      const options = itemsOf(this.options);
+      return host("chosen", this[REF]).map((at) => options[at]).filter(Boolean);
     }));
   }
   get value() {
@@ -287,7 +323,11 @@ class HTMLSelectElement extends HTMLElement {
     this.selectedIndex = itemsOf(this.options).findIndex((o) => o.value === String(value));
   }
   item(i) { return this.options.item(i); }
-  add(option, before) { this.insertBefore(option, before instanceof Node ? before : null); }
+  add(option, before = null) { this.options.add(option, before); }
+  remove(...at) {
+    if (at.length === 0) super.remove();
+    else this.options.remove(at[0]);
+  }
 }
 accessors(HTMLSelectElement.prototype, { form: formOf });
 define(HTMLSelectElement.prototype, valuedMethods);
@@ -302,19 +342,78 @@ class HTMLOptionElement extends HTMLElement {
   set text(value) { this.textContent = value; }
   get label() { return this.getAttribute("label") || this.text; }
   get index() {
-    const select = this.closest("select");
+    const select = selectOf(this);
     return select ? itemsOf(select.options).indexOf(this) : 0;
   }
   get selected() {
-    const select = this.closest("select");
-    return select ? select.selectedIndex === this.index : this.hasAttribute("selected");
+    if (selectOf(this)) return host("isChosen", this[REF]);
+    const marked = this.hasAttribute("selected"), loose = looseChoices.get(this);
+    return loose && (loose.marked === marked || host("byHand", this[REF])) ? loose.on : marked;
   }
   set selected(on) {
-    const select = this.closest("select");
-    if (select && on) select.selectedIndex = this.index;
-    else this.toggleAttribute("selected", Boolean(on));
+    if (selectOf(this)) host("turn", this[REF], this.index, Boolean(on));
+    else if (this.selected !== Boolean(on)) {
+      host("byHand", this[REF], true);
+      choosesLater(this, Boolean(on));
+    }
   }
 }
+
+// selectOf is the select that counts an option among its own, as options.go has it.
+const countsNone = new Set(["option", "hr", "datalist"]);
+const selectOf = (option) => {
+  let grouped = false;
+  for (let at = option.parentElement; at; at = at.parentElement) {
+    if (!(at instanceof HTMLElement)) continue;
+    if (at instanceof HTMLSelectElement) return at;
+    if (countsNone.has(at[TAG]) || grouped && at[TAG] === "optgroup") return null;
+    grouped = grouped || at[TAG] === "optgroup";
+  }
+  return null;
+};
+const optionsIn = (select) => host("options", select[REF]).map(wrap);
+
+// looseChoices are the options in no select that are chosen or not otherwise than their markup
+// says, as a script or the select they left has it: on, and what the markup said then. The select
+// they come to hears of it. anyLoose is whether there ever was one.
+const looseChoices = new WeakMap();
+let anyLoose = false;
+const choosesLater = (option, on) => {
+  looseChoices.set(option, { on, marked: option.hasAttribute("selected") });
+  anyLoose = true;
+};
+const optionsAt = (node) => (node instanceof HTMLOptionElement ? [node]
+  : node instanceof HTMLOptGroupElement ? [...node.querySelectorAll("option")] : []);
+// choiceLeaves keeps which options are chosen of those that leave their select with child.
+choiceLeaves = (child) => {
+  for (const option of optionsAt(child)) {
+    const on = host("leavesChosen", option[REF]);
+    if (on === undefined || on === null) continue;
+    if (on !== option.hasAttribute("selected")) choosesLater(option, on);
+  }
+};
+// choiceBefore is what a select had chosen before child comes to it, with the options that come
+// and whether each is chosen, null where none that comes has a choice of its own. ember goes by
+// their marks, and lets go of what was chosen: choiceAfter has it chosen again.
+const choiceBefore = (parent, child) => {
+  if (!anyLoose || !(parent instanceof HTMLSelectElement || parent instanceof HTMLOptGroupElement)) return null;
+  const select = parent.closest("select");
+  const came = optionsAt(child);
+  if (!select || !came.some((option) => looseChoices.has(option))) return null;
+
+  const options = itemsOf(select.options);
+  const chosen = host("chosen", select[REF]).map((at) => options[at]);
+  return { select, chosen, came: came.map((option) => ({ option, on: option.selected })) };
+};
+const choiceAfter = ({ select, chosen, came }) => {
+  for (const { option, on } of came) {
+    looseChoices.delete(option);
+    if (on) chosen = select.multiple ? [...chosen, option] : [option];
+  }
+
+  const options = itemsOf(select.options);
+  host("rechoose", select[REF], ...chosen.map((option) => options.indexOf(option)).filter((at) => at >= 0));
+};
 accessors(HTMLOptionElement.prototype, {
   form: {
     get() {
@@ -444,10 +543,11 @@ const requestSubmit = (form, submitter) => {
   sendForm(form, submitter, false);
 };
 const resetForm = (form) => {
-  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
     if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
     else if (isFileField(field)) forgetFiles(field);
+    else if (field instanceof HTMLSelectElement) host("resetChoice", field[REF]);
     else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
   }
 };
@@ -848,7 +948,7 @@ class Document extends Node {
     if (bag.mixed && !(node instanceof Attr) && keptBy(node) !== keptBy(this)) {
       return wrap(host("document", "import", this[REF], refOf(node), Boolean(deep)));
     }
-    return this.adoptNode(node.cloneNode(deep));
+    return this.adoptNode(node instanceof Attr ? node.cloneNode() : nodeCopy(node, Boolean(deep)));
   }
   adoptNode(node) {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
@@ -862,11 +962,16 @@ class Document extends Node {
   }
   cloneNode(deep) { return wrap(host("document", "clone", this[REF], Boolean(deep))); }
   evaluate(...args) { return new XPathEvaluator().evaluate(...args); }
-  elementFromPoint(x, y) { return this[PAGE] ? wrap(host("at", Number(x), Number(y))) : null; }
-  elementsFromPoint(x, y) {
-    const list = [];
-    for (let n = this.elementFromPoint(x, y); n; n = n.parentElement) list.push(n);
-    return list;
+  elementFromPoint(...at) {
+    const [x, y] = placeNamed(at);
+    return this[PAGE] ? wrap(host("at", x, y)) || rootAt(x, y) : null;
+  }
+  elementsFromPoint(...at) {
+    const [x, y] = placeNamed(at);
+    if (!this[PAGE]) return [];
+    const found = host("allAt", x, y).map(wrap);
+    const root = rootAt(x, y);
+    return root === null || found.includes(root) ? found : [...found, root];
   }
   getSelection() { return this[PAGE] ? window.getSelection() : null; }
   execCommand() { return false; }

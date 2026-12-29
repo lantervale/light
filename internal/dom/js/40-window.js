@@ -16,7 +16,7 @@ const shown = (value, depth = 0, seen = new Set()) => {
   }
   if (value instanceof Error) return value.stack ? own(value.stack) : `${value.name}: ${value.message}`;
   if (value instanceof Element) {
-    const classes = value.className ? "." + value.className.trim().split(/\s+/).join(".") : "";
+    const classes = [...value.classList].map((name) => "." + name).join("");
     return `<${value.localName}${value.id ? "#" + value.id : ""}${classes}>`;
   }
   if (value instanceof Text) return JSON.stringify(value.data);
@@ -127,8 +127,8 @@ const console = {
 let lastTimer = 0;
 const timers = new Map();
 let frames = new Map();
-// running is the timer whose callback is running: one that never
-// returned is dropped, so it does not stop the page again.
+// running is the timer whose callback is running, still set at the next
+// tick where it was stopped.
 let running = 0;
 const schedule = (repeat) => (callback, delay, ...args) => {
   if (typeof callback !== "function") {
@@ -137,7 +137,7 @@ const schedule = (repeat) => (callback, delay, ...args) => {
   }
   // A whole number of 32 bits, as in a browser: Infinity is 0.
   delay = Math.max(Number(delay) | 0, repeat ? 4 : 0);
-  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer });
+  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer, stopped: 0 });
   return lastTimer;
 };
 const setTimeout = schedule(false), setInterval = schedule(true);
@@ -160,7 +160,8 @@ const requestIdleCallback = (callback) => setTimeout(() => callback({ didTimeout
 // the earliest timer's time otherwise, -1 for nothing.
 const tick = (time, budget) => {
   if (running) {
-    timers.delete(running);
+    const timer = timers.get(running);
+    if (timer && host("timerStopped", ++timer.stopped, timer.every)) timers.delete(running);
     running = 0;
   }
   const until = Date.now() + budget;
@@ -173,6 +174,7 @@ const tick = (time, budget) => {
     running = id;
     guarded(timer.callback, window, timer.args);
     running = 0;
+    timer.stopped = 0;
     if (Date.now() > until) break;
   }
   if (Date.now() <= until) {
@@ -742,8 +744,50 @@ const attachShadow = (element, init) => {
   });
   shadows.set(element, root);
   shadowsMade = true;
+  if (init.clonable) clonableShadows = true;
   hostTags.add(CSS.escape(local));
   return root;
+};
+
+// withShadowsOf is the copy of node that light just made, of number ref, with copies of the
+// shadow trees that are clonable. Its elements are built by their classes once these are
+// there, so that a class finds the one its element was copied with.
+const withShadowsOf = (node, ref, deep) => {
+  const before = heldBack;
+  let copy;
+  heldBack = true;
+  try {
+    copy = wrap(ref);
+    copyShadows(node, copy, deep);
+  } finally {
+    heldBack = before;
+  }
+
+  if (!heldBack && definitions.size > 0) upgradeWithin(copy);
+  return copy;
+};
+// upgradeWithin has node and all under it, in shadow trees too, built by their classes.
+const upgradeWithin = (node) => {
+  if (node instanceof HTMLElement) upgrade(node);
+  if (shadows.has(node)) upgradeWithin(shadows.get(node));
+  for (const child of kidsOf(node)) if (child instanceof Element) upgradeWithin(child);
+};
+// copyShadows gives copy, a copy of element, a copy of its shadow tree where that is
+// clonable, and when the copy is deep, those under element to what they were copied to.
+const copyShadows = (element, copy, deep) => {
+  const root = shadows.get(element);
+  if (root && root.clonable) {
+    const made = attachShadow(copy, root);
+    shadowStates.get(made).declared = shadowStates.get(root).declared;
+    for (const child of kidsOf(root)) insert(made, nodeCopy(child, true), null);
+  }
+  if (!deep) return;
+
+  if (element instanceof HTMLTemplateElement) copyShadows(element.content, copy.content, true);
+  const copies = kidsOf(copy);
+  kidsOf(element).forEach((child, i) => {
+    if (child instanceof Element) copyShadows(child, copies[i], true);
+  });
 };
 
 // Markup declares a shadow root with a template that says its mode: what
@@ -772,14 +816,18 @@ const declaredRoot = (template) => {
   return root;
 };
 
-// declareShadows gives the elements under top the shadow roots their
-// markup, just read, declares, before any of them is built by a class.
+// declareShadows gives the elements under top, and those its templates hold, the shadow
+// roots their markup, just read, declares, before any of them is built by a class.
 const declareIn = (top) => {
-  for (const template of foundIn(top, "template[shadowrootmode]")) {
+  for (const template of foundIn(top, "template")) {
     const root = template.parentNode === top ? null : declaredRoot(template);
-    if (!root) continue;
+    if (!root) {
+      declareIn(template.content);
+      continue;
+    }
     for (const child of kidsOf(template.content)) insert(root, child, null);
     detach(template);
+    cameOpen([root]);
     declareIn(root);
   }
 };

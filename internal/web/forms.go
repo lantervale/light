@@ -2,13 +2,18 @@ package web
 
 import (
 	"errors"
+	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/identity"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const (
@@ -64,8 +69,9 @@ type Submission struct {
 // submitter of its form when clicked, for ui submits the form next and
 // sent sends it. The page's scripts, when they run, are asked in its place
 // (Tree.Submit) and hear Enter in a field themselves (Tree.Heard).
-func (b *builder) submits(control *ui.Node) {
+func submits(control *ui.Node) {
 	ui.OnClick(func() {
+		b := builderOf(control)
 		form := SubmittedBy(control)
 		switch {
 		case form == nil:
@@ -80,14 +86,15 @@ func (b *builder) submits(control *ui.Node) {
 // sent has form sent once ui submitted it: by a click on its submit
 // button, Enter in its field, the button or the form alone as HTML's
 // implicit submission has it, once its fields are valid.
-func (b *builder) sent(form *ui.Node) {
+func sent(form *ui.Node) {
 	ui.OnSubmit(func() {
+		b := builderOf(form)
 		submitter := b.pressed
 		b.pressed = nil
 		if b.scripted() {
 			return
 		}
-		if submitter != nil && FormOf(submitter) != form {
+		if submitter != nil && dom.FormOf(submitter) != form {
 			submitter = nil
 		}
 		b.sendOrSay(form, submitter)
@@ -131,21 +138,15 @@ func (t *Tree) Submission(form, submitter *ui.Node, entries []Entry) (Submission
 // button is disabled, nor without a button when the form has several fields
 // Enter could send it from.
 func EnterSends(form *ui.Node) (*ui.Node, bool) {
-	var button *ui.Node
 	fields := 0
-	top(form).Walk(func(n *ui.Node) bool {
+	for n := range pageOf(form) {
 		switch {
-		case n.IsText() || button != nil || FormOf(n) != form:
+		case n.IsText() || dom.FormOf(n) != form:
 		case submitting(n):
-			button = n
+			return n, !disabled(n)
 		case submitsImplicitly(n):
 			fields++
 		}
-
-		return button == nil
-	})
-	if button != nil {
-		return button, !disabled(button)
 	}
 
 	return nil, fields <= 1
@@ -177,14 +178,14 @@ func SubmittedBy(control *ui.Node) *ui.Node {
 		return nil
 	}
 
-	return FormOf(control)
+	return dom.FormOf(control)
 }
 
 // submitting reports whether control is a button or an input that submits,
 // disabled or not.
 func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
-	switch control.Tag().String() {
+	switch control.TagName() {
 	case tagButton:
 		return kind == typeSubmit || kind != tagButton && kind != typeReset && !commands(control)
 	case tagInput:
@@ -201,7 +202,7 @@ func disabled(control *ui.Node) bool {
 		return true
 	}
 	for in, at := control, control.Parent(); at != nil; in, at = at, at.Parent() {
-		if at.Tag().String() != "fieldset" {
+		if at.TagName() != "fieldset" {
 			continue
 		}
 		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
@@ -212,9 +213,64 @@ func disabled(control *ui.Node) bool {
 	return false
 }
 
+// TakesFocus reports whether n is one of the elements that take the focus: a control that is not
+// disabled, a link, the summary of a details, or one that asks to by its tabindex. None does in an
+// inert part of the page, nor one that contenteditable alone makes a field, as ember types in none.
+func TakesFocus(n *ui.Node) bool {
+	if disabled(n) || isInert(n) {
+		return false
+	}
+	if index, asks := n.Attr("tabindex"); asks {
+		if _, err := strconv.Atoi(strings.TrimSpace(index)); err == nil {
+			return true
+		}
+	}
+
+	switch htmlName(n) {
+	case webdom.Button, webdom.Select, webdom.Textarea:
+		return true
+	case webdom.Input:
+		return kindOf(n) != typeHidden
+	case webdom.A:
+		_, links := n.Attr("href")
+
+		return links
+	case webdom.Summary:
+		return opensDetails(n)
+	}
+
+	return false
+}
+
+func isInert(n *ui.Node) bool {
+	for at := n; at != nil; at = at.Parent() {
+		if _, inert := at.Attr("inert"); inert {
+			return true
+		}
+	}
+
+	return false
+}
+
+// opensDetails reports whether a summary is the first of a details, the one that opens it.
+func opensDetails(summary *ui.Node) bool {
+	details := summary.Parent()
+	if details == nil || htmlName(details) != "details" {
+		return false
+	}
+
+	for _, held := range details.Children() {
+		if !held.IsText() && htmlName(held) == webdom.Summary {
+			return held == summary
+		}
+	}
+
+	return false
+}
+
 func firstLegend(fieldset *ui.Node) *ui.Node {
 	for _, held := range fieldset.Children() {
-		if !held.IsText() && held.Tag().String() == "legend" {
+		if !held.IsText() && held.TagName() == "legend" {
 			return held
 		}
 	}
@@ -235,7 +291,7 @@ func commands(button *ui.Node) bool {
 // under any type but those of the other controls, one HTML does not know
 // included.
 func submitsImplicitly(field *ui.Node) bool {
-	if field.Tag().String() != tagInput {
+	if field.TagName() != tagInput {
 		return false
 	}
 	switch kindOf(field) {
@@ -254,33 +310,24 @@ func kindOf(control *ui.Node) string {
 	return Kind(kind)
 }
 
-// FormOf is the form control is of, nil for none: the one its form
-// attribute names by its id, else the one it is in.
-func FormOf(control *ui.Node) *ui.Node {
-	if id, named := control.Attr("form"); named {
-		var form *ui.Node
-		top(control).Walk(func(n *ui.Node) bool {
-			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.Tag().String() == tagForm {
-				form = n
-			}
-			return form == nil
-		})
-		return form
+// pageOf goes through all that is in one page with n, from what the page hangs from down.
+func pageOf(n *ui.Node) iter.Seq[*ui.Node] {
+	top := n
+	for top.Parent() != nil {
+		top = top.Parent()
 	}
-	for at := control.Parent(); at != nil; at = at.Parent() {
-		if !at.IsText() && at.Tag().String() == tagForm {
-			return at
+
+	return func(yield func(*ui.Node) bool) {
+		if !yield(top) {
+			return
+		}
+
+		for inside := range top.Descendants() {
+			if !yield(inside) {
+				return
+			}
 		}
 	}
-	return nil
-}
-
-// top is the element n's page hangs from.
-func top(n *ui.Node) *ui.Node {
-	for n.Parent() != nil {
-		n = n.Parent()
-	}
-	return n
 }
 
 // stated is what the form says of how it is sent under name, which its
@@ -365,16 +412,16 @@ func (b *builder) framed() *Frame {
 func (b *builder) entries(form, submitter *ui.Node) []Entry {
 	var out []Entry
 	doc := b.doc
-	top(form).Walk(func(n *ui.Node) bool {
+	for n := range pageOf(form) {
 		if n.IsText() || n == form {
-			return true
+			continue
 		}
 		name, _ := n.Attr("name")
 		_, disabled := n.Attr("disabled")
-		tag := n.Tag().String()
+		tag := n.TagName()
 		if name == "" || disabled || (tag != tagButton && tag != tagInput && tag != tagSelect && tag != tagTextarea) ||
-			FormOf(n) != form {
-			return true
+			dom.FormOf(n) != form {
+			continue
 		}
 		value, _ := n.Attr("value")
 		switch {
@@ -406,7 +453,6 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 				out = append(out, Entry{Name: name, Value: doc.Value(n)})
 			}
 		}
-		return true
-	})
+	}
 	return out
 }

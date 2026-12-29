@@ -4,19 +4,18 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/ember/ui/style"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // Quirks reports whether browsers read the HTML document root in quirks
 // mode, as the HTML standard has it: one with no doctype, or with one of
 // the old doctypes it lists.
-func Quirks(root *html.Node) bool {
-	for n := root.FirstChild; n != nil; n = n.NextSibling {
-		if n.Type == html.DoctypeNode {
+func Quirks(root *webdom.Node) bool {
+	for n := webdom.FirstChild(root); n != nil; n = webdom.NextSibling(n) {
+		if webdom.KindOf(n) == webdom.KindDoctype {
 			return quirky(n)
 		}
 	}
@@ -25,12 +24,12 @@ func Quirks(root *html.Node) bool {
 }
 
 // quirky reports whether a doctype is one of quirks mode's.
-func quirky(doctype *html.Node) bool {
+func quirky(doctype *webdom.Node) bool {
 	public := strings.ToLower(attr(doctype, doctypePublic))
 	system, addressed := lookup(doctype, doctypeSystem)
 
 	switch {
-	case !strings.EqualFold(doctype.Data, "html"):
+	case !strings.EqualFold(webdom.TagName(doctype), "html"):
 		return true
 	case strings.EqualFold(system, "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd"):
 		return true
@@ -127,55 +126,63 @@ var (
 // with, beside the pictures.
 //
 //nolint:gochecknoglobals // a constant list
-var inCell = []atom.Atom{
-	atom.A,
-	atom.B,
-	atom.Big,
-	atom.Br,
-	atom.Em,
-	atom.Font,
-	atom.I,
-	atom.Nobr,
-	atom.Small,
-	atom.Span,
-	atom.Strong,
+var inCell = []string{
+	webdom.A,
+	webdom.B,
+	webdom.Big,
+	webdom.Br,
+	webdom.Em,
+	webdom.Font,
+	webdom.I,
+	webdom.Nobr,
+	webdom.Small,
+	webdom.Span,
+	webdom.Strong,
 }
 
 // rehold holds the pictures of the table cell n is, or is on a line of, or
 // lets go of them, after a change of n.
-func (t *Tree) rehold(n *html.Node) {
+func (t *Tree) rehold(n *webdom.Node) {
 	if !t.b.quirks {
 		return
 	}
-	if cell := cellOf(n); cell != nil && t.shown[cell] != nil {
-		t.b.hold(cell, t.shown[cell])
+	if cell := cellOf(n); cell != nil {
+		t.b.hold(cell)
 	}
 }
 
-// hold keeps the pictures of a table cell, which ui shows as shown, on one
-// line in a page in quirks mode: the cell is then as wide as all of them.
+// hold keeps the pictures of a table cell on one line in a page in quirks mode: the cell
+// is then as wide as all of them.
 // A cell with a width of its own, or with anything but pictures, wraps as
 // any other.
-func (b *builder) hold(cell *html.Node, shown *ui.Node) {
+func (b *builder) hold(cell *webdom.Node) {
 	if !b.quirks || !isCell(cell) {
 		return
 	}
-	_, held := b.held[cell]
 	holds := !sized(cell) && onlyPictures(cell)
-	if holds == held {
+	if holds == webdom.Held(cell) {
 		return
 	}
 
 	if holds {
-		b.held[cell] = struct{}{}
-		ui.SetStyled(shown, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
+		webdom.SetHeld(cell, true)
+		ui.SetStyled(cell, wrapping(style.WhiteSpace(style.WhiteSpaceNoWrap)))
 		return
 	}
-	delete(b.held, cell)
-	ui.SetStyled(shown, wrapping(style.WhiteSpace(style.RevertLayer)))
+	release(cell)
+}
+
+// release lets go of the pictures of a table cell that hold kept on one line.
+func release(cell *webdom.Node) {
+	if !webdom.Held(cell) {
+		return
+	}
+
+	webdom.SetHeld(cell, false)
+	ui.SetStyled(cell, wrapping(style.WhiteSpace(style.RevertLayer)))
 	if own, styled := lookup(cell, "style"); styled {
 		// Written after it, the cell's own style wins over the revert.
-		shown.SetAttr("style", own)
+		cell.SetAttr("style", own)
 	}
 }
 
@@ -187,17 +194,18 @@ func wrapping(space style.Group) style.Group {
 	})
 }
 
-func isCell(n *html.Node) bool {
-	return n.Type == html.ElementNode && n.Namespace == "" && (n.DataAtom == atom.Td || n.DataAtom == atom.Th)
+func isCell(n *webdom.Node) bool {
+	return webdom.IsHTML(n, webdom.Td) || webdom.IsHTML(n, webdom.Th)
 }
 
 // cellOf is the table cell n is, or is on a line of, nil for none.
-func cellOf(n *html.Node) *html.Node {
-	for ; n != nil; n = n.Parent {
+func cellOf(n *webdom.Node) *webdom.Node {
+	for ; n != nil; n = webdom.Parent(n) {
 		if isCell(n) {
 			return n
 		}
-		if n.Type == html.ElementNode && n.DataAtom != atom.Img && !slices.Contains(inCell, n.DataAtom) {
+		is := htmlName(n)
+		if webdom.KindOf(n) == webdom.KindElement && is != webdom.Img && !slices.Contains(inCell, is) {
 			return nil
 		}
 	}
@@ -206,26 +214,26 @@ func cellOf(n *html.Node) *html.Node {
 }
 
 // sized reports whether a cell is written with a width of its own.
-func sized(cell *html.Node) bool {
+func sized(cell *webdom.Node) bool {
 	return attr(cell, "width") != "" || strings.Contains(strings.ToLower(attr(cell, "style")), "width")
 }
 
 // onlyPictures reports whether n holds a picture, and nothing else that
 // shows but spaces.
-func onlyPictures(n *html.Node) bool {
+func onlyPictures(n *webdom.Node) bool {
 	pictures := 0
-	var alone func(n *html.Node) bool
-	alone = func(n *html.Node) bool {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+	var alone func(n *webdom.Node) bool
+	alone = func(n *webdom.Node) bool {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			switch {
-			case c.Type == html.TextNode:
-				if strings.Trim(c.Data, " \t\n\f\r") != "" {
+			case webdom.IsText(c):
+				if strings.Trim(webdom.Text(c), " \t\n\f\r") != "" {
 					return false
 				}
-			case c.Type != html.ElementNode:
-			case c.DataAtom == atom.Img:
+			case webdom.KindOf(c) != webdom.KindElement:
+			case webdom.IsHTML(c, webdom.Img):
 				pictures++
-			case !slices.Contains(inCell, c.DataAtom) || !alone(c):
+			case !slices.Contains(inCell, htmlName(c)) || !alone(c):
 				return false
 			}
 		}

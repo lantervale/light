@@ -26,8 +26,8 @@ func TestAnIframeIsBuiltEmptyAndHandedToWhoeverShowsThePage(t *testing.T) {
 		t.Errorf("the iframes were handed twice: %v", again)
 	}
 	one := page.Doc.ByID("one")
-	if one != fresh[0] || one.Tag().String() != "iframe" || len(one.Children()) != 0 || page.Doc.ByID("fallback") != nil {
-		t.Errorf("the iframe was built with what it holds for browsers that show none")
+	if one != fresh[0] || one.TagName() != "iframe" || len(one.Children()) != 1 || page.Doc.ByID("fallback") != nil {
+		t.Errorf("the iframe does not hold what is for browsers that show none, as text")
 	}
 	if page.Doc.Frame(one) != nil {
 		t.Error("the iframe shows a document before it was given one")

@@ -39,12 +39,11 @@ func (s *shown) rows() []string {
 			continue
 		case row.HasClass("zoom"):
 			var parts []string
-			row.Walk(func(n *ui.Node) bool {
+			for n := range row.Descendants() {
 				if label, ok := n.Attr("aria-label"); ok {
 					parts = append(parts, label)
 				}
-				return true
-			})
+			}
 			out = append(out, row.Text()+" ("+strings.Join(parts, ", ")+")")
 			continue
 		}
@@ -57,7 +56,7 @@ func (s *shown) rows() []string {
 		if off, _ := row.Attr("aria-disabled"); off == "true" {
 			cells = append(cells, "(off)")
 		}
-		if len(row.Children()) == 0 || row.Children()[0].Tag().String() != "img" {
+		if len(row.Children()) == 0 || row.Children()[0].TagName() != "img" {
 			s.t.Errorf("the row %v has no glyph", cells)
 		}
 		out = append(out, strings.Join(cells, " "))
@@ -122,7 +121,7 @@ func TestTheMenuHangsFromItsButtonAndListsWhatLightDoes(t *testing.T) {
 	if got := s.rows(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("the menu lists\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	card, notch := s.box("app-menu"), s.choices.Children()[0].Box()
+	card, notch := s.box("app-menu"), s.doc.BorderBox(s.choices.Children()[0])
 	if centre := notch.Center().X; centre < button.X || centre > button.X+button.W || card.Y < button.Y+button.H ||
 		card.X+card.W > bar.X+bar.W {
 		t.Fatalf("the menu %v, its notch %v, does not hang from its button %v", card, notch, button)

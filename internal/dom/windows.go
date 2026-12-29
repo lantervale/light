@@ -165,7 +165,7 @@ func (r *Runtime) ofKin(what string, of int) any {
 		return OwnWindow
 	}
 	if shown := w.Element(of); shown != nil {
-		return r.ref(r.tree.Of(shown))
+		return r.ref(shown)
 	}
 	return 0
 }

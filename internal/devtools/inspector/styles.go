@@ -19,7 +19,7 @@ import (
 // tree shows, nil otherwise.
 func (in *Inspector) element() *ui.Node {
 	n := in.state.selected
-	if n == nil || n.IsText() || in.isHead(n) || in.items[n] == nil || in.page.Doc == nil {
+	if n == nil || n.IsText() || in.items[n] == nil || in.page.Doc == nil {
 		return nil
 	}
 	return n
@@ -50,8 +50,8 @@ func (in *Inspector) shownOf(n *ui.Node) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%p", n)
 	for at := n; at != nil; at = at.Parent() {
-		b.WriteString(" #" + at.ID() + " ." + strings.Join(at.Classes(), " ") + " ;" + at.Style())
-		for _, a := range at.Attrs() {
+		b.WriteString(" #" + at.ID() + " ." + strings.Join(classesOf(at), " ") + " ;" + styleOf(at))
+		for a := range othersOf(at) {
 			b.WriteString(" " + a.Name + "=" + a.Value)
 		}
 	}

@@ -2,56 +2,59 @@ package dom
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf16"
-
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // put sets an attribute of n, and what of n's state it stands for.
-func (r *Runtime) put(n *html.Node, name, value string) {
+func (r *Runtime) put(n *webdom.Node, name, value string) {
 	_, had := attribute(n, name)
+	follow := r.changing(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
+	follow()
 	if name == "src" || name == "srcset" {
 		r.watchImage(n)
 	}
 	r.scriptAttr(n, name, had)
 }
 
-func (r *Runtime) attr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) attr(n *webdom.Node, a arguments) (any, error) {
 	if value, ok := r.tree.Attr(n, a.text(1)); ok {
 		return value, nil
 	}
 	return nothing()
 }
 
-func (r *Runtime) setAttr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) setAttr(n *webdom.Node, a arguments) (any, error) {
 	r.put(n, a.text(1), a.text(2))
 	return nothing()
 }
 
-func (r *Runtime) removeAttr(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	name := a.text(1)
 	if u := r.tree.Node(n); u != nil && name == checked {
 		r.doc.SetChecked(u, false)
 	}
+	follow := r.changing(n, name)
 	r.tree.RemoveAttr(n, name)
+	follow()
 	return nothing()
 }
 
 // attrs are the attributes of n in the order its markup wrote them.
-func (r *Runtime) attrs(n *html.Node, _ arguments) (any, error) {
-	out := make([][2]string, len(n.Attr))
-	for i, a := range n.Attr {
-		out[i] = [2]string{web.QualifiedAttr(a), a.Val}
+func (r *Runtime) attrs(n *webdom.Node, _ arguments) (any, error) {
+	out := [][2]string{}
+	for a := range webdom.AttributesOf(n) {
+		out = append(out, [2]string{a.Name, a.Value})
 	}
 	return out, nil
 }
@@ -83,6 +86,49 @@ func (r *Runtime) takesText(n *ui.Node) bool {
 	return false
 }
 
+// changing is asked before a script changes the attribute name of n, and answers what of n's
+// state to put right after.
+func (r *Runtime) changing(n *webdom.Node, name string) func() {
+	if name == selectedMark && webdom.IsHTML(n, option) {
+		return r.marking(n)
+	}
+	if list := listAsked(n, name); list != nil {
+		was := has(n, name)
+
+		return func() {
+			if was != has(n, name) || name == "size" {
+				r.choosesOne(list, n)
+			}
+		}
+	}
+
+	return r.retyping(n, name)
+}
+
+// retyping is asked before the attribute name of n changes, and answers what to do after: an
+// input that held what was typed and becomes a button, a box to tick or a hidden field has it
+// written on it, as its value. What the other changes of type do is ui's.
+func (r *Runtime) retyping(n *webdom.Node, name string) func() {
+	if name != "type" || !webdom.IsHTML(n, input) || !r.holdsTyped(n) {
+		return func() {}
+	}
+
+	typed := r.doc.Value(n)
+
+	return func() {
+		if typed != "" && !r.takesText(n) {
+			r.tree.SetAttr(n, "value", typed)
+		}
+	}
+}
+
+// holdsTyped reports whether n's value is its own, neither what is written on it nor its files.
+func (r *Runtime) holdsTyped(n *ui.Node) bool {
+	kind, _ := n.Attr("type")
+
+	return r.takesText(n) && !strings.EqualFold(kind, "file")
+}
+
 func (r *Runtime) setValue(n *ui.Node, a arguments) (any, error) {
 	if r.takesText(n) {
 		r.doc.SetValue(n, a.text(1))
@@ -99,10 +145,9 @@ func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) selected(n *ui.Node, _ arguments) (any, error) { return r.doc.Selected(n), nil }
-
-func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetSelected(n, int(a.number(1)))
+// markChanged says a person changed the control n, by a click the page acted on (activated).
+func (r *Runtime) markChanged(n *ui.Node, _ arguments) (any, error) {
+	r.doc.MarkChanged(n)
 	return nothing()
 }
 
@@ -134,14 +179,14 @@ func (r *Runtime) selectedEnds(arguments) (any, error) {
 
 // drawn reports whether light has something to draw n with, which it has
 // not for what a script or a style holds.
-func (r *Runtime) drawn(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) drawn(n *webdom.Node, _ arguments) (any, error) {
 	return r.tree.Node(n) != nil, nil
 }
 
 // selectText selects from a place in the text of a node to one in the
 // text of another, each told in UTF-16 units. Its styles say how the text
 // shows, and so where that is.
-func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) selectText(n *webdom.Node, a arguments) (any, error) {
 	last, err := r.node(a, 2)
 	if err != nil {
 		return nil, err
@@ -154,7 +199,7 @@ func (r *Runtime) selectText(n *html.Node, a arguments) (any, error) {
 	return nothing()
 }
 
-func (r *Runtime) place(n *html.Node, units float64) ui.Position {
+func (r *Runtime) place(n *webdom.Node, units float64) ui.Position {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return ui.Position{}
@@ -176,14 +221,10 @@ func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	return []int{from, to}, nil
 }
 
-// selectRange selects a field's text between two places, to its end
-// for -1.
+// selectRange selects a field's text from one place to another, where the caret
+// stands: a selection backward ends before it begins.
 func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
-	from, to := int(a.number(1)), int(a.number(2))
-	if to < 0 {
-		to = len([]rune(r.doc.Value(n)))
-	}
-	r.doc.SetSelectionRange(n, from, to)
+	r.doc.SetSelectionRange(n, int(a.number(1)), int(a.number(2)))
 	return nothing()
 }
 
@@ -282,7 +323,7 @@ func (r *Runtime) active(arguments) (any, error) {
 func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	b := n.Box()
+	b := r.doc.BorderBox(n)
 	return edged(b), nil
 }
 
@@ -372,10 +413,14 @@ func charactersIn(text string, units int) int {
 // replaced are the elements whose box is a replaced element's, which
 // keeps its size inline.
 //
-//nolint:gochecknoglobals,exhaustive // the replaced elements, not every element there is
-var replaced = map[atom.Atom]bool{
-	atom.Img: true, atom.Video: true, atom.Canvas: true, atom.Iframe: true, atom.Embed: true, atom.Object: true,
-	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
+//nolint:gochecknoglobals // a constant table
+var replaced = map[string]bool{
+	webdom.Img: true, webdom.Video: true, webdom.Canvas: true, webdom.Iframe: true, webdom.Embed: true,
+	webdom.Object: true, webdom.Input: true, webdom.Select: true, webdom.Textarea: true, webdom.Button: true,
+}
+
+func isReplaced(n *webdom.Node) bool {
+	return ofHTML(n) && replaced[webdom.TagName(n)] || webdom.IsSVG(n, webdom.Svg)
 }
 
 // clientBox is what CSSOM View's client and scroll sizes read of an
@@ -384,7 +429,7 @@ var replaced = map[atom.Atom]bool{
 // overflow and at least that padding box. A table's are its border box,
 // with no border, as browsers read it. All are 0 for an inline box that
 // is not a replaced element's, or one not laid out.
-func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
+func (r *Runtime) clientBox(element *webdom.Node, _ arguments) (any, error) {
 	n := r.shown(element)
 	r.fresh()
 	r.reflow(n)
@@ -395,7 +440,7 @@ func (r *Runtime) clientBox(element *html.Node, _ arguments) (any, error) {
 		return none, nil
 	}
 	display, _ := css.ComputedValue(r.doc, n, "display")
-	if display == inlined && !replaced[element.DataAtom] {
+	if display == inlined && !isReplaced(element) {
 		return none, nil
 	}
 
@@ -467,9 +512,55 @@ func (r *Runtime) reveal(n *ui.Node, _ arguments) (any, error) {
 	return nothing()
 }
 
+// at is the element at a point of the view as the page stands now, what a script changed
+// just before laid out, 0 for none.
 func (r *Runtime) at(a arguments) (any, error) {
-	at := geom.Vec2{X: float32(a.number(0)), Y: float32(a.number(1))}
-	return r.refOf(r.doc.ElementAt(at.Scale(r.doc.Zoom()))), nil
+	point := r.pointed(a)
+	n := r.nodeOf(r.doc.ElementAt(point))
+	if n == nil || !r.tree.Connected(n) {
+		return 0, nil
+	}
+
+	return r.ref(n), nil
+}
+
+// allAt are the elements at a point of the view, front to back.
+func (r *Runtime) allAt(a arguments) (any, error) {
+	refs := []int{}
+	for _, u := range r.doc.ElementsAt(r.pointed(a)) {
+		n := r.nodeOf(u)
+		if n == nil || !r.tree.Connected(n) {
+			continue
+		}
+		refs = append(refs, r.ref(n))
+	}
+
+	return slices.Compact(refs), nil
+}
+
+// caretAt is the place in a text at a point of the view: its text node or its field, and how
+// many characters stand before it. It is nothing where no text is.
+func (r *Runtime) caretAt(a arguments) (any, error) {
+	place, ok := r.doc.PositionAt(r.pointed(a))
+	n := r.nodeOf(place.Node)
+	if !ok || n == nil || !r.tree.Connected(n) {
+		return nothing()
+	}
+
+	offset := place.Offset
+	if place.Node.IsText() {
+		offset = r.doc.WrittenOffset(place.Node, offset)
+	}
+
+	return []int{r.ref(n), offset}, nil
+}
+
+// pointed is the point a script names, in the page as it stands now.
+func (r *Runtime) pointed(a arguments) geom.Vec2 {
+	r.fresh()
+	r.layout()
+
+	return geom.V2(float32(a.number(0)), float32(a.number(1))).Scale(r.doc.Zoom())
 }
 
 // void are the elements written without an end.
@@ -491,9 +582,9 @@ var raw = map[string]bool{
 
 // html is the markup of what n holds, of n too when asked for its
 // outer markup, as a browser writes it.
-func (r *Runtime) html(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) html(n *webdom.Node, a arguments) (any, error) {
 	if r.xmlOf(n) {
-		return web.MarkupXML(n, a.flag(1), r.prefixOf), nil
+		return web.MarkupXML(n, a.flag(1)), nil
 	}
 	var out strings.Builder
 	if a.flag(1) {
@@ -504,42 +595,40 @@ func (r *Runtime) html(n *html.Node, a arguments) (any, error) {
 	return out.String(), nil
 }
 
-func (r *Runtime) inner(out *strings.Builder, n *html.Node) {
+func (r *Runtime) inner(out *strings.Builder, n *webdom.Node) {
 	holder := n
 	if content := r.tree.Content(n); content != nil {
 		holder = content
 	}
-	for c := holder.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(holder); c != nil; c = webdom.NextSibling(c) {
 		r.write(out, c)
 	}
 }
 
-func (r *Runtime) write(out *strings.Builder, n *html.Node) {
-	switch n.Type { //nolint:exhaustive // the tree has no other
-	case html.TextNode:
-		if p := n.Parent; p != nil && p.Type == html.ElementNode && p.Namespace == "" && raw[p.Data] {
-			out.WriteString(n.Data)
+func (r *Runtime) write(out *strings.Builder, n *webdom.Node) {
+	switch webdom.KindOf(n) {
+	case webdom.KindText, webdom.KindCDATA:
+		if p := webdom.Parent(n); p != nil && ofHTML(p) && raw[webdom.TagName(p)] {
+			out.WriteString(webdom.Text(n))
 		} else {
-			out.WriteString(textEscaper.Replace(n.Data))
+			out.WriteString(textEscaper.Replace(webdom.Text(n)))
 		}
-	case html.CommentNode:
-		if n.Namespace == web.Instruction {
-			out.WriteString("<?" + web.InstructionTarget(n) + " " + n.Data + ">")
-			return
-		}
-		out.WriteString("<!--" + n.Data + "-->")
-	case html.DoctypeNode:
-		out.WriteString("<!DOCTYPE " + n.Data + ">")
-	case html.DocumentNode:
+	case webdom.KindInstruction:
+		out.WriteString("<?" + webdom.TagName(n) + " " + webdom.Text(n) + ">")
+	case webdom.KindComment:
+		out.WriteString("<!--" + webdom.Text(n) + "-->")
+	case webdom.KindDoctype:
+		out.WriteString("<!DOCTYPE " + webdom.TagName(n) + ">")
+	case webdom.KindDocument:
 		r.inner(out, n)
-	case html.ElementNode:
+	case webdom.KindElement:
 		name := r.written(n)
 		out.WriteString("<" + name)
-		for _, attribute := range n.Attr {
-			out.WriteString(" " + web.QualifiedAttr(attribute) + `="` + valueEscaper.Replace(attribute.Val) + `"`)
+		for a := range webdom.AttributesOf(n) {
+			out.WriteString(" " + a.Name + `="` + valueEscaper.Replace(a.Value) + `"`)
 		}
 		out.WriteString(">")
-		if n.Namespace == "" && void[n.Data] {
+		if ofHTML(n) && void[webdom.TagName(n)] {
 			return
 		}
 		r.inner(out, n)

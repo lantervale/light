@@ -91,13 +91,14 @@ class Image extends HTMLImageElement {
   }
 }
 class Option extends HTMLOptionElement {
-  constructor(text = "", value, _, selected) {
+  constructor(text = "", value, marked, selected) {
     const made = host("create", "option");
     super(token, made, "option");
     wrappers.set(made, this);
     this.textContent = text;
     if (value !== undefined) this.value = value;
-    if (selected) this.selected = true;
+    if (marked) this.setAttribute("selected", "");
+    if (Boolean(selected) !== this.hasAttribute("selected")) choosesLater(this, Boolean(selected));
   }
 }
 
@@ -242,27 +243,55 @@ const readerSends = (form, init) => {
 };
 const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? document : wrap(ref));
 
-// sweep lets go of the objects of nodes that left the page: one that no
-// script holds any more is light's to forget.
+// mate has the objects of the nodes of a tree out of the page, by their
+// numbers, hold each other (matesOf), and lets go of them. moved is whether a
+// node may have moved since the last sweep, at the state of the trees matedAsOf.
+let matedAsOf = -1;
+const mate = (refs, moved) => {
+  const mates = [];
+  let fresh = false;
+  for (const ref of refs) {
+    const kept = wrappers.get(ref);
+    const weak = kept instanceof WeakRef;
+    const node = weak ? kept.deref() : kept;
+    if (!node) continue;
+    mates.push(node);
+    if (weak) continue;
+    wrappers.set(ref, new WeakRef(node));
+    fresh = true;
+  }
+  if (fresh || moved && !matedAlready(mates)) for (const node of mates) tie(node, mates);
+};
+// matedAlready reports whether mates, in the order of their numbers, are those of a
+// tree as the last sweep left it: most are, whatever else of the page moves.
+const matedAlready = (mates) => {
+  const known = mates.length > 0 ? matesOf(mates[0]) : undefined;
+  if (known === undefined || known.length !== mates.length) return false;
+  return mates.every((node, at) => known[at] === node && matesOf(node) === known);
+};
+
+// sweep lets go of the objects of nodes that left the page: those of a tree
+// that no script holds a node of any more are light's to forget.
 const sweep = () => {
   const [detached, attached] = host("handles");
-  for (const ref of detached) {
-    const node = wrappers.get(ref);
-    if (node && !(node instanceof WeakRef)) wrappers.set(ref, new WeakRef(node));
-  }
+  const moved = matedAsOf !== bag.places;
+  for (const refs of detached) mate(refs, moved);
   for (const ref of attached) {
-    const node = wrappers.get(ref);
-    if (node instanceof WeakRef) {
-      const alive = node.deref();
-      if (alive) wrappers.set(ref, alive);
-    }
+    const kept = wrappers.get(ref);
+    const node = kept instanceof WeakRef ? kept.deref() : kept;
+    if (!node) continue;
+    if (node !== kept) wrappers.set(ref, node);
+    if (matesOf(node) !== undefined) tie(node, undefined);
   }
+  movedAgain.length = 0;
   const dead = [];
   for (const [ref, node] of wrappers) {
     if (node instanceof WeakRef && node.deref() === undefined) dead.push(ref);
   }
-  for (const ref of dead) wrappers.delete(ref);
+  // Light's first: a sweep stopped between the two leaves them to the next one.
   if (dead.length) host("release", dead);
+  for (const ref of dead) wrappers.delete(ref);
+  matedAsOf = bag.places;
   return wrappers.size;
 };
 
@@ -282,16 +311,19 @@ const calls = {
   permission: permissionAnswered,
   noteClicked,
   // event fires an event at a node, the window or the document, and
-  // says whether its default was prevented.
+  // says whether ember must leave its default: it was prevented, or
+  // acted on here (carries).
   event(ref, type, init) {
     const target = targetOf(ref);
     if (!target) return false;
     if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
-    checking = Boolean(init && init.checks);
+    const event = eventOf(type, init || {});
+    const outer = carrying;
+    carrying = Boolean(init && init.carries);
     try {
-      return !dispatch(target, eventOf(type, init || {}));
+      return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
-      checking = false;
+      carrying = outer;
     }
   },
   // sendForm sends a form as its reader asked.
@@ -357,6 +389,10 @@ const calls = {
   script(ref) { document.currentScript = wrap(ref); },
   // declareShadows gives the page the shadow roots its markup declares.
   declareShadows() { declareShadows(document); },
+  // cameOpen tells of the details the page's markup has open, and uiWrote of an attribute ember
+  // wrote.
+  cameOpen() { cameOpen([document]); },
+  uiWrote,
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;
@@ -364,6 +400,7 @@ const calls = {
     if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
     if (state === "complete") {
       dispatch(window, new Event("load"));
+      host("refill");
       dispatch(window, new PageTransitionEvent("pageshow"));
     }
   },

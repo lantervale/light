@@ -128,11 +128,6 @@ type Screen struct {
 	fields     []func()
 	relist     func()
 	visitsSeen uint64
-	// cacheLines are what says the state of each cache on the Tuning
-	// page, nil while it is not shown, and cachesNext when they say it
-	// again.
-	cacheLines map[cacheKey]*ui.Node
-	cachesNext time.Time
 	// cut is the bar of a page whose end is not shown.
 	cut cutBar
 	// shutSeen is how many times the tabs closed had changed when the
@@ -175,6 +170,9 @@ type Screen struct {
 	// completing is the list under the address field while it is typed
 	// in (complete.go).
 	completing completion
+	// inTools is whether the last press was in the developer tools, which
+	// then keep the keyboard (lendKeys).
+	inTools bool
 	// find is the card that finds words in the page, and its marks.
 	find findCard
 	// desk is the page that translates a text, and rendered what the
@@ -203,6 +201,12 @@ type Screen struct {
 
 	// sessions is what each open tab holds beside its addresses.
 	sessions map[*tabs.Tab]*session
+	// leftPages are the pages its tabs left and hold, the oldest first (leftpages.go).
+	leftPages []leftPage
+	// answersKept counts the answers of forms kept so far.
+	answersKept int
+	// resending is the question whether a form is sent again, its node nil while none is asked.
+	resending resending
 	// landed brings what ended off the frame to the screen's frame,
 	// which runs it.
 	landed chan func()
@@ -383,6 +387,10 @@ func (s *Screen) build() {
 		Storage:     s.storedBy,
 		Browse:      s.browseStored,
 		Copy:        func(text string) { s.win.SetClipboard(text) },
+		Caches:      s.cachesHeld,
+		EmptyCache:  func(name string, shared bool) { s.emptyCache(cacheKey{name: name, shared: shared}) },
+		Limits:      func() { s.OpenInNewTab(own + tuningName) },
+		FrameIn:     func(in time.Duration) { s.win.RequestFrameAt(time.Now().Add(in)) },
 		Export:      func() { s.saveHAR(0, false) },
 		Title:       s.titled,
 		Version:     s.opts.Version,
@@ -419,9 +427,9 @@ func (s *Screen) Open(address string) {
 	if s.place(address) {
 		return
 	}
-	s.depart(address, false, func() {
+	s.depart(address, s.session().answersForm(address), func() {
 		s.keep(tab)
-		tab.Visit(address)
+		s.sessionOf(tab).visited(tab, address)
 		s.visit(address)
 	})
 }
@@ -461,7 +469,6 @@ func (s *Screen) tick() {
 	s.recordFrame()
 	s.tools.Update()
 	s.watchDownloads()
-	s.watchCaches()
 	s.watchHistory()
 	s.watchShut()
 	s.watchBookmarks()
@@ -485,8 +492,10 @@ func (s *Screen) tick() {
 	s.followComplete()
 	s.followPicked()
 	s.followFind()
+	s.followSendAgain()
 	s.runScripts()
 	s.tellCut()
+	s.lendKeys()
 	if s.host != nil {
 		page := s.session().pages[s.browser.Tab().Current()]
 		s.broken(page)
@@ -534,10 +543,10 @@ func (s *Screen) show() {
 	tab, session := s.browser.Tab(), s.session()
 	empty(s.view)
 	s.host, s.alone, s.listed, s.fields, s.relist, s.relistMarks = nil, nil, nil, nil, nil, nil
-	s.cacheLines = nil
 	s.view.Append(s.page(tab.Current()))
 	s.showTabs()
 	s.leave(tab, session)
+	s.boundLeft()
 	s.quitFrames(tab, session)
 	s.showNavigation()
 	s.tools.SetDark(s.dark())

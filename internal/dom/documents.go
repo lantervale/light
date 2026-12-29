@@ -2,13 +2,10 @@ package dom
 
 import (
 	"errors"
-	"maps"
 	"strings"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // A document a script makes (createHTMLDocument, createDocument, new
@@ -17,8 +14,8 @@ import (
 // tree does not hold, and the nodes under it. Every node made by it,
 // read into it or put in it is its own (owners), and one that moves
 // between documents changes hands as it is put. Such a document has
-// no window: ui has nothing of its nodes, so nothing of it is fetched,
-// shown or focused, and no script of it runs.
+// no window: nothing of it is fetched, shown or focused, and no script of
+// it runs.
 
 // made is what a document a script made says of itself.
 type made struct {
@@ -30,6 +27,10 @@ type made struct {
 	xml, created bool
 	// quirks is one in quirks mode.
 	quirks bool
+	// nodes counts those of the document, but for itself (nodeRecords.owned),
+	// and lingered is that count when the document was last to be forgotten, and
+	// a node of it was held elsewhere (forget).
+	nodes, lingered int
 }
 
 const (
@@ -40,51 +41,47 @@ const (
 
 // home is the document a script made that n is of, n itself for such
 // a document, nil for a node of the page.
-func (r *Runtime) home(n *html.Node) *html.Node {
-	if r.docs[n] != nil {
+func (r *Runtime) home(n *webdom.Node) *webdom.Node {
+	if r.documentOf(n) != nil {
 		return n
 	}
-	return r.owners[n]
+	return r.ownerOf(n)
 }
 
 // xmlOf reports whether n is of a document read by XML's rules.
-func (r *Runtime) xmlOf(n *html.Node) bool {
+func (r *Runtime) xmlOf(n *webdom.Node) bool {
 	if d := r.home(n); d != nil {
-		return r.docs[d].xml
+		return r.documentOf(d).xml
 	}
 	return r.tree.XML()
 }
 
 // each visits n, what is under it and what its templates hold.
-func (r *Runtime) each(n *html.Node, visit func(*html.Node)) {
+func (r *Runtime) each(n *webdom.Node, visit func(*webdom.Node)) {
 	visit(n)
 	if content := r.tree.Content(n); content != nil {
 		r.each(content, visit)
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		r.each(c, visit)
 	}
 }
 
 // adopt makes n and what is under it the nodes of a document a script
-// made, of the page for nil. What ui had of them is let go of: a
-// document a script made shows nothing.
-func (r *Runtime) adopt(n, to *html.Node) {
-	delete(r.loose, n)
-	r.each(n, func(c *html.Node) {
-		if to == nil {
-			delete(r.owners, c)
-			return
-		}
-		r.owners[c] = to
-		r.tree.Unshow(c)
+// made, of the page for nil, and r's: they may be of a document that
+// closed. What ui had of them is let go of: a document a script made
+// shows nothing.
+func (r *Runtime) adopt(n, to *webdom.Node) {
+	r.note(n, func(k *nodeRecord) { k.loose = false })
+	r.each(n, func(c *webdom.Node) {
+		r.note(c, func(k *nodeRecord) { k.keeper, k.owner = r, to })
 	})
 }
 
 // own makes n a node of the document the argument at names, when it
 // names one a script made.
-func (r *Runtime) own(n *html.Node, a arguments, at int) int {
-	if d := r.nodes[int(a.number(at))]; d != nil && r.docs[d] != nil {
+func (r *Runtime) own(n *webdom.Node, a arguments, at int) int {
+	if d := r.nodes[int(a.number(at))]; d != nil && r.documentOf(d) != nil {
 		r.adopt(n, d)
 	}
 	return r.ref(n)
@@ -92,21 +89,24 @@ func (r *Runtime) own(n *html.Node, a arguments, at int) int {
 
 // register makes root a document a script made: its nodes are its
 // own, and its scripts never run, wherever they are put.
-func (r *Runtime) register(root *html.Node, what made) (int, error) {
+func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
+	what.nodes, what.lingered = 0, 0 // a copy of another's (cloned)
+	r.note(root, func(k *nodeRecord) { k.document = &what })
 	count := 0
-	r.each(root, func(c *html.Node) {
+	r.each(root, func(c *webdom.Node) {
 		count++
-		if c != root {
-			r.owners[c] = root
-		}
-		if c.Type == html.ElementNode && c.DataAtom == atom.Script {
-			r.ran[c] = true
-		}
+		r.note(c, func(k *nodeRecord) {
+			if c != root {
+				k.owner = root
+			}
+			if isScript(c) {
+				k.ran = true
+			}
+		})
 	})
 	if r.made += count; r.made > maxNodes {
 		return 0, errTooManyNodes
 	}
-	r.docs[root] = &what
 	return r.ref(root), nil
 }
 
@@ -118,20 +118,21 @@ func (r *Runtime) documents(a arguments) (any, error) {
 	case "page":
 		return r.ref(r.tree.Root()), nil
 	case "new":
-		return r.register(&html.Node{Type: html.DocumentNode}, made{media: a.text(1), xml: a.text(1) != htmlMedia,
-			created: a.flag(2), address: a.text(3)})
+		return r.register(webdom.NewOfKind(webdom.KindDocument, "", ""), made{
+			media: a.text(1), xml: a.text(1) != htmlMedia, created: a.flag(2), address: a.text(3)})
 	case "html":
 		return r.register(r.tree.Parsed(blank), made{media: htmlMedia})
 	case "parse":
 		return r.parsed(a)
 	case "doctype":
-		return r.own(&html.Node{Type: html.DoctypeNode, Data: a.text(1), Attr: []html.Attribute{
-			{Key: "public", Val: a.text(2)}, {Key: "system", Val: a.text(3)}}}, a, 4), nil
+		doctype := webdom.NewOfKind(webdom.KindDoctype, a.text(1), "")
+		webdom.SetAttr(doctype, "public", a.text(2))
+		webdom.SetAttr(doctype, "system", a.text(3))
+		return r.own(doctype, a, 4), nil
 	case "pi":
-		return r.own(&html.Node{Type: html.CommentNode, Namespace: web.Instruction, Data: a.text(2),
-			Attr: []html.Attribute{{Key: a.text(1)}}}, a, 3), nil
+		return r.own(webdom.NewOfKind(webdom.KindInstruction, a.text(1), a.text(2)), a, 3), nil
 	case "cdata":
-		return r.own(&html.Node{Type: html.TextNode, Namespace: web.CDATASection, Data: a.text(1)}, a, 2), nil
+		return r.own(webdom.NewOfKind(webdom.KindCDATA, "", a.text(1)), a, 2), nil
 	}
 	n, err := r.node(a, 1)
 	if err != nil {
@@ -145,22 +146,22 @@ func (r *Runtime) documents(a arguments) (any, error) {
 
 // asked answers what scripts ask of a document, or of a node about
 // its document.
-func (r *Runtime) answers(what string, n *html.Node, a arguments) (any, error) {
+func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error) {
 	switch what {
 	case "owner":
-		return r.pageOr(r.owners[n], 0), nil
+		return r.pageOr(r.ownerOf(n), 0), nil
 	case "xml":
 		return r.xmlOf(n), nil
 	case "prefix":
-		return r.prefixOf(n), nil
+		return webdom.Prefix(n), nil
 	case "info":
-		if d := r.docs[n]; d != nil {
+		if d := r.documentOf(n); d != nil {
 			return []any{d.media, d.xml, d.address, "", d.quirks}, nil
 		}
 		return []any{r.page.Media, r.tree.XML(), r.page.Address, r.page.Encoding, r.tree.Quirks()}, nil
 	case "parts":
-		top := element(n, 0)
-		return []int{r.ref(firstElement(n)), r.ref(element(top, atom.Head)), r.ref(element(top, atom.Body))}, nil
+		top := element(n, "")
+		return []int{r.ref(firstElement(n)), r.ref(element(top, webdom.Head)), r.ref(element(top, webdom.Body))}, nil
 	case "byId":
 		return r.ref(r.identified(n, a.text(2))), nil
 	case "tagged":
@@ -171,7 +172,7 @@ func (r *Runtime) answers(what string, n *html.Node, a arguments) (any, error) {
 			return nil, missing
 		}
 		to := n
-		if r.docs[n] == nil {
+		if r.documentOf(n) == nil {
 			to = nil
 		}
 		r.receive(child)
@@ -186,16 +187,16 @@ func (r *Runtime) answers(what string, n *html.Node, a arguments) (any, error) {
 	case "clone":
 		return r.cloned(n, a.flag(2))
 	case "markup":
-		return web.MarkupXML(n, true, r.prefixOf), nil
+		return web.MarkupXML(n, true), nil
 	}
 	return nil, errors.New("light: no operation of documents named " + what)
 }
 
 // firstElement is the first child of n that is an element, whatever
 // its namespace.
-func firstElement(n *html.Node) *html.Node {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode {
+func firstElement(n *webdom.Node) *webdom.Node {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) == webdom.KindElement {
 			return c
 		}
 	}
@@ -204,7 +205,7 @@ func firstElement(n *html.Node) *html.Node {
 
 // identified is the first element under root of that id, nil for none:
 // the page's own document knows its ids, one a script made is walked.
-func (r *Runtime) identified(root *html.Node, id string) *html.Node {
+func (r *Runtime) identified(root *webdom.Node, id string) *webdom.Node {
 	if root == r.tree.Root() {
 		return r.tree.ByID(id)
 	}
@@ -212,9 +213,9 @@ func (r *Runtime) identified(root *html.Node, id string) *html.Node {
 		return nil
 	}
 
-	var found *html.Node
-	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && web.IDOf(n) == id {
+	var found *webdom.Node
+	walk(root, func(n *webdom.Node) bool {
+		if webdom.KindOf(n) == webdom.KindElement && web.IDOf(n) == id {
 			found = n
 		}
 		return found == nil
@@ -235,12 +236,11 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 	}
 	root := r.tree.Parsed
 	if web.IsXML(media) {
-		read, prefixes, err := web.ParseXML(source)
+		read, err := web.ParseXML(source)
 		if err != nil {
 			return []any{0, err.Error()}, nil //nolint:nilerr // told to the script, which decides
 		}
-		maps.Copy(r.prefixes, prefixes)
-		root = func(string) *html.Node { return read }
+		root = func(string) *webdom.Node { return read }
 	}
 	parsed := root(source)
 	what := made{
@@ -255,15 +255,15 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 
 // cloned is a copy of the document n, of what it holds too when deep:
 // a document a script made, of the kind n is.
-func (r *Runtime) cloned(n *html.Node, deep bool) (any, error) {
+func (r *Runtime) cloned(n *webdom.Node, deep bool) (any, error) {
 	what := made{media: r.page.Media, xml: r.tree.XML(), quirks: r.tree.Quirks()}
-	if d := r.docs[n]; d != nil {
+	if d := r.documentOf(n); d != nil {
 		what = *d
 	}
-	root := &html.Node{Type: html.DocumentNode}
+	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	if deep {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			root.AppendChild(r.copyOf(c, true))
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+			webdom.Append(root, r.copyOf(c, true))
 		}
 	}
 	return r.register(root, what)
@@ -286,30 +286,31 @@ func lowerASCII(text string) string {
 // of one a script made with one. With a namespace
 // named, as the tree names it, they are those of that local name in
 // it, "*" for any.
-func (r *Runtime) tagged(root *html.Node, a arguments) []*html.Node {
+func (r *Runtime) tagged(root *webdom.Node, a arguments) []*webdom.Node {
 	name, lower := a.text(2), lowerASCII(a.text(2))
 	space, spaced := "", len(a) > 3 && a[3] != nil
 	if spaced {
 		space = a.text(3)
 	}
 	folds := !r.xmlOf(root)
-	var found []*html.Node
-	walk(root, func(n *html.Node) bool {
-		if n.Type != html.ElementNode {
+	var found []*webdom.Node
+	walk(root, func(n *webdom.Node) bool {
+		if webdom.KindOf(n) != webdom.KindElement {
 			return true
 		}
 		switch {
 		case spaced:
-			if (space == "*" || n.Namespace == space) && (name == "*" || n.Data == name) {
+			in := space == "*" || spaceName(n) == space
+			if in && (name == "*" || webdom.TagName(n) == name) {
 				found = append(found, n)
 			}
 		default:
-			written := n.Data
-			if prefix := r.prefixOf(n); prefix != "" {
-				written = prefix + ":" + n.Data
+			written := webdom.TagName(n)
+			if prefix := webdom.Prefix(n); prefix != "" {
+				written = prefix + ":" + written
 			}
-			if name == "*" || written == name && (!folds || n.Namespace != "" || name == lower) ||
-				folds && n.Namespace == "" && written == lower {
+			if name == "*" || written == name && (!folds || !ofHTML(n) || name == lower) ||
+				folds && ofHTML(n) && written == lower {
 				found = append(found, n)
 			}
 		}
@@ -321,24 +322,23 @@ func (r *Runtime) tagged(root *html.Node, a arguments) []*html.Node {
 // markupIn is markup read as what n holds: by XML's rules in a
 // document of XML, where what is not well-formed is refused whole.
 // Its scripts never run, and its nodes are of n's document.
-func (r *Runtime) markupIn(text string, n *html.Node) ([]*html.Node, error) {
-	var nodes []*html.Node
+func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) {
+	var nodes []*webdom.Node
 	if r.xmlOf(n) {
-		read, prefixes, err := web.ParseXMLFragment(text, web.XMLScopeOf(n))
+		read, err := web.ParseXMLFragment(text, web.XMLScopeOf(n))
 		if err != nil {
 			return nil, errors.New("SyntaxError: " + err.Error())
 		}
-		maps.Copy(r.prefixes, prefixes)
 		nodes = read
 		for _, c := range nodes {
-			r.each(c, func(c *html.Node) {
-				if c.Type == html.ElementNode && c.DataAtom == atom.Script {
-					r.ran[c] = true
+			r.each(c, func(c *webdom.Node) {
+				if isScript(c) {
+					r.neverRuns(c)
 				}
 			})
 		}
 	} else {
-		nodes = r.markup(text, n.Data)
+		nodes = r.markup(text, webdom.TagName(n))
 	}
 	if d := r.home(n); d != nil {
 		for _, c := range nodes {

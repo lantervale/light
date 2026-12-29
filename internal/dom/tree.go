@@ -8,13 +8,11 @@ import (
 	"strings"
 	"sync"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
-	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // The names scripts know the nodes that are no element by.
@@ -27,18 +25,17 @@ const (
 	cdataTag    = "#cdata-section"
 )
 
-// Scripts read the page's tree as its HTML was read (web.Tree): every
-// element, text and comment, shown or not. What ui shows of a node is
-// asked of the tree, which keeps it like the node.
+// Scripts read and change the nodes the page is shown from (web.Tree): every
+// element, text and comment of them, drawn or not.
 
-// element is the first child of n that is an element of that tag, nil
-// for none.
-func element(n *html.Node, tag atom.Atom) *html.Node {
+// element is the first child of n that is the element of HTML of that name, any
+// for "", nil for none.
+func element(n *webdom.Node, name string) *webdom.Node {
 	if n == nil {
 		return nil
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode && (tag == 0 || c.DataAtom == tag) && c.Namespace == "" {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if ofHTML(c) && (name == "" || webdom.TagName(c) == name) {
 			return c
 		}
 	}
@@ -46,17 +43,17 @@ func element(n *html.Node, tag atom.Atom) *html.Node {
 }
 
 // top is the page's html element, nil for a page left without one.
-func (r *Runtime) top() *html.Node { return element(r.tree.Root(), 0) }
+func (r *Runtime) top() *webdom.Node { return element(r.tree.Root(), "") }
 
-func (r *Runtime) head() *html.Node { return element(r.top(), atom.Head) }
+func (r *Runtime) head() *webdom.Node { return element(r.top(), webdom.Head) }
 
-func (r *Runtime) body() *html.Node { return element(r.top(), atom.Body) }
+func (r *Runtime) body() *webdom.Node { return element(r.top(), webdom.Body) }
 
 // kids are the children of n, its elements only when asked.
-func kids(n *html.Node, elements bool) []*html.Node {
-	var out []*html.Node
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if !elements || c.Type == html.ElementNode {
+func kids(n *webdom.Node, elements bool) []*webdom.Node {
+	var out []*webdom.Node
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if !elements || webdom.KindOf(c) == webdom.KindElement {
 			out = append(out, c)
 		}
 	}
@@ -65,8 +62,8 @@ func kids(n *html.Node, elements bool) []*html.Node {
 
 // walk visits the nodes under root in document order, root left out,
 // until visit says to stop.
-func walk(root *html.Node, visit func(*html.Node) bool) bool {
-	for c := root.FirstChild; c != nil; c = c.NextSibling {
+func walk(root *webdom.Node, visit func(*webdom.Node) bool) bool {
+	for c := webdom.FirstChild(root); c != nil; c = webdom.NextSibling(c) {
 		if !visit(c) || !walk(c, visit) {
 			return false
 		}
@@ -75,8 +72,8 @@ func walk(root *html.Node, visit func(*html.Node) bool) bool {
 }
 
 // within reports whether n is root or under it.
-func within(root, n *html.Node) bool {
-	for ; n != nil; n = n.Parent {
+func within(root, n *webdom.Node) bool {
+	for ; n != nil; n = webdom.Parent(n) {
 		if n == root {
 			return true
 		}
@@ -96,12 +93,12 @@ func inside(root, u *ui.Node) bool {
 
 // connected reports whether what u shows is in the page.
 func (r *Runtime) connected(u *ui.Node) bool {
-	n := r.tree.Of(u)
+	n := u
 	return n != nil && r.tree.Connected(n)
 }
 
 // tagOf is the name the page gave u's element.
-func (r *Runtime) tagOf(u *ui.Node) string { return r.tree.Tag(u) }
+func (r *Runtime) tagOf(u *ui.Node) string { return webdom.TagName(u) }
 
 // nameOf is the name scripts know n by: an element's tag, after its
 // namespace when it is not HTML's ("svg:path"), in braces when it is
@@ -110,22 +107,20 @@ func (r *Runtime) tagOf(u *ui.Node) string { return r.tree.Tag(u) }
 // processing instruction's is its target after a question mark, and a
 // document a script made says whether createDocument made it, which
 // makes it an XMLDocument.
-func (r *Runtime) nameOf(n *html.Node) string {
-	switch n.Type { //nolint:exhaustive // the tree has no other
-	case html.TextNode:
-		if n.Namespace == web.CDATASection {
-			return cdataTag
-		}
+func (r *Runtime) nameOf(n *webdom.Node) string {
+	switch webdom.KindOf(n) { //nolint:exhaustive // the tree has no other
+	case webdom.KindText:
 		return textTag
-	case html.CommentNode:
-		if n.Namespace == web.Instruction {
-			return "?" + web.InstructionTarget(n)
-		}
+	case webdom.KindCDATA:
+		return cdataTag
+	case webdom.KindComment:
 		return commentTag
-	case html.DoctypeNode:
+	case webdom.KindInstruction:
+		return "?" + webdom.TagName(n)
+	case webdom.KindDoctype:
 		return doctypeTag
-	case html.DocumentNode:
-		switch d := r.docs[n]; {
+	case webdom.KindDocument:
+		switch d := r.documentOf(n); {
 		case n == r.tree.Root():
 			return documentTag
 		case d != nil && d.created:
@@ -135,18 +130,18 @@ func (r *Runtime) nameOf(n *html.Node) string {
 		}
 		return fragmentTag
 	}
-	switch n.Namespace {
-	case "":
-		if strings.Contains(n.Data, ":") {
-			return ":" + n.Data
+	name := webdom.TagName(n)
+	switch space := webdom.NamespaceOf(n); space {
+	case webdom.NamespaceHTML:
+		if strings.Contains(name, ":") {
+			return ":" + name
 		}
-		return n.Data
-	case "svg", "math":
-		return n.Namespace + ":" + n.Data
-	case web.NoNamespace:
-		return "{}" + n.Data
+		return name
+	case webdom.NamespaceSVG, webdom.NamespaceMathML:
+		return spaceName(n) + ":" + name
+	default:
+		return "{" + space + "}" + name
 	}
-	return "{" + n.Namespace + "}" + n.Data
 }
 
 func (r *Runtime) document(arguments) (any, error) {
@@ -158,51 +153,76 @@ func (r *Runtime) document(arguments) (any, error) {
 func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.Root(), false)), nil }
 
 // tag is the name scripts make the object of n by, after a space when n
-// is of a document a script made.
-func (r *Runtime) tag(n *html.Node, _ arguments) (any, error) {
+// is of a document a script made. Before it stands "~12 " when the node of
+// that number is a mate of n's.
+func (r *Runtime) tag(n *webdom.Node, _ arguments) (any, error) {
 	name := r.nameOf(n)
-	if r.owners[n] != nil {
-		return " " + name, nil
+	if r.ownerOf(n) != nil {
+		name = " " + name
+	}
+	if mate := r.mateOf(n); mate != 0 {
+		name = "~" + strconv.Itoa(mate) + " " + name
 	}
 
 	return name, nil
 }
 
-// parent is the number of n's parent, 0 for none, and "document" for a
-// child of the document.
-func (r *Runtime) parent(n *html.Node, _ arguments) (any, error) {
-	if n.Parent != nil && n.Parent == r.tree.Root() {
-		return r.pageOr(nil, "document"), nil
+// mateOf is the number of a node whose object holds those of the tree n is
+// in, one out of the page as the last sweep found it; 0 for none.
+func (r *Runtime) mateOf(n *webdom.Node) int {
+	if len(r.apart) == 0 {
+		return 0
 	}
-	return r.ref(n.Parent), nil
+
+	return r.apart[r.outermost(n)]
 }
 
-func (r *Runtime) children(n *html.Node, a arguments) (any, error) {
+// parent is the number of n's parent, 0 for none, and "document" for a
+// child of the document.
+func (r *Runtime) parent(n *webdom.Node, _ arguments) (any, error) {
+	if webdom.Parent(n) != nil && webdom.Parent(n) == r.tree.Root() {
+		return r.pageOr(nil, "document"), nil
+	}
+	return r.ref(webdom.Parent(n)), nil
+}
+
+func (r *Runtime) children(n *webdom.Node, a arguments) (any, error) {
 	return r.refs(kids(n, a.flag(1))), nil
 }
 
 // child is the first child of n, or its last when asked for -1.
-func (r *Runtime) child(n *html.Node, a arguments) (any, error) {
-	c, step := n.FirstChild, func(c *html.Node) *html.Node { return c.NextSibling }
+func (r *Runtime) child(n *webdom.Node, a arguments) (any, error) {
+	c, step := webdom.FirstChild(n), webdom.NextSibling
 	if a.number(1) < 0 {
-		c, step = n.LastChild, func(c *html.Node) *html.Node { return c.PrevSibling }
+		c, step = webdom.LastChild(n), webdom.PreviousSibling
 	}
 	for ; c != nil; c = step(c) {
-		if !a.flag(2) || c.Type == html.ElementNode {
+		if !a.flag(2) || webdom.KindOf(c) == webdom.KindElement {
 			return r.ref(c), nil
 		}
 	}
 	return 0, nil
 }
 
+// holdsAny reports whether n has a child, and elementCount says how many of them are elements.
+// Neither numbers one: a number no script has an object for is never let go of, nor is the tree
+// it is in.
+func (r *Runtime) holdsAny(n *webdom.Node, _ arguments) (any, error) {
+	return webdom.FirstChild(n) != nil, nil
+}
+
+func (r *Runtime) elementCount(n *webdom.Node, _ arguments) (any, error) {
+	return len(kids(n, true)), nil
+}
+
 // sibling is the node after n among its parent's, before it for -1.
-func (r *Runtime) sibling(n *html.Node, a arguments) (any, error) {
-	step := func(c *html.Node) *html.Node { return c.NextSibling }
+func (r *Runtime) sibling(n *webdom.Node, a arguments) (any, error) {
+	step := webdom.NextSibling
 	if a.number(1) < 0 {
-		step = func(c *html.Node) *html.Node { return c.PrevSibling }
+		step = webdom.PreviousSibling
 	}
 	for c := step(n); c != nil; c = step(c) {
-		if !a.flag(2) || c.Type == html.ElementNode {
+		if !a.flag(2) || webdom.KindOf(c) == webdom.KindElement {
 			return r.ref(c), nil
 		}
 	}
@@ -211,11 +231,11 @@ func (r *Runtime) sibling(n *html.Node, a arguments) (any, error) {
 
 // isConnected reports whether n is in a document: the page, or one a
 // script made.
-func (r *Runtime) isConnected(n *html.Node, _ arguments) (any, error) {
-	return r.tree.Connected(n) || r.docs[lineage(n)[0]] != nil, nil
+func (r *Runtime) isConnected(n *webdom.Node, _ arguments) (any, error) {
+	return r.tree.Connected(n) || r.documentOf(lineage(n)[0]) != nil, nil
 }
 
-func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) contains(n *webdom.Node, a arguments) (any, error) {
 	other, err := r.node(a, 1)
 	if err != nil {
 		return false, nil //nolint:nilerr // a node light does not know is in nothing
@@ -225,10 +245,10 @@ func (r *Runtime) contains(n *html.Node, a arguments) (any, error) {
 
 // above is the last number given to a node, then the numbers scripts know
 // n and the nodes above it by.
-func (r *Runtime) above(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) above(n *webdom.Node, _ arguments) (any, error) {
 	known := []int{r.last}
-	for ; n != nil; n = n.Parent {
-		if id := r.ids[n]; id != 0 {
+	for ; n != nil; n = webdom.Parent(n) {
+		if id := r.number(n); id != 0 {
 			known = append(known, id)
 		}
 	}
@@ -239,14 +259,25 @@ func (r *Runtime) above(n *html.Node, _ arguments) (any, error) {
 // placing is, for a node a script is to put in another, whether it
 // holds that other and whether it has a parent: what an insertion asks
 // before it moves anything, in one call.
-func (r *Runtime) placing(n *html.Node, a arguments) (any, error) {
-	holds, err := r.contains(n, a)
-	if err != nil {
-		return nil, err
+func (r *Runtime) placing(n *webdom.Node, a arguments) (any, error) {
+	into, _ := r.node(a, 1) // nil for a node light does not know, which is in nothing
+	holds := false
+	for up := into; up != nil && !holds; up = r.outOf(up) {
+		holds = up == n
 	}
-	placed := n.Parent != nil
+	placed := webdom.Parent(n) != nil
 
 	return []any{holds, placed}, nil
+}
+
+// outOf is the node n is in, for what a template holds the template: a node put
+// in what it holds itself would be in no tree at all.
+func (r *Runtime) outOf(n *webdom.Node) *webdom.Node {
+	if parent := webdom.Parent(n); parent != nil {
+		return parent
+	}
+
+	return r.keeper(n).tree.TemplateOf(n)
 }
 
 // The bits compareDocumentPosition answers with.
@@ -262,7 +293,7 @@ const (
 )
 
 // compare says where the second node is from the first.
-func (r *Runtime) compare(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) compare(n *webdom.Node, a arguments) (any, error) {
 	other, err := r.node(a, 1)
 	if err != nil {
 		return apart | preceding, nil //nolint:nilerr // a node light does not know is nowhere
@@ -275,7 +306,7 @@ func (r *Runtime) compare(n *html.Node, a arguments) (any, error) {
 	}
 	mine, theirs := lineage(n), lineage(other)
 	if mine[0] != theirs[0] {
-		if r.ids[n] < r.ids[other] {
+		if r.number(n) < r.number(other) {
 			return apart | following, nil
 		}
 		return apart | preceding, nil
@@ -284,7 +315,7 @@ func (r *Runtime) compare(n *html.Node, a arguments) (any, error) {
 	for mine[at] == theirs[at] {
 		at++
 	}
-	for c := mine[at].NextSibling; c != nil; c = c.NextSibling {
+	for c := webdom.NextSibling(mine[at]); c != nil; c = webdom.NextSibling(c) {
 		if c == theirs[at] {
 			return following, nil
 		}
@@ -293,15 +324,32 @@ func (r *Runtime) compare(n *html.Node, a arguments) (any, error) {
 }
 
 // lineage is n and what it is in, from the outermost.
-func lineage(n *html.Node) []*html.Node {
-	var up []*html.Node
-	for ; n != nil; n = n.Parent {
+func lineage(n *webdom.Node) []*webdom.Node {
+	var up []*webdom.Node
+	for ; n != nil; n = webdom.Parent(n) {
 		up = append(up, n)
 	}
 	for i, j := 0, len(up)-1; i < j; i, j = i+1, j-1 {
 		up[i], up[j] = up[j], up[i]
 	}
 	return up
+}
+
+// spaceName is what the page's own script calls the namespace of n: "" for
+// HTML's, "svg", "math", "-" for none, and another's address.
+func spaceName(n *webdom.Node) string {
+	switch space := webdom.NamespaceOf(n); space {
+	case webdom.NamespaceHTML:
+		return ""
+	case webdom.NamespaceSVG:
+		return "svg"
+	case webdom.NamespaceMathML:
+		return "math"
+	case "":
+		return "-"
+	default:
+		return space
+	}
 }
 
 var errTooManyNodes = fmt.Errorf("light: the page's scripts made more than %d nodes", maxNodes)
@@ -314,15 +362,13 @@ func (r *Runtime) create(a arguments) (any, error) {
 	}
 	tag := a.text(0)
 	if tag == fragmentTag {
-		return r.own(&html.Node{Type: html.DocumentNode}, a, 2), nil
+		return r.own(webdom.NewOfKind(webdom.KindDocument, "", ""), a, 2), nil
 	}
 	n := r.tree.Element(tag, a.text(1))
 	if isScript(n) {
-		r.scripts.forced[n] = true
+		r.force(n, true)
 	}
-	if prefix := a.text(3); prefix != "" {
-		r.prefixes[n] = prefix
-	}
+	webdom.SetPrefix(n, a.text(3))
 	return r.own(n, a, 2), nil
 }
 
@@ -341,27 +387,30 @@ func (r *Runtime) createText(a arguments) (any, error) {
 	if r.made++; r.made > maxNodes {
 		return nil, errTooManyNodes
 	}
-	return r.own(&html.Node{Type: html.TextNode, Data: a.text(0)}, a, 1), nil
+	return r.own(webdom.NewOfKind(webdom.KindText, "", a.text(0)), a, 1), nil
 }
 
 func (r *Runtime) createComment(a arguments) (any, error) {
 	if r.made++; r.made > maxNodes {
 		return nil, errTooManyNodes
 	}
-	return r.own(&html.Node{Type: html.CommentNode, Data: a.text(0)}, a, 1), nil
+	return r.own(webdom.NewOfKind(webdom.KindComment, "", a.text(0)), a, 1), nil
 }
 
 // insert puts the second node in the first before the third, at its
 // end for none: a node of another document becomes one of the first's.
-// A script that enters the page with it runs.
-func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
+// A script that enters the page with it runs. It answers with what of
+// it the page script has to see to: the iframes of no document, and
+// where the last argument says so the open details with a name; nil for
+// none.
+func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	child, err := r.node(a, 1)
 	if err != nil {
 		return nil, err
 	}
 	before := r.nodes[int(a.number(2))]
 	switch {
-	case before != nil && before.Parent != parent:
+	case before != nil && webdom.Parent(before) != parent:
 		//nolint:staticcheck // a DOMException's message, as Chrome words it
 		return nil, errors.New("NotFoundError: The node before which the new node is to be inserted is not a child " +
 			"of this node.")
@@ -373,29 +422,54 @@ func (r *Runtime) insert(parent *html.Node, a arguments) (any, error) {
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
 	}
-	delete(r.loose, child)
+	r.note(child, func(k *nodeRecord) { k.loose = false })
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
 	if moved := a.flag(3); moved {
 		return nothing()
 	}
-	return r.emptyFrames(child), nil
+
+	found := r.emptyFrames(child)
+	if grouped := a.flag(4); grouped {
+		found = append(found, r.openOfAName(child)...)
+	}
+	if found == nil {
+		return nothing()
+	}
+
+	return found, nil
+}
+
+// openOfAName are the details in n, itself among them, that are open and have a name.
+func (r *Runtime) openOfAName(n *webdom.Node) []any {
+	var open []any
+	visit := func(c *webdom.Node) bool {
+		if webdom.IsHTML(c, "details") && has(c, opened) && has(c, "name") {
+			open = append(open, r.ref(c))
+		}
+
+		return true
+	}
+	visit(n)
+	walk(n, visit)
+
+	return open
 }
 
 // settle prepares the scripts among what entered the page.
-func (r *Runtime) settle(entered []*html.Node) {
+func (r *Runtime) settle(entered []*webdom.Node) {
 	for _, n := range entered {
 		r.prepare(n)
 		r.watchImagesIn(n)
 	}
 }
 
-func (r *Runtime) remove(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) remove(n *webdom.Node, _ arguments) (any, error) {
 	r.takeOut(n)
 	return nothing()
 }
 
-func (r *Runtime) clone(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) clone(n *webdom.Node, a arguments) (any, error) {
 	if r.made++; r.made > maxNodes {
 		return nil, errTooManyNodes
 	}
@@ -410,73 +484,89 @@ func (r *Runtime) clone(n *html.Node, a arguments) (any, error) {
 }
 
 // copyOf is a copy of n, of what it holds too when deep.
-func (r *Runtime) copyOf(n *html.Node, deep bool) *html.Node {
-	c := &html.Node{Type: n.Type, Data: n.Data, DataAtom: n.DataAtom, Namespace: n.Namespace,
-		Attr: append([]html.Attribute(nil), n.Attr...)}
-	if n.Type == html.ElementNode && n.DataAtom == atom.Template && n.Namespace == "" {
-		c = r.tree.Element(n.Data, "")
-		c.Attr = append([]html.Attribute(nil), n.Attr...)
+func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
+	c := webdom.CopyOf(n)
+	if webdom.IsHTML(n, webdom.Template) {
+		r.tree.GiveContent(c)
 	}
-	if prefix := r.prefixOf(n); prefix != "" {
-		r.prefixes[c] = prefix
-	}
-	if r.ran[n] {
-		r.ran[c] = true
+	if about(n).ran {
+		r.neverRuns(c)
 	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
-		r.scripts.forced[c] = true
+		r.force(c, true)
 	}
 	if !deep {
 		return c
 	}
-	for child := n.FirstChild; child != nil; child = child.NextSibling {
-		c.AppendChild(r.copyOf(child, true))
+	for child := webdom.FirstChild(n); child != nil; child = webdom.NextSibling(child) {
+		webdom.Append(c, r.copyOf(child, true))
 	}
 	if from, to := r.tree.Content(n), r.tree.Content(c); from != nil && to != nil {
-		for child := from.FirstChild; child != nil; child = child.NextSibling {
-			to.AppendChild(r.copyOf(child, true))
+		for child := webdom.FirstChild(from); child != nil; child = webdom.NextSibling(child) {
+			webdom.Append(to, r.copyOf(child, true))
 		}
 	}
 	return c
 }
 
 // content is what a template holds, as a fragment.
-func (r *Runtime) content(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) content(n *webdom.Node, _ arguments) (any, error) {
 	return r.ref(r.tree.Content(n)), nil
 }
 
 // textOf is the text of n: its own, or that of the text nodes under it.
-func textOf(n *html.Node) string {
+func textOf(n *webdom.Node) string {
 	switch {
-	case n.Type == html.TextNode || n.Type == html.CommentNode || n.Type == html.DoctypeNode:
-		return n.Data
-	case n.FirstChild != nil && n.FirstChild == n.LastChild && n.FirstChild.Type == html.TextNode:
-		return n.FirstChild.Data
+	case worded(n):
+		return webdom.Text(n)
+	case webdom.KindOf(n) == webdom.KindDoctype:
+		return webdom.TagName(n)
+	case onlyText(n) != nil:
+		return webdom.Text(onlyText(n))
 	}
 	var text strings.Builder
-	walk(n, func(c *html.Node) bool {
-		if c.Type == html.TextNode {
-			text.WriteString(c.Data)
+	walk(n, func(c *webdom.Node) bool {
+		if webdom.IsText(c) {
+			text.WriteString(webdom.Text(c))
 		}
 		return true
 	})
 	return text.String()
 }
 
-func (r *Runtime) text(n *html.Node, _ arguments) (any, error) { return textOf(n), nil }
+// worded reports whether n has a text of its own: a text, a comment, or one of
+// their kin, a CDATA section or a processing instruction.
+func worded(n *webdom.Node) bool {
+	switch webdom.KindOf(n) { //nolint:exhaustive // the others have none
+	case webdom.KindText, webdom.KindCDATA, webdom.KindComment, webdom.KindInstruction:
+		return true
+	}
+	return false
+}
 
-func (r *Runtime) setText(n *html.Node, a arguments) (any, error) {
-	text := a.text(1)
+// onlyText is the text n holds and nothing beside it, nil when it holds
+// anything else, or nothing.
+func onlyText(n *webdom.Node) *webdom.Node {
+	first := webdom.FirstChild(n)
+	if first == nil || first != webdom.LastChild(n) || !webdom.IsText(first) {
+		return nil
+	}
+	return first
+}
+
+func (r *Runtime) text(n *webdom.Node, _ arguments) (any, error) { return textOf(n), nil }
+
+func (r *Runtime) setText(n *webdom.Node, a arguments) (any, error) {
+	text, only := a.text(1), onlyText(n)
 	switch {
-	case n.Type == html.TextNode || n.Type == html.CommentNode:
+	case worded(n):
 		r.tree.SetData(n, text)
-	case text != "" && n.FirstChild != nil && n.FirstChild == n.LastChild && n.FirstChild.Type == html.TextNode &&
-		r.ids[n.FirstChild] == 0:
-		r.tree.SetData(n.FirstChild, text)
+	case text != "" && only != nil && r.number(only) == 0:
+		r.tree.SetData(only, text)
 	default:
 		r.empty(n)
 		if text != "" {
-			r.tree.Insert(n, &html.Node{Type: html.TextNode, Data: text}, nil)
+			r.tree.Insert(n, webdom.NewOfKind(webdom.KindText, "", text), nil)
 		}
 	}
 	r.prepare(n)
@@ -484,14 +574,14 @@ func (r *Runtime) setText(n *html.Node, a arguments) (any, error) {
 }
 
 // empty takes out what n holds, and lets go of what no script holds.
-func (r *Runtime) empty(n *html.Node) {
-	for c := n.LastChild; c != nil; c = n.LastChild {
+func (r *Runtime) empty(n *webdom.Node) {
+	for c := webdom.LastChild(n); c != nil; c = webdom.LastChild(n) {
 		r.takeOut(c)
 		r.forget(c)
 	}
 }
 
-func (r *Runtime) setHTML(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) setHTML(n *webdom.Node, a arguments) (any, error) {
 	into := n
 	if content := r.tree.Content(n); content != nil {
 		into = content
@@ -521,11 +611,11 @@ func (r *Runtime) fragment(a arguments) (any, error) {
 
 // markup is markup read as the children of an element of the tag
 // within. Its scripts never run, as a browser has it.
-func (r *Runtime) markup(text, within string) []*html.Node {
+func (r *Runtime) markup(text, within string) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
-	never := func(c *html.Node) bool {
-		if c.Type == html.ElementNode && c.DataAtom == atom.Script {
-			r.ran[c] = true
+	never := func(c *webdom.Node) bool {
+		if isScript(c) {
+			r.neverRuns(c)
 		}
 		return true
 	}
@@ -555,20 +645,21 @@ func (r *Runtime) read(selector string) (selectors, error) {
 // maxSelectors is how many selectors are kept read.
 const maxSelectors = 512
 
-func (r *Runtime) matcher(scope *html.Node) matcher {
+func (r *Runtime) matcher(scope *webdom.Node) matcher {
 	return matcher{
-		checked: func(n *html.Node) bool {
+		chosen: r.chosenOptions(),
+		checked: func(n *webdom.Node) bool {
 			if u := r.tree.Node(n); u != nil {
 				return r.doc.Checked(u)
 			}
 			_, on := r.tree.Attr(n, checked)
 			return on
 		},
-		focused: func(n *html.Node) bool {
+		focused: func(n *webdom.Node) bool {
 			u := r.tree.Node(n)
 			return u != nil && r.doc.Focused(u)
 		},
-		value: func(n *html.Node) string {
+		value: func(n *webdom.Node) string {
 			if u := r.tree.Node(n); u != nil && r.takesText(u) {
 				return r.doc.Value(u)
 			}
@@ -577,10 +668,10 @@ func (r *Runtime) matcher(scope *html.Node) matcher {
 		},
 		said:     r.validity,
 		target:   r.targeted,
-		document: func(n *html.Node) bool { return n == r.tree.Root() || r.docs[n] != nil },
+		document: func(n *webdom.Node) bool { return n == r.tree.Root() || r.documentOf(n) != nil },
 		xml:      r.xmlOf,
 		scope:    scope,
-		shown: func(n *html.Node, pseudo string) bool {
+		shown: func(n *webdom.Node, pseudo string) bool {
 			if pseudo == modal {
 				return slices.Contains(r.modals, n)
 			}
@@ -613,7 +704,8 @@ var shownSelectors = sync.OnceValue(func() map[string]css.Selector {
 })
 
 // query finds the elements under a node that match a selector, in the
-// whole page for no node: the first, or all of them.
+// whole page for no node: the first, all of them, or of all those a script
+// may have an object for, and then it numbers none.
 func (r *Runtime) query(a arguments) (any, error) {
 	root := firstElement(r.tree.Root())
 	whole := a.number(0) == 0
@@ -631,7 +723,7 @@ func (r *Runtime) query(a arguments) (any, error) {
 		return nil, err
 	}
 	all := a.flag(2)
-	var found []*html.Node
+	var found []*webdom.Node
 	if root == nil {
 		return r.found(found, all), nil
 	}
@@ -640,18 +732,45 @@ func (r *Runtime) query(a arguments) (any, error) {
 		found = append(found, root)
 	}
 	if all || len(found) == 0 {
-		walk(root, func(n *html.Node) bool {
-			if n.Type == html.ElementNode && parsed.matches(n, m) {
+		walk(root, func(n *webdom.Node) bool {
+			if webdom.KindOf(n) == webdom.KindElement && parsed.matches(n, m) {
 				found = append(found, n)
 			}
 			return all || len(found) == 0
 		})
 	}
+	if a.flag(3) {
+		return r.numbered(found), nil
+	}
 	return r.found(found, all), nil
 }
 
+// numbered are the numbers of those of nodes that have one.
+func (r *Runtime) numbered(nodes []*webdom.Node) []int {
+	known := []int{}
+	for _, n := range nodes {
+		if id := r.number(n); id != 0 {
+			known = append(known, id)
+		}
+	}
+
+	return known
+}
+
+// unnumber takes back numbers that light's own script asked for and made no object for.
+func (r *Runtime) unnumber(a arguments) (any, error) {
+	ids, _ := a[0].([]any)
+	for _, id := range ids {
+		if number, is := id.(float64); is {
+			r.release(int(number))
+		}
+	}
+
+	return nothing()
+}
+
 // found is what a query found: all of it, or the first, 0 for none.
-func (r *Runtime) found(found []*html.Node, all bool) any {
+func (r *Runtime) found(found []*webdom.Node, all bool) any {
 	switch {
 	case all:
 		return r.refs(found)
@@ -661,7 +780,7 @@ func (r *Runtime) found(found []*html.Node, all bool) any {
 	return r.ref(found[0])
 }
 
-func (r *Runtime) matches(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) matches(n *webdom.Node, a arguments) (any, error) {
 	parsed, err := r.read(a.text(1))
 	if err != nil {
 		return nil, err
@@ -669,13 +788,13 @@ func (r *Runtime) matches(n *html.Node, a arguments) (any, error) {
 	return parsed.matches(n, r.matcher(n)), nil
 }
 
-func (r *Runtime) closest(n *html.Node, a arguments) (any, error) {
+func (r *Runtime) closest(n *webdom.Node, a arguments) (any, error) {
 	parsed, err := r.read(a.text(1))
 	if err != nil {
 		return nil, err
 	}
 	m := r.matcher(n)
-	for at := n; at != nil; at = at.Parent {
+	for at := n; at != nil; at = webdom.Parent(at) {
 		if parsed.matches(at, m) {
 			return r.ref(at), nil
 		}
@@ -683,9 +802,9 @@ func (r *Runtime) closest(n *html.Node, a arguments) (any, error) {
 	return 0, nil
 }
 
-// formOf is the form a field was written in, for one that is not in it.
-func (r *Runtime) formOf(n *html.Node, _ arguments) (any, error) {
-	return r.ref(r.tree.FormOf(n)), nil
+// formOf is the form a field that is in none by its form attribute is of.
+func (r *Runtime) formOf(n *webdom.Node, _ arguments) (any, error) {
+	return r.ref(dom.FormOf(n)), nil
 }
 
 // strayFields reports whether the page has such fields.
@@ -735,28 +854,47 @@ func (r *Runtime) global(a arguments) (any, error) {
 	return -1 - window, nil
 }
 
-// held are the numbers of the nodes that left the page, and of those
-// in it.
+// held are the numbers of the nodes out of the page, those of a tree
+// together and in order, and of those in it. What a template holds is of the tree the
+// template is in.
 func (r *Runtime) held(arguments) (any, error) {
-	detached, attached := []int{}, []int{}
+	detached, attached := map[*webdom.Node][]int{}, []int{}
 	for id, n := range r.nodes {
 		if r.keeper(n) != r {
 			continue
 		}
-		if r.tree.Connected(n) {
+		if top := r.outermost(n); top == r.tree.Root() {
 			attached = append(attached, id)
 		} else {
-			detached = append(detached, id)
+			detached[top] = append(detached[top], id)
 		}
 	}
-	return []any{detached, attached}, nil
+
+	trees := make([][]int, 0, len(detached))
+	r.apart = make(map[*webdom.Node]int, len(detached))
+	for top, ids := range detached {
+		slices.Sort(ids)
+		trees = append(trees, ids)
+		r.apart[top] = ids[0]
+	}
+
+	return []any{trees, attached}, nil
+}
+
+// outermost is the last node above n, past the templates it is in.
+func (r *Runtime) outermost(n *webdom.Node) *webdom.Node {
+	for up := r.outOf(n); up != nil; up = r.outOf(n) {
+		n = up
+	}
+
+	return n
 }
 
 // let forgets the nodes no script holds any more, and with them the
 // trees out of the page that no script holds a node of.
 func (r *Runtime) let(a arguments) (any, error) {
 	ids, _ := a[0].([]any)
-	tops := map[*html.Node]*Runtime{}
+	tops := map[*webdom.Node]*Runtime{}
 	for _, id := range ids {
 		number, ok := id.(float64)
 		n := r.nodes[int(number)]
@@ -769,26 +907,52 @@ func (r *Runtime) let(a arguments) (any, error) {
 			tops[top] = kept
 		}
 	}
-	for top, kept := range tops {
+	for top, kept := range outsideTemplates(tops) {
 		kept.forget(top)
+	}
+	documents := map[*Runtime]bool{}
+	for _, kept := range tops {
+		documents[kept] = true
+	}
+	for kept := range documents {
+		kept.forgetLingering()
 	}
 	return nothing()
 }
 
+// outsideTemplates are the trees of tops that are out of the page, by the
+// document that keeps them: what a template holds is of the tree the template is
+// in, and stays with it.
+func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime {
+	outside := map[*webdom.Node]*Runtime{}
+	for top, kept := range tops {
+		for template := kept.tree.TemplateOf(top); template != nil; template = kept.tree.TemplateOf(top) {
+			top = lineage(template)[0]
+		}
+		if top != kept.tree.Root() {
+			outside[top] = kept
+		}
+	}
+
+	return outside
+}
+
 // forget lets go of a tree that is out of the page, unless a script
-// holds a node of it: what ui has of its nodes, and whether its
-// scripts ran.
-func (r *Runtime) forget(top *html.Node) {
-	free := func(n *html.Node) bool { return r.ids[n] == 0 }
+// holds a node of it: what light hung on its nodes, and whether its
+// scripts ran. A document a script made stays as long as a node of it is
+// held, wherever that node is: it can be asked for its document.
+func (r *Runtime) forget(top *webdom.Node) {
+	free := func(n *webdom.Node) bool { return r.number(n) == 0 }
 	if !free(top) || !walk(top, free) {
 		return
 	}
-	drop := func(n *html.Node) bool {
-		delete(r.ran, n)
-		delete(r.owners, n)
-		delete(r.loose, n)
-		delete(r.docs, n)
-		delete(r.prefixes, n)
+	if made := r.documentOf(top); made != nil && made.nodes > r.ownWithin(top) {
+		made.lingered = made.nodes
+		r.lingering[top] = true
+		return
+	}
+	drop := func(n *webdom.Node) bool {
+		drop(n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}
@@ -797,4 +961,33 @@ func (r *Runtime) forget(top *html.Node) {
 	}
 	drop(top)
 	walk(top, drop)
+}
+
+// ownWithin counts the nodes of a document that are in it, and that no script
+// holds: what its templates hold may be held though the document is not.
+func (r *Runtime) ownWithin(document *webdom.Node) int {
+	count := 0
+	r.each(document, func(n *webdom.Node) {
+		if known := about(n); known.owner == document && known.number == 0 {
+			count++
+		}
+	})
+
+	return count
+}
+
+// forgetLingering forgets the documents that stayed for a node of theirs alone,
+// once fewer nodes are of them than then.
+func (r *Runtime) forgetLingering() {
+	for document := range r.lingering {
+		made := r.documentOf(document)
+		if made != nil && made.nodes == made.lingered {
+			continue
+		}
+
+		delete(r.lingering, document)
+		if made != nil {
+			r.forget(document)
+		}
+	}
 }

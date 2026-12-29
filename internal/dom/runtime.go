@@ -15,13 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/idb"
 	"github.com/lantervale/light/pkg/instant"
 	"github.com/lantervale/light/pkg/script"
@@ -34,8 +33,6 @@ var sources embed.FS
 const origin = "light:dom"
 
 const (
-	// sweepEvery is how often the nodes scripts let go of are forgotten.
-	sweepEvery = 2 * time.Second
 	// maxNodes is how many nodes a page's scripts may make.
 	maxNodes = 500_000
 )
@@ -150,10 +147,15 @@ type Host struct {
 	Memory uint64
 	// Cleared is told the console was cleared by a script.
 	Cleared func()
+	// Stopped is told that a script was stopped, and that a timer went with it.
+	Stopped func(what string)
 	// Navigate opens address in the page's tab, in place of the page in
 	// its history when replace is set, and Reload fetches the page again.
 	Navigate func(address string, replace bool)
 	Reload   func()
+	// Refill gives the page's fields what was left in them, where the reader came back to the
+	// page: it is called once the page heard of its load, and before pageshow.
+	Refill func()
 	// Post sends the page's tab where a form goes with a POST.
 	Post func(sent web.Submission)
 	// Aimed opens where a form a script sent goes in a window of its own
@@ -161,9 +163,10 @@ type Host struct {
 	// none, every form goes in the page's tab.
 	Aimed func(sent web.Submission) bool
 	// Moved says the page is at another address without having left:
-	// how is "push" or "replace". Travel goes that many steps through
+	// how is "push" or "replace", and place whether only a place in the page was asked for,
+	// and not a state (history.pushState). Travel goes that many steps through
 	// the tab's history, and Steps is how many it holds.
-	Moved  func(how, address string)
+	Moved  func(how, address string, place bool)
 	Travel func(delta int)
 	Steps  func() int
 	// Fetch asks for a request off the frame; done may be called from
@@ -289,6 +292,8 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// carried is set as the page's script takes a click on itself (press.go).
+	carried bool
 	// capture is the element the pointer was given to (capture.go).
 	capture capture
 	// hovered is what the page last heard the pointer is over, innermost
@@ -308,6 +313,8 @@ type Runtime struct {
 	listed mediaWatches
 
 	handles
+	// strayTitle is the title of a document whose head has none (titleElement).
+	strayTitle strayTitle
 	// selectors are the selectors read so far.
 	selectors map[string]selectors
 	// validity is what the page last said of its controls' values.
@@ -315,8 +322,6 @@ type Runtime struct {
 	// here is the address the page moved to without leaving, "" while
 	// it is where it was read from.
 	here string
-	// ran are the script elements that ran or are about to.
-	ran map[*html.Node]bool
 	// waiting are the scripts to run at the next frame.
 	waiting []func()
 	// loaded are the page's modules, later the scripts that wait their
@@ -362,16 +367,13 @@ type Runtime struct {
 	// permission is what the page's scripts were last told of their
 	// notifications (notifications.go).
 	permission string
-	// loose are the tops of the trees that are nowhere and that a template's
-	// document made (images.go).
-	loose map[*html.Node]bool
 	// savedBy is the act of the reader by which a script last saved a file
 	// (events.go).
 	savedBy float64
 	// modals are the dialogs shown modal, the last opened last (dialogs.go).
-	modals []*html.Node
+	modals []*webdom.Node
 	// images are the imgs not yet told of their picture (images.go).
-	images []*html.Node
+	images []*webdom.Node
 	// loadedEmpty are the iframes told they loaded as they were put in
 	// the page (emptyframes.go).
 	loadedEmpty map[*ui.Node]bool
@@ -382,7 +384,8 @@ type Runtime struct {
 	// focusing is the element a script gave the focus to that ui has not
 	// drawn yet, and so gives it to later.
 	focusing *ui.Node
-	swept    time.Time
+	sweepAt  time.Time
+	pace     sweepPace
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key
@@ -418,8 +421,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r := &Runtime{
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
-		ran: map[*html.Node]bool{}, requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
-		scripts: scriptsOf{forced: map[*html.Node]bool{}},
+		requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
@@ -458,7 +460,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed, page.Tree.Selected = r.pressed, r.selectionMoved
+	page.Tree.Pressed, page.Tree.Selected, page.Tree.Written = r.pressed, r.selectionMoved, r.uiWrote
 	return r, nil
 }
 
@@ -543,10 +545,11 @@ func (r *Runtime) start() {
 	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
 		if s.Node != nil && prepared[s.Node] {
-			r.ran[s.Node] = true
+			r.neverRuns(s.Node)
 		}
 	}
 	r.enter("declareShadows")
+	r.enter("cameOpen")
 
 	for _, s := range r.page.Scripts {
 		switch {
@@ -572,13 +575,13 @@ func (r *Runtime) start() {
 
 // ranFrom runs a script the page names, then tells its element it
 // loaded when its text came from elsewhere.
-func (r *Runtime) ranFrom(source, address string, element *html.Node) {
+func (r *Runtime) ranFrom(source, address string, element *webdom.Node) {
 	r.run(source, address, element)
 	r.arrived(element, "load")
 }
 
 // arrived fires load or error at the element of a script that has a src.
-func (r *Runtime) arrived(element *html.Node, kind string) {
+func (r *Runtime) arrived(element *webdom.Node, kind string) {
 	if element == nil || r.closed {
 		return
 	}
@@ -588,7 +591,7 @@ func (r *Runtime) arrived(element *html.Node, kind string) {
 }
 
 // run runs one script as its element's.
-func (r *Runtime) run(source, address string, element *html.Node) {
+func (r *Runtime) run(source, address string, element *webdom.Node) {
 	if r.closed {
 		return
 	}
@@ -628,6 +631,15 @@ func (r *Runtime) failed(err error) {
 		}
 	default:
 		r.say("error", err.Error(), "")
+		if errors.Is(err, script.ErrInterrupted) {
+			r.stopped(err.Error())
+		}
+	}
+}
+
+func (r *Runtime) stopped(what string) {
+	if r.host.Stopped != nil {
+		r.host.Stopped(what)
 	}
 }
 
@@ -712,16 +724,15 @@ func (r *Runtime) frame() bool {
 	}
 	r.nextTimer = next
 	r.tellWatches(changed || r.sheets.changes != began)
-	if time.Since(r.swept) > sweepEvery {
-		r.swept = time.Now()
-		r.enter("sweep")
+	if time.Now().After(r.sweepAt) {
+		r.sweep()
 	}
+	r.weigh()
 	if r.repaged() {
 		r.syncSheets()
 	}
 	r.watchFonts()
 	r.watchPermission()
-	r.tree.Redraw()
 	return r.fonts.waited || next >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0 || r.assisting.running != 0
 }
@@ -826,7 +837,7 @@ func (r *Runtime) Arrived(address string) {
 func (r *Runtime) Nodes() int { return len(r.nodes) }
 
 // Sweep forgets now the nodes scripts let go of.
-func (r *Runtime) Sweep() { r.whenFree(func() { r.enter("sweep") }) }
+func (r *Runtime) Sweep() { r.whenFree(r.sweep) }
 
 // Close stops the page's scripts for good and frees their context.
 func (r *Runtime) Close() {
@@ -854,10 +865,11 @@ func (r *Runtime) Close() {
 		r.host.Objects.Forget()
 	}
 	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
+	r.tree.Written = nil
 	r.entry.Release()
 	r.ctx.Close()
 	r.handles = newHandles(nil)
-	r.ran, r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, nil, moduleMap{}
+	r.requests, r.kept, r.waiting, r.later, r.loaded = nil, nil, nil, nil, moduleMap{}
 }
 
 // Closed reports whether the Runtime was closed: at once for the

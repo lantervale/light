@@ -168,7 +168,7 @@ func Fresh(header http.Header, now time.Time) time.Duration {
 	}
 
 	said := directives(header)
-	if _, never := said["no-store"]; never {
+	if NoStore(header) {
 		return 0
 	}
 	if _, asks := said["no-cache"]; asks {
@@ -219,6 +219,13 @@ func seconds(text string) time.Duration {
 		return 0
 	}
 	return time.Duration(min(count, longest)) * time.Second
+}
+
+// NoStore reports whether an answer of that header is to be stored nowhere.
+func NoStore(header http.Header) bool {
+	_, never := directives(header)["no-store"]
+
+	return never
 }
 
 // directives are those of Cache-Control, their names in lower case, the

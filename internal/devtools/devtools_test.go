@@ -58,6 +58,14 @@ type shown struct {
 	// by.
 	world  *world.World
 	closed int
+	// caches are what the Caches tab is told, emptied the caches it asked to empty, limits the
+	// times it asked for where the limits are set, and framesIn how soon it asked for frames.
+	caches  devtools.Caches
+	emptied []string
+	limits  int
+	// looks counts the times the tab asked for the caches.
+	looks    int
+	framesIn []time.Duration
 	// exported counts the times the screen was asked to save a HAR file,
 	// profiles those it was asked to save a CPU profile.
 	exported int
@@ -169,6 +177,15 @@ func show(t *testing.T) *shown {
 		Clock: func() time.Duration {
 			return time.Duration(float64(s.world.Time().RealElapsed) * float64(time.Second))
 		},
+		Caches: func() devtools.Caches {
+			s.looks++
+			return s.caches
+		},
+		EmptyCache: func(name string, shared bool) {
+			s.emptied = append(s.emptied, name+" "+strconv.FormatBool(shared))
+		},
+		Limits:  func() { s.limits++ },
+		FrameIn: func(in time.Duration) { s.framesIn = append(s.framesIn, in) },
 		Resized: func(height int) { s.resized = append(s.resized, height) },
 		Width:   func(key string) int { return s.widths[key] },
 		SetWidth: func(key string, width int) {
@@ -501,14 +518,15 @@ func TestTheWarningsTabListsWhatUIRefusedInThePage(t *testing.T) {
 func (s *shown) lines() []string {
 	var out []string
 	for _, line := range s.node("dt-lines").Children() {
-		cells := []string{strings.TrimPrefix(line.Classes()[1], "dt-")}
+		class, _ := line.Attr("class")
+		level := strings.Fields(class)[1]
+		cells := []string{strings.TrimPrefix(level, "dt-")}
 		for _, class := range []string{"dt-text", "dt-where", "dt-times"} {
-			line.Walk(func(n *ui.Node) bool {
+			for n := range line.Descendants() {
 				if n.HasClass(class) && (class != "dt-times" || n.Text() != "") {
 					cells = append(cells, n.Text())
 				}
-				return true
-			})
+			}
 		}
 		out = append(out, strings.Join(cells, "|"))
 	}
@@ -645,15 +663,14 @@ func TestALineOfTheConsoleShowsItsLevelItsCountItsGroupAndItsStack(t *testing.T)
 	stack := func() (string, *ui.Node) {
 		var text string
 		var fold *ui.Node
-		s.node("dt-lines").Children()[2].Walk(func(n *ui.Node) bool {
+		for n := range s.node("dt-lines").Children()[2].Descendants() {
 			if n.HasClass("dt-stack") {
 				text = n.Text()
 			}
 			if n.HasClass("dt-fold") {
 				fold = n
 			}
-			return true
-		})
+		}
 		return text, fold
 	}
 	text, fold := stack()
@@ -952,12 +969,11 @@ func TestTheConsolesLineIsEvaluatedInTheDocumentChosen(t *testing.T) {
 		t.Fatalf("the console lists %q, want %q", got, want)
 	}
 	var tagged []string
-	s.node("dt-lines").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-lines").Descendants() {
 		if n.HasClass("dt-frame") {
 			tagged = append(tagged, n.Text())
 		}
-		return true
-	})
+	}
 	if strings.Join(tagged, ",") != "other.test,other.test,srcdoc,srcdoc" {
 		t.Fatalf("the lines of frames are tagged %q", tagged)
 	}

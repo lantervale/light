@@ -50,12 +50,11 @@ func (s *shown) middle(id string) geom.Vec2 {
 func (s *shown) ownLink(name string) geom.Vec2 {
 	s.t.Helper()
 	var link *ui.Node
-	s.node("own-pages").Walk(func(n *ui.Node) bool {
+	for n := range s.node("own-pages").Descendants() {
 		if address, _ := n.Attr(linked); !n.IsText() && address == tabs.Page(name) {
 			link = n
 		}
-		return !n.IsText()
-	})
+	}
 	if link == nil {
 		s.t.Fatalf("light's own pages list none named %q", name)
 	}
@@ -310,7 +309,7 @@ func TestACommandClickWhileAFieldHasTheKeyboard(t *testing.T) {
 	}
 	card := s.node("continue").Children()[1].Children()[0]
 	last, _ := card.Attr(linked)
-	s.clickHolding(card.Box().Center(), input.KeyLeftSuper)
+	s.clickHolding(s.doc.BorderBox(card).Center(), input.KeyLeftSuper)
 	if got, want := s.opened(), "[light://home] "+srv.URL+"/vaults "+last; got != want {
 		t.Fatalf("from the start page, its search focused, the tabs are %s, want %s", got, want)
 	}

@@ -26,6 +26,29 @@ func TestARunOfTheHostsOwnHasNoBudget(t *testing.T) {
 	}
 }
 
+func TestARunOfTheHostsOwnStopsAtTheLimitItIsAllowed(t *testing.T) {
+	asked := false
+	late := func(time.Duration) time.Duration {
+		asked = true
+		return time.Minute
+	}
+	ctx := open(t, script.Options{Budget: 30 * time.Millisecond, Late: late})
+
+	var got any
+	var err error
+	ctx.Allowed(5*time.Second, func() {
+		got, err = ctx.Run(`for (const end = Date.now() + 120; Date.now() < end;) {} "done"`, "test")
+	})
+	if err != nil || got != "done" {
+		t.Errorf("a run shorter than its limit gave %v, %v", got, err)
+	}
+
+	ctx.Allowed(100*time.Millisecond, func() { _, err = ctx.Run(`for (;;) {}`, "test") })
+	if !errors.Is(err, script.ErrInterrupted) || asked {
+		t.Errorf("a run without end stopped with %v, and asked whether to wait: %v", err, asked)
+	}
+}
+
 func TestTheTimeAScriptIsPausedIsNoneOfItsBudget(t *testing.T) {
 	ctx := open(t, script.Options{Budget: 150 * time.Millisecond})
 	if err := ctx.Bind("wait", func([]any) (any, error) {
