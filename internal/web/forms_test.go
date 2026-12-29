@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 )
@@ -138,7 +139,7 @@ func TestEachButtonOfAConsentPageSendsItsOwnForm(t *testing.T) {
 	const common = "gl=FR&continue=https%3A%2F%2Fwww.site.test%2F&"
 	for button, fields := range map[string]string{"no": "set_eom=true", "yes": "set_eom=false&set_sc=true"} {
 		want := common + fields
-		form := FormOf(b.doc.ByID(button))
+		form := dom.FormOf(b.doc.ByID(button))
 		got, err := b.submission(form, b.doc.ByID(button))
 		if err != nil || got.Form == nil {
 			t.Fatalf("#%s: %v, %v", button, got, err)

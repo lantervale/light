@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -105,16 +106,16 @@ func (p *Page) Fill(left []Field) {
 // formsNamed are the forms that fields name by their id (form="…"), each looked for once.
 type formsNamed map[string]*ui.Node
 
-// of is the form of n, as FormOf.
+// of is the form of n, as dom.FormOf.
 func (f formsNamed) of(n *ui.Node) *ui.Node {
 	id, named := n.Attr("form")
 	if !named {
-		return FormOf(n)
+		return dom.FormOf(n)
 	}
 
 	form, known := f[id]
 	if !known {
-		form = FormOf(n)
+		form = dom.FormOf(n)
 		f[id] = form
 	}
 

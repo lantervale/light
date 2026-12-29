@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -160,7 +161,7 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 		if prevented {
 			return
 		}
-		form := web.FormOf(field)
+		form := dom.FormOf(field)
 		if form == nil {
 			r.Fire(field, submit, nil)
 			return

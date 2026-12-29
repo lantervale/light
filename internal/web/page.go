@@ -75,8 +75,8 @@ type Page struct {
 	pictures *pictureWatch
 	// references is where the page's references are read from.
 	references *references
-	// strays are the fields its parser gave a form they are not in.
-	strays strayFields
+	// strays is whether its parser gave fields a form they are not in.
+	strays bool
 	// posted is whether it answered a form sent with a POST, and filled whether the reader
 	// changed one of its fields (OneOfItsKind).
 	posted, filled bool

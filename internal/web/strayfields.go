@@ -16,13 +16,8 @@ import (
 // A form owns the fields written between its two tags, though the parser may
 // put them elsewhere: in <table><form><tr><td><input>, the form is empty
 // beside the rows, and in <div><form></div><input> it ends with the div.
-// HTML's parser keeps such a field's form, and html's does not tell it.
-
-// strayFields are the fields a page's parser gave a form they are not in,
-// each with its form.
-type strayFields struct {
-	form map[*webdom.Node]*webdom.Node
-}
+// HTML's parser keeps such a field's form, and html's does not tell it: light finds
+// these fields, which are stray, and ember keeps the form of each (dom.SetFormOf).
 
 // The attributes that mark, for one parse, a form and the fields written in it.
 const (
@@ -66,14 +61,14 @@ func (t *tags) met(name string, ends bool) string {
 	return ""
 }
 
-// parseUpTo reads the HTML of a page up to so many elements, and which of its fields are
+// parseUpTo reads the HTML of a page up to so many elements, and whether any of its fields is
 // stray. The page's extent says where it was cut.
-func parseUpTo(text string, scripts bool, most int) (*webdom.Node, strayFields, *extent, error) {
+func parseUpTo(text string, scripts bool, most int) (*webdom.Node, bool, *extent, error) {
 	root, last, err := webdom.ParseUpTo(text, scripts, most)
 	if err != nil {
-		return nil, strayFields{}, nil, err
+		return nil, false, nil, err
 	}
-	order, strays := attributeOrder(nil), strayFields{}
+	order, strays := attributeOrder(nil), false
 	var written []int
 	if scripts {
 		order, written = writtenIn(text)
@@ -148,11 +143,11 @@ func markFields(markup string) string {
 	}
 }
 
-// unmark takes the marks off the elements under root, and answers the
-// fields that are not in the form they were written in, each tied to
-// it unless it says itself which form it is of.
-func unmark(root *webdom.Node) strayFields {
-	strays := strayFields{form: map[*webdom.Node]*webdom.Node{}}
+// unmark takes the marks off the elements under root, ties each field that is not in the
+// form it was written in to it, unless it says itself which form it is of, and answers
+// whether there was one to tie.
+func unmark(root *webdom.Node) bool {
+	tied := false
 	forms := map[string]*webdom.Node{}
 	var walk func(n, in *webdom.Node)
 	walk = func(n, in *webdom.Node) {
@@ -160,11 +155,11 @@ func unmark(root *webdom.Node) strayFields {
 			forms[number] = n
 		}
 		if number, marked := unmarked(n, fieldMark); marked {
-			if form := forms[number]; form != nil && form != in {
-				strays.form[n] = form
-				if _, says := lookup(n, tagForm); !says {
-					dom.SetFormOf(n, form)
-				}
+			form := forms[number]
+			_, says := lookup(n, tagForm)
+			if form != nil && form != in && !says {
+				dom.SetFormOf(n, form)
+				tied = true
 			}
 		}
 		if webdom.IsHTML(n, webdom.Form) {
@@ -176,7 +171,7 @@ func unmark(root *webdom.Node) strayFields {
 	}
 	walk(root, nil)
 
-	return strays
+	return tied
 }
 
 // unmarked is the value of a mark of n, taken off it.
@@ -189,61 +184,5 @@ func unmarked(n *webdom.Node, mark string) (string, bool) {
 	return value, marked
 }
 
-// of is the form n was written in, nil for a field that is in its form, was
-// moved, or says itself which form it is of.
-func (s strayFields) of(n *webdom.Node) *webdom.Node {
-	form := s.form[n]
-	if form == nil || topOf(form) != topOf(n) {
-		return nil
-	}
-	if _, says := lookup(n, tagForm); says {
-		return nil
-	}
-	return form
-}
-
-func topOf(n *webdom.Node) *webdom.Node {
-	for webdom.Parent(n) != nil {
-		n = webdom.Parent(n)
-	}
-	return n
-}
-
-// FormOf is the form a stray field of the page was written in, nil for any
-// other element.
-func (t *Tree) FormOf(n *webdom.Node) *webdom.Node { return t.b.strays.of(n) }
-
-// Strays reports whether the page has fields written in a form they are not
-// in.
-func (t *Tree) Strays() bool { return len(t.b.strays.form) > 0 }
-
-// settleStrays has a field and its form be apart from then on, once a script
-// moves one of them without the other, as it moves n.
-func (t *Tree) settleStrays(n *webdom.Node) {
-	if !t.Strays() {
-		return
-	}
-	for field, form := range t.b.strays.form {
-		if under(field, n) == under(form, n) {
-			continue
-		}
-		delete(t.b.strays.form, field)
-	}
-}
-
-// restray follows a script that changed the attribute name of n: a field that says
-// its form is no stray, nor once it says none any more.
-func (t *Tree) restray(n *webdom.Node, name string) {
-	if name == tagForm {
-		delete(t.b.strays.form, n)
-	}
-}
-
-func under(n, above *webdom.Node) bool {
-	for ; n != nil; n = webdom.Parent(n) {
-		if n == above {
-			return true
-		}
-	}
-	return false
-}
+// Strays reports whether the page had fields written in a form they are not in.
+func (t *Tree) Strays() bool { return t.b.strays }
