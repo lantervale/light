@@ -136,7 +136,8 @@ func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
 
 // TestTheTextOfAPageIsTunedAndHoldsForTheNextOne types how much is read and opens a page of more text.
 func TestTheTextOfAPageIsTunedAndHoldsForTheNextOne(t *testing.T) {
-	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<18))})
+	paragraph := "<p>" + strings.Repeat("words ", 200)
+	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", strings.Repeat(paragraph, 1200))})
 	d := driveWith(t, Options{Dir: t.TempDir(), Downloads: t.TempDir()})
 	d.begin("{}")
 	d.open("light://tuning")
