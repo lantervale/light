@@ -55,6 +55,8 @@ const (
 	MaxMeasuredText = 256
 	MinFontCache    = 0
 	MaxFontCache    = 256
+	MinPageElements = 10_000
+	MaxPageElements = 1_000_000
 )
 
 // The appearances light's own pages are drawn in.
@@ -149,6 +151,9 @@ type Config struct {
 	// pages of the sites that brought them, 0 for none: memory against
 	// asking for a font again.
 	FontCache int `json:"font_cache_mb"`
+	// PageElements is how many elements a page loaded from now on is read up
+	// to: memory, and time at each change of its layout, against its end.
+	PageElements int `json:"page_elements"`
 	// Preset is how much quality and care light trades for speed, one of
 	// Presets: it sets the values below when it is chosen (WithPreset),
 	// each of which a person may then move, and rules those that are no
@@ -221,6 +226,7 @@ func Default() Config {
 		JavaScript: true, Frames: true, Cookies: true, CategoryHours: 24, ScrollSpeed: 100, SheetCache: 64,
 		MeasuredText: 16,
 		FontCache:    32,
+		PageElements: 200_000,
 		Preset:       PresetBalanced,
 		RenderScale:  FullScale,
 		ScriptMemory: NormalScriptMemory,
@@ -255,6 +261,7 @@ func (c Config) Valid() Config {
 	c.SheetCache = within(c.SheetCache, MinSheetCache, MaxSheetCache, d.SheetCache)
 	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
 	c.FontCache = within(c.FontCache, MinFontCache, MaxFontCache, d.FontCache)
+	c.PageElements = within(c.PageElements, MinPageElements, MaxPageElements, d.PageElements)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validPreset().validModel().validRecall().validTranslate()
 }
