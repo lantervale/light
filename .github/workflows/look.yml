@@ -5,6 +5,8 @@
 name: look
 
 on:
+  push:
+    branches: [ui-engineer/look]
   workflow_dispatch:
     inputs:
       page:
@@ -88,9 +90,9 @@ jobs:
       - name: Pictures
         env:
           PAGE: ${{ inputs.page }}
-          TAB: ${{ inputs.tab }}
-          CLICKS: ${{ inputs.clicks }}
-          REST: ${{ inputs.rest }}
+          TAB: caches
+          CLICKS: '#dt-cache-measured;#dt-caches-record'
+          REST: 3s
         run: |
           ${{ matrix.under }} dist/look -light ${{ matrix.light }} -out pictures \
             -page "$PAGE" -tab "$TAB" -clicks "$CLICKS" -rest "${REST:-1s}"
