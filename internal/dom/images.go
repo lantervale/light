@@ -163,7 +163,7 @@ func (r *Runtime) templated(n *webdom.Node) bool {
 	for webdom.Parent(n) != nil {
 		n = webdom.Parent(n)
 	}
-	return r.loose[n] || n != r.tree.Root() && r.tree.InTemplate(n)
+	return r.records.about(n).loose || n != r.tree.Root() && r.tree.InTemplate(n)
 }
 
 // takeOut takes n out of its parent, and keeps that a template's document
@@ -178,10 +178,7 @@ func (r *Runtime) takeOut(n *webdom.Node) {
 
 // loosen notes n, the top of a tree that is nowhere, as a template's.
 func (r *Runtime) loosen(n *webdom.Node) {
-	if r.loose == nil {
-		r.loose = map[*webdom.Node]bool{}
-	}
-	r.loose[n] = true
+	r.note(n, func(k *nodeRecord) { k.loose = true })
 }
 
 // htmlSpaces are the characters HTML takes for a space.

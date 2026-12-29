@@ -122,7 +122,7 @@ func (r *Runtime) nameOf(n *webdom.Node) string {
 	case webdom.KindDoctype:
 		return doctypeTag
 	case webdom.KindDocument:
-		switch d := r.docs[n]; {
+		switch d := r.documentOf(n); {
 		case n == r.tree.Root():
 			return documentTag
 		case d != nil && d.created:
@@ -158,7 +158,7 @@ func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.R
 // is of a document a script made.
 func (r *Runtime) tag(n *webdom.Node, _ arguments) (any, error) {
 	name := r.nameOf(n)
-	if r.owners[n] != nil {
+	if r.ownerOf(n) != nil {
 		return " " + name, nil
 	}
 
@@ -209,7 +209,7 @@ func (r *Runtime) sibling(n *webdom.Node, a arguments) (any, error) {
 // isConnected reports whether n is in a document: the page, or one a
 // script made.
 func (r *Runtime) isConnected(n *webdom.Node, _ arguments) (any, error) {
-	return r.tree.Connected(n) || r.docs[lineage(n)[0]] != nil, nil
+	return r.tree.Connected(n) || r.documentOf(lineage(n)[0]) != nil, nil
 }
 
 func (r *Runtime) contains(n *webdom.Node, a arguments) (any, error) {
@@ -225,7 +225,7 @@ func (r *Runtime) contains(n *webdom.Node, a arguments) (any, error) {
 func (r *Runtime) above(n *webdom.Node, _ arguments) (any, error) {
 	known := []int{r.last}
 	for ; n != nil; n = webdom.Parent(n) {
-		if id := r.ids[n]; id != 0 {
+		if id := r.number(n); id != 0 {
 			known = append(known, id)
 		}
 	}
@@ -272,7 +272,7 @@ func (r *Runtime) compare(n *webdom.Node, a arguments) (any, error) {
 	}
 	mine, theirs := lineage(n), lineage(other)
 	if mine[0] != theirs[0] {
-		if r.ids[n] < r.ids[other] {
+		if r.number(n) < r.number(other) {
 			return apart | following, nil
 		}
 		return apart | preceding, nil
@@ -332,10 +332,10 @@ func (r *Runtime) create(a arguments) (any, error) {
 	}
 	n := r.tree.Element(tag, a.text(1))
 	if isScript(n) {
-		r.scripts.forced[n] = true
+		r.force(n, true)
 	}
 	if prefix := a.text(3); prefix != "" {
-		r.prefixes[n] = prefix
+		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	return r.own(n, a, 2), nil
 }
@@ -387,7 +387,7 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
 	}
-	delete(r.loose, child)
+	r.note(child, func(k *nodeRecord) { k.loose = false })
 	r.settle(r.tree.Insert(parent, child, before))
 	r.prepare(parent)
 	if moved := a.flag(3); moved {
@@ -430,13 +430,13 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 		r.tree.GiveContent(c)
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
-		r.prefixes[c] = prefix
+		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
-	if r.ran[n] {
-		r.ran[c] = true
+	if r.records.about(n).ran {
+		r.neverRuns(c)
 	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
-		r.scripts.forced[c] = true
+		r.force(c, true)
 	}
 	if !deep {
 		return c
@@ -504,7 +504,7 @@ func (r *Runtime) setText(n *webdom.Node, a arguments) (any, error) {
 	switch {
 	case worded(n):
 		r.tree.SetData(n, text)
-	case text != "" && only != nil && r.ids[only] == 0:
+	case text != "" && only != nil && r.number(only) == 0:
 		r.tree.SetData(only, text)
 	default:
 		r.empty(n)
@@ -558,7 +558,7 @@ func (r *Runtime) markup(text, within string) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
 	never := func(c *webdom.Node) bool {
 		if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
-			r.ran[c] = true
+			r.neverRuns(c)
 		}
 		return true
 	}
@@ -610,7 +610,7 @@ func (r *Runtime) matcher(scope *webdom.Node) matcher {
 		},
 		said:     r.validity,
 		target:   r.targeted,
-		document: func(n *webdom.Node) bool { return n == r.tree.Root() || r.docs[n] != nil },
+		document: func(n *webdom.Node) bool { return n == r.tree.Root() || r.documentOf(n) != nil },
 		xml:      r.xmlOf,
 		scope:    scope,
 		shown: func(n *webdom.Node, pseudo string) bool {
@@ -812,16 +812,12 @@ func (r *Runtime) let(a arguments) (any, error) {
 // holds a node of it: what ui has of its nodes, and whether its
 // scripts ran.
 func (r *Runtime) forget(top *webdom.Node) {
-	free := func(n *webdom.Node) bool { return r.ids[n] == 0 }
+	free := func(n *webdom.Node) bool { return r.number(n) == 0 }
 	if !free(top) || !walk(top, free) {
 		return
 	}
 	drop := func(n *webdom.Node) bool {
-		delete(r.ran, n)
-		delete(r.owners, n)
-		delete(r.loose, n)
-		delete(r.docs, n)
-		delete(r.prefixes, n)
+		delete(r.records, n)
 		if content := r.tree.Content(n); content != nil {
 			r.forget(content)
 		}

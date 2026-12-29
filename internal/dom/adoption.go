@@ -16,7 +16,7 @@ import (
 // keeper is the document of r's kin that keeps n, r itself for a node
 // of its own, or of a document that closed.
 func (r *Runtime) keeper(n *webdom.Node) *Runtime {
-	if kept := r.keeps[n]; kept != nil && kept != r && !kept.closed {
+	if kept := r.records.about(n).keeper; kept != nil && kept != r && !kept.closed {
 		return kept
 	}
 	return r
@@ -60,8 +60,8 @@ func (r *Runtime) receive(n *webdom.Node) {
 
 // receiveFrom takes n and what is under it from the kin that kept
 // them: it lets go of what its ui showed of them, and what it knew of
-// them alone comes along, the prefixes they were written with and the
-// scripts among them that ran.
+// them comes along with their records, but for the document of its own
+// they were of. A prefix that only its page's text gave is noted.
 func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
 	prefixes := map[*webdom.Node]string{}
 	from.each(n, func(c *webdom.Node) {
@@ -71,18 +71,12 @@ func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
 	})
 	r.tree.Take(from.tree, n)
 	r.each(n, func(c *webdom.Node) {
-		if from.ran[c] {
-			r.ran[c] = true
-		}
-		delete(from.ran, c)
-		delete(from.owners, c)
-		delete(from.prefixes, c)
-		if prefix := prefixes[c]; prefix != "" {
-			r.prefixes[c] = prefix
-		}
-		if _, numbered := r.ids[c]; numbered {
-			r.keeps[c] = r
-		}
+		r.note(c, func(k *nodeRecord) {
+			k.keeper, k.owner, k.loose = r, nil, false
+			if prefix := prefixes[c]; prefix != "" {
+				k.prefix = prefix
+			}
+		})
 	})
 }
 
@@ -98,7 +92,7 @@ func (r *Runtime) copiedFor(to, n *webdom.Node, deep bool) (any, error) {
 	if from != r {
 		r.receiveFrom(from, c)
 	}
-	if r.docs[to] == nil {
+	if r.documentOf(to) == nil {
 		to = nil
 	}
 	r.adopt(c, to)
@@ -131,7 +125,7 @@ func (r *Runtime) unkept(gone any) {
 	numbers, _ := gone.([]any)
 	for _, number := range numbers {
 		id, is := number.(float64)
-		if n := r.nodes[int(id)]; is && n != nil && r.keeps[n] == r {
+		if n := r.nodes[int(id)]; is && n != nil && r.records.about(n).keeper == r {
 			r.release(int(id))
 		}
 	}
