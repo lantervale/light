@@ -294,6 +294,8 @@ type Runtime struct {
 	press *press
 	// carried is set as the page's script takes a click on itself (press.go).
 	carried bool
+	// escapeTaken is set as the page's script closes a popover for Esc (popovers.go).
+	escapeTaken bool
 	// capture is the element the pointer was given to (capture.go).
 	capture capture
 	// hovered is what the page last heard the pointer is over, innermost

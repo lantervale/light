@@ -1322,9 +1322,10 @@ class Element extends Node {
     const inside = /^(afterbegin|beforeend)$/i.test(where);
     const within = inside ? this : this.parentNode;
     const fragment = document.createDocumentFragment();
-    const parses = within instanceof Element && within.localName !== "html";
-    const made = parses ? fragmentOf(String(markup), within.localName, within[REF]) : fragmentOf(String(markup), "body");
-    for (const node of made) fragment.appendChild(node);
+    const element = within instanceof Element;
+    for (const node of fragmentOf(String(markup), element ? within.localName : "div", element ? within[REF] : 0)) {
+      fragment.appendChild(node);
+    }
     this.insertAdjacentElement(where, fragment);
   }
   insertAdjacentText(where, text) { this.insertAdjacentElement(where, document.createTextNode(String(text))); }

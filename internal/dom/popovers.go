@@ -7,6 +7,14 @@ func (r *Runtime) popoverOps() {
 	r.ops["popoverOpen"] = r.of(r.popoverOpen)
 	r.ops["showPopover"] = r.of(r.showPopover)
 	r.ops["hidePopover"] = r.of(r.hidePopover)
+	r.ops["escapeTaken"] = r.takeEscape
+}
+
+// takeEscape is told that the scripts closed a popover for the Esc that is pressed, which ui is to
+// leave: it would close the next.
+func (r *Runtime) takeEscape(arguments) (any, error) {
+	r.escapeTaken = true
+	return nothing()
 }
 
 // popoverOpen reports whether ui shows n as an open popover.
