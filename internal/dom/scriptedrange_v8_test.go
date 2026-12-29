@@ -22,7 +22,7 @@ func TestARadiusAScriptSetsBelowZeroReadsBackAsSet(t *testing.T) {
 		{"or through its Attr node", `box.attributeStyleMap.set("border-top-left-radius", CSS.px(-30)); box.getAttributeNode("style").value = box.getAttribute("style"); box.style.color = "blue"; String(box.computedStyleMap().get("border-top-left-radius"))`, "0px"},
 		{"removing it by namespace forgets it", `box.attributeStyleMap.set("border-top-left-radius", CSS.px(-30)); box.removeAttributeNS(null, "style"); box.style.borderTopLeftRadius = "calc(-30px)"; box.style.width = "100px"; box.style.height = "100px"; String(box.computedStyleMap().get("border-top-left-radius"))`, "0px"},
 		{"a width below zero is held to 0", `box.attributeStyleMap.set("width", CSS.px(-30)); String(box.computedStyleMap().get("width"))`, "0px"},
-		{"the corner is drawn square", `box.attributeStyleMap.set("border-end-end-radius", CSS.px(-30)); document.elementFromPoint(99, 99) === box`, "true"},
+		{"the corner is drawn square", `box.attributeStyleMap.set("width", CSS.px(100)); box.attributeStyleMap.set("border-end-end-radius", CSS.px(-30)); document.elementFromPoint(99, 99) === box`, "true"},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s: %s is %q, want %q", c.name, c.script, got, c.want)
