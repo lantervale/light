@@ -759,6 +759,7 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 func (t *Tree) unset(n *webdom.Node, name string) {
 	if u := t.shown[n]; u != nil {
 		u.RemoveAttr(name)
+		speaks(n, u, name)
 	}
 }
 
