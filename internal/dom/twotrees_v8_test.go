@@ -102,13 +102,6 @@ func (c *trees) element(n *html.Node) {
 	}
 	c.attributes(n, u)
 
-	if n.Namespace == "svg" {
-		if n.FirstChild != nil && len(u.Children()) == 0 {
-			c.differf("content left out: "+n.Data, n, "ui has none of what it holds")
-		}
-		return
-	}
-
 	c.children(n, u)
 	c.under(n)
 }
@@ -231,10 +224,7 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 		}
 	}
 
-	c.check(t, []string{
-		"content left out: svg",
-		"left out: rect",
-	})
+	c.check(t, nil)
 }
 
 func TestTheTwoTreesAfterOneChange(t *testing.T) {
@@ -368,7 +358,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 		{
 			name:  "what an svg holds",
 			act:   `one("", "<svg><g></g></svg>")`,
-			known: []string{"content left out: svg"},
+			known: nil,
 		},
 	} {
 		t.Run(change.name, func(t *testing.T) {

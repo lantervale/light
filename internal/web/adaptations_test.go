@@ -427,8 +427,8 @@ func anSvgElementIsAPicture(t *testing.T) {
 			t.Errorf("#%s is %v by %v, want %v", id, r.W, r.H, want)
 		}
 	}
-	if doc.ByID("in-svg") != nil || strings.Contains(doc.Body().Text(), "lost") {
-		t.Error("what an svg holds was built as elements of the page")
+	if held := doc.ByID("in-svg"); held == nil || held.Parent() != doc.ByID("logo") {
+		t.Errorf("what an svg holds stands as %v", held)
 	}
 	find := doc.ByID("find")
 	address, _ := ui.PictureOf(find)

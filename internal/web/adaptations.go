@@ -155,10 +155,10 @@ var adaptations = []adaptation{
 
 	{
 		name: "svg elements",
-		what: "An svg element in the page is one picture, ui's svg element holding what it holds as SVG: sized " +
+		what: "An svg element in the page is one picture, drawn from what it holds in the page and from what it " +
+			"refers to elsewhere in it, the symbol of a use, a gradient: sized " +
 			"by its attributes, its viewBox and the rules naming it, currentColor the colour of its text, and " +
-			"drawn again the frame after a script changed it, and holding what it refers to elsewhere in the page: " +
-			"the symbol of a use, a gradient. The rules of the page do not reach the shapes " +
+			"drawn again the frame after a script changed any of that. The rules of the page do not reach the shapes " +
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
 	},
 
@@ -260,9 +260,10 @@ func linked(n *webdom.Node) bool {
 
 // build is the ui element of an HTML tag, and one of that namespace and name
 // for a tag ui has none for: an unknown or custom element, inline by default
-// and matched by a type selector of its name, as in a browser.
+// and matched by a type selector of its name, as in a browser. An a of SVG is
+// none of HTML's.
 func build(namespace, tag string) *ui.Node {
-	if element, ok := elements[tag]; ok {
+	if element, ok := elements[tag]; ok && namespace == webdom.NamespaceHTML {
 		return element()
 	}
 

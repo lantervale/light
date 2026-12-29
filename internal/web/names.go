@@ -100,7 +100,6 @@ func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 	before := t.keysOf(n)
 	webdom.SetAttrNS(n, space, prefixed(space, prefix, local), value)
 	t.renamed(n, before)
-	t.redraw(n)
 	if u := t.shown[n]; u != nil {
 		if space == "" {
 			t.b.attribute(n, u, local, value)
@@ -134,7 +133,6 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	webdom.RemoveAttrNS(n, space, local)
 	t.changes++
 	t.renamed(n, before)
-	t.redraw(n)
 	if space == "" {
 		t.unset(n, local)
 	} else if u := t.shown[n]; u != nil {

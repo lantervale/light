@@ -232,10 +232,7 @@ type builder struct {
 	base       *url.URL
 	references *references
 	strays     strayFields
-	// svgIDs are the page's elements by id as it is built, nil until an svg
-	// element refers to one outside itself (svgByID).
-	svgIDs map[string]*webdom.Node
-	links  Links
+	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
 	preloads *preloads
@@ -650,15 +647,6 @@ func undrawnElement(name string) *ui.Node { return dom.NewElementNS(webdom.Names
 // element is the ui element of n with what n holds: the one the page's
 // tree has of it from then on, when the page has a tree.
 func (b *builder) element(n *html.Node) *ui.Node {
-	if pictured(n) {
-		e := emberhtml.Svg(b.svgPicture(n))
-		if b.tree != nil {
-			b.count++
-			b.tree.keep(n, e)
-		}
-		b.attributes(n, e)
-		return e
-	}
 	if n.DataAtom == atom.Iframe && n.Namespace == "" {
 		return b.frame(n)
 	}

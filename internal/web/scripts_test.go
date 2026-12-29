@@ -8,8 +8,10 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -214,8 +216,11 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || tree.Tag(n) != "x-gauge" {
 		t.Errorf("a custom element is a %s named %s", n.TagName(), tree.Tag(n))
 	}
-	if path := tree.Element("path", "svg"); tree.Make(path) != nil || path.Namespace != "svg" {
-		t.Errorf("ui has %v of an SVG path", tree.Make(path))
+	for _, name := range []string{"path", "a", "title"} {
+		made := tree.Make(tree.Element(name, "svg"))
+		if made.TagName() != name || dom.NamespaceOf(made) != webdom.NamespaceSVG {
+			t.Errorf("ui has a %s of %q for an SVG %s", made.TagName(), dom.NamespaceOf(made), name)
+		}
 	}
 	nodes := tree.Fragment(`lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`, "div")
 	if len(nodes) != 5 || nodes[0].Type != html.TextNode || nodes[0].Data != "lead " || attr(nodes[1], "class") != "k" ||

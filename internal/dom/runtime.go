@@ -714,7 +714,6 @@ func (r *Runtime) frame() bool {
 	}
 	r.watchFonts()
 	r.watchPermission()
-	r.tree.Redraw()
 	return r.fonts.waited || next >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0 || r.assisting.running != 0
 }
