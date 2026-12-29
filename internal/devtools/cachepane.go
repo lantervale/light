@@ -19,6 +19,7 @@ type cachePane struct {
 	split, pages      *ui.Node
 	facts             map[string]*ui.Node
 	lines             []*cachePage
+	lane              *cacheLane
 }
 
 // cachePage is the line of a page.
@@ -36,13 +37,14 @@ const (
 	droppedFact = "Dropped"
 )
 
-func newCachePane(p *Panel, closes func()) *cachePane {
+func newCachePane(p *Panel, closes, records func()) *cachePane {
 	c := &cachePane{
 		name:   html.Span(ui.ID("dt-caches-name")),
 		keeps:  html.Span(ui.ID("dt-caches-keeps")),
 		warned: html.Span(),
 		pages:  html.Div(ui.ID("dt-caches-pages")),
 		facts:  map[string]*ui.Node{},
+		lane:   newCacheLane(records),
 	}
 	c.warning = html.Div(ui.ID("dt-caches-warning"), p.Icon(pictureWarn), c.warned)
 	c.split = html.Div(
@@ -70,6 +72,7 @@ func newCachePane(p *Panel, closes func()) *cachePane {
 		c.warning,
 		html.Div(ui.Class("dt-caches-part"), c.figures()),
 		c.split,
+		c.lane.node,
 	)
 
 	c.node = html.Div(ui.ID("dt-caches-detail"), head, body)
@@ -155,11 +158,15 @@ func (l *cachePage) say(part CachePart) {
 	css.SetStyle(l.share, "width: "+percent(max(share, 0)))
 }
 
-// byPage are the parts of c a page each, those of its frames in it, what holds the most first.
+// byPage are the parts of c a page each, those of its frames in it, what holds the most first,
+// but for the pages that never used it.
 func (c Cache) byPage() []CachePart {
 	var pages []CachePart
 	at := map[int]int{}
 	for _, part := range c.Parts {
+		if part.Entries == 0 && part.Hits+part.Misses == 0 {
+			continue
+		}
 		i, met := at[part.Of]
 		if !met {
 			at[part.Of] = len(pages)

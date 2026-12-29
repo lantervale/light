@@ -1410,3 +1410,40 @@
 .dt-caches-figure {
 	text-align: right;
 }
+
+.dt-caches-watched {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.dt-caches-watched h4 {
+	margin: 0;
+}
+
+#dt-caches-lane {
+	margin-top: 6px;
+}
+
+#dt-caches-lane svg {
+	display: block;
+	width: 100%;
+	height: 28px;
+	background: var(--dt-hair);
+}
+
+#dt-caches-live {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 5px;
+	margin-left: auto;
+}
+
+#dt-caches-live:not(.dt-recording) .dt-perf-dot {
+	background: var(--dt-faint);
+}
+
+#devtools #dt-caches-record {
+	height: 24px;
+}

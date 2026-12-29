@@ -92,6 +92,7 @@ func TestTwoPagesOfOneNameAreTwoLinesAndAnEarlierLineGoes(t *testing.T) {
 	s.caches.List[2].Parts = []devtools.CachePart{
 		{Page: "News", Of: 1, Stats: caches.Stats{Entries: 1, Bytes: 2 * kilo}},
 		{Page: "News", Of: 2, Stats: caches.Stats{Entries: 1, Bytes: 3 * kilo}},
+		{Page: "about:blank", Of: 3},
 	}
 	s.panel.Refresh()
 	s.frame()

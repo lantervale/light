@@ -78,7 +78,12 @@ func knownAs(c Cache) known {
 		name = strings.ToUpper(name[:1]) + name[1:]
 	}
 
-	return known{id: strings.ReplaceAll(c.Name, " ", "-"), name: name, colour: "#d8d4c8"}
+	id := strings.ReplaceAll(c.Name, " ", "-")
+	if c.Shared {
+		id += "-" + sharedScope
+	}
+
+	return known{id: id, name: name, colour: "#d8d4c8"}
 }
 
 // sum is what the parts of c hold and did together. Its Limit is what each may hold, 0 where they
@@ -172,6 +177,10 @@ type cachesTool struct {
 	drops map[string]uint64
 	last  drop
 	next  time.Duration
+	// recording is what was held over the last minute, sampled only while it is on, and the
+	// switch in the bar turns it on and off as the one in the pane.
+	recording cacheRecording
+	switches  *recordSwitch
 
 	table                *Table
 	strip                *cacheStrip
@@ -181,6 +190,8 @@ type cachesTool struct {
 	over, overText, foot *ui.Node
 	// after is the point between how many overflow and the rest of the foot.
 	after *ui.Node
+	// recorded is whether it records, at the foot's right, in the words of live.
+	recorded, live *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Caches tab
@@ -195,10 +206,16 @@ func newCaches(p *Panel) Tool {
 	c.table.SortBy(heldPlace, true)
 	c.table.Sorted = func(int, bool) { c.list() }
 	c.strip = newCacheStrip()
-	c.pane = newCachePane(p, func() { c.choose("") })
+	c.pane = newCachePane(p, func() { c.choose("") }, c.record)
 
 	c.overText = html.Span()
 	c.over = html.Span(ui.ID("dt-caches-over"), p.Icon(pictureWarn), c.overText)
+	c.live = html.Span()
+	c.recorded = html.Span(
+		ui.ID("dt-caches-live"),
+		html.Span(ui.Class("dt-perf-dot")),
+		c.live,
+	)
 	c.after = html.Span(ui.Text("·"))
 	c.foot = html.Span(ui.ID("dt-caches-foot"))
 
@@ -218,6 +235,7 @@ func newCaches(p *Panel) Tool {
 
 // bar is the tab's bar: a bin for what is listed, a filter, the scopes and the way to the limits.
 func (c *cachesTool) bar() *ui.Node {
+	c.switches = newRecordSwitch("dt-caches-record", c.record)
 	c.bin = c.glyph("dt-caches-empty", "clear", "Empty all", c.emptyListed)
 	c.filter = html.Input(
 		ui.ID("dt-caches-filter"),
@@ -230,6 +248,7 @@ func (c *cachesTool) bar() *ui.Node {
 	})
 	bar := html.Div(
 		ui.Class("dt-bar"),
+		c.switches.node,
 		c.bin,
 		html.Label(ui.Class("dt-field"), c.p.Icon("filter"), c.filter),
 		html.Span(ui.Class("dt-rule")),
@@ -290,34 +309,68 @@ func (c *cachesTool) show() {
 	if c.p.doc.Value(c.filter) != c.state().Filter {
 		c.p.doc.SetValue(c.filter, c.state().Filter)
 	}
-	c.p.fillFoot(c.over, c.after, c.foot)
+	c.p.fillFoot(c.over, c.after, c.foot, c.recorded)
 	c.look()
 }
 
-// update reads the caches again while the tab shows, and asks for the frame that will.
+// record starts a recording, or stops the one under way, whose last minute stays.
+func (c *cachesTool) record() {
+	if c.recording.on {
+		c.recording.on = false
+	} else {
+		c.recording.start()
+	}
+	c.look()
+}
+
+// update reads the caches again while the tab shows, or while it records under tools that are
+// open, and asks for the frame that will.
 func (c *cachesTool) update(shown bool) {
-	if !shown {
+	records := c.recording.on && c.p.state.Open
+	if !shown && !records {
 		return
 	}
-	c.strip.fit(c.p.doc)
+	if shown {
+		c.strip.fit(c.p.doc)
+	}
 	now := c.p.now()
 	if now >= c.next {
-		c.look()
+		c.read()
+		if shown && !c.pressed() {
+			c.list()
+		}
 	}
 	if c.p.host.FrameIn != nil {
 		c.p.host.FrameIn(c.next - now)
 	}
 }
 
+// pressed reports whether the pointer's button is down: a line stays then where it was pressed.
+func (c *cachesTool) pressed() bool {
+	if c.p.host.Pointer == nil {
+		return false
+	}
+	_, down := c.p.host.Pointer()
+
+	return down
+}
+
 // look reads the caches and lists them.
 func (c *cachesTool) look() {
+	c.read()
+	c.list()
+}
+
+func (c *cachesTool) read() {
 	c.next = c.p.now() + cachesLook
 	c.kept = Caches{}
 	if c.p.host.Caches != nil {
 		c.kept = c.p.host.Caches()
 	}
 	c.noteDrops()
-	c.list()
+	if c.recording.on {
+		c.recording.take(c.kept.List, c.p.now())
+	}
 }
 
 // noteDrops sees which caches let go of something since the last look.
@@ -398,6 +451,8 @@ func (c *cachesTool) sayChosen() {
 		return
 	}
 	c.pane.say(&c.kept.List[at])
+	is := knownAs(c.kept.List[at])
+	c.pane.lane.say(c.recording.lane(is.id, is.colour), c.recording.on)
 }
 
 // inOrder are the caches listed as the table has them, from the top.
@@ -455,6 +510,14 @@ func (c *cachesTool) sayFoot(listed []Cache) {
 	}
 	parts = append(parts, counted(c.kept.Pages, "page")+" open")
 	setText(c.foot, strings.Join(parts, " · "))
+
+	says := "Stopped"
+	if c.recording.on {
+		says = "Recording, every 0.5 s"
+	}
+	setText(c.live, says)
+	toggle(c.recorded, "dt-recording", c.recording.on)
+	c.switches.say(c.recording.on)
 }
 
 // cacheLine is the row of a cache, whose elements stay from one look to the next: a press on one

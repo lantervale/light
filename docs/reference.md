@@ -516,8 +516,11 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   draw, and the pages look the same.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
   the way to [Tuning](#tuning), where their limits are set.
+- **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
+  under the other tabs too but not once the tools are closed. The pane draws the last minute of the cache chosen, with a
+  red line at each overflow; it stays once stopped, until the next recording. Nothing is noted while it is off.
 - **The line under it** says how many overflow and how much was reused, of the caches listed, then the last drop seen
-  while the tab showed, and the pages open.
+  while the tab showed or recorded, the pages open and whether it records.
 
 #### Performance
 
