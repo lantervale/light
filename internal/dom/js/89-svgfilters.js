@@ -145,9 +145,10 @@ if (IDL.SVGComponentTransferFunctionElement) {
   svgFilterClass("SVGComponentTransferFunctionElement", svgFilterInterfaces);
 }
 
-// svgClassOf is the class of an SVG element by its tag: a filter's own,
-// SVGElement for the others.
+// svgClassOf is the class of an SVG element by its tag: a filter's own, a
+// style's, SVGElement for the others.
 const svgClassOf = (tag) => {
+  if (tag === "style") return SVGStyleElement;
   for (const [name, filterTag] of Object.entries(svgFilterTags)) {
     if (filterTag === tag && svgFilterInterfaces[name]) return svgFilterInterfaces[name];
   }

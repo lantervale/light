@@ -15,7 +15,7 @@ const (
 // parsed is the first element HTML's parser makes of markup.
 func parsed(t *testing.T, markup string) *webdom.Node {
 	t.Helper()
-	nodes, err := webdom.ParseFragment(markup, "body", true)
+	nodes, err := webdom.ParseFragment(markup, webdom.Within{Name: "body"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

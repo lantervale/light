@@ -338,7 +338,7 @@ func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) 
 			})
 		}
 	} else {
-		nodes = r.markup(text, webdom.TagName(n))
+		nodes = r.markup(text, webdom.WithinOf(n))
 	}
 	if d := r.home(n); d != nil {
 		for _, c := range nodes {

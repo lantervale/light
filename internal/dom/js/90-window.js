@@ -154,7 +154,7 @@ define(window, {
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
   Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
   ...svgFilterInterfaces,
-  Node, Element, HTMLElement, HTMLUnknownElement, SVGElement, Text, Comment, CharacterData, DocumentType, DocumentFragment, Document,
+  Node, Element, HTMLElement, HTMLUnknownElement, SVGElement, SVGStyleElement, Text, Comment, CharacterData, DocumentType, DocumentFragment, Document,
   HTMLDocument: Document, NodeList, HTMLCollection, HTMLAllCollection, HTMLFormControlsCollection, HTMLOptionsCollection, RadioNodeList, DOMTokenList, NamedNodeMap, Attr, DOMRect, DOMRectReadOnly,
   DOMRectList, DOMPoint, DOMPointReadOnly, DOMQuad, DOMMatrix, DOMMatrixReadOnly, WebKitCSSMatrix: DOMMatrix,
   CSSStyleValue, CSSKeywordValue, CSSNumericValue, CSSUnitValue, CSSMathValue, CSSMathSum, CSSMathProduct,

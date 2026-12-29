@@ -272,8 +272,8 @@ class HTMLInputElement extends HTMLElement {
   get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
   set valueAsNumber(value) { this.value = String(value); }
   get list() { return null; }
-  get indeterminate() { return false; }
-  set indeterminate(_) {}
+  get indeterminate() { return host("indeterminate", this[REF]); }
+  set indeterminate(on) { host("setIndeterminate", this[REF], Boolean(on)); }
   stepUp(n = 1) { this.value = String(Number(this.value || 0) + n * (Number(this.step) || 1)); }
   stepDown(n = 1) { this.stepUp(-n); }
 }
@@ -545,8 +545,9 @@ const requestSubmit = (form, submitter) => {
 const resetForm = (form) => {
   if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
-    if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
-    else if (isFileField(field)) forgetFiles(field);
+    if (field instanceof HTMLInputElement) host("resetChecked", field[REF]);
+    if (checkable(field)) continue;
+    if (isFileField(field)) forgetFiles(field);
     else if (field instanceof HTMLSelectElement) host("resetChoice", field[REF]);
     else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
   }
@@ -703,13 +704,19 @@ class SVGElement extends Element {
   getBBox() { return new DOMRect(); }
 }
 withHandlers(SVGElement.prototype);
+class SVGStyleElement extends SVGElement {}
 
 // ---- the document
 
 // The page's document is the one its window shows. A document a script
 // makes (35-documents.js) is whole but has no window: nothing of it is
 // fetched or shown, and no script of it runs.
-const infoOf = (doc) => doc[INFO] || (doc[INFO] = host("document", "info", doc[REF]));
+const infoOf = (doc) => {
+  if (doc[INFO]) return doc[INFO];
+  const info = host("document", "info", doc[REF]);
+  if (takesMarks(doc)) doc[INFO] = info;
+  return info;
+};
 // The names a script may give what it creates.
 const validLocal = (name) => /^[A-Za-z][^\t\n\f\r \0/>]*$/.test(name) || /^[:_\u0080-\uFFFF][-.\w:\u0080-\uFFFF]*$/.test(name);
 const validPrefix = (prefix) => prefix !== "" && !/[\t\n\f\r \0/>]/.test(prefix);
@@ -740,6 +747,17 @@ const qualified = (uri, name) => {
   return [spaceOf(space), local, prefix];
 };
 
+// titleElementOf is the element that names a document: the first title of
+// HTML in it, or, where it is an svg, that svg's own. Those of the
+// pictures in it name the pictures.
+const titleElementOf = (doc) => {
+  const top = doc.documentElement;
+  if (top && top[NS] === "svg" && top[TAG] === "svg") {
+    return kidsOf(top).find((kid) => kid instanceof Element && kid[NS] === "svg" && kid[TAG] === "title") || null;
+  }
+  return foundIn(doc, "title").find((title) => title instanceof HTMLElement) || null;
+};
+
 // legacyEvents are the kinds of event createEvent knows, by the names
 // it knew them by.
 const legacyEvents = {
@@ -761,9 +779,11 @@ const DOC_PARTS = Symbol("parts"), DOC_PARTS_AS_OF = Symbol("parts as of");
 const partsOf = (doc) => {
   if (bag.mixed) return host("document", "parts", doc[REF]);
   if (doc[DOC_PARTS_AS_OF] !== bag.places) {
-    doc[DOC_PARTS] = host("document", "parts", doc[REF]);
-    doc[DOC_PARTS_AS_OF] = bag.places;
+    const parts = host("document", "parts", doc[REF]);
     treeRead();
+    if (!takesMarks(doc)) return parts;
+    doc[DOC_PARTS] = parts;
+    doc[DOC_PARTS_AS_OF] = bag.places;
   }
   return doc[DOC_PARTS];
 };
@@ -856,7 +876,7 @@ class Document extends Node {
   }
   get title() {
     if (this[PAGE]) return host("title");
-    const title = this.querySelector("title");
+    const title = titleElementOf(this);
     return title ? title.textContent.replace(/[\t\n\f\r ]+/g, " ").trim() : "";
   }
   set title(text) {
@@ -864,7 +884,7 @@ class Document extends Node {
       host("setTitle", String(text));
       return;
     }
-    let title = this.querySelector("title");
+    let title = titleElementOf(this);
     if (!title && this.head) title = this.head.appendChild(this.createElement("title"));
     if (title) title.textContent = String(text);
   }
@@ -881,10 +901,7 @@ class Document extends Node {
   get anchors() { return selected(this, "anchors", "a[name]"); }
   get all() { return selected(this, "all", "*", HTMLAllCollection); }
   get applets() { return keptList(this, "applets", () => liveList(HTMLCollection, () => [])); }
-  get implementation() {
-    if (!this._implementation) define(this, { _implementation: new DOMImplementation(token, this) });
-    return this._implementation;
-  }
+  get implementation() { return keptList(this, "implementation", () => new DOMImplementation(token, this)); }
 
   getElementById(id) { return wrap(host("document", "byId", this[REF], String(id))); }
   querySelector(selector) { return wrap(host("query", this[PAGE] ? 0 : this[REF], String(selector), false)); }
@@ -953,6 +970,9 @@ class Document extends Node {
   adoptNode(node) {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
     if (node instanceof Attr) return attrAdopted(this, node);
+    if (node instanceof ShadowRoot) {
+      throw new DOMException("The node provided is a shadow root, which may not be adopted.", "HierarchyRequestError");
+    }
     const ref = refOf(node);
     const owner = ownerRef(node);
     detach(node);

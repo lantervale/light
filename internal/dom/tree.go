@@ -492,6 +492,11 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	if about(n).ran {
 		r.neverRuns(c)
 	}
+	r.tickCopy(n, c)
+	if about(n).undecided {
+		r.note(c, func(k *nodeRecord) { k.undecided = true })
+		r.showIndeterminate(c)
+	}
 	if _, async := attribute(c, "async"); isScript(c) && !async {
 		r.force(c, true)
 	}
@@ -606,12 +611,12 @@ func (r *Runtime) fragment(a arguments) (any, error) {
 		made, err := r.markupIn(a.text(0), within)
 		return r.refs(made), err
 	}
-	return r.refs(r.markup(a.text(0), a.text(1))), nil
+	return r.refs(r.markup(a.text(0), webdom.Within{Name: a.text(1)})), nil
 }
 
-// markup is markup read as the children of an element of the tag
-// within. Its scripts never run, as a browser has it.
-func (r *Runtime) markup(text, within string) []*webdom.Node {
+// markup is markup read as the children of an element. Its scripts never
+// run, as a browser has it.
+func (r *Runtime) markup(text string, within webdom.Within) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
 	never := func(c *webdom.Node) bool {
 		if isScript(c) {

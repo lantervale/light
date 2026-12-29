@@ -858,12 +858,14 @@ class StyleSheetList extends Array {
   item(i) { return this[i] === undefined ? null : this[i]; }
 }
 
-Object.defineProperty(HTMLStyleElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
-Object.defineProperty(HTMLStyleElement.prototype, "disabled", {
-  get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
-  set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
-  configurable: true,
-});
+for (const { prototype } of [HTMLStyleElement, SVGStyleElement]) {
+  Object.defineProperty(prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
+  Object.defineProperty(prototype, "disabled", {
+    get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
+    set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
+    configurable: true,
+  });
+}
 Object.defineProperty(HTMLLinkElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
 
 let adopted = Object.freeze([]);
