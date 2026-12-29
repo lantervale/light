@@ -186,8 +186,8 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document) {
 	t.Helper()
 	row := tree.byID("row")
-	if row == nil || row.FirstChild != nil || doc.ByID("row") != nil || tree.Node(row) != nil {
-		t.Fatalf("the template is %v, shown as %v", row, doc.ByID("row"))
+	if row == nil || row.FirstChild != nil || doc.ByID("row") == nil || tree.Node(row) != doc.ByID("row") {
+		t.Fatalf("the template is %v, held as %v", row, doc.ByID("row"))
 	}
 	content := tree.Content(row)
 	if content == nil || content.FirstChild == nil || content.FirstChild != content.LastChild ||
@@ -309,8 +309,11 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 	}
 	srv, seen := answers(t, by)
 	plain := load(t, srv.URL+"/")
-	if plain.Scripted() || seen.has("/app.js") || plain.Doc.ByID("t") != nil {
-		t.Error("without scripts the page keeps one, fetched it, or built its template")
+	if plain.Scripted() || seen.has("/app.js") {
+		t.Error("without scripts the page keeps one, or fetched it")
+	}
+	if template := plain.Doc.ByID("t"); template == nil || len(template.Children()) != 0 {
+		t.Error("without scripts the page has no template, or what it holds is among its elements")
 	}
 	if _, kept := plain.Doc.ByID("p").Attr("onclick"); kept {
 		t.Error("without scripts a handler is kept")

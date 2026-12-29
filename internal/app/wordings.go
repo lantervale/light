@@ -62,10 +62,11 @@ type piece struct {
 	from, to int
 }
 
-// unshownText are the elements whose text a page never shows.
+// unshownText are the elements whose text a page never shows: what runs or styles
+// it, and what is for a browser that shows no frames or canvases.
 func unshownText(tag string) bool {
 	switch tag {
-	case scriptTag, "style", "noscript", "template", "head", "title":
+	case scriptTag, "style", "noscript", "template", "head", "title", "iframe", "canvas":
 		return true
 	}
 
@@ -76,7 +77,7 @@ func unshownText(tag string) bool {
 // apart those a line holds that are no text: a passage ends at each.
 func unread(tag string) bool {
 	switch tag {
-	case "svg", areaTag, "select", "option", "pre", inputTag, "iframe", "object", "canvas", "video", "audio", "math":
+	case "svg", areaTag, "select", "option", "pre", inputTag, "object", "video", "audio", "math":
 		return true
 	}
 
@@ -99,7 +100,7 @@ func wordingsOf(doc *ui.Document) []*wording {
 	}
 	doc.Body().Walk(func(n *ui.Node) bool {
 		if !n.IsText() {
-			if tag := n.Tag().String(); unread(tag) || breaks(tag) {
+			if tag := n.TagName(); unread(tag) || breaks(tag) {
 				end()
 				return false
 			}
@@ -137,7 +138,7 @@ func (p *wording) kindOf(n *ui.Node) string {
 	}
 	kind := plainPart
 	for e := n.Parent(); e != nil && e != p.block; e = e.Parent() {
-		switch e.Tag().String() {
+		switch e.TagName() {
 		case codeTag, "kbd", "samp", "var":
 			return codePart
 		case strongTag, "b":

@@ -184,7 +184,7 @@ func SubmittedBy(control *ui.Node) *ui.Node {
 // disabled or not.
 func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
-	switch control.Tag().String() {
+	switch control.TagName() {
 	case tagButton:
 		return kind == typeSubmit || kind != tagButton && kind != typeReset && !commands(control)
 	case tagInput:
@@ -201,7 +201,7 @@ func disabled(control *ui.Node) bool {
 		return true
 	}
 	for in, at := control, control.Parent(); at != nil; in, at = at, at.Parent() {
-		if at.Tag().String() != "fieldset" {
+		if at.TagName() != "fieldset" {
 			continue
 		}
 		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
@@ -214,7 +214,7 @@ func disabled(control *ui.Node) bool {
 
 func firstLegend(fieldset *ui.Node) *ui.Node {
 	for _, held := range fieldset.Children() {
-		if !held.IsText() && held.Tag().String() == "legend" {
+		if !held.IsText() && held.TagName() == "legend" {
 			return held
 		}
 	}
@@ -235,7 +235,7 @@ func commands(button *ui.Node) bool {
 // under any type but those of the other controls, one HTML does not know
 // included.
 func submitsImplicitly(field *ui.Node) bool {
-	if field.Tag().String() != tagInput {
+	if field.TagName() != tagInput {
 		return false
 	}
 	switch kindOf(field) {
@@ -260,7 +260,7 @@ func FormOf(control *ui.Node) *ui.Node {
 	if id, named := control.Attr("form"); named {
 		var form *ui.Node
 		top(control).Walk(func(n *ui.Node) bool {
-			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.Tag().String() == tagForm {
+			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.TagName() == tagForm {
 				form = n
 			}
 			return form == nil
@@ -268,7 +268,7 @@ func FormOf(control *ui.Node) *ui.Node {
 		return form
 	}
 	for at := control.Parent(); at != nil; at = at.Parent() {
-		if !at.IsText() && at.Tag().String() == tagForm {
+		if !at.IsText() && at.TagName() == tagForm {
 			return at
 		}
 	}
@@ -371,7 +371,7 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 		}
 		name, _ := n.Attr("name")
 		_, disabled := n.Attr("disabled")
-		tag := n.Tag().String()
+		tag := n.TagName()
 		if name == "" || disabled || (tag != tagButton && tag != tagInput && tag != tagSelect && tag != tagTextarea) ||
 			FormOf(n) != form {
 			return true

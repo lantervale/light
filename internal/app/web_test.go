@@ -179,7 +179,8 @@ func TestAnExternalPageIsBuiltWithItsSheetsAndPictures(t *testing.T) {
 	if got := s.title(srv.URL + "/"); got != "A crypt" {
 		t.Errorf("the tab is named %q", got)
 	}
-	if text := doc.Body().Text(); strings.Contains(text, "alert") || !strings.Contains(text, "It floods every spring") {
+	text := wordsUnder(doc.Body())
+	if strings.Contains(text, "alert") || !strings.Contains(text, "It floods every spring") {
 		t.Errorf("the page reads %q", text)
 	}
 	if !doc.HTML().HasClass("site") || doc.Body().ID() != "top" {

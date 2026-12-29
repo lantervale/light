@@ -47,7 +47,7 @@ func inField(n *ui.Node) bool {
 	if n == nil {
 		return false
 	}
-	switch n.Tag().String() {
+	switch n.TagName() {
 	case atom.Input.String(), atom.Textarea.String(), atom.Select.String():
 		return true
 	}

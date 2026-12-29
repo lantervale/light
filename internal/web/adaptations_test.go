@@ -404,9 +404,13 @@ func aNoscriptIsThePagesWithoutScripts(t *testing.T) {
 	}
 	with, _ := scripted(t, map[string]answer{"/": markup(page)}, "/")
 	with.Doc.Layout(geom.V2(400, 300))
-	if with.Doc.ByID("without") != nil || strings.TrimSpace(with.Doc.Body().Text()) != "cover" ||
-		box(t, with.Doc, "cover").W == 50 {
-		t.Errorf("with scripts a noscript is shown: %q", with.Doc.Body().Text())
+	for _, n := range with.Doc.Body().Children() {
+		if display, _ := css.ComputedValue(with.Doc, n, "display"); n.TagName() == "noscript" && display != "none" {
+			t.Errorf("with scripts a noscript is of display %s", display)
+		}
+	}
+	if with.Doc.ByID("without") != nil || box(t, with.Doc, "cover").W == 50 {
+		t.Error("with scripts a noscript's elements or sheets are the page's")
 	}
 }
 

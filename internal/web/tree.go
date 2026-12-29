@@ -172,7 +172,7 @@ func (t *Tree) Tag(u *ui.Node) string {
 	case n != nil:
 		return webdom.TagName(n)
 	}
-	return u.Tag().String()
+	return u.TagName()
 }
 
 // Content is what a template element holds, nil for another element.
@@ -818,7 +818,7 @@ func (b *builder) heard(field *ui.Node) {
 			return
 		}
 		held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
-		textarea := field.Tag().String() == tagTextarea
+		textarea := field.TagName() == tagTextarea
 		switch {
 		case submitsImplicitly(field), textarea && e.Command:
 			e.PreventDefault()

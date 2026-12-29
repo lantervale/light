@@ -21,7 +21,7 @@ type clicksBy struct{ enter, space, checks bool }
 
 func keysClicking(n *ui.Node) clicksBy {
 	kind, _ := n.Attr("type")
-	switch n.Tag().String() {
+	switch n.TagName() {
 	case atom.Button.String(), atom.Summary.String():
 		return clicksBy{enter: true, space: true}
 	case atom.A.String():
@@ -71,7 +71,7 @@ func (r *Runtime) clicksAt(n *ui.Node, held Keys) bool {
 // entered is Enter on n: the click comes between the key and its release.
 func (r *Runtime) entered(n *ui.Node, by clicksBy, held Keys) bool {
 	prevented := r.fired(n, "keydown", enter(held))
-	link := n.Tag().String() == atom.A.String()
+	link := n.TagName() == atom.A.String()
 	if !prevented && !link {
 		typed := enter(held)
 		typed["charCode"] = '\r'
