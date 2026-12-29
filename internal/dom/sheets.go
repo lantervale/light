@@ -399,6 +399,7 @@ func (r *Runtime) sheetOps() {
 	for name, do := range map[string]op{
 		"sheet":            r.of(r.sheetOfNode),
 		"readsSelector":    named(r.readsSelector),
+		"scopeLimits":      scopeLimits,
 		"sheets":           r.sheetList,
 		"sheetState":       r.sheetState,
 		"sheetRules":       named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
@@ -494,6 +495,10 @@ func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
 // sheet, by what its @namespace rules declare: of one that stands in a style
 // rule where the script says so, whose selector may begin with a combinator.
 func (r *Runtime) readsSelector(st *sheet, a arguments) (any, error) {
+	if leavesTheSelector(a.text(1)) {
+		return false, nil
+	}
+
 	// Every element and every part of one takes a colour.
 	rule := a.text(1) + " { color: red }"
 	if nested := a.flag(2); nested {
