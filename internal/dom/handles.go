@@ -43,6 +43,8 @@ type handles struct {
 	// each with the number of a node of it (held, mateOf).
 	apart map[*webdom.Node]int
 	made  int
+	// weighed is how many nodes there were as r last told its engine of them (weigh).
+	weighed int
 }
 
 func newHandles(shared *numbers) handles {
