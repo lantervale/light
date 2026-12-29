@@ -40,15 +40,15 @@ const pictureTimeout = 15 * time.Second
 // the page links to (rel icon), then /favicon.ico. They are read from
 // the tree before anything else has it: the icon is fetched while the
 // document is built, which takes the tree apart.
-func (b *builder) icons(root *html.Node, from *url.URL) []string {
+func (b *builder) icons(root *webdom.Node, from *url.URL) []string {
 	var refs []string
-	var walk func(n *html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.DataAtom == atom.Link &&
+	var walk func(n *webdom.Node)
+	walk = func(n *webdom.Node) {
+		if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Link &&
 			slices.Contains(strings.Fields(strings.ToLower(attr(n, "rel"))), "icon") {
 			refs = append(refs, attr(n, "href"))
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			walk(c)
 		}
 	}
@@ -92,11 +92,11 @@ func favicon(address, contentType string, data []byte) []byte {
 	return content.Drawable(data)
 }
 
-func titleOf(n *html.Node) string {
-	if n.Type == html.ElementNode && n.DataAtom == atom.Title && n.FirstChild != nil {
-		return strings.Join(strings.Fields(n.FirstChild.Data), " ")
+func titleOf(n *webdom.Node) string {
+	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Title && webdom.FirstChild(n) != nil {
+		return strings.Join(strings.Fields(webdom.Text(webdom.FirstChild(n))), " ")
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		if t := titleOf(c); t != "" {
 			return t
 		}
@@ -203,7 +203,7 @@ type stylesheet struct {
 	text string
 	from *url.URL
 	// node is the style element or the link it is of.
-	node *html.Node
+	node *webdom.Node
 	// prepared is the sheet parsed where its text arrived, on the fetch's
 	// goroutine, so the Document takes it without parsing.
 	prepared *css.PreparedSheet
@@ -242,7 +242,7 @@ type builder struct {
 	// document order.
 	sheets []stylesheet
 	// styled is what the Document has of each, for a page with a tree.
-	styled map[*html.Node]Styled
+	styled map[*webdom.Node]Styled
 	count  int
 	// full is set once an element was left out for being past those a page
 	// is built up to: nothing after it is built either.
@@ -258,7 +258,7 @@ type builder struct {
 	// quirks is set for a page in quirks mode, and held are its table cells
 	// whose pictures are kept on one line.
 	quirks bool
-	held   map[*html.Node]struct{}
+	held   map[*webdom.Node]struct{}
 	// doc is the Document built, and charset the encoding the page came
 	// in, which its forms are sent in.
 	doc     *ui.Document
@@ -279,12 +279,12 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		links:      links,
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
-		held:       map[*html.Node]struct{}{},
+		held:       map[*webdom.Node]struct{}{},
 		extent:     &extent{},
 	}
 	if l.Scripts {
-		b.tree = &Tree{b: b, shown: map[*html.Node]*ui.Node{}, of: map[*ui.Node]*html.Node{},
-			contents: map[*html.Node]*html.Node{}, head: emberhtml.Div()}
+		b.tree = &Tree{b: b, shown: map[*webdom.Node]*ui.Node{}, of: map[*ui.Node]*webdom.Node{},
+			contents: map[*webdom.Node]*webdom.Node{}, head: emberhtml.Div()}
 	}
 	return b
 }
@@ -328,20 +328,20 @@ func (b *builder) resolveFrom(from *url.URL, ref string) string {
 // load fetches the stylesheets root links to, a few at a time. What is
 // before base, the page's base element or nil, is read from the page's
 // own address, as in a browser that asks for it as the page comes.
-func (b *builder) load(ctx context.Context, root, base *html.Node) {
+func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 	var wg sync.WaitGroup
 	limit := make(chan struct{}, fetchers)
 	links := 0
-	var walk func(n *html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode {
+	var walk func(n *webdom.Node)
+	walk = func(n *webdom.Node) {
+		if webdom.KindOf(n) == webdom.KindElement {
 			switch {
 			case n == base:
 				b.references.follow(base, b.base)
-			case n.DataAtom == atom.Style && n.FirstChild != nil:
-				b.sheets = append(b.sheets, stylesheet{text: n.FirstChild.Data, from: b.reads(), node: n})
+			case webdom.AtomOf(n) == atom.Style && webdom.FirstChild(n) != nil:
+				b.sheets = append(b.sheets, stylesheet{text: webdom.Text(webdom.FirstChild(n)), from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
-			case n.DataAtom == atom.Script && b.tree != nil:
+			case webdom.AtomOf(n) == atom.Script && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
 				if address := b.resolve(attr(n, "href")); address != "" {
@@ -359,7 +359,7 @@ func (b *builder) load(ctx context.Context, root, base *html.Node) {
 				}
 			}
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			walk(c)
 		}
 	}
@@ -371,7 +371,7 @@ func (b *builder) load(ctx context.Context, root, base *html.Node) {
 
 // script keeps the script element n, its source fetched meanwhile when
 // it names one.
-func (b *builder) script(ctx context.Context, n *html.Node, wg *sync.WaitGroup, limit chan struct{}) {
+func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup, limit chan struct{}) {
 	kind := ScriptKind(n)
 	if _, fallback := lookup(n, "nomodule"); kind == "" || kind == ClassicScript && fallback {
 		return
@@ -381,8 +381,8 @@ func (b *builder) script(ctx context.Context, n *html.Node, wg *sync.WaitGroup, 
 	_, async := lookup(n, "async")
 	src, external := lookup(n, "src")
 	s.Deferred, s.Async = s.Module || external && (deferred || async), s.Module && async
-	if n.FirstChild != nil && !external {
-		s.Source = cut(n.FirstChild.Data)
+	if webdom.FirstChild(n) != nil && !external {
+		s.Source = cut(webdom.Text(webdom.FirstChild(n)))
 	}
 	b.scripts = append(b.scripts, s)
 	switch {
@@ -456,12 +456,12 @@ func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer
 	return b.loader.Client.Get(asking(ctx, identity.Style), address, identity.Accept(identity.Style))
 }
 
-func countStyles(n *html.Node) int {
+func countStyles(n *webdom.Node) int {
 	count := 0
-	if n.Type == html.ElementNode && n.DataAtom == atom.Style {
+	if webdom.KindOf(n) == webdom.KindElement && webdom.AtomOf(n) == atom.Style {
 		count = 1
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		count += countStyles(c)
 	}
 	return count
@@ -471,7 +471,7 @@ func countStyles(n *html.Node) int {
 // text exact: of no weight, so any rule of the page wins.
 const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
 
-func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
+func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document {
 	opts := options()
 	if b.loader.Exact {
 		opts = append(opts, css.CSS(exactText))
@@ -495,15 +495,15 @@ func (b *builder) document(ctx context.Context, root *html.Node) *ui.Document {
 		b.tree.bind(root, doc)
 		return doc
 	}
-	var place func(n *html.Node)
-	place = func(n *html.Node) {
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+	var place func(n *webdom.Node)
+	place = func(n *webdom.Node) {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			switch {
-			case c.Type != html.ElementNode:
-			case c.DataAtom == atom.Html:
+			case webdom.KindOf(c) != webdom.KindElement:
+			case webdom.AtomOf(c) == atom.Html:
 				b.attributes(c, doc.HTML())
 				place(c)
-			case c.DataAtom == atom.Body:
+			case webdom.AtomOf(c) == atom.Body:
 				b.attributes(c, doc.Body())
 				b.children(c, doc.Body())
 			default:
@@ -642,7 +642,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 // frame is the iframe element of n, empty until whoever shows the page
 // gives it a document: what n holds is for browsers that show none. A
 // document that panics in it empties it, for whoever shows it to say.
-func (b *builder) frame(n *html.Node) *ui.Node {
+func (b *builder) frame(n *webdom.Node) *ui.Node {
 	e := emberhtml.Iframe(nil, ui.Guarded())
 	if b.tree != nil {
 		b.count++
@@ -656,7 +656,7 @@ func (b *builder) frame(n *html.Node) *ui.Node {
 // canvas is the canvas element of n, blank as a canvas no script draws
 // on, of its width and height attributes' size: what n holds is for
 // browsers that draw no canvas.
-func (b *builder) canvas(n *html.Node) *ui.Node {
+func (b *builder) canvas(n *webdom.Node) *ui.Node {
 	e := emberhtml.Canvas(func(*twod.Canvas) {})
 	if b.tree != nil {
 		b.count++
@@ -675,11 +675,15 @@ func (b *builder) open(address, target string) {
 	b.links.Open(address)
 }
 
-func (b *builder) attributes(n *html.Node, e *ui.Node) {
+func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 	e.SetExactNames(b.exactNames(n))
 
-	for _, a := range n.Attr {
-		b.attribute(n, e, a.Key, a.Val)
+	for a := range webdom.AttributesOf(n) {
+		name := a.Name
+		if readByHTML(a) {
+			name = a.Local() // an xlink:href is ui's href
+		}
+		b.attribute(n, e, name, a.Value)
 	}
 	if name, value := b.nameStray(n); name != "" {
 		e.SetAttr(name, value)
@@ -688,13 +692,13 @@ func (b *builder) attributes(n *html.Node, e *ui.Node) {
 
 // exactNames reports whether the case of n's attributes' names counts:
 // on any element but one of HTML's in a page read as HTML.
-func (b *builder) exactNames(n *html.Node) bool {
-	return b.xml || n.Namespace != ""
+func (b *builder) exactNames(n *webdom.Node) bool {
+	return b.xml || !inHTML(n)
 }
 
 // attribute sets on e, the element built for n, an attribute of n's,
 // unless it is one that stays off it.
-func (b *builder) attribute(n *html.Node, e *ui.Node, key, value string) {
+func (b *builder) attribute(n *webdom.Node, e *ui.Node, key, value string) {
 	if key == "id" || key == "class" || key == "style" || !b.skips(n, key) {
 		e.SetAttr(key, value)
 	}

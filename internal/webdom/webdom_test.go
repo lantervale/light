@@ -157,6 +157,18 @@ func TestAPageIsParsedWithItsScriptsRunningOrNot(t *testing.T) {
 	}
 }
 
+func TestAFragmentIsParsedAsWhatAnElementHolds(t *testing.T) {
+	for within, want := range map[string]string{"tr": "td", "div": ""} {
+		nodes, err := webdom.ParseFragment(`<td>words</td>`, within, true)
+		if err != nil || len(nodes) != 1 {
+			t.Fatalf("in a %s, %d nodes, %v", within, len(nodes), err)
+		}
+		if got := webdom.TagName(nodes[0]); got != want {
+			t.Errorf("in a %s a cell is %q, want %q", within, got, want)
+		}
+	}
+}
+
 func TestANodeWithNoParentIsRemovedAsNothing(t *testing.T) {
 	alone := webdom.NewElementNS(webdom.NamespaceHTML, "p")
 

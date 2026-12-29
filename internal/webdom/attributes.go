@@ -184,6 +184,15 @@ func indexNS(n *Node, namespace, local string) int {
 	return slices.IndexFunc(n.Attr, func(a html.Attribute) bool { return named(a, namespace, local) })
 }
 
+// SetAttributes gives n these attributes in that order, in the place of its own.
+func SetAttributes(n *Node, attributes []Attribute) {
+	kept := make([]html.Attribute, len(attributes))
+	for i, a := range attributes {
+		kept[i] = keptAs(a.Namespace, a.Name, a.Value)
+	}
+	n.Attr = kept
+}
+
 // SetAttr gives the attribute of n written so a value, last among its
 // attributes when it had none, and then of no namespace.
 func SetAttr(n *Node, name, value string) {
