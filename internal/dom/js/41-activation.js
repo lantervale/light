@@ -30,6 +30,7 @@ const actorIn = (path) => {
 };
 // carries is whether a person's click on node is acted on here, and not by ember.
 const carries = (node) => checkable(node) || popoverOf(node) !== null ||
+  (commandedBy(node) !== null && !sendsForm(node)) ||
   (node instanceof HTMLLabelElement && checkable(node.control)) ||
   ((node instanceof HTMLInputElement || node instanceof HTMLButtonElement) && node.type === "reset");
 // preActivated sets a checkbox or a radio as a click does: turned is whether that changed it,
@@ -62,21 +63,26 @@ const preActivated = (input) => {
 };
 // A button whose type says nothing sends its form, unless it has a
 // command to give.
+const commands = (button) => ownAttr(button, "command") !== null || ownAttr(button, "commandfor") !== null;
 const buttonType = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "type");
 Object.defineProperty(HTMLButtonElement.prototype, "type", {
   ...buttonType,
   get() {
     const type = buttonType.get.call(this);
-    const commands = this.hasAttribute("command") || this.hasAttribute("commandfor");
     const says = String(this.getAttribute("type")).toLowerCase() === type;
-    return type === "submit" && commands && !says ? "button" : type;
+    return type === "submit" && commands(this) && !says ? "button" : type;
   },
 });
 const buttonActs = (button, type, on) => {
   if (!button.isConnected || button.disabled) return;
   const form = formOwner(button);
-  if (form && (type === "submit" || type === "image")) requestSubmit(form, button);
-  else if (form && type === "reset") resetForm(form);
+  if (form && (type === "submit" || type === "image")) return requestSubmit(form, button);
+  if (form && type === "reset") return resetForm(form);
+
+  const says = type === String(ownAttr(button, "type")).toLowerCase();
+  const commanded = commandedBy(button);
+  if (form && !says && commands(button)) return;
+  if (commanded !== null) commandActs(button, commanded);
   else popoverActs(button, on);
 };
 // labelClicked has the click on a label click its control, which a person's gives the focus too.
