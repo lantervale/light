@@ -638,7 +638,7 @@ func undrawnElement(name string) *ui.Node { return dom.NewElementNS(webdom.Names
 
 // element is the ui element of n with what n holds: the one the page's
 // tree has of it from then on, when the page has a tree.
-func (b *builder) element(n *html.Node) *ui.Node {
+func (b *builder) element(n *webdom.Node) *ui.Node {
 	if pictured(n) {
 		e := emberhtml.Svg(b.svgPicture(n))
 		if b.tree != nil {
@@ -648,10 +648,10 @@ func (b *builder) element(n *html.Node) *ui.Node {
 		b.attributes(n, e)
 		return e
 	}
-	if n.DataAtom == atom.Iframe && n.Namespace == "" {
+	if webdom.IsHTML(n, webdom.Iframe) {
 		return b.frame(n)
 	}
-	if n.DataAtom == atom.Canvas && n.Namespace == "" {
+	if webdom.IsHTML(n, webdom.Canvas) {
 		return b.canvas(n)
 	}
 	e := b.make(webdom.NamespaceOf(n), webdom.TagName(n))
@@ -660,7 +660,7 @@ func (b *builder) element(n *html.Node) *ui.Node {
 		b.tree.keep(n, e)
 	}
 	b.attributes(n, e)
-	if n.DataAtom == atom.A && b.tree == nil {
+	if webdom.AtomOf(n) == atom.A && b.tree == nil {
 		b.link(e, n)
 	}
 	b.children(n, e)

@@ -1,56 +1,94 @@
 package webdom
 
-import "github.com/lantervale/ember/dom"
+import (
+	"strings"
 
-// Turned is what the parser made, as a tree of ember's: n and all it holds, out
+	"golang.org/x/net/html"
+)
+
+// The namespaces of attributes, and what HTML's parser calls them.
+const (
+	xmlAddress   = "http://www.w3.org/XML/1998/namespace"
+	xmlnsAddress = "http://www.w3.org/2000/xmlns/"
+	xlinkAddress = "http://www.w3.org/1999/xlink"
+
+	xmlPrefix   = "xml"
+	xmlnsPrefix = "xmlns"
+	xlinkPrefix = "xlink"
+)
+
+// turned is what the parser made, as nodes of ember's: n and all it holds, out
 // of any other node. What a template holds is its content, and no child of it.
-//
-// Of an attribute written twice the first counts, as a browser reads it: the
-// parser keeps both.
-func Turned(n *Node) *dom.Node {
-	turned := turnedAlone(n)
+func turned(n *html.Node) *Node {
+	made := turnedAlone(n)
 
-	into := turned
-	if content := dom.ContentOf(turned); content != nil {
+	into := made
+	if content := ContentOf(made); content != nil {
 		into = content
 	}
-	for c := FirstChild(n); c != nil; c = NextSibling(c) {
-		into.Append(Turned(c))
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		into.Append(turned(c))
 	}
 
-	return turned
+	return made
 }
 
-// turnedAlone is n without what it holds.
-func turnedAlone(n *Node) *dom.Node {
-	turned := newTurned(n)
+// turnedAlone is n without what it holds. Of an attribute written twice the first
+// counts, as a browser reads it: the parser keeps both.
+func turnedAlone(n *html.Node) *Node {
+	made := newTurned(n)
 
-	for a := range AttributesOf(n) {
-		if _, twice := dom.AttrNS(turned, a.Namespace, a.Local()); !twice {
-			dom.SetAttrNS(turned, a.Namespace, a.Name, a.Value)
+	for _, a := range n.Attr {
+		namespace, name, local := attributeOf(a)
+		if _, twice := AttrNS(made, namespace, local); !twice {
+			SetAttrNS(made, namespace, name, a.Val)
 		}
 	}
 
-	return turned
+	return made
 }
 
-func newTurned(n *Node) *dom.Node {
-	kind := KindOf(n)
-	if kind == KindElement {
-		return dom.NewElementNS(NamespaceOf(n), TagName(n))
+func newTurned(n *html.Node) *Node {
+	switch n.Type { //nolint:exhaustive // the parser makes no other
+	case html.TextNode:
+		return NewOfKind(KindText, "", n.Data)
+	case html.CommentNode:
+		return NewOfKind(KindComment, "", n.Data)
+	case html.DoctypeNode:
+		return NewOfKind(KindDoctype, n.Data, "")
+	case html.DocumentNode:
+		return NewOfKind(KindDocument, "", "")
 	}
 
-	return dom.NewOfKind(turnedKinds[kind], TagName(n), Text(n))
+	return NewElementNS(namespaceOf(n), n.Data)
 }
 
-// turnedKinds are ember's kinds of node, by the door's.
-//
-//nolint:gochecknoglobals // a constant table
-var turnedKinds = map[Kind]dom.Kind{
-	KindText:        dom.KindText,
-	KindComment:     dom.KindComment,
-	KindDoctype:     dom.KindDoctype,
-	KindDocument:    dom.KindDocument,
-	KindInstruction: dom.KindInstruction,
-	KindCDATA:       dom.KindCDATA,
+// namespaceOf is the address of the namespace the parser gives n by its short name.
+func namespaceOf(n *html.Node) string {
+	switch n.Namespace {
+	case "svg":
+		return NamespaceSVG
+	case "math":
+		return NamespaceMathML
+	}
+
+	return NamespaceHTML
 }
+
+// attributeOf is the address of the namespace of an attribute, its name as it
+// was written, and its local name: the parser splits those of XML, XLink and
+// the declarations of namespaces at their colon.
+func attributeOf(a html.Attribute) (string, string, string) {
+	switch a.Namespace {
+	case xmlPrefix:
+		return xmlAddress, qualified(xmlPrefix, a.Key), a.Key
+	case xmlnsPrefix:
+		return xmlnsAddress, qualified(xmlnsPrefix, a.Key), a.Key
+	case xlinkPrefix:
+		return xlinkAddress, qualified(xlinkPrefix, a.Key), a.Key
+	}
+
+	return "", a.Key, a.Key
+}
+
+func qualified(prefix, local string) string { return strings.Join([]string{prefix, local}, ":") }

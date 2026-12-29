@@ -1,16 +1,17 @@
 // Package webdom is the one door to the nodes of a page: the rest of light
-// reads and changes a node through its functions, and none of the fields the
-// node has. They are named as those of ember's dom, which is to stand behind
-// them (lantervale/ember#1656): a Node is the HTML parser's own until then.
+// reads and changes a node through its functions. A node is ember's own
+// (ember/dom), which is laid out and drawn; the door says of it what light asks,
+// and turns into nodes what HTML's parser makes (Parse).
 package webdom
 
 import (
-	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/ember/dom"
 )
 
 // Node is a node of a page, or of a document a script made.
-type Node = html.Node
+type Node = dom.Node
 
 // Kind is what a node is.
 type Kind uint8
@@ -33,35 +34,22 @@ const (
 	NamespaceMathML = "http://www.w3.org/1998/Math/MathML"
 )
 
-// What a node keeps in the place of a namespace: the parser's short names, ""
-// for HTML, a mark for an element of none, and marks for the two kinds of node
-// the parser has no type for. Another namespace is kept as its address.
-const (
-	shortSVG        = "svg"
-	shortMathML     = "math"
-	markNone        = "-"
-	markCDATA       = "cdata"
-	markInstruction = "pi"
-)
-
-// KindOf is what n is, 0 for a node the parser could not have made.
+// KindOf is what n is.
 func KindOf(n *Node) Kind {
-	switch n.Type { //nolint:exhaustive // a page has no other
-	case html.ElementNode:
+	switch dom.KindOf(n) {
+	case dom.KindElement:
 		return KindElement
-	case html.TextNode:
-		if n.Namespace == markCDATA {
-			return KindCDATA
-		}
+	case dom.KindText:
 		return KindText
-	case html.CommentNode:
-		if n.Namespace == markInstruction {
-			return KindInstruction
-		}
+	case dom.KindCDATA:
+		return KindCDATA
+	case dom.KindComment:
 		return KindComment
-	case html.DoctypeNode:
+	case dom.KindInstruction:
+		return KindInstruction
+	case dom.KindDoctype:
 		return KindDoctype
-	case html.DocumentNode:
+	case dom.KindDocument, dom.KindFragment:
 		return KindDocument
 	}
 
@@ -69,18 +57,14 @@ func KindOf(n *Node) Kind {
 }
 
 // IsText reports whether n is a text, a CDATA section among them.
-func IsText(n *Node) bool { return n.Type == html.TextNode }
+func IsText(n *Node) bool { return n.IsText() }
 
 // TagName is the local name of an element as it was written, the name of a
 // doctype, the target of a processing instruction, and "" for another node.
 func TagName(n *Node) string {
-	switch KindOf(n) { //nolint:exhaustive // the others have no name
-	case KindElement, KindDoctype:
-		return n.Data
-	case KindInstruction:
-		if len(n.Attr) > 0 {
-			return n.Attr[0].Key
-		}
+	switch dom.KindOf(n) { //nolint:exhaustive // the others have no name of their own
+	case dom.KindElement, dom.KindDoctype, dom.KindInstruction:
+		return n.TagName()
 	}
 
 	return ""
@@ -88,147 +72,93 @@ func TagName(n *Node) string {
 
 // NamespaceOf is the address of an element's namespace, "" for one of none and
 // for a node that is no element.
-func NamespaceOf(n *Node) string {
-	if n.Type != html.ElementNode {
-		return ""
-	}
-	switch n.Namespace {
-	case "":
-		return NamespaceHTML
-	case shortSVG:
-		return NamespaceSVG
-	case shortMathML:
-		return NamespaceMathML
-	case markNone:
-		return ""
-	}
+func NamespaceOf(n *Node) string { return dom.NamespaceOf(n) }
 
-	return n.Namespace
-}
-
-// kept is what a node keeps for the namespace of that address.
-func kept(namespace string) string {
-	switch namespace {
-	case NamespaceHTML:
-		return ""
-	case NamespaceSVG:
-		return shortSVG
-	case NamespaceMathML:
-		return shortMathML
-	case "":
-		return markNone
-	}
-
-	return namespace
-}
-
-// AtomOf is the number HTML's parser knows an element by; 0 for one it does not
-// know, and for a node that is no element. The parser gives one to a title or an
-// a of SVG too, where NewElementNS knows those of HTML alone, and svg: ask for
-// NamespaceOf as well where an element of HTML is meant.
+// AtomOf is the number HTML's parser knows an element of HTML, SVG or MathML by;
+// 0 for one it does not know, and for a node that is no element. It goes with the
+// last who ask for it: IsHTML asks for a name.
 func AtomOf(n *Node) atom.Atom {
-	if n.Type != html.ElementNode {
-		return 0
+	switch NamespaceOf(n) {
+	case NamespaceHTML, NamespaceSVG, NamespaceMathML:
+		return atom.Lookup([]byte(n.TagName()))
 	}
 
-	return n.DataAtom
+	return 0
 }
 
 // Text is what a text, a comment, a CDATA section or a processing instruction
-// says itself. It is not to be asked of another node: it is "" here, and the
-// text under the node in ember.
+// says itself, and "" for another node.
 func Text(n *Node) string {
-	if n.Type != html.TextNode && n.Type != html.CommentNode {
-		return ""
+	switch dom.KindOf(n) { //nolint:exhaustive // the others say nothing themselves
+	case dom.KindText, dom.KindCDATA, dom.KindComment, dom.KindInstruction:
+		return n.Text()
 	}
 
-	return n.Data
+	return ""
 }
 
 // SetText gives a node that has a text of its own another.
-func SetText(n *Node, text string) { n.Data = text }
+func SetText(n *Node, text string) { n.SetText(text) }
 
 // Parent is the node n is in, nil for none.
-func Parent(n *Node) *Node { return n.Parent }
+func Parent(n *Node) *Node { return n.Parent() }
 
 // FirstChild is the first node n holds, whatever its kind, nil for none.
-func FirstChild(n *Node) *Node { return n.FirstChild }
+func FirstChild(n *Node) *Node { return dom.FirstChild(n) }
 
 // LastChild is the last node n holds, whatever its kind, nil for none.
-func LastChild(n *Node) *Node { return n.LastChild }
+func LastChild(n *Node) *Node { return dom.LastChild(n) }
 
 // NextSibling is the node after n, whatever its kind, nil for none.
-func NextSibling(n *Node) *Node { return n.NextSibling }
+func NextSibling(n *Node) *Node { return dom.NextSibling(n) }
 
 // PreviousSibling is the node before n, whatever its kind, nil for none.
-func PreviousSibling(n *Node) *Node { return n.PrevSibling }
+func PreviousSibling(n *Node) *Node { return dom.PreviousSibling(n) }
 
 // NewElementNS is a new element of the namespace of that address, "" for none,
 // its name kept as it is given.
-func NewElementNS(namespace, name string) *Node {
-	n := &Node{Type: html.ElementNode, Data: name, Namespace: kept(namespace)}
-	if namespace == NamespaceHTML || namespace == NamespaceSVG && name == shortSVG {
-		n.DataAtom = atom.Lookup([]byte(name))
-	}
-
-	return n
-}
-
-// NewParsedElement is NewElementNS as HTML's parser makes an element: known by
-// its atom in SVG and in MathML too (AtomOf).
-func NewParsedElement(namespace, name string) *Node {
-	n := NewElementNS(namespace, name)
-	if namespace == NamespaceSVG || namespace == NamespaceMathML {
-		n.DataAtom = atom.Lookup([]byte(name))
-	}
-
-	return n
-}
+func NewElementNS(namespace, name string) *Node { return dom.NewElementNS(namespace, name) }
 
 // NewOfKind is a new node of a kind other than an element's: name is a
 // doctype's or a processing instruction's, text what the node says.
 func NewOfKind(kind Kind, name, text string) *Node {
-	switch kind { //nolint:exhaustive // an element has a namespace: NewElementNS
-	case KindText:
-		return &Node{Type: html.TextNode, Data: text}
-	case KindCDATA:
-		return &Node{Type: html.TextNode, Namespace: markCDATA, Data: text}
-	case KindComment:
-		return &Node{Type: html.CommentNode, Data: text}
-	case KindInstruction:
-		return &Node{
-			Type:      html.CommentNode,
-			Namespace: markInstruction,
-			Data:      text,
-			Attr:      []html.Attribute{{Key: name}},
-		}
-	case KindDoctype:
-		return &Node{Type: html.DoctypeNode, Data: name}
-	case KindDocument:
-		return &Node{Type: html.DocumentNode}
-	}
-
-	panic("webdom: NewOfKind makes no element: NewElementNS does")
+	return dom.NewOfKind(kindsInEmber[kind], name, text)
 }
+
+// kindsInEmber are ember's kinds of node, by the door's.
+//
+//nolint:gochecknoglobals // a constant table
+var kindsInEmber = map[Kind]dom.Kind{
+	KindElement:     dom.KindElement,
+	KindText:        dom.KindText,
+	KindComment:     dom.KindComment,
+	KindDoctype:     dom.KindDoctype,
+	KindDocument:    dom.KindDocument,
+	KindInstruction: dom.KindInstruction,
+	KindCDATA:       dom.KindCDATA,
+}
+
+// ContentOf is what a template holds, nil for another node.
+func ContentOf(n *Node) *Node { return dom.ContentOf(n) }
 
 // Append puts child last in parent, out of where it was: exactly there, with
 // no element of a table added.
-func Append(parent, child *Node) { InsertBefore(parent, child, nil) }
+func Append(parent, child *Node) { parent.Append(child) }
 
 // InsertBefore puts child in parent before another of its children, last for
 // nil, out of where it was. Before itself, it is put before what follows it, as
 // the DOM has it.
 func InsertBefore(parent, child, before *Node) {
 	if before == child {
-		before = child.NextSibling
+		before = NextSibling(child)
 	}
-	Remove(child)
+	if before == nil {
+		parent.Append(child)
+		return
+	}
+
 	parent.InsertBefore(child, before)
 }
 
 // Remove takes n out of its parent. One with none stays as it is.
-func Remove(n *Node) {
-	if n.Parent != nil {
-		n.Parent.RemoveChild(n)
-	}
-}
+func Remove(n *Node) { n.Remove() }
