@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -98,4 +99,37 @@ func TestAProfileIsOfItsAppearance(t *testing.T) {
 func TestSelectorsHaveASemicolonBetweenThem(t *testing.T) {
 	assert.Equal(t, []string{"#a, #b", ".c"}, selectors(" #a, #b ; .c;"))
 	assert.Empty(t, selectors(""))
+}
+
+func TestAPictureIsTriedTwiceOnWindowsAndItIsSaid(t *testing.T) {
+	hangs := errors.New("the GPU gave no answer")
+	for _, c := range []struct {
+		system string
+		fails  int
+		takes  int
+		said   string
+		err    error
+	}{
+		{system: "linux", takes: 1},
+		{system: "linux", fails: 1, takes: 1, err: hangs},
+		{system: "windows", takes: 1},
+		{system: "windows", fails: 1, takes: 2, said: "look: no picture, trying again: the GPU gave no answer\n"},
+		{system: "windows", fails: 2, takes: 2, said: "look: no picture, trying again: the GPU gave no answer\n", err: hangs},
+	} {
+		var log strings.Builder
+		takes := 0
+
+		err := tried(triesOn(c.system), &log, func() error {
+			takes++
+			if takes <= c.fails {
+				return hangs
+			}
+
+			return nil
+		})
+
+		assert.Equal(t, c.err, err)
+		assert.Equal(t, c.takes, takes)
+		assert.Equal(t, c.said, log.String())
+	}
 }

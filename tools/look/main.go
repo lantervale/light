@@ -8,13 +8,15 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
 
 // allowed is how long the pictures may take: a light that never answers ends the run.
-const allowed = 3 * time.Minute
+const allowed = 6 * time.Minute
 
 func main() {
 	light := flag.String("light", "dist/light", "the light to look at, built with the v8 tag")
@@ -54,12 +56,36 @@ func run(light, out string, v view) error {
 		v.address = address
 	}
 	for _, appearance := range appearances() {
-		if err := look(ctx, light, out, appearance, v); err != nil {
-			return fmt.Errorf("%s: %w", appearance, err)
+		taken := tried(triesOn(runtime.GOOS), os.Stderr, func() error {
+			return look(ctx, light, out, appearance, v)
+		})
+		if taken != nil {
+			return fmt.Errorf("%s: %w", appearance, taken)
 		}
 	}
 
 	return nil
+}
+
+// triesOn is how often a picture is tried on a system. On Windows a software adapter at times never
+// answers for the picture it drew (lantervale/ember#1337), and answers the next time.
+func triesOn(system string) int {
+	if system == "windows" {
+		return 2
+	}
+
+	return 1
+}
+
+// tried runs take until it ends well, so many times at most, and says in log when it has to again.
+func tried(times int, log io.Writer, take func() error) error {
+	err := take()
+	for again := 1; err != nil && again < times; again++ {
+		_, _ = fmt.Fprintf(log, "look: no picture, trying again: %v\n", err)
+		err = take()
+	}
+
+	return err
 }
 
 // selectors are those of a list, a semicolon between two.
