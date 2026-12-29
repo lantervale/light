@@ -45,7 +45,11 @@ func outline(out *strings.Builder, n *webdom.Node, depth int) {
 	case webdom.KindDoctype:
 		out.WriteString(pad + "#doctype " + webdom.TagName(n) + "\n")
 	}
-	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+	holds := n
+	if content := webdom.ContentOf(n); content != nil {
+		holds = content
+	}
+	for c := webdom.FirstChild(holds); c != nil; c = webdom.NextSibling(c) {
 		outline(out, c, depth+1)
 	}
 }
