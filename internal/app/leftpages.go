@@ -7,8 +7,9 @@ import (
 )
 
 // leftPagesLimit is how much memory the pages that a window's tabs left may hold together, in
-// bytes. Going back to one of them shows it at once; one let go of is fetched again.
-const leftPagesLimit = 256 << 20
+// bytes, as the settings have it. Going back to one of them shows it at once; one let go of is
+// fetched again.
+func (s *Screen) leftPagesLimit() int64 { return int64(s.config.LeftPages) << 20 }
 
 // leftPage is a page that a tab holds and no tab shows.
 type leftPage struct {
@@ -27,7 +28,7 @@ func (s *Screen) boundLeft() {
 		held += left.weight
 	}
 	for _, oldest := range slices.Clone(s.leftPages) {
-		if held <= leftPagesLimit {
+		if held <= s.leftPagesLimit() {
 			return
 		}
 		if s.oneOfItsKind(oldest.page) {

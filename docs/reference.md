@@ -247,7 +247,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   its history, its title, its icon, the visit in light's history and what `history.length` says change then, not
   before. A page of light's own and a page the tab already has show at once, as before.
 - **What a tab keeps.** The pages a tab left stay with it, so that Back and Forward show them at once, where they were
-  left. All those a window's tabs left hold about 256 MB together at most, by their elements and their text: past
+  left. All those a window's tabs left hold about 256 MB together at most ([Tuning](#tuning)), by their elements and their text: past
   that, the one left the longest ago is let go of, and fetched again when the tab comes back to it, scrolled to
   where it was. One with a field you filled in, or that answered a form sent with a POST, stays as long as its tab: it
   would not come back the same. A page whose scripts ran is always fetched again, with a GET, and without what was
@@ -612,6 +612,7 @@ The other values are limits of memory, which no preset moves:
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
 | Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
+| Pages you left (`left_pages_mb`, 0 to 4096 MB): the pages the tabs of a window left, kept so that Back and Forward show them at once; past it the one left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled in stays | 256 MB | Higher: more pages are there at once, for more memory. Lower: less memory; 0 keeps none, and Back always fetches the page again |
 
 Under each of the first three, the cache it bounds says what it holds against its limit, and its hits, misses and drops
 since it was last emptied. The **Caches** section says the same of the others: ember's shared ones (`ember/caches`)

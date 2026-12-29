@@ -7,10 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/pkg/config"
 )
 
 // heavy is how many lines a page has of which two are kept once left, and not three.
-const heavy = int(leftPagesLimit / web.ElementWeight * 2 / 5)
+const heavy = (256 << 20) / web.ElementWeight * 2 / 5
 
 func heavySite(t *testing.T) (*httptest.Server, *asked) {
 	t.Helper()
@@ -173,4 +174,21 @@ func TestAPageThatAnsweredAFormIsNeitherLetGoOfNorAskedForAgain(t *testing.T) {
 
 	s.at(srv.URL + "/a")
 	assert.Equal(t, 1, seen.count("/a"))
+}
+
+func TestHowMuchThePagesLeftMayHoldIsTuned(t *testing.T) {
+	srv, seen := heavySite(t)
+	s := show(t)
+	s.visit(srv.URL + "/short")
+	s.visit(srv.URL + "/a")
+	s.visit(srv.URL + "/b")
+	assert.NotNil(t, s.session().pages[srv.URL+"/a"])
+
+	s.configure(func(c *config.Config) { c.LeftPages = 64 })
+	assert.Nil(t, s.session().pages[srv.URL+"/a"], "at once")
+
+	s.configure(func(c *config.Config) { c.LeftPages = 0 })
+	s.goesBack()
+	s.goesBack()
+	assert.Equal(t, 2, seen.count("/short"), "none is kept")
 }

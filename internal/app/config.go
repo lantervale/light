@@ -121,6 +121,7 @@ func (s *Screen) apply() {
 		session.log.SetLimit(c.Requests)
 		s.zoomPages(session)
 	}
+	s.boundLeft()
 }
 
 // drawAsSet has the screen's Document, and the pages it shows, scroll,
