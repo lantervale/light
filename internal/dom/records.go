@@ -27,6 +27,9 @@ type nodeRecord struct {
 	// byHand is whether a script or the reader chose the option it is, or let go of it: its
 	// selected attribute says no more then whether it is chosen (options.go).
 	byHand bool
+	// undecided is whether a script said of the input it is that it shows neither state
+	// (undecided.go).
+	undecided bool
 }
 
 // blank reports whether a record says nothing: who keeps a node is known by

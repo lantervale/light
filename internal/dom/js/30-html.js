@@ -272,8 +272,8 @@ class HTMLInputElement extends HTMLElement {
   get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
   set valueAsNumber(value) { this.value = String(value); }
   get list() { return null; }
-  get indeterminate() { return false; }
-  set indeterminate(_) {}
+  get indeterminate() { return host("indeterminate", this[REF]); }
+  set indeterminate(on) { host("setIndeterminate", this[REF], Boolean(on)); }
   stepUp(n = 1) { this.value = String(Number(this.value || 0) + n * (Number(this.step) || 1)); }
   stepDown(n = 1) { this.stepUp(-n); }
 }

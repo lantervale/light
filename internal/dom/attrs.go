@@ -20,6 +20,8 @@ func (r *Runtime) written(n *webdom.Node) string {
 // stated has what ui keeps apart from n's attributes follow one that
 // was set: a field's value, a box's check.
 func (r *Runtime) stated(n *webdom.Node, name, value string) {
+	defer r.staysIndeterminate(n)
+
 	u := r.tree.Node(n)
 	switch {
 	case u == nil:
@@ -74,6 +76,7 @@ func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 		}
 		follow := r.changing(n, space+local)
 		r.tree.RemoveAttrNS(n, space, local)
+		r.staysIndeterminate(n)
 		follow()
 	}
 	return nothing()
