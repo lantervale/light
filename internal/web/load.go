@@ -463,10 +463,11 @@ func language(header string) string {
 func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
-		root, prefixes, err := ParseXML(cut(page.Source))
+		root, prefixes, extent, err := parseXMLUpTo(cut(page.Source), l.elements())
 		if err != nil {
 			return nil, nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
 		}
+		page.extent = extent
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()

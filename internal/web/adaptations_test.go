@@ -776,3 +776,29 @@ func TestAPageIsReadUpToTwoHundredThousandElementsWhereNothingSaysIt(t *testing.
 		t.Errorf("a page of %d elements is read up to %d, cut: %v, %v", PageElements+1, extent.most, extent.last != nil, err)
 	}
 }
+
+func TestAPageOfXMLIsReadUpToItsLengthToo(t *testing.T) {
+	document := func(lines int) string {
+		body := strings.Repeat("<p>line</p>", lines)
+		return `<html ` + xhtml + `><head><title>T</title></head><body>` + body + "</body></html>"
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xhtml+xml")
+		lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+		_, _ = w.Write([]byte(document(lines)))
+	}))
+	t.Cleanup(srv.Close)
+	loader := testLoader()
+	loader.Elements = 1000
+
+	for lines, cut := range map[int]bool{1000: false, 1050: true} {
+		at := srv.URL + "/?lines=" + strconv.Itoa(lines)
+		page := loader.Load(t.Context(), at, Links{Open: func(string) {}, Over: func(string) {}})
+		if page.Err != nil {
+			t.Fatal(page.Err)
+		}
+		if n := len(page.Doc.Body().Children()); n != 1000 || page.Cut() != cut {
+			t.Errorf("of %d lines %d are read, told as cut: %v", lines, n, page.Cut())
+		}
+	}
+}
