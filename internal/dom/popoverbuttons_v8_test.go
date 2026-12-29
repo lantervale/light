@@ -241,6 +241,38 @@ func TestAButtonShowsItsPopoverAsInChrome(t *testing.T) {
 	}
 }
 
+// TestAButtonOutOfThePageNamesWhatIsBesideIt asks each button on a page without a shadow tree and
+// on one with, by which light looks ids up otherwise. The answers are Chrome 159's.
+func TestAButtonOutOfThePageNamesWhatIsBesideIt(t *testing.T) {
+	const makes = `const button = document.createElement("button");
+		button.setAttribute("popovertarget", "p");
+		const named = () => String(button.popoverTargetElement && button.popoverTargetElement.className);
+		const div = document.createElement("div");`
+	for name, c := range map[string]struct{ script, want string }{
+		"in nothing":       {`return named()`, "null"},
+		"in a div that is": {`div.append(button); return named()`, "null"},
+		"beside a popover of the id": {
+			script: `div.innerHTML = '<i id="p" class="own" popover></i>';
+				div.append(button);
+				return named()`,
+			want: "own",
+		},
+		"in the popover of the id, in nothing": {`div.id = "p"; div.className = "root"; div.append(button); return named()`, "null"},
+		"in a fragment":                        {`document.createDocumentFragment().append(button); return named()`, "null"},
+		"in the page":                          {`document.body.append(button); return named()`, "page"},
+		"clicked, in nothing":                  {`button.click(); return String(p.matches(":popover-open"))`, "false"},
+	} {
+		for _, shadow := range []string{"", `document.body.append(document.createElement("section"));
+			document.body.lastChild.attachShadow({ mode: "open" });`} {
+			t.Run(name, func(t *testing.T) {
+				s := run(t, `<div id="p" class="page" popover>p</div><script></script>`)
+
+				assert.Equal(t, c.want, s.eval("(() => { "+shadow+makes+c.script+" })()"))
+			})
+		}
+	}
+}
+
 // TestAReadersClickOnAPopoversButtonIsToldToThePage clicks as light does for a reader: the page
 // hears of it, may prevent it, and ui does nothing beside.
 func TestAReadersClickOnAPopoversButtonIsToldToThePage(t *testing.T) {

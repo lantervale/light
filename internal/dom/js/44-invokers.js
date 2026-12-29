@@ -4,6 +4,11 @@
 // while its popovertarget is empty, as setting one leaves it.
 const targetsSet = new WeakMap();
 
+// inRootOf is the element of an id within the root that a node is in, in the page or in none. As in
+// Chrome, that is never the root itself.
+const inRootOf = (node, id) => (node.isConnected ? treeOf(node).getElementById(id)
+  : node.getRootNode().querySelector(`[id="${CSS.escape(id)}"]`));
+
 // popoverNamed is the element a button's popovertarget names, popover or not: the one a script
 // set, while it is in the button's document or in what holds it, else the one of that id.
 const popoverNamed = (button) => {
@@ -11,7 +16,7 @@ const popoverNamed = (button) => {
   if (id === null) return null;
 
   const set = id === "" ? targetsSet.get(button) : undefined;
-  if (set === undefined) return id === "" ? null : treeOf(button).getElementById(id);
+  if (set === undefined) return id === "" ? null : inRootOf(button, id);
 
   for (let root = button.getRootNode(); root; root = root.host ? root.host.getRootNode() : null) {
     if (set.getRootNode() === root) return set;
