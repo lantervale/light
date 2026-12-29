@@ -257,10 +257,15 @@ func TestAButtonOutOfThePageNamesWhatIsBesideIt(t *testing.T) {
 				return named()`,
 			want: "own",
 		},
-		"in the popover of the id, in nothing": {`div.id = "p"; div.className = "root"; div.append(button); return named()`, "null"},
-		"in a fragment":                        {`document.createDocumentFragment().append(button); return named()`, "null"},
-		"in the page":                          {`document.body.append(button); return named()`, "page"},
-		"clicked, in nothing":                  {`button.click(); return String(p.matches(":popover-open"))`, "false"},
+		"in the popover of the id, in nothing": {
+			script: `div.id = "p";
+				div.append(button);
+				return named()`,
+			want: "null",
+		},
+		"in a fragment":       {`document.createDocumentFragment().append(button); return named()`, "null"},
+		"in the page":         {`document.body.append(button); return named()`, "page"},
+		"clicked, in nothing": {`button.click(); return String(p.matches(":popover-open"))`, "false"},
 	} {
 		for _, shadow := range []string{"", `document.body.append(document.createElement("section"));
 			document.body.lastChild.attachShadow({ mode: "open" });`} {
