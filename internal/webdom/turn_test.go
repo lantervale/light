@@ -191,7 +191,7 @@ func TestOfAnAttributeWrittenTwiceTheFirstCountsWhenTurned(t *testing.T) {
 	n := webdom.Turned(parsed(t, `<p id=one class=a id=two class=b title=x title=y>`))
 
 	if title, _ := n.Attr("title"); n.ID() != "one" || !n.HasClass("a") || n.HasClass("b") || title != "x" {
-		t.Errorf("it is %s", n.Markup())
+		t.Errorf("it is %s", saidByEmber(n)[0])
 	}
 }
 
