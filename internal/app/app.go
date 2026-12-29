@@ -175,6 +175,9 @@ type Screen struct {
 	// completing is the list under the address field while it is typed
 	// in (complete.go).
 	completing completion
+	// inTools is whether the last press was in the developer tools, which
+	// then keep the keyboard (lendKeys).
+	inTools bool
 	// find is the card that finds words in the page, and its marks.
 	find findCard
 	// desk is the page that translates a text, and rendered what the
@@ -487,6 +490,7 @@ func (s *Screen) tick() {
 	s.followFind()
 	s.runScripts()
 	s.tellCut()
+	s.lendKeys()
 	if s.host != nil {
 		page := s.session().pages[s.browser.Tab().Current()]
 		s.broken(page)
