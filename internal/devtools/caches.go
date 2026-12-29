@@ -173,6 +173,7 @@ type cachesTool struct {
 	next  time.Duration
 
 	table                *Table
+	strip                *cacheStrip
 	filter, bin          *ui.Node
 	scopes               map[string]*ui.Node
 	over, overText, foot *ui.Node
@@ -188,14 +189,22 @@ func newCaches(p *Panel) Tool {
 	c := &cachesTool{p: p, lines: map[string]*cacheLine{}, drops: map[string]uint64{}, scopes: map[string]*ui.Node{}}
 	c.table = p.Table(CachesTab, cacheColumns)
 	c.table.SortBy(heldPlace, true)
+	c.table.Sorted = func(int, bool) { c.list() }
+	c.strip = newCacheStrip()
 
 	c.overText = html.Span()
 	c.over = html.Span(ui.ID("dt-caches-over"), p.Icon(pictureWarn), c.overText)
 	c.foot = html.Span(ui.ID("dt-caches-foot"))
 
+	body := html.Div(
+		ui.ID("dt-caches"),
+		c.strip.node,
+		html.Div(ui.Class("dt-body"), c.table.Node()),
+	)
+
 	return Tool{
 		Bar:    c.bar(),
-		Body:   html.Div(ui.ID("dt-caches"), ui.Class("dt-body"), c.table.Node()),
+		Body:   body,
 		Show:   c.show,
 		Update: c.update,
 	}
@@ -284,6 +293,7 @@ func (c *cachesTool) update(shown bool) {
 	if !shown {
 		return
 	}
+	c.strip.fit(c.p.doc)
 	now := c.p.now()
 	if now >= c.next {
 		c.look()
@@ -353,7 +363,22 @@ func (c *cachesTool) list() {
 		rows[i] = line.say(cache)
 	}
 	c.table.Refill(rows)
+	c.strip.say(c.inOrder(listed))
 	c.sayFoot(listed)
+}
+
+// inOrder are the caches listed as the table has them, from the top.
+func (c *cachesTool) inOrder(listed []Cache) []Cache {
+	places := map[*ui.Node]int{}
+	for i, row := range c.table.ordered() {
+		places[row.Node] = i
+	}
+	ordered := slices.Clone(listed)
+	slices.SortFunc(ordered, func(a, b Cache) int {
+		return places[c.lines[knownAs(a).id].row] - places[c.lines[knownAs(b).id].row]
+	})
+
+	return ordered
 }
 
 func (c *cachesTool) emptyListed() {

@@ -1229,3 +1229,73 @@
 	gap: 4px;
 	color: var(--dt-warn-ink);
 }
+
+#dt-caches {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+#dt-caches-strip {
+	display: flex;
+	flex: none;
+	box-sizing: border-box;
+	height: 65px;
+	border-bottom: 1px solid var(--dt-rule);
+}
+
+.dt-caches-total {
+	display: flex;
+	flex: none;
+	box-sizing: border-box;
+	width: 96px;
+	flex-direction: column;
+	justify-content: center;
+	padding: 0 10px;
+	border-right: 1px solid var(--dt-rule);
+}
+
+#dt-caches-held {
+	color: var(--dt-strong);
+	font-family: monospace;
+	font-size: 17px;
+	line-height: 22px;
+	white-space: nowrap;
+}
+
+#dt-caches-count {
+	color: var(--dt-faint);
+	font-size: 11px;
+}
+
+#dt-caches-blocks {
+	display: flex;
+	flex: 1;
+	gap: 1px;
+	min-width: 0;
+	padding: 12px 10px;
+}
+
+.dt-block {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 3px;
+	height: 40px;
+	overflow: hidden;
+	color: #15141a;
+	font-size: 11px;
+	line-height: 40px;
+}
+
+.dt-block-label {
+	display: inline-block;
+	padding: 0 6px;
+	white-space: nowrap;
+}
+
+/* Out of sight where it does not fit, and still laid out, to be measured. */
+.dt-tight > .dt-block-label {
+	position: absolute;
+	visibility: hidden;
+}
