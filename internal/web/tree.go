@@ -511,7 +511,7 @@ func (t *Tree) made(n *webdom.Node) *ui.Node {
 		return u
 	}
 	if webdom.IsText(n) {
-		return t.keep(n, newText(n.Data))
+		return t.keep(n, newText(webdom.Text(n)))
 	}
 	if undrawn(n) {
 		return t.inPlace(n)

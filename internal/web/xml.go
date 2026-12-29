@@ -328,7 +328,7 @@ func (p *xmlParser) start(parent *webdom.Node, t xml.StartElement) error {
 	if err != nil {
 		return p.fail("the prefix of %s is not declared", spelled(t.Name))
 	}
-	n := webdom.NewParsedElement(space, t.Name.Local)
+	n := webdom.NewElementNS(space, t.Name.Local)
 	if t.Name.Space != "" {
 		p.prefixes[n] = t.Name.Space
 	}
