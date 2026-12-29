@@ -86,3 +86,36 @@ func TestAnElementThatLeavesNumbersNoneOfWhatItHolds(t *testing.T) {
 	}
 	s.quiet()
 }
+
+// TestAnXPathGoesOnAfterOneWithinIt: the first object of an element is made as the evaluation meets
+// it, which runs its class's constructor.
+func TestAnXPathGoesOnAfterOneWithinIt(t *testing.T) {
+	s := run(t, `<body><script>
+		const count = (top, path) => document.evaluate(path, top, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
+			.snapshotLength;
+		let within = [];
+		customElements.define("x-in", class extends HTMLElement {
+			constructor() {
+				super();
+				within.push(count(document.documentElement, ".//script | .//body"));
+			}
+		});
+		const filled = () => {
+			const top = document.createElement("div");
+			top.innerHTML = "<section><div><x-in></x-in><b></b></div><div><x-in></x-in><b></b></div></section>".repeat(3);
+			return top;
+		};
+	</script>`)
+
+	for path, want := range map[string]string{
+		"(.//section | .//div)/*": "18",
+		"(.//section/div | .//section)/descendant::*[self::b or self::x-in]": "12",
+	} {
+		got := s.eval(`(() => { within = []; return count(filled(), "` + path + `") + " with " + within.join(); })()`)
+
+		if got != want+" with 2,2,2,2,2,2" {
+			t.Errorf("%s finds %s, want %s", path, got, want)
+		}
+	}
+	s.quiet()
+}
