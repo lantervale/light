@@ -309,6 +309,12 @@ const parentRef = (node) => {
   return node[PARENT];
 };
 
+// nodeCopy is a copy of node, whatever a page's class makes of cloneNode.
+const nodeCopy = (node, deep) => {
+  const copy = host("clone", node[REF], deep);
+  return clonableShadows ? withShadowsOf(node, copy, deep) : wrap(copy);
+};
+
 class Node extends EventTarget {
   constructor(key, ref) {
     super();
@@ -399,7 +405,7 @@ class Node extends EventTarget {
     }
     return old;
   }
-  cloneNode(deep) { return wrap(host("clone", this[REF], Boolean(deep))); }
+  cloneNode(deep) { return nodeCopy(this, Boolean(deep)); }
   get baseURI() { return (this.ownerDocument || document).baseURI; }
   isSameNode(other) { return this === other; }
   isEqualNode(other) { return other instanceof Node && equalNodes(this, other); }

@@ -145,9 +145,7 @@ func TestAShadowTreeIsATreeOfItsOwn(t *testing.T) {
 			name: "its host copied has a copy, where it says so",
 			script: `const root = $("host").attachShadow({ mode: "open", clonable: true }); root.innerHTML = "<p>in</p>";
 				const copy = $("host").cloneNode(true).shadowRoot; return copy ? copy.innerHTML : "none"`,
-			want:  "<p>in</p>",
-			today: "none",
-			why:   "cloneNode does not read clonable",
+			want: "<p>in</p>",
 		},
 		{
 			name: "it goes with its host, and back",
@@ -340,24 +338,18 @@ func TestShadowTreesOfWhatATemplateHolds(t *testing.T) {
 	const page = `<!DOCTYPE html><body>` + netTools + `<template id="declares"><div><template shadowrootmode="open"
 		shadowrootclonable><p>in</p></template></div></template><template id="plain"><p>a</p><slot></slot></template>`
 
-	const undeclared = "a shadow tree that markup declares inside a template is not made"
-
 	holdNet(t, page, []netCase{
 		{
 			name: "declared in it",
 			script: `const host = $("declares").content.firstChild;
 				return [host.shadowRoot ? host.shadowRoot.innerHTML : "none", host.childNodes.length].join("|")`,
-			want:  "<p>in</p>|0",
-			today: "none|1",
-			why:   undeclared,
+			want: "<p>in</p>|0",
 		},
 		{
 			name: "declared in it, copied",
 			script: `const host = document.importNode($("declares").content, true).firstChild;
 				return host.shadowRoot ? host.shadowRoot.innerHTML : "none"`,
-			want:  "<p>in</p>",
-			today: "none",
-			why:   undeclared,
+			want: "<p>in</p>",
 		},
 		{
 			name: "filled by copies of it, each its own",

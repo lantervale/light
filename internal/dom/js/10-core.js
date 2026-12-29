@@ -666,6 +666,9 @@ class EventTarget {
 // shadowsMade says that a script made a shadow root: until then an event
 // takes the short way, up its target's ancestors.
 let shadowsMade = false;
+// clonableShadows says that one of them is copied with its host: until then a copy of a node
+// has none to look for.
+let clonableShadows = false;
 
 // viewAbove is the window an event goes on to from top, the last node of
 // its path, null for none: a load does not reach the window.
