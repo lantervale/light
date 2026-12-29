@@ -47,3 +47,31 @@ func TestAnAttributeOfANamespaceIsHeldAsItIsWritten(t *testing.T) {
 	}
 	holds("the other kind", "", "kind", "kind", "plain")
 }
+
+func TestAnElementSpeaksTheXMLLanguageAScriptGivesIt(t *testing.T) {
+	const xml = "http://www.w3.org/XML/1998/namespace"
+
+	loader := &web.Loader{Frame: &web.Frame{}, Scripts: true}
+	page := loader.Local("https://site.test/", `<p id="p">words</p>`, web.Links{})
+	tree, n, held := page.Tree, page.Tree.ByID("p"), page.Doc.ByID("p")
+
+	for _, step := range []struct {
+		name string
+		do   func()
+		want string
+	}{
+		{"set", func() { tree.SetAttrNS(n, xml, "xml", "lang", "fr") }, "fr"},
+		{"set again", func() { tree.SetAttrNS(n, xml, "xml", "lang", "de") }, "de"},
+		{"beside a lang", func() { tree.SetAttr(n, "lang", "it") }, "it"},
+		{"changed beside a lang", func() { tree.SetAttrNS(n, xml, "xml", "lang", "es") }, "it"},
+		{"the lang removed", func() { tree.RemoveAttr(n, "lang") }, "es"},
+		{"removed", func() { tree.RemoveAttrNS(n, xml, "lang") }, ""},
+	} {
+		step.do()
+
+		got, has := held.Attr("lang")
+		if got != step.want || has != (step.want != "") {
+			t.Errorf("%s: it speaks %q, %v, want %q", step.name, got, has, step.want)
+		}
+	}
+}
