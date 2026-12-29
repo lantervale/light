@@ -126,3 +126,24 @@ func TestTheReadersOwnTextIsGivenBack(t *testing.T) {
 	s.heardOfLoad()
 	assert.Equal(t, "cats", s.within("", `$("free").value`))
 }
+
+func TestAPageWithoutScriptsIsGivenBackItsFields(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{
+		"/plain": typed("text/html", `<!DOCTYPE html><title>Plain</title><form><input id="q" name="q"></form>`),
+		"/other": typed("text/html", `<title>Other</title>`),
+	})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+	s.visit(srv.URL + "/plain")
+	page := s.shownPage()
+	page.Doc.SetValue(page.Doc.ByID("q"), "cats")
+	s.visit(srv.URL + "/other")
+	delete(s.session().pages, srv.URL+"/plain")
+
+	s.goesBack()
+	s.until("the page is fetched anew", func() bool { return s.shownPage() != nil && s.shownPage() != page })
+	s.frame()
+
+	again := s.shownPage()
+	assert.Equal(t, "cats", again.Doc.Value(again.Doc.ByID("q")))
+	assert.Nil(t, s.session().refilling.page, "nothing holds the page any longer")
+}

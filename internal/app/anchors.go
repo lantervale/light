@@ -47,7 +47,7 @@ type refilling struct {
 }
 
 // refill gives the fields of page back what was left in them, once: page is as it was fetched
-// again, and heard of its load.
+// again, and heard of its load where it has scripts.
 func (session *session) refill(page *web.Page) {
 	waiting := session.refilling
 	if waiting.page != page {
@@ -92,6 +92,9 @@ func (s *Screen) restore(tab *tabs.Tab, from string) {
 		page.Doc.SetScroll(page.Doc.HTML(), was.scroll)
 		if from != "" && page != session.pages[from] {
 			session.refilling = refilling{page: page, fields: was.fields}
+		}
+		if !s.scripting() || !page.Scripted() {
+			session.refill(page)
 		}
 		session.put = page
 		return

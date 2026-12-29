@@ -42,20 +42,26 @@ type option struct {
 }
 
 // Fields are the fields of the page in their order, nil where all are as its markup has them,
-// for Fill to give back what was changed: as in Chrome, none that is a password or hidden, and none its page would
-// have remembered nowhere (autocomplete="off").
+// for Fill to give back what was changed: as in Chrome, none that is a password or hidden, and
+// none its page would have remembered nowhere (autocomplete="off"). A password that the page
+// shows is none of them either.
 func (p *Page) Fields() []Field {
 	if p.Doc == nil {
 		return nil
 	}
 
+	forms := formsNamed{}
 	var left []Field
 	changed := false
 	eachElement(p.Doc.HTML(), func(n *webdom.Node) {
-		if !remembered(n) {
+		if !isField(n) {
 			return
 		}
-		field := Field{key: keyOf(n)}
+		form := forms.of(n)
+		if !remembered(n, form) || p.Tree != nil && p.Tree.shown[n] {
+			return
+		}
+		field := Field{key: keyOf(n, form)}
 		field.changed = p.read(n, &field)
 		changed = changed || field.changed
 		left = append(left, field)
@@ -74,12 +80,17 @@ func (p *Page) Fill(left []Field) {
 		return
 	}
 
+	forms := formsNamed{}
 	waiting := slices.Clone(left)
 	eachElement(p.Doc.HTML(), func(n *webdom.Node) {
-		if len(waiting) == 0 || !remembered(n) {
+		if len(waiting) == 0 || !isField(n) {
 			return
 		}
-		key := keyOf(n)
+		form := forms.of(n)
+		if !remembered(n, form) {
+			return
+		}
+		key := keyOf(n, form)
 		at := slices.IndexFunc(waiting, func(f Field) bool { return f.key == key })
 		if at < 0 {
 			return
@@ -91,20 +102,57 @@ func (p *Page) Fill(left []Field) {
 	})
 }
 
-// remembered reports whether what is left in n is given back.
-func remembered(n *webdom.Node) bool {
+// formsNamed are the forms that fields name by their id (form="…"), each looked for once.
+type formsNamed map[string]*ui.Node
+
+// of is the form of n, as FormOf.
+func (f formsNamed) of(n *ui.Node) *ui.Node {
+	id, named := n.Attr("form")
+	if !named {
+		return FormOf(n)
+	}
+
+	form, known := f[id]
+	if !known {
+		form = FormOf(n)
+		f[id] = form
+	}
+
+	return form
+}
+
+func isField(n *webdom.Node) bool {
 	switch htmlName(n) {
-	case webdom.Select, webdom.Textarea:
-	case webdom.Input:
+	case webdom.Input, webdom.Select, webdom.Textarea:
+		return true
+	}
+
+	return false
+}
+
+// remembered reports whether what is left in n, a field of form, is given back.
+func remembered(n, form *webdom.Node) bool {
+	if htmlName(n) == webdom.Input {
 		switch kindOf(n) {
 		case typePassword, typeHidden, typeFile, typeSubmit, typeReset, typeImage, tagButton:
 			return false
 		}
-	default:
-		return false
 	}
 
-	return !forgets(n) && !forgets(FormOf(n))
+	return !forgets(n) && !forgets(form)
+}
+
+// noteShown is told that the attribute of that name of n is about to change: a password with a
+// text in it that becomes another kind of field shows it.
+func (t *Tree) noteShown(n *webdom.Node, attribute string) {
+	if attribute != "type" || !webdom.IsHTML(n, webdom.Input) || kindOf(n) != typePassword || t.doc.Value(n) == "" {
+		return
+	}
+
+	if t.shown == nil {
+		t.shown = map[*webdom.Node]bool{}
+	}
+	t.shown[n] = true
 }
 
 func forgets(n *ui.Node) bool {
@@ -116,10 +164,10 @@ func forgets(n *ui.Node) bool {
 	return strings.EqualFold(strings.TrimSpace(said), "off")
 }
 
-func keyOf(n *ui.Node) fieldKey {
+func keyOf(n, form *ui.Node) fieldKey {
 	name, _ := n.Attr("name")
 	key := fieldKey{tag: htmlName(n), kind: kindOf(n), name: name}
-	if form := FormOf(n); form != nil {
+	if form != nil {
 		action, _ := form.Attr("action")
 		called, _ := form.Attr("name")
 		key.form = "form " + form.ID() + " " + called + " " + action

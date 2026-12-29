@@ -27,6 +27,7 @@ func prefixed(space, prefix, local string) string {
 // SetAttrNS sets the attribute of n of a local name in a namespace,
 // which keeps the prefix it had.
 func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
+	t.noteShown(n, local)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.SetAttrNS(n, space, prefixed(space, prefix, local), value)
@@ -40,6 +41,7 @@ func (t *Tree) SetAttrNS(n *webdom.Node, space, prefix, local, value string) {
 // ReplaceAttrNS puts an attribute in the place of the one n has of its
 // local name in its namespace, under the prefix given.
 func (t *Tree) ReplaceAttrNS(n *webdom.Node, space, prefix, local, value string) {
+	t.noteShown(n, local)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.ReplaceAttrNS(n, space, prefixed(space, prefix, local), value)
@@ -55,6 +57,7 @@ func (t *Tree) RemoveAttrNS(n *webdom.Node, space, local string) {
 	if _, has := webdom.AttrNS(n, space, local); !has {
 		return
 	}
+	t.noteShown(n, local)
 	before := t.keysOf(n)
 	webdom.RemoveAttrNS(n, space, local)
 	t.changes++

@@ -85,6 +85,9 @@ type Tree struct {
 	// Selected, when set, is told that the text selected in the page
 	// changed.
 	Selected func()
+	// shown are the fields that were a password with a text in it, and are none any more
+	// (Fields).
+	shown map[*webdom.Node]bool
 	// handlers are the attributes that hold a script's handler (onclick)
 	// some element of the page was given.
 	handlers map[string]bool
@@ -475,6 +478,7 @@ func (t *Tree) Attr(n *webdom.Node, name string) (string, bool) { return webdom.
 
 // SetAttr sets an attribute of n.
 func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
+	t.noteShown(n, name)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.SetAttr(n, name, value)
@@ -486,6 +490,7 @@ func (t *Tree) SetAttr(n *webdom.Node, name, value string) {
 
 // RemoveAttr takes an attribute off n.
 func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
+	t.noteShown(n, name)
 	t.changes++
 	before := t.keysOf(n)
 	webdom.RemoveAttr(n, name)

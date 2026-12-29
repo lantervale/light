@@ -252,8 +252,8 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   where it was. One with a field you filled in stays as long as its tab: it would not come back the same. A page
   whose scripts ran is always fetched again.
 - **What you typed.** Back and Forward give a page fetched again what was in its fields: text, checks, choices, dates and
-  colours, silently, between its `load` and its `pageshow`, as Chrome does. Not a password, nor a field or a form with
-  `autocomplete="off"`, and nothing on Reload. It is kept in memory alone, with the step of the tab's history.
+  colours, silently, between its `load` and its `pageshow`, as Chrome does. Not a password, even one the page shows,
+  nor a field or a form with `autocomplete="off"`, and nothing on Reload. It is kept in memory alone, with the step of the tab's history.
 - **The answer of a form.** What answered a form sent with a POST is kept too, with its step of the tab's history: Back
   and Forward make the page of it again, and neither send the form nor ask the site. It is kept in memory alone, never
   on disk, and counts in the 256 MB. One that its site marks `no-store` is not kept, and one let go of neither: light
