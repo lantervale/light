@@ -50,3 +50,21 @@ func TestADrivenLightDrawsAPagesTextExact(t *testing.T) {
 		}
 	}
 }
+
+// TestTheRootOfADrivenPageIsExactWhateverItsName puts a div in the place of a page's html.
+func TestTheRootOfADrivenPageIsExactWhateverItsName(t *testing.T) {
+	loader := &Loader{Client: fetch.New(nil), Scripts: true, Exact: true}
+	page := loader.Local("https://site.test/", `<p id="p">text</p>`, Links{})
+	tree := page.Tree
+	html, body := page.Doc.HTML(), page.Doc.Body()
+
+	root := tree.Element("div", "")
+	tree.Insert(root, body, nil)
+	tree.Remove(html)
+	tree.Insert(tree.Root(), root, nil)
+	page.Doc.Layout(geom.V2(800, 600))
+
+	if got, _ := css.ComputedValue(page.Doc, tree.ByID("p"), "-webkit-font-smoothing"); got != "antialiased" {
+		t.Errorf("its text is smoothed %s", got)
+	}
+}

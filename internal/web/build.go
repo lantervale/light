@@ -359,7 +359,7 @@ func countStyles(n *webdom.Node) int {
 
 // exactText is the sheet under a page's own in a light that draws
 // text exact: of no weight, so any rule of the page wins.
-const exactText = `:where(html) { -webkit-font-smoothing: antialiased; }`
+const exactText = `:where(:root) { -webkit-font-smoothing: antialiased; }`
 
 // unplayedText is the sheet under a page's own that hides what light does not play, and
 // what a page writes in it for a browser that does not know it. It wins over the page, as
