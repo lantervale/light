@@ -167,8 +167,8 @@ const listOfKind = (Class, nodes, read = null, more = null) => {
 };
 const nodeList = (nodes) => listOfKind(NodeList, nodes);
 const liveList = (Class, read, more) => listOfKind(Class, [], read, more);
-// keptList is the one live list a node gives under a name, made the
-// first time it is asked for.
+// keptList is the one live list, or other object, a node gives under a
+// name, made the first time it is asked for.
 const keptLists = new WeakMap();
 const keptList = (node, name, make) => {
   let kept = keptLists.get(node);

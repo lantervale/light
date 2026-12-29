@@ -222,7 +222,8 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 			t.Errorf("ui has a %s of %q for an SVG %s", made.TagName(), dom.NamespaceOf(made), name)
 		}
 	}
-	nodes := tree.Fragment(`lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`, "div")
+	const markup = `lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`
+	nodes := tree.Fragment(markup, webdom.Within{Name: "div"})
 	if len(nodes) != 5 || !webdom.IsText(nodes[0]) || webdom.Text(nodes[0]) != "lead " || attr(nodes[1], "class") != "k" ||
 		webdom.KindOf(nodes[2]) != webdom.KindComment ||
 		webdom.TagName(nodes[3]) != "script" || webdom.Parent(nodes[3]) != nil ||
@@ -232,7 +233,7 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	if len(page.Scripts) != 0 {
 		t.Error("a fragment's script is among the page's")
 	}
-	rows := tree.Fragment(`<tr><td>a</td><td>b</td></tr>`, "tbody")
+	rows := tree.Fragment(`<tr><td>a</td><td>b</td></tr>`, webdom.Within{Name: "tbody"})
 	if len(rows) != 1 || webdom.TagName(rows[0]) != "tr" ||
 		webdom.NextSibling(webdom.FirstChild(rows[0])) != webdom.LastChild(rows[0]) {
 		t.Errorf("a row read in a tbody is %v", rows)
@@ -253,7 +254,7 @@ func TestALinkScriptsMadeOpensWhereItSaysThen(t *testing.T) {
 	link := tree.Element("a", "")
 	tree.SetAttr(link, "href", "/three.csv")
 	tree.SetAttr(link, "download", "t.csv")
-	for _, n := range tree.Fragment("save", "a") {
+	for _, n := range tree.Fragment("save", webdom.Within{Name: "a"}) {
 		tree.Insert(link, n, nil)
 	}
 	tree.Insert(doc.ByID("into"), link, nil)

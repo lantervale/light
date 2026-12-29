@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lantervale/ember/caches"
 	"github.com/lantervale/ember/color"
 	"github.com/lantervale/ember/platform"
 	"github.com/lantervale/ember/ui"
@@ -54,6 +55,8 @@ type Profile struct {
 	// fonts keeps the fonts of the pages, from one page to the next,
 	// until the settings change: they were asked for as those stood.
 	fonts *httpcache.Cache
+	// unlistFonts takes fonts off the list of the caches that all pages share.
+	unlistFonts func()
 	// pictures are what the Documents' img elements draw that no file
 	// holds, by name: ui asks for them off the frame.
 	pictures sync.Map
@@ -166,6 +169,7 @@ func NewProfile(opts Options) *Profile {
 		system: runtime.GOOS,
 		fonts:  httpcache.New(0, time.Now),
 	}
+	p.unlistFonts = caches.Shared.Add(p.fonts)
 	p.notifying = notifying{notes: platform.NewNotifier(), shown: map[string]pageNote{}}
 	p.restore()
 	p.restoreDownloads()
@@ -365,6 +369,7 @@ func (p *Profile) Close() error {
 		return nil
 	}
 	p.ended = true
+	p.unlistFonts()
 	p.saves.Close()
 	p.saved.touch()
 	for _, s := range p.screens {

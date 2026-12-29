@@ -149,14 +149,23 @@ func (r *Runtime) clear(arguments) (any, error) {
 	return nothing()
 }
 
-// timerDropped tells that a timer that repeated runs no more, as one of its turns was stopped.
-func (r *Runtime) timerDropped(a arguments) (any, error) {
-	every := time.Duration(a.number(0)) * time.Millisecond
-	told := fmt.Sprintf("a timer set for every %s runs no more: one of its turns ran too long", every)
+// stopsInARow is how many turns in a row of a timer that repeats are stopped before it runs no more.
+const stopsInARow = 3
+
+// timerStopped reports whether a timer that repeats runs no more, as so many of its turns in a row
+// were stopped, and tells it. One is enough where the user did it: they would be asked at each turn.
+func (r *Runtime) timerStopped(a arguments) (any, error) {
+	times := int(a.number(0))
+	if times < stopsInARow && !r.asksTheUser() {
+		return false, nil
+	}
+
+	every := time.Duration(a.number(1)) * time.Millisecond
+	told := fmt.Sprintf("a timer set for every %s runs no more: its turns ran too long", every)
 	r.say("warn", told, "")
 	r.stopped(told)
 
-	return nothing()
+	return true, nil
 }
 
 func (r *Runtime) uncaught(a arguments) (any, error) {

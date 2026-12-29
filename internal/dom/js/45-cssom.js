@@ -290,7 +290,22 @@ class CSSStyleRule extends CSSGroupingRule {
   }
   set cssText(_) {}
   get selectorText() { return cssBlock(this._text)[0]; }
-  set selectorText(selector) { this._changed(`${String(selector).trim()} { ${cssBlock(this._text)[1] || ""} }`); }
+  // A text that is no selector changes nothing, and says nothing.
+  set selectorText(selector) {
+    const written = String(selector).trim();
+    if (written === "") return;
+    if (this._sheet && !sheetHost("readsSelector", this._sheet._id, written, this._isNested())) return;
+
+    this._changed(`${written} { ${cssBlock(this._text)[1] || ""} }`);
+  }
+  // _isNested reports whether the rule stands in a style rule or in an
+  // @scope, however far up.
+  _isNested() {
+    for (let rule = this._parent; rule; rule = rule._parent) {
+      if (rule instanceof CSSStyleRule || rule instanceof CSSScopeRule) return true;
+    }
+    return false;
+  }
   get style() {
     if (!this._style) this._style = ruleStyle(this, () => this._lead, (body) => this._restyle(body), true);
     return this._style;
@@ -355,6 +370,30 @@ class CSSSupportsRule extends CSSConditionRule {
   get type() { return SUPPORTS_RULE; }
 }
 class CSSContainerRule extends CSSConditionRule {}
+// A scope rule's rules apply from the elements its start matches down to
+// those its end does.
+class CSSScopeRule extends CSSGroupingRule {
+  get start() { return this._limits()[0]; }
+  get end() { return this._limits()[1]; }
+  get cssText() {
+    const [start, end] = this._limits();
+    const from = start === null ? "" : ` (${start})`;
+    const to = end === null ? "" : ` to (${end})`;
+    const inside = this.cssRules.map((rule) => `  ${rule.cssText}\n`).join("");
+    return `@scope${from}${to} {\n${inside}}`;
+  }
+  set cssText(_) {}
+  _holdsRuns() { return true; }
+  // _limits are the selectors of its start and of its end, null for none.
+  _limits() { return host("scopeLimits", this.conditionText, this._isInStyleRule()); }
+  _isInStyleRule() {
+    for (let rule = this._parent; rule; rule = rule._parent) {
+      if (rule instanceof CSSScopeRule) return false;
+      if (rule instanceof CSSStyleRule) return true;
+    }
+    return false;
+  }
+}
 class CSSLayerBlockRule extends CSSGroupingRule {
   get name() { return this.conditionText; }
 }
@@ -720,7 +759,8 @@ class CSSFunctionRule extends CSSGroupingRule {
 }
 
 const atRules = {
-  media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, keyframes: CSSKeyframesRule,
+  media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, scope: CSSScopeRule,
+  keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
   "position-try": CSSPositionTryRule, property: CSSPropertyRule,
   function: CSSFunctionRule,
@@ -858,12 +898,14 @@ class StyleSheetList extends Array {
   item(i) { return this[i] === undefined ? null : this[i]; }
 }
 
-Object.defineProperty(HTMLStyleElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
-Object.defineProperty(HTMLStyleElement.prototype, "disabled", {
-  get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
-  set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
-  configurable: true,
-});
+for (const { prototype } of [HTMLStyleElement, SVGStyleElement]) {
+  Object.defineProperty(prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
+  Object.defineProperty(prototype, "disabled", {
+    get() { const sheet = this.sheet; return sheet ? sheet.disabled : false; },
+    set(off) { const sheet = this.sheet; if (sheet) sheet.disabled = off; },
+    configurable: true,
+  });
+}
 Object.defineProperty(HTMLLinkElement.prototype, "sheet", { get() { return sheetOfElement(this); }, configurable: true });
 
 let adopted = Object.freeze([]);
@@ -914,7 +956,7 @@ CSS.registerProperty = function registerProperty(definition) {
 
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
-  CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSLayerBlockRule, CSSLayerStatementRule,
+  CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSScopeRule, CSSLayerBlockRule, CSSLayerStatementRule,
   CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
   CSSFunctionRule, CSSFunctionDeclarations, CSSFunctionDescriptors,
 });

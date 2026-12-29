@@ -16,8 +16,8 @@ import (
 // that types, then beforeinput for one that edits the field it is in, each
 // once no script prevented the one before. Enter and Space on what they
 // click are told with the click, and Enter in a field by the field's own
-// handlers (heard, breakLine). Esc on a dialog shown modal is the page's:
-// its script closes the dialog or not, ui nothing.
+// handlers (heard, breakLine). Esc on a dialog shown modal is the page's,
+// and on a popover: its script closes it or not, ui nothing.
 func (r *Runtime) pressed(e ui.Event) bool {
 	if r.closed || !r.hears() || e.Key == device.KeyUnknown || r.host.Keeps != nil && r.host.Keeps(e) {
 		return false
@@ -35,11 +35,11 @@ func (r *Runtime) pressed(e ui.Event) bool {
 		return false
 	}
 
+	escapes := e.Key == device.KeyEscape && r.escapes()
 	r.whenFree(func() { prevented = r.struck(e.Key, strokeTold(e, held), held) })
 	r.keysStopped[e.Key] = prevented
 
-	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0
-	return prevented || escapedModal
+	return prevented || escapes
 }
 
 // KeyPrevented reports whether the scripts prevented what the key k does, the last time it went

@@ -20,9 +20,9 @@ class HTMLElement extends Element {
   get offsetParent() { return offsetParentOf(this); }
   get isContentEditable() { return false; }
   focus(options) {
+    if (!takesFocus(this)) return;
     const still = Boolean(dictionary(options).preventScroll);
-    const takes = this.matches(focusables) && !this.matches(":disabled");
-    host("focus", this[REF], still, takes);
+    host("focus", this[REF], still, true);
   }
   blur() { host("blur", this[REF]); }
   click() {
@@ -213,9 +213,23 @@ const wayOf = (field) => {
   const kept = ways.get(field);
   return kept && kept.from === from && kept.to === to ? kept.way : "none";
 };
-// selectIn selects the text of a field between two places, each kept within its
+const selectionOf = (field) => [...host("selection", field[REF]), wayOf(field)].join();
+// tellSelected gives the page a field's selectionchange, in a task of its own for all the
+// changes since the last, and a select for each of them with the frame that comes.
+const toldMoved = new WeakSet();
+const tellSelected = (field) => {
+  requestAnimationFrame(() => dispatch(field, trusted(new Event("select", { bubbles: true }))));
+  if (toldMoved.has(field)) return;
+  toldMoved.add(field);
+
+  setTimeout(() => {
+    toldMoved.delete(field);
+    dispatch(field, trusted(new Event("selectionchange", { bubbles: true })));
+  }, 0);
+};
+// caretsIn selects the text of a field between two places, each kept within its
 // value and the start before the end.
-const selectIn = (field, start, end, way) => {
+const caretsIn = (field, start, end, way) => {
   const length = field.value.length;
   const to = Math.min(end >>> 0, length);
   const from = Math.min(start >>> 0, to);
@@ -223,6 +237,46 @@ const selectIn = (field, start, end, way) => {
   if (backward) host("select", field[REF], to, from);
   else host("select", field[REF], from, to);
   ways.set(field, { from, to, way: backward || way === "forward" ? way : "none" });
+};
+// selectIn is caretsIn, told to the page where it changes the selection.
+const selectIn = (field, start, end, way) => {
+  const before = selectionOf(field);
+  caretsIn(field, start, end, way);
+  if (selectionOf(field) !== before) tellSelected(field);
+};
+const tellsCaret = (field) => host("tellsCaret", field[REF]);
+const mustTellCaret = (field) => {
+  if (!tellsCaret(field)) throw new DOMException("A field of this type has no selection.", "InvalidStateError");
+};
+const RANGE_MODES = ["select", "start", "end", "preserve"];
+// movedAlong is where a place in a field's text is once from to to became
+// length characters: one after them goes along, and one within goes to within.
+const movedAlong = (at, from, to, length, within) => {
+  if (at > to) return at + length - (to - from);
+  return at > from ? within : at;
+};
+// writeOver puts text in the place of a part of a field's, what is selected
+// where no part is said, and selects as how says.
+const writeOver = (field, text, start, end, how) => {
+  const value = field.value;
+  const from = Math.min(start, value.length);
+  const to = Math.min(end, value.length);
+  const after = from + text.length;
+  const [selectedFrom, selectedTo] = host("selection", field[REF]);
+  const selections = {
+    select: [from, after],
+    start: [from, from],
+    end: [after, after],
+    preserve: [
+      movedAlong(selectedFrom, from, to, text.length, from),
+      movedAlong(selectedTo, from, to, text.length, after),
+    ],
+  };
+
+  const before = selectionOf(field);
+  field.value = value.slice(0, from) + text + value.slice(to);
+  caretsIn(field, ...selections[how], "none");
+  if (selectionOf(field) !== before) tellSelected(field);
 };
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
@@ -249,21 +303,43 @@ const valued = {
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },
   selectionStart: {
-    get() { return host("selection", this[REF])[0]; },
-    set(at) { selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this)); },
+    get() { return tellsCaret(this) ? host("selection", this[REF])[0] : null; },
+    set(at) {
+      mustTellCaret(this);
+      selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this));
+    },
   },
   selectionEnd: {
-    get() { return host("selection", this[REF])[1]; },
-    set(at) { selectIn(this, this.selectionStart, at, wayOf(this)); },
+    get() { return tellsCaret(this) ? host("selection", this[REF])[1] : null; },
+    set(at) {
+      mustTellCaret(this);
+      selectIn(this, this.selectionStart, at, wayOf(this));
+    },
   },
   selectionDirection: {
-    get() { return wayOf(this); },
-    set(way) { selectIn(this, this.selectionStart, this.selectionEnd, String(way)); },
+    get() { return tellsCaret(this) ? wayOf(this) : null; },
+    set(way) {
+      mustTellCaret(this);
+      selectIn(this, this.selectionStart, this.selectionEnd, String(way));
+    },
   },
 };
 const valuedMethods = {
   select() { selectIn(this, 0, this.value.length, "none"); },
-  setSelectionRange(from, to, way) { selectIn(this, from, to, String(way)); },
+  setSelectionRange(from, to, way) {
+    mustTellCaret(this);
+    selectIn(this, from, to, String(way));
+  },
+  setRangeText(text, start, end, how = "preserve") {
+    if (arguments.length === 0) throw new TypeError("setRangeText needs a text.");
+    if (arguments.length === 2) throw new TypeError("setRangeText needs an end with its start.");
+    if (!RANGE_MODES.includes(String(how))) throw new TypeError(`"${how}" is no way to select.`);
+    mustTellCaret(this);
+
+    const [from, to] = arguments.length === 1 ? host("selection", this[REF]) : [start >>> 0, end >>> 0];
+    if (from > to) throw new DOMException("The start is past the end.", "IndexSizeError");
+    writeOver(this, String(text), from, to, String(how));
+  },
 };
 
 class HTMLInputElement extends HTMLElement {
@@ -272,8 +348,8 @@ class HTMLInputElement extends HTMLElement {
   get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
   set valueAsNumber(value) { this.value = String(value); }
   get list() { return null; }
-  get indeterminate() { return false; }
-  set indeterminate(_) {}
+  get indeterminate() { return host("indeterminate", this[REF]); }
+  set indeterminate(on) { host("setIndeterminate", this[REF], Boolean(on)); }
   stepUp(n = 1) { this.value = String(Number(this.value || 0) + n * (Number(this.step) || 1)); }
   stepDown(n = 1) { this.stepUp(-n); }
 }
@@ -292,7 +368,6 @@ accessors(HTMLTextAreaElement.prototype, {
 
 class HTMLButtonElement extends HTMLElement {}
 accessors(HTMLButtonElement.prototype, { form: formOf });
-define(HTMLButtonElement.prototype, valuedMethods);
 
 class HTMLSelectElement extends HTMLElement {
   get type() { return this.multiple ? "select-multiple" : "select-one"; }
@@ -330,7 +405,6 @@ class HTMLSelectElement extends HTMLElement {
   }
 }
 accessors(HTMLSelectElement.prototype, { form: formOf });
-define(HTMLSelectElement.prototype, valuedMethods);
 
 class HTMLOptionElement extends HTMLElement {
   get value() {
@@ -545,8 +619,9 @@ const requestSubmit = (form, submitter) => {
 const resetForm = (form) => {
   if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
-    if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
-    else if (isFileField(field)) forgetFiles(field);
+    if (field instanceof HTMLInputElement) host("resetChecked", field[REF]);
+    if (checkable(field)) continue;
+    if (isFileField(field)) forgetFiles(field);
     else if (field instanceof HTMLSelectElement) host("resetChoice", field[REF]);
     else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
   }
@@ -703,13 +778,19 @@ class SVGElement extends Element {
   getBBox() { return new DOMRect(); }
 }
 withHandlers(SVGElement.prototype);
+class SVGStyleElement extends SVGElement {}
 
 // ---- the document
 
 // The page's document is the one its window shows. A document a script
 // makes (35-documents.js) is whole but has no window: nothing of it is
 // fetched or shown, and no script of it runs.
-const infoOf = (doc) => doc[INFO] || (doc[INFO] = host("document", "info", doc[REF]));
+const infoOf = (doc) => {
+  if (doc[INFO]) return doc[INFO];
+  const info = host("document", "info", doc[REF]);
+  if (takesMarks(doc)) doc[INFO] = info;
+  return info;
+};
 // The names a script may give what it creates.
 const validLocal = (name) => /^[A-Za-z][^\t\n\f\r \0/>]*$/.test(name) || /^[:_\u0080-\uFFFF][-.\w:\u0080-\uFFFF]*$/.test(name);
 const validPrefix = (prefix) => prefix !== "" && !/[\t\n\f\r \0/>]/.test(prefix);
@@ -740,6 +821,17 @@ const qualified = (uri, name) => {
   return [spaceOf(space), local, prefix];
 };
 
+// titleElementOf is the element that names a document: the first title of
+// HTML in it, or, where it is an svg, that svg's own. Those of the
+// pictures in it name the pictures.
+const titleElementOf = (doc) => {
+  const top = doc.documentElement;
+  if (top && top[NS] === "svg" && top[TAG] === "svg") {
+    return kidsOf(top).find((kid) => kid instanceof Element && kid[NS] === "svg" && kid[TAG] === "title") || null;
+  }
+  return foundIn(doc, "title").find((title) => title instanceof HTMLElement) || null;
+};
+
 // legacyEvents are the kinds of event createEvent knows, by the names
 // it knew them by.
 const legacyEvents = {
@@ -761,9 +853,11 @@ const DOC_PARTS = Symbol("parts"), DOC_PARTS_AS_OF = Symbol("parts as of");
 const partsOf = (doc) => {
   if (bag.mixed) return host("document", "parts", doc[REF]);
   if (doc[DOC_PARTS_AS_OF] !== bag.places) {
-    doc[DOC_PARTS] = host("document", "parts", doc[REF]);
-    doc[DOC_PARTS_AS_OF] = bag.places;
+    const parts = host("document", "parts", doc[REF]);
     treeRead();
+    if (!takesMarks(doc)) return parts;
+    doc[DOC_PARTS] = parts;
+    doc[DOC_PARTS_AS_OF] = bag.places;
   }
   return doc[DOC_PARTS];
 };
@@ -856,7 +950,7 @@ class Document extends Node {
   }
   get title() {
     if (this[PAGE]) return host("title");
-    const title = this.querySelector("title");
+    const title = titleElementOf(this);
     return title ? title.textContent.replace(/[\t\n\f\r ]+/g, " ").trim() : "";
   }
   set title(text) {
@@ -864,7 +958,7 @@ class Document extends Node {
       host("setTitle", String(text));
       return;
     }
-    let title = this.querySelector("title");
+    let title = titleElementOf(this);
     if (!title && this.head) title = this.head.appendChild(this.createElement("title"));
     if (title) title.textContent = String(text);
   }
@@ -881,10 +975,7 @@ class Document extends Node {
   get anchors() { return selected(this, "anchors", "a[name]"); }
   get all() { return selected(this, "all", "*", HTMLAllCollection); }
   get applets() { return keptList(this, "applets", () => liveList(HTMLCollection, () => [])); }
-  get implementation() {
-    if (!this._implementation) define(this, { _implementation: new DOMImplementation(token, this) });
-    return this._implementation;
-  }
+  get implementation() { return keptList(this, "implementation", () => new DOMImplementation(token, this)); }
 
   getElementById(id) { return wrap(host("document", "byId", this[REF], String(id))); }
   querySelector(selector) { return wrap(host("query", this[PAGE] ? 0 : this[REF], String(selector), false)); }
@@ -953,6 +1044,9 @@ class Document extends Node {
   adoptNode(node) {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
     if (node instanceof Attr) return attrAdopted(this, node);
+    if (node instanceof ShadowRoot) {
+      throw new DOMException("The node provided is a shadow root, which may not be adopted.", "HierarchyRequestError");
+    }
     const ref = refOf(node);
     const owner = ownerRef(node);
     detach(node);

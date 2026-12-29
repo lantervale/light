@@ -18,7 +18,7 @@ func family(t *testing.T) *webdom.Node {
 		`<li id="two" class="item chosen"><a id="link" href="https://site.test/a.PDF"></a></li>`+
 		`<li id="three" class="item"><input id="field" type="checkbox" disabled></li><li id="four"></li></ul>`+
 		`<p id="para"><span id="span">text</span> and <em id="em"></em></p><p id="empty"><!-- none --></p>`+
-		`<x-gauge id="gauge"></x-gauge></div>`, "body", true)
+		`<x-gauge id="gauge"></x-gauge></div>`, webdom.Within{Name: "body"}, true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the family is %d nodes: %v", len(nodes), err)
 	}
@@ -74,6 +74,12 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 		"li:nth-child(2n)":                "two four",
 		"li:nth-child(-n+2)":              "one two",
 		"li:nth-last-child(1)":            "four",
+		"li:nth-child(2 of .item)":        "two",
+		"li:nth-last-child(1 of .item)":   "three",
+		"li:nth-child(odd of .item, li)":  "one three",
+		":nth-child(1 of .chosen)":        "two",
+		"a:nth-child(1 of .chosen)":       "",
+		"li:not(:nth-child(1 of li))":     "two three four",
 		"p:first-of-type":                 "para",
 		"p:last-of-type":                  "empty",
 		"p:nth-of-type(2)":                "empty",
@@ -154,7 +160,8 @@ func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
 
 func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 	for _, selector := range []string{"", "li >", "> li", "li:unheard-of", "[a=", "li::unheard-of", "#", ".", "li,,p",
-		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)",
+		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", "li:nth-child(2 of)", "li:nth-of-type(1 of li)",
+		":not(", "a b)", "li:has(+)", "li:has(~ , a)",
 		"::highlight(foo):hover", "li::selection:focus", "::highlight(foo)::before"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)
@@ -189,7 +196,7 @@ func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
 		`<div headingoffset="2"><h2 id="shifted"></h2>`+
 		`<div headingoffset="3"><h1 id="reset" headingoffset="1" headingreset></h1></div></div>`+
 		`<div headingoffset="8"><h6 id="clamped"></h6></div>`+
-		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`, "body", true)
+		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`, webdom.Within{Name: "body"}, true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), err)
 	}

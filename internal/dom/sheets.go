@@ -85,9 +85,15 @@ func (s *sheets) add(owner *webdom.Node) *sheet {
 	return st
 }
 
+// isStyle reports whether n is a style element, of HTML or of SVG: either
+// is a sheet of the whole page.
+func isStyle(n *webdom.Node) bool {
+	return webdom.IsHTML(n, webdom.Style) || webdom.IsSVG(n, webdom.Style)
+}
+
 // styles reports whether n is an element whose text is a stylesheet.
 func styles(n *webdom.Node) bool {
-	if !webdom.IsHTML(n, webdom.Style) {
+	if !isStyle(n) {
 		return false
 	}
 	kind, _ := attribute(n, "type")
@@ -159,7 +165,7 @@ func (r *Runtime) syncSheets() {
 		if st == nil {
 			st = s.add(n)
 		}
-		if webdom.IsHTML(n, webdom.Style) {
+		if isStyle(n) {
 			r.restyle(st, next)
 		} else {
 			r.relink(st, next)
@@ -392,6 +398,8 @@ func (r *Runtime) sheetOps() {
 	}
 	for name, do := range map[string]op{
 		"sheet":            r.of(r.sheetOfNode),
+		"readsSelector":    named(r.readsSelector),
+		"scopeLimits":      scopeLimits,
 		"sheets":           r.sheetList,
 		"sheetState":       r.sheetState,
 		"sheetRules":       named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
@@ -481,6 +489,39 @@ func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
 		return nil, errors.New("IndexSizeError: " + err.Error())
 	}
 	return nothing()
+}
+
+// readsSelector answers whether a text is a selector for a rule of the
+// sheet, by what its @namespace rules declare: of one that stands in a style
+// rule where the script says so, whose selector may begin with a combinator.
+func (r *Runtime) readsSelector(st *sheet, a arguments) (any, error) {
+	if leavesTheSelector(a.text(1)) {
+		return false, nil
+	}
+
+	// Every element and every part of one takes a colour.
+	rule := a.text(1) + " { color: red }"
+	if nested := a.flag(2); nested {
+		rule = "a { " + rule + " }"
+	}
+
+	var names strings.Builder
+	for _, one := range st.has.Rules() {
+		if !strings.HasPrefix(one, "@namespace") {
+			break
+		}
+		names.WriteString(one)
+	}
+	read, _ := css.Parse("", names.String()+rule, css.Browser())
+
+	// The one round it is read too, and holds no declaration.
+	for _, one := range read.Rules {
+		if len(one.Declarations()) > 0 {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // setRule gives a rule of the sheet another text, as a script that

@@ -23,6 +23,19 @@ const awaited = new Map();
 // CUSTOM is an element's state once its class built it, "custom", or
 // failed to, "failed": it is built once.
 const CUSTOM = Symbol("custom");
+// frozenCustoms are the states of those that take no mark, as one frozen by
+// its own constructor, and customsFroze whether there is any.
+const frozenCustoms = new WeakMap();
+let customsFroze = false;
+const customOf = (element) => (customsFroze && frozenCustoms.get(element)) || element[CUSTOM];
+const markCustom = (element, state) => {
+  if (takesMarks(element)) {
+    element[CUSTOM] = state;
+  } else {
+    frozenCustoms.set(element, state);
+    customsFroze = true;
+  }
+};
 
 const reservedNames = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri",
   "font-face-format", "font-face-name", "missing-glyph"]);
@@ -53,10 +66,10 @@ const ofThePage = (node) => !(strangers || bag.mixed) || ownerRef(node) === 0;
 const build = (definition, element) => {
   const entry = { element, taken: false };
   building.push(entry);
-  element[CUSTOM] = "failed";
+  markCustom(element, "failed");
   try {
     const made = new definition.constructor();
-    made[CUSTOM] = "custom";
+    markCustom(made, "custom");
     return made;
   } finally {
     building.pop();
@@ -71,7 +84,7 @@ let heldBack = false;
 // tried, and tells it of the attributes it observes and of its place in
 // the page, as the spec's upgrade does; it reports whether it did.
 const upgrade = (element) => {
-  const definition = element[CUSTOM] || heldBack ? undefined : definitionOf(element[TAG], element[NS]);
+  const definition = customOf(element) || heldBack ? undefined : definitionOf(element[TAG], element[NS]);
   if (!definition || !ofThePage(element)) return false;
 
   const attributes = attrRows(element), connected = element.isConnected;
@@ -106,7 +119,7 @@ const tellOwed = (element) => {
 // builtDefinition is the definition that built element, undefined for
 // none.
 const builtDefinition = (element) =>
-  (element[CUSTOM] === "custom" ? definitionOf(element[TAG], element[NS]) : undefined);
+  (customOf(element) === "custom" ? definitionOf(element[TAG], element[NS]) : undefined);
 
 // owe has element owed a call of the callback name of the class that built
 // it, if it has one, with args; what it throws is reported.
@@ -185,7 +198,8 @@ const takeBuilt = (target) => {
   }
   if (entry.taken) throw new TypeError("This custom element was already built");
   entry.taken = true;
-  Object.setPrototypeOf(entry.element, target.prototype);
+  // One that the page froze keeps its own, and is built all the same.
+  Reflect.setPrototypeOf(entry.element, target.prototype);
   return entry.element;
 };
 
@@ -251,7 +265,7 @@ const tellEntered = (refs) => {
   const elements = refs.map(met);
   for (const element of elements) {
     if (!element) continue;
-    if (element[CUSTOM]) owe(element, "connectedCallback", []);
+    if (customOf(element)) owe(element, "connectedCallback", []);
     else oweTurn(element, () => upgrade(element));
   }
 
@@ -283,7 +297,7 @@ const customEmptying = (parent) => {
 };
 
 // builtOf are the elements of refs a class built.
-const builtOf = (refs) => refs.map(met).filter((element) => element && element[CUSTOM] === "custom");
+const builtOf = (refs) => refs.map(met).filter((element) => element && customOf(element) === "custom");
 
 // callbacksOf are the reactions prototype names, each a function or
 // undefined.

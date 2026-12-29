@@ -396,8 +396,9 @@ func (c *context) within(enter func() error) error {
 		}
 		c.armed++
 		c.running = true
-		run := c.armed
-		watchdog = time.AfterFunc(c.wait, func() { c.expire(run) })
+		// Go may hold a stopped timer for a while: it is given the engine, and nothing of the page.
+		run, shared := c.armed, c.isolate
+		watchdog = time.AfterFunc(c.wait, func() { shared.expire(run) })
 		c.watchdog, c.due = watchdog, time.Now().Add(c.wait)
 		c.watch.Unlock()
 	}
@@ -474,19 +475,19 @@ func (c *context) Pause() func() {
 // The run is stopped, unless its lateness is told of instead; a clock
 // that fired as it was being paused fires again once it goes on, and
 // one that fired as its run ended does nothing.
-func (c *context) expire(run uint64) {
-	c.watch.Lock()
-	defer c.watch.Unlock()
+func (i *isolate) expire(run uint64) {
+	i.watch.Lock()
+	defer i.watch.Unlock()
 	switch {
-	case c.gone || c.paused || !c.running || run != c.armed:
-	case c.late == nil:
-		c.expired = true
-		c.iso.TerminateExecution()
+	case i.gone || i.paused || !i.running || run != i.armed:
+	case i.late == nil:
+		i.expired = true
+		i.iso.TerminateExecution()
 	default:
-		c.ran += c.wait
-		if c.wait = c.late(c.ran); c.wait > 0 {
-			c.due = time.Now().Add(c.wait)
-			c.watchdog.Reset(c.wait)
+		i.ran += i.wait
+		if i.wait = i.late(i.ran); i.wait > 0 {
+			i.due = time.Now().Add(i.wait)
+			i.watchdog.Reset(i.wait)
 		}
 	}
 }
@@ -679,15 +680,45 @@ func (f *function) Call(args ...any) (any, error) {
 	if f.c.ctx == nil {
 		return nil, ErrClosed
 	}
+	values, made, err := f.c.arguments(args)
+	defer f.c.letGo(made)
+	if err != nil {
+		return nil, err
+	}
+
+	return f.c.guarded(func() (*v8.Value, error) { return f.fn.Call(v8.Undefined(f.c.iso), values...) })
+}
+
+// arguments are args as a script's, and those of them that were made for the call. The engine keeps
+// what is made until it is let go of, or the page closes.
+func (c *context) arguments(args []any) ([]v8.Valuer, []*v8.Value, error) {
 	values := make([]v8.Valuer, len(args))
+	made := make([]*v8.Value, 0, len(args))
 	for i, arg := range args {
-		value, err := f.c.value(arg)
+		value, err := c.value(arg)
 		if err != nil {
-			return nil, err
+			return nil, made, err
 		}
 		values[i] = value
+
+		switch arg.(type) {
+		case nil, bool, *function: // the engine's own, made once, or a script's
+		default:
+			made = append(made, value)
+		}
 	}
-	return f.c.guarded(func() (*v8.Value, error) { return f.fn.Call(v8.Undefined(f.c.iso), values...) })
+
+	return values, made, nil
+}
+
+// letGo lets go of values made for a call that is over. What a script kept of them stays its own.
+func (c *context) letGo(made []*v8.Value) {
+	if c.ctx == nil {
+		return // they went with the page
+	}
+	for _, value := range made {
+		value.Release()
+	}
 }
 
 func (f *function) Release() {

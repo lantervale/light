@@ -42,16 +42,33 @@ const closedByOf = (dialog) => {
 
 const dialogInvalid = (message) => new DOMException(message, "InvalidStateError");
 
-// focusables are the elements that take the focus. A dialog gives it to
-// its first when none of its own asks for it by autofocus.
-const focusables = "button, input:not([type=hidden]), select, textarea, a[href], [tabindex]";
+// focusables are the elements that take the focus by what they are.
+const focusables = "button, input:not([type=hidden]), select, textarea, a[href], [tabindex], iframe, dialog, " +
+  "details > summary:first-of-type";
+
+// takesFocus reports whether a script may give an element the focus: by what it is, unless it is
+// disabled, or as it scrolls, whatever it holds.
+const takesFocus = (element) => {
+  if (element.matches(":disabled")) return false;
+
+  return element.matches(focusables) || host("scrolls", element[REF]);
+};
+
+// firstToFocus is the first element in a dialog that takes the focus, null for none.
+const firstToFocus = (dialog) => {
+  const control = Array.from(dialog.querySelectorAll(focusables)).find((element) => !element.matches(":disabled"));
+  const scroller = wrap(host("scroller", dialog[REF]));
+  if (!control || !scroller) return control || scroller;
+
+  const scrollerIsFirst = scroller.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return scrollerIsFirst ? scroller : control;
+};
 
 // focusIn gives the focus to the dialog's element with autofocus, else to
 // its first that takes the focus.
 const focusIn = (dialog) => {
   const asked = dialog.querySelector("[autofocus]");
-  const first = Array.from(dialog.querySelectorAll(focusables)).find((element) => !element.matches(":disabled"));
-  const control = asked || first;
+  const control = asked || firstToFocus(dialog);
   if (control) control.focus();
 };
 
@@ -75,6 +92,19 @@ const dialogsLeaving = (node) => {
   }
 };
 
+// giveFocusBack gives the focus to the element that had it before the dialog opened, null for none,
+// unless a script gave it to another since. Where that one takes it no more, no element has it.
+const giveFocusBack = (dialog, before) => {
+  const focused = document.activeElement;
+  const elsewhere = focused && focused !== document.body && !dialog.contains(focused);
+  if (elsewhere) return;
+
+  if (before && before.isConnected) before.focus();
+
+  const left = document.activeElement;
+  if (left && dialog.contains(left)) left.blur();
+};
+
 // closeDialog closes the dialog with result as its return value, null
 // keeping the one it has; the focus goes back where it was before it
 // opened, and a task tells of it by close.
@@ -89,9 +119,7 @@ const closeDialog = (dialog, result) => {
 
   const before = state.before;
   state.before = null;
-  const focused = document.activeElement;
-  const focusLeft = !focused || focused === document.body || dialog.contains(focused);
-  if (before && before.isConnected && focusLeft) before.focus();
+  giveFocusBack(dialog, before);
 
   setTimeout(() => dispatch(dialog, new Event("close")), 0);
 };
@@ -151,10 +179,11 @@ accessors(HTMLDialogElement.prototype, {
 });
 
 // escaped is a close request from Esc: it goes to the newest open
-// dialog, which a closedby of none keeps open, and no further.
+// popover or dialog, which a closedby of none keeps open, and no further.
 const escaped = () => {
   const open = openDialogs();
   const newest = open[open.length - 1];
+  if (popoverEscaped(newest)) return;
   if (!newest || closedByOf(newest) === "none") return;
   requestClosing(newest, null);
 };
