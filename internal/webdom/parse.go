@@ -31,10 +31,37 @@ func ParseUpTo(markup string, scripts bool, most int) (*Node, *Node, error) {
 	return made, t.last, nil
 }
 
+// Within is an element that markup is read as the children of: its name, and its namespace by its
+// address, "" for HTML's too.
+type Within struct{ Name, Namespace string }
+
+// WithinOf is n, for markup read as its children.
+func WithinOf(n *Node) Within {
+	return Within{Name: TagName(n), Namespace: NamespaceOf(n)}
+}
+
+// parsersNamespace is the short name HTML's parser has for the namespace of an address, "" for one
+// whose markup it reads as HTML's.
+func parsersNamespace(address string) string {
+	switch address {
+	case NamespaceSVG:
+		return "svg"
+	case NamespaceMathML:
+		return "math"
+	}
+
+	return ""
+}
+
 // ParseFragment is what HTML's parser makes of markup read as the children of an
-// element of HTML of the tag within, whose document's scripts run or not.
-func ParseFragment(markup, within string, scripts bool) ([]*Node, error) {
-	context := &html.Node{Type: html.ElementNode, Data: within, DataAtom: atom.Lookup([]byte(within))}
+// element, whose document's scripts run or not.
+func ParseFragment(markup string, within Within, scripts bool) ([]*Node, error) {
+	context := &html.Node{
+		Type:      html.ElementNode,
+		Data:      within.Name,
+		DataAtom:  atom.Lookup([]byte(within.Name)),
+		Namespace: parsersNamespace(within.Namespace),
+	}
 	scripting := html.ParseOptionEnableScripting(scripts)
 	made, err := html.ParseFragmentWithOptions(strings.NewReader(markup), context, scripting)
 	if err != nil {

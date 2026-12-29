@@ -18,7 +18,7 @@ func family(t *testing.T) *webdom.Node {
 		`<li id="two" class="item chosen"><a id="link" href="https://site.test/a.PDF"></a></li>`+
 		`<li id="three" class="item"><input id="field" type="checkbox" disabled></li><li id="four"></li></ul>`+
 		`<p id="para"><span id="span">text</span> and <em id="em"></em></p><p id="empty"><!-- none --></p>`+
-		`<x-gauge id="gauge"></x-gauge></div>`, "body", true)
+		`<x-gauge id="gauge"></x-gauge></div>`, webdom.Within{Name: "body"}, true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the family is %d nodes: %v", len(nodes), err)
 	}
@@ -189,7 +189,7 @@ func TestHeadingMatchesAHeadingByItsLevel(t *testing.T) {
 		`<div headingoffset="2"><h2 id="shifted"></h2>`+
 		`<div headingoffset="3"><h1 id="reset" headingoffset="1" headingreset></h1></div></div>`+
 		`<div headingoffset="8"><h6 id="clamped"></h6></div>`+
-		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`, "body", true)
+		`<div headingoffset="-3"><h2 id="negative"></h2></div></div>`, webdom.Within{Name: "body"}, true)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("the tree is %d nodes: %v", len(nodes), err)
 	}

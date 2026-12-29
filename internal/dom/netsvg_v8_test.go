@@ -58,6 +58,15 @@ func TestAnSvgIsDrawnAsAScriptLeavesIt(t *testing.T) {
 			in:     `<rect width="4" height="2">`,
 		},
 		{
+			name: "what it holds written as markup",
+			script: `$("icon").innerHTML = '<defs><lineargradient id="fade"/></defs>' +
+				'<path fill="url(#fade)" d="M9 9h9v9z"/>'`,
+			id:   "icon",
+			size: "24 by 24",
+			in:   `<linearGradient id="fade"></linearGradient></defs><path fill="url(#fade)" d="M9 9h9v9z">`,
+			out:  "xhtml",
+		},
+		{
 			name:   "copied out of a template",
 			script: `$("two").append($("kept").content.cloneNode(true))`,
 			id:     "copied",
@@ -203,8 +212,6 @@ func TestAnSvgIsDrawnAsAScriptLeavesIt(t *testing.T) {
 }
 
 func TestAScriptReadsAnSvgBack(t *testing.T) {
-	const asHTML = "markup a script writes in an svg is read as HTML's"
-
 	holdNet(t, iconPage, []netCase{
 		{
 			name: "built whole",
@@ -230,17 +237,51 @@ func TestAScriptReadsAnSvgBack(t *testing.T) {
 			script: `const icon = $("icon"); icon.innerHTML = '<g><circle r="1"/></g><title>t</title>';
 				return [icon.innerHTML, icon.firstChild.firstChild.namespaceURI === SVG, icon.lastChild.namespaceURI === SVG,
 				kinds(icon)].join("|")`,
-			want:  `<g><circle r="1"></circle></g><title>t</title>|true|true|g,title`,
-			today: `<g><circle r="1"></circle></g><title>t</title>|false|false|G,TITLE`,
-			why:   asHTML,
+			want: `<g><circle r="1"></circle></g><title>t</title>|true|true|g,title`,
 		},
 		{
 			name: "HTML in a foreignObject",
 			script: `const icon = $("icon"); icon.innerHTML = '<foreignObject><p>a</p></foreignObject>';
 				const p = icon.firstChild.firstChild; return [icon.innerHTML, p.namespaceURI.slice(-5), p.tagName].join("|")`,
-			want:  "<foreignObject><p>a</p></foreignObject>|xhtml|P",
-			today: "<foreignobject><p>a</p></foreignobject>|xhtml|P",
-			why:   asHTML,
+			want: "<foreignObject><p>a</p></foreignObject>|xhtml|P",
+		},
+		{
+			name: "names and attributes in small letters",
+			script: `const icon = $("icon"); icon.innerHTML = '<lineargradient gradientunits="x"></lineargradient>';
+				const made = icon.firstChild;
+				return [made.localName, made.namespaceURI === SVG, made.attributes[0].name].join("|")`,
+			want: `linearGradient|true|gradientUnits`,
+		},
+		{
+			name: "HTML that leaves the svg",
+			script: `const icon = $("icon"); icon.innerHTML = "<circle/><p>a</p><rect/>";
+				return kinds(icon) + [...icon.children].map((made) => made.namespaceURI === SVG)`,
+			want: `circle,P,recttrue,false,true`,
+		},
+		{
+			name: "markup put beside what it has",
+			script: `const icon = $("icon"); icon.innerHTML = "<g></g>"; icon.insertAdjacentHTML("beforeend", "<rect/>");
+				icon.firstChild.outerHTML = "<path/>"; return kinds(icon) + (icon.firstChild.namespaceURI === SVG)`,
+			want: `path,recttrue`,
+		},
+		{
+			name: "a fragment for a range in it",
+			script: `const icon = $("icon"); const range = document.createRange(); range.selectNodeContents(icon);
+				return range.createContextualFragment("<circle/>").firstChild.namespaceURI === SVG`,
+			want: `true`,
+		},
+		{
+			name: "HTML written in its title",
+			script: `const icon = $("icon"); icon.innerHTML = "<title></title>"; icon.firstChild.innerHTML = "<b>x</b>";
+				return icon.firstChild.firstChild.nodeName`,
+			want: `B`,
+		},
+		{
+			name: "HTML written in a foreignObject",
+			script: `const icon = $("icon"); icon.innerHTML = "<foreignObject></foreignObject>";
+				icon.firstChild.innerHTML = "<p>a</p><circle/>";
+				return kinds(icon.firstChild)`,
+			want: `P,CIRCLE`,
 		},
 		{
 			name: "an attribute of a namespace",
@@ -295,9 +336,7 @@ func TestAScriptReadsAnSvgBack(t *testing.T) {
 				const copy = range.cloneContents().firstChild, made = range.createContextualFragment('<circle r="1"/>');
 				range.insertNode(made); return [copy.namespaceURI === SVG, icon.firstChild.namespaceURI === SVG, kinds(icon),
 				range.startOffset, range.endOffset].join("|")`,
-			want:  "true|true|circle,use|0|2",
-			today: "true|false|CIRCLE,use|0|2",
-			why:   asHTML,
+			want: "true|true|circle,use|0|2",
 		},
 		{
 			name: "its content put in a group",

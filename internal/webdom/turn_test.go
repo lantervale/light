@@ -179,7 +179,7 @@ func attribute(namespace, prefix, name, value string) string {
 
 func firstOf(t *testing.T, markup string) *Node {
 	t.Helper()
-	nodes, err := ParseFragment(markup, "body", true)
+	nodes, err := ParseFragment(markup, Within{Name: "body"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
