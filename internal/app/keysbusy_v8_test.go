@@ -23,8 +23,8 @@ func heardWhile(t *testing.T, id string, k input.Key, stop string, busy time.Dur
 	s := showWith(t, Options{
 		Transport: transport,
 		Downloads: t.TempDir(),
-		Patient:   true,
-		Patience:  dom.Patience{After: 20 * time.Millisecond, Notice: time.Minute, Again: time.Minute},
+		Patient:   busy > 0,
+		Patience:  dom.Patience{After: busy / 4, Notice: time.Minute, Again: time.Minute},
 	})
 	s.visit("https://site.test/")
 	s.running("")
@@ -36,7 +36,7 @@ func heardWhile(t *testing.T, id string, k input.Key, stop string, busy time.Dur
 		while (Date.now() < until) {}
 		done = true;
 	}, 0)`)
-	for end := time.Now().Add(busy / 4); time.Now().Before(end); {
+	for end := time.Now().Add(busy / 2); time.Now().Before(end); {
 		s.frame()
 	}
 	if k == input.KeySpace {
@@ -61,7 +61,7 @@ func heardWhile(t *testing.T, id string, k input.Key, stop string, busy time.Dur
 // TestABusyPageHearsTheKeysAsACalmOne presses keys while a script runs long: the page hears each
 // once it ended, and once, whatever light did by then.
 func TestABusyPageHearsTheKeysAsACalmOne(t *testing.T) {
-	const busy = 400 * time.Millisecond
+	const busy = 800 * time.Millisecond
 	for _, c := range []struct {
 		id   string
 		key  input.Key
@@ -75,6 +75,7 @@ func TestABusyPageHearsTheKeysAsACalmOne(t *testing.T) {
 		{id: "summary", key: input.KeyEnter},
 		{id: "submit", key: input.KeyEnter},
 		{id: "submit", key: input.KeyEnter, stop: "keydown"},
+		{id: "submit", key: input.KeySpace, stop: "keydown"},
 		{id: "submit", key: input.KeySpace, stop: "click"},
 		{id: "button", key: input.KeyA},
 	} {
