@@ -102,8 +102,10 @@ const labelClicked = (label, click) => {
   }
   dispatch(control, next);
 };
+// activated does what a click on node does, by what its listeners made of it: a checkbox that they
+// turned into a submit button sends its form.
 const activated = (node, turn, click) => {
-  if (turn) {
+  if (turn && checkable(node)) {
     if (!node.isConnected || !turn.turned) return;
     if (click.isTrusted) host("markChanged", node[REF]);
     dispatch(node, trusted(new Event("input", { bubbles: true, composed: true })));
