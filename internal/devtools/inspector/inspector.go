@@ -502,6 +502,18 @@ func (in *Inspector) find(step int) {
 	}
 }
 
+func classesOf(n *ui.Node) []string {
+	class, _ := n.Attr("class")
+
+	return strings.Fields(class)
+}
+
+func styleOf(n *ui.Node) string {
+	style, _ := n.Attr("style")
+
+	return style
+}
+
 func toggle(n *ui.Node, class string, on bool) {
 	if on {
 		n.AddClass(class)

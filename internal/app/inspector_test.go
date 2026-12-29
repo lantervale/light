@@ -16,15 +16,13 @@ import (
 // but the head's, which only a page loaded for its scripts keeps.
 func (s *shown) markup() []string {
 	var out []string
-	s.node("dt-insp-tree").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-tree").Descendants() {
 		if n.HasClass("dt-insp-row") {
 			if _, ok := s.doc.BoxOf(n); ok && n.Text() != "<head>…</head>" {
 				out = append(out, n.Text())
 			}
-			return false
 		}
-		return true
-	})
+	}
 	return out
 }
 
@@ -183,12 +181,11 @@ func TestTheSheetOfARuleOpensItsSourceInATabBehind(t *testing.T) {
 	s.inspect.Select(doc.ByID("map"))
 	s.frame()
 	var from *ui.Node
-	s.node("dt-insp-rules").Walk(func(n *ui.Node) bool {
+	for n := range s.node("dt-insp-rules").Descendants() {
 		if from == nil && n.HasClass("dt-insp-link") {
 			from = n
 		}
-		return true
-	})
+	}
 	if from == nil {
 		t.Fatal("the rule of the map names no sheet to open")
 	}

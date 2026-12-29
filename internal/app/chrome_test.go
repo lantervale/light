@@ -46,6 +46,13 @@ func src(n *ui.Node) string {
 	return v
 }
 
+// attr is an attribute of n as written, "" without one.
+func attr(n *ui.Node, name string) string {
+	value, _ := n.Attr(name)
+
+	return value
+}
+
 func TestTheTabStripKeepsClearOfTheTitleBar(t *testing.T) {
 	s := show(t)
 	if tabs, tab := s.box("tabs"), s.box("tab-0"); tabs.Y != 0 || tabs.H != headerHeight || tab.X != headerInset {
@@ -262,12 +269,11 @@ func TestTheStatusBubbleShowsOverThePageOnlyWhenItHasSomethingToSay(t *testing.T
 		t.Fatalf("the view is %v: the page stops short of the window's bottom edge (%v)", view, size)
 	}
 	var link *ui.Node
-	s.doc.ByID("page").Walk(func(n *ui.Node) bool {
+	for n := range s.doc.ByID("page").Descendants() {
 		if n.HasClass("link") && link == nil {
 			link = n
 		}
-		return true
-	})
+	}
 	at, _ := s.doc.BoxOf(link)
 	s.in.SetMouse(at.Center())
 	s.frame()

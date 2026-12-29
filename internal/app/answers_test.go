@@ -306,7 +306,7 @@ func TestAnAnswerThatFailsSaysWhyAndIsShownAsTextOnly(t *testing.T) {
 	}
 	for _, n := range append(title.Children(), text.Children()...) {
 		if !n.IsText() {
-			t.Fatalf("the answer holds a %s element", n.Tag())
+			t.Fatalf("the answer holds a %s element", n.TagName())
 		}
 	}
 	if s.browser.Tab().Current() != address {

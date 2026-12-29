@@ -27,7 +27,7 @@ const (
 // over it: as high as it, and starting past the window's buttons.
 func (s *Screen) header() {
 	area := s.win.TitleBarArea()
-	if area == s.area && s.tabs.Style() != "" {
+	if _, styled := s.tabs.Attr("style"); styled && area == s.area {
 		return
 	}
 	s.area = area

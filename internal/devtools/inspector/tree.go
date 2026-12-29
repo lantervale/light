@@ -158,7 +158,7 @@ func (in *Inspector) said(it *item) string {
 	}
 	var b strings.Builder
 	b.WriteString(n.TagName())
-	b.WriteString(" #" + n.ID() + " ." + strings.Join(n.Classes(), " ") + " ;" + n.Style())
+	b.WriteString(" #" + n.ID() + " ." + strings.Join(classesOf(n), " ") + " ;" + styleOf(n))
 	for _, a := range n.Attrs() {
 		b.WriteString(" " + a.Name + "=" + a.Value)
 	}
@@ -232,16 +232,16 @@ func (in *Inspector) say(it *item) {
 	if n.ID() != "" {
 		attribute("id", n.ID())
 	}
-	if len(n.Classes()) > 0 {
-		attribute("class", strings.Join(n.Classes(), " "))
+	if len(classesOf(n)) > 0 {
+		attribute("class", strings.Join(classesOf(n), " "))
 	}
 	for _, a := range n.Attrs() {
 		if a.Name != device {
 			attribute(a.Name, a.Value)
 		}
 	}
-	if n.Style() != "" {
-		attribute("style", n.Style())
+	if styleOf(n) != "" {
+		attribute("style", styleOf(n))
 	}
 	parts = append(parts, span("dt-insp-p", ">"))
 	switch {
@@ -551,15 +551,15 @@ func (in *Inspector) named(n *ui.Node, query string) bool {
 	case strings.HasPrefix(query, "#"):
 		return strings.EqualFold(n.ID(), query[1:])
 	case strings.HasPrefix(query, "."):
-		return slices.ContainsFunc(n.Classes(), func(c string) bool { return strings.EqualFold(c, query[1:]) })
+		return slices.ContainsFunc(classesOf(n), func(c string) bool { return strings.EqualFold(c, query[1:]) })
 	}
 	var b strings.Builder
 	b.WriteString("<" + n.TagName())
 	if n.ID() != "" {
 		b.WriteString(` id="` + n.ID() + `"`)
 	}
-	if len(n.Classes()) > 0 {
-		b.WriteString(` class="` + strings.Join(n.Classes(), " ") + `"`)
+	if len(classesOf(n)) > 0 {
+		b.WriteString(` class="` + strings.Join(classesOf(n), " ") + `"`)
 	}
 	for _, a := range n.Attrs() {
 		b.WriteString(" " + a.Name + `="` + a.Value + `"`)
