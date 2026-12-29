@@ -112,6 +112,9 @@ func (s *Screen) forget() {
 			l.cancel()
 		}
 		session.pending = nil
+		if len(session.pages) > 0 {
+			s.handing.soon()
+		}
 		s.end(session)
 		for _, set := range session.frames {
 			set.release()

@@ -1,0 +1,63 @@
+package app //nolint:testpackage // the memory handed back is counted in place of the system's
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestMemoryIsHandedBackOnceForTabsClosedTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		given := 0
+		back := handBack{give: func() { given++ }}
+		after := func(wait time.Duration, want int) {
+			t.Helper()
+			time.Sleep(wait)
+			synctest.Wait()
+			if given != want {
+				t.Fatalf("handed back %d times, want %d", given, want)
+			}
+		}
+
+		for range 5 {
+			back.soon()
+			after(handBackAfter/2, 0)
+		}
+		after(handBackAfter, 1)
+		after(time.Hour, 1)
+
+		back.soon()
+		after(2*handBackAfter, 2)
+
+		back.soon()
+		back.stop()
+		after(time.Hour, 2)
+	})
+}
+
+func TestClosingATabWithAPageHandsItsMemoryBack(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<title>A page</title>"))
+	}))
+	defer srv.Close()
+	s := show(t)
+	s.handing.give = func() {}
+
+	s.click("new-tab")
+	s.closeTab(1)
+	s.frame()
+	if s.handing.wait != nil {
+		t.Fatal("asked for a tab that never had a page")
+	}
+
+	s.enter(srv.URL + "/")
+	s.until("the page is there", func() bool { return s.shownPage() != nil })
+	s.click("new-tab")
+	s.closeTab(0)
+	s.frame()
+	if s.handing.wait == nil {
+		t.Error("not asked for a tab with a page")
+	}
+}

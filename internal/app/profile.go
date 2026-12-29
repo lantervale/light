@@ -44,6 +44,9 @@ type Profile struct {
 	// waker is a window of the profile's that wakes the frame (wake).
 	waker atomic.Pointer[platform.Window]
 
+	// handing gives the memory of closed tabs back to the system.
+	handing handBack
+
 	// config is the settings, misread why their file could not be read,
 	// and settings their file.
 	config   config.Config
@@ -376,6 +379,7 @@ func (p *Profile) Close() error {
 		s.shut()
 	}
 	p.screens = nil
+	p.handing.stop()
 	if p.sites.Changed() {
 		p.stored.touch()
 	}
