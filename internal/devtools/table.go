@@ -32,6 +32,10 @@ type Column struct {
 	Width int
 	// Number sets its cells to the right, as figures are.
 	Number bool
+	// Down has the first click on its name put the largest first.
+	Down bool
+	// Plain is a column of buttons: it has no name, no sort and no divider.
+	Plain bool
 }
 
 // Key is what a row is sorted by in one column: a text, or a number,
@@ -68,7 +72,10 @@ func (k Key) compare(other Key) int {
 // and what the row's own element takes (its ID, its classes, its
 // handlers).
 type Row struct {
-	Args  []ui.Arg
+	Args []ui.Arg
+	// Node is the row's own element with its cells in it, which stays from one Fill to the
+	// next; nil has one made of Args and Cells each time.
+	Node  *ui.Node
 	Cells []*ui.Node
 	Keys  []Key
 }
@@ -135,6 +142,21 @@ func (t *Table) Fill(rows []Row) {
 	t.draw()
 }
 
+// Refill is Fill for rows that have elements of their own (Row.Node): where they stand as they
+// did, nothing is taken out and put back.
+func (t *Table) Refill(rows []Row) {
+	t.rows = rows
+	shown := t.node.Children()
+	ordered := t.ordered()
+	stands := len(shown) == len(ordered)+1
+	for i := 0; stands && i < len(ordered); i++ {
+		stands = shown[i+1] == ordered[i].Node
+	}
+	if !stands {
+		t.draw()
+	}
+}
+
 func (t *Table) draw() {
 	for _, grip := range t.grips {
 		delete(t.p.grips, grip)
@@ -145,7 +167,10 @@ func (t *Table) draw() {
 	css.SetStyle(head, template)
 	fill(t.node, head)
 	for _, r := range t.ordered() {
-		row := html.Div(r.Args...)
+		row := r.Node
+		if row == nil {
+			row = html.Div(r.Args...)
+		}
 		row.AddClass("dt-trow")
 		for i, cell := range r.Cells {
 			cell.AddClass("dt-cell")
@@ -180,6 +205,10 @@ func (t *Table) ordered() []Row {
 func (t *Table) head() *ui.Node {
 	head := html.Div(ui.Class("dt-trow", "dt-thead"))
 	for i, column := range t.columns {
+		if column.Plain {
+			head.Append(html.Span(ui.Class("dt-cell")))
+			continue
+		}
 		cell := html.Span(
 			ui.ID("dt-column-"+t.id+"-"+column.ID),
 			ui.Class("dt-cell"),
@@ -218,7 +247,7 @@ func (t *Table) clicked(column int) {
 	case t.sorted == column:
 		t.descending = !t.descending
 	default:
-		t.sorted, t.descending = column, false
+		t.sorted, t.descending = column, t.columns[column].Down
 	}
 	t.draw()
 	if t.Sorted != nil {

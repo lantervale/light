@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	ember "github.com/lantervale/ember/dom"
+
 	"github.com/lantervale/light/internal/dom"
-	"github.com/lantervale/light/internal/web"
 )
 
 // searchForm is a search engine's form, and the handler of its second
@@ -145,7 +146,7 @@ func (s *scripted) press(id string) {
 	s.t.Helper()
 	n := s.byID(id)
 	s.rt.Click(n, 1, 1, dom.Keys{})
-	s.page.Tree.Submit(web.FormOf(n), n)
+	s.page.Tree.Submit(ember.FormOf(n), n)
 }
 
 func TestAControlsFormIsTheOneItsFormAttributeNames(t *testing.T) {
