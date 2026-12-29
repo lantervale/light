@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/lantervale/ember/css"
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -801,9 +802,9 @@ func (r *Runtime) closest(n *webdom.Node, a arguments) (any, error) {
 	return 0, nil
 }
 
-// formOf is the form a field was written in, for one that is not in it.
+// formOf is the form a field that is in none by its form attribute is of.
 func (r *Runtime) formOf(n *webdom.Node, _ arguments) (any, error) {
-	return r.ref(r.tree.FormOf(n)), nil
+	return r.ref(dom.FormOf(n)), nil
 }
 
 // strayFields reports whether the page has such fields.
