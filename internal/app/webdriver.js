@@ -272,11 +272,6 @@
     focus(id) {
       const element = known(id);
       if (document.activeElement !== element) element.focus();
-      if (document.activeElement === element && typeof element.value === "string" && element.setSelectionRange) {
-        try {
-          element.setSelectionRange(element.value.length, element.value.length);
-        } catch (error) { /* a field that has no caret */ }
-      }
       return { focused: document.activeElement === element, editable: editable(element), enabled: enabled(element) };
     },
     // clear empties what is editable and no field, and says of a field

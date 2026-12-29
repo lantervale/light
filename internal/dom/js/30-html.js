@@ -213,9 +213,23 @@ const wayOf = (field) => {
   const kept = ways.get(field);
   return kept && kept.from === from && kept.to === to ? kept.way : "none";
 };
-// selectIn selects the text of a field between two places, each kept within its
+const selectionOf = (field) => [...host("selection", field[REF]), wayOf(field)].join();
+// tellSelected gives the page a field's selectionchange, in a task of its own for all the
+// changes since the last, and a select for each of them with the frame that comes.
+const toldMoved = new WeakSet();
+const tellSelected = (field) => {
+  requestAnimationFrame(() => dispatch(field, trusted(new Event("select", { bubbles: true }))));
+  if (toldMoved.has(field)) return;
+  toldMoved.add(field);
+
+  setTimeout(() => {
+    toldMoved.delete(field);
+    dispatch(field, trusted(new Event("selectionchange", { bubbles: true })));
+  }, 0);
+};
+// caretsIn selects the text of a field between two places, each kept within its
 // value and the start before the end.
-const selectIn = (field, start, end, way) => {
+const caretsIn = (field, start, end, way) => {
   const length = field.value.length;
   const to = Math.min(end >>> 0, length);
   const from = Math.min(start >>> 0, to);
@@ -223,6 +237,46 @@ const selectIn = (field, start, end, way) => {
   if (backward) host("select", field[REF], to, from);
   else host("select", field[REF], from, to);
   ways.set(field, { from, to, way: backward || way === "forward" ? way : "none" });
+};
+// selectIn is caretsIn, told to the page where it changes the selection.
+const selectIn = (field, start, end, way) => {
+  const before = selectionOf(field);
+  caretsIn(field, start, end, way);
+  if (selectionOf(field) !== before) tellSelected(field);
+};
+const tellsCaret = (field) => host("tellsCaret", field[REF]);
+const mustTellCaret = (field) => {
+  if (!tellsCaret(field)) throw new DOMException("A field of this type has no selection.", "InvalidStateError");
+};
+const RANGE_MODES = ["select", "start", "end", "preserve"];
+// movedAlong is where a place in a field's text is once from to to became
+// length characters: one after them goes along, and one within goes to within.
+const movedAlong = (at, from, to, length, within) => {
+  if (at > to) return at + length - (to - from);
+  return at > from ? within : at;
+};
+// writeOver puts text in the place of a part of a field's, what is selected
+// where no part is said, and selects as how says.
+const writeOver = (field, text, start, end, how) => {
+  const value = field.value;
+  const from = Math.min(start, value.length);
+  const to = Math.min(end, value.length);
+  const after = from + text.length;
+  const [selectedFrom, selectedTo] = host("selection", field[REF]);
+  const selections = {
+    select: [from, after],
+    start: [from, from],
+    end: [after, after],
+    preserve: [
+      movedAlong(selectedFrom, from, to, text.length, from),
+      movedAlong(selectedTo, from, to, text.length, after),
+    ],
+  };
+
+  const before = selectionOf(field);
+  field.value = value.slice(0, from) + text + value.slice(to);
+  caretsIn(field, ...selections[how], "none");
+  if (selectionOf(field) !== before) tellSelected(field);
 };
 // valued is the value, the state and the selection of a form control,
 // which ui keeps apart from its attributes.
@@ -249,21 +303,43 @@ const valued = {
   form: formOf,
   labels: { get() { return this.id ? document.querySelectorAll(`label[for="${CSS.escape(this.id)}"]`) : nodeList([]); } },
   selectionStart: {
-    get() { return host("selection", this[REF])[0]; },
-    set(at) { selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this)); },
+    get() { return tellsCaret(this) ? host("selection", this[REF])[0] : null; },
+    set(at) {
+      mustTellCaret(this);
+      selectIn(this, at, Math.max(at >>> 0, this.selectionEnd), wayOf(this));
+    },
   },
   selectionEnd: {
-    get() { return host("selection", this[REF])[1]; },
-    set(at) { selectIn(this, this.selectionStart, at, wayOf(this)); },
+    get() { return tellsCaret(this) ? host("selection", this[REF])[1] : null; },
+    set(at) {
+      mustTellCaret(this);
+      selectIn(this, this.selectionStart, at, wayOf(this));
+    },
   },
   selectionDirection: {
-    get() { return wayOf(this); },
-    set(way) { selectIn(this, this.selectionStart, this.selectionEnd, String(way)); },
+    get() { return tellsCaret(this) ? wayOf(this) : null; },
+    set(way) {
+      mustTellCaret(this);
+      selectIn(this, this.selectionStart, this.selectionEnd, String(way));
+    },
   },
 };
 const valuedMethods = {
   select() { selectIn(this, 0, this.value.length, "none"); },
-  setSelectionRange(from, to, way) { selectIn(this, from, to, String(way)); },
+  setSelectionRange(from, to, way) {
+    mustTellCaret(this);
+    selectIn(this, from, to, String(way));
+  },
+  setRangeText(text, start, end, how = "preserve") {
+    if (arguments.length === 0) throw new TypeError("setRangeText needs a text.");
+    if (arguments.length === 2) throw new TypeError("setRangeText needs an end with its start.");
+    if (!RANGE_MODES.includes(String(how))) throw new TypeError(`"${how}" is no way to select.`);
+    mustTellCaret(this);
+
+    const [from, to] = arguments.length === 1 ? host("selection", this[REF]) : [start >>> 0, end >>> 0];
+    if (from > to) throw new DOMException("The start is past the end.", "IndexSizeError");
+    writeOver(this, String(text), from, to, String(how));
+  },
 };
 
 class HTMLInputElement extends HTMLElement {
@@ -292,7 +368,6 @@ accessors(HTMLTextAreaElement.prototype, {
 
 class HTMLButtonElement extends HTMLElement {}
 accessors(HTMLButtonElement.prototype, { form: formOf });
-define(HTMLButtonElement.prototype, valuedMethods);
 
 class HTMLSelectElement extends HTMLElement {
   get type() { return this.multiple ? "select-multiple" : "select-one"; }
@@ -330,7 +405,6 @@ class HTMLSelectElement extends HTMLElement {
   }
 }
 accessors(HTMLSelectElement.prototype, { form: formOf });
-define(HTMLSelectElement.prototype, valuedMethods);
 
 class HTMLOptionElement extends HTMLElement {
   get value() {
