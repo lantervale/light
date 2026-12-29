@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lantervale/light/internal/profiler"
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 // runner runs the scenarios on the corpus, N times, with one or two
@@ -230,15 +231,15 @@ func (r *runner) runInFreshLight(ctx context.Context, tg target, build, hosts, c
 	}
 	defer func() { _ = logFile.Close() }()
 
-	driver := "127.0.0.1:" + strconv.Itoa(r.driverPort)
+	listens := "127.0.0.1:" + strconv.Itoa(r.driverPort)
 	env := []string{"EMBER_HIDDEN_FPS=" + r.hiddenFPS}
-	light, err := startLightLogging(ctx, r.builds()[build], driver, hosts, ca, env, logFile)
+	light, err := startLightLogging(ctx, r.builds()[build], listens, hosts, ca, env, logFile)
 	if err != nil {
 		return nil, err
 	}
 	defer stop(light)
 
-	s, err := newSession(ctx, "http://"+driver)
+	s, err := driver.New(ctx, "http://"+listens)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +283,7 @@ func dumpGoroutines(cmd *exec.Cmd) {
 
 // runTarget loads the target, the load recorded, opens the developer
 // tools on the devtools page, and records each scenario that fits.
-func (r *runner) runTarget(ctx context.Context, s *session, tg target, build string) ([]sample, error) {
+func (r *runner) runTarget(ctx context.Context, s *driver.Session, tg target, build string) ([]sample, error) {
 	if err := s.Navigate(ctx, "about:blank"); err != nil {
 		return nil, err
 	}
@@ -360,7 +361,7 @@ type loadTimes struct {
 // loadRecorded loads address within a recording that stays open for
 // loadWindow, and measures it with the time to the page shown and the
 // tail.
-func loadRecorded(ctx context.Context, s *session, address string) (measures, error) {
+func loadRecorded(ctx context.Context, s *driver.Session, address string) (measures, error) {
 	var times loadTimes
 	rec, m, err := recorded(ctx, s, func() error {
 		var loadErr error
@@ -383,7 +384,7 @@ func loadRecorded(ctx context.Context, s *session, address string) (measures, er
 
 // loadAndHold loads address, waits until the page is complete, then for
 // window more. The time to the page shown leaves both waits out.
-func loadAndHold(ctx context.Context, s *session, address string, window time.Duration) (loadTimes, error) {
+func loadAndHold(ctx context.Context, s *driver.Session, address string, window time.Duration) (loadTimes, error) {
 	var times loadTimes
 	began := time.Now()
 	if err := s.Navigate(ctx, address); err != nil {
@@ -425,7 +426,7 @@ func isNotReached(err error) bool {
 // reload loads the page a second time in the same light, as a visitor
 // coming back to a page or going on to another of its site does: what
 // the light kept of the first load shows in the time to shown.
-func (r *runner) reload(ctx context.Context, s *session, tg target) (measures, error) {
+func (r *runner) reload(ctx context.Context, s *driver.Session, tg target) (measures, error) {
 	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
 	defer cancel()
 
@@ -437,7 +438,7 @@ func (r *runner) reload(ctx context.Context, s *session, tg target) (measures, e
 }
 
 // runOne records one scenario within its time.
-func (r *runner) runOne(ctx context.Context, s *session, name string) (measures, error) {
+func (r *runner) runOne(ctx context.Context, s *driver.Session, name string) (measures, error) {
 	ctx, cancel := context.WithTimeout(ctx, scenarioTimeout)
 	defer cancel()
 
@@ -469,7 +470,7 @@ func (r *runner) wants(scenario string) bool {
 
 // recorded runs do within a recording of the frames, and answers the
 // recording with its measures.
-func recorded(ctx context.Context, s *session, do func() error) (*profiler.Recording, measures, error) {
+func recorded(ctx context.Context, s *driver.Session, do func() error) (*profiler.Recording, measures, error) {
 	if err := s.StartRecording(ctx, "frames"); err != nil {
 		return nil, nil, err
 	}
@@ -492,9 +493,9 @@ func recorded(ctx context.Context, s *session, do func() error) (*profiler.Recor
 }
 
 // startLightLogging is startLight with light's output written to w.
-func startLightLogging(ctx context.Context, bin, driver, hostMap, ca string, env []string, w *os.File) (*exec.Cmd,
+func startLightLogging(ctx context.Context, bin, listens, hostMap, ca string, env []string, w *os.File) (*exec.Cmd,
 	error) {
-	args := []string{"drive", "--address", driver, "--host-map", hostMap, "--trust-ca", ca}
+	args := []string{"drive", "--address", listens, "--host-map", hostMap, "--trust-ca", ca}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = append(append(os.Environ(), "EMBER_HIDDEN=1"), env...)
 	cmd.Stderr = w
@@ -502,7 +503,7 @@ func startLightLogging(ctx context.Context, bin, driver, hostMap, ca string, env
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("bench: starting light: %w", err)
 	}
-	if err := waitForDriver(ctx, "http://"+driver); err != nil {
+	if err := driver.Wait(ctx, "http://"+listens); err != nil {
 		stop(cmd)
 		return nil, fmt.Errorf("%w (its log: %s)", err, w.Name())
 	}

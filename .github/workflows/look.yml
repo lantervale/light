@@ -1,0 +1,103 @@
+# Takes pictures of light on Linux and on Windows, one light and one dark on each, for a person to
+# look at: nothing is compared, and nothing but a click on "Run workflow" (or gh workflow run look)
+# starts it. The pictures are the run's artifacts. Neither runner has a GPU: Mesa's lavapipe draws on
+# Linux and WARP on Windows, as in ember's CI.
+name: look
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: The address to open (a page of the tool's own when empty)
+        default: ''
+      tab:
+        description: The tab of the developer tools to open (caches, network; none when empty)
+        default: caches
+      clicks:
+        description: What to click in light's window then, CSS selectors with a semicolon between two
+        default: ''
+      rest:
+        description: How long to wait before the picture
+        default: 1s
+
+permissions:
+  contents: read
+
+env:
+  CLANG_VERSION: '21'
+  GOWORK: 'off'
+  CGO_ENABLED: '1'
+  CGO_CXXFLAGS: -nostdinc++
+  EMBER_WGPU_FALLBACK: '1'
+
+jobs:
+  look:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            light: dist/light
+            library: libwgpu_native.so
+            under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
+          - os: windows-latest
+            light: dist/light.exe
+            library: wgpu_native.dll
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Linux libraries (GLFW's X11 and GLX headers, ALSA, Vulkan with lavapipe, Xvfb) and Clang for V8
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev \
+            libgl1-mesa-dev libasound2-dev libvulkan-dev mesa-vulkan-drivers xvfb
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" "$CLANG_VERSION"
+          echo "CC=clang-$CLANG_VERSION" >> "$GITHUB_ENV"
+          echo "CXX=clang++-$CLANG_VERSION" >> "$GITHUB_ENV"
+
+      - name: Clang for V8 (MSVC target, LLD)
+        if: runner.os == 'Windows'
+        run: sh tools/release/llvm-windows.sh
+
+      # Beside light, where it is looked for first.
+      - name: wgpu-native
+        run: |
+          ember=$(go list -m -f '{{.Dir}}' github.com/lantervale/ember)
+          mkdir -p dist
+          EMBER_WGPU_FETCH_INTO="$RUNNER_TEMP/wgpu" sh "$ember/internal/wgpu/scripts/fetch.sh"
+          cp "$RUNNER_TEMP"/wgpu/*/${{ matrix.library }} dist/
+
+      - name: Build
+        run: |
+          go build -tags v8 -o ${{ matrix.light }} ./cmd/light
+          go build -o dist/look${{ runner.os == 'Windows' && '.exe' || '' }} ./tools/look
+
+      - name: Pictures
+        env:
+          PAGE: ${{ inputs.page }}
+          TAB: ${{ inputs.tab }}
+          CLICKS: ${{ inputs.clicks }}
+          REST: ${{ inputs.rest }}
+        run: |
+          ${{ matrix.under }} dist/look -light ${{ matrix.light }} -out pictures \
+            -page "$PAGE" -tab "$TAB" -clicks "$CLICKS" -rest "${REST:-1s}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ runner.os }}
+          path: pictures
+          if-no-files-found: error
+          retention-days: 7

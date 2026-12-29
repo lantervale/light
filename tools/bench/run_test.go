@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lantervale/light/internal/profiler"
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 func TestTwoBuildsAlternateWhichGoesFirst(t *testing.T) {
@@ -56,7 +57,7 @@ func TestALoadIsRecordedForItsWholeWindowAndItsTailCountsFromThePageBeingComplet
 	}}
 	server := httptest.NewServer(fake.handler())
 	defer server.Close()
-	s := &session{base: server.URL, id: "s1", client: server.Client()}
+	s := driver.At(server.URL, "s1", server.Client())
 
 	m, err := loadRecorded(t.Context(), s, "https://a.test/")
 	if err != nil {

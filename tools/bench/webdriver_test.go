@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lantervale/light/internal/profiler"
+	"github.com/lantervale/light/tools/internal/driver"
 )
 
 // fakeDriver answers the WebDriver commands the bench sends as light's
@@ -98,10 +99,10 @@ func TestASessionDrivesThePageAndReadsARecordingBack(t *testing.T) {
 	defer server.Close()
 	ctx := context.Background()
 
-	if err := waitForDriver(ctx, server.URL); err != nil {
+	if err := driver.Wait(ctx, server.URL); err != nil {
 		t.Fatal(err)
 	}
-	s, err := newSession(ctx, server.URL)
+	s, err := driver.New(ctx, server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +120,8 @@ func TestASessionDrivesThePageAndReadsARecordingBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if s.id != "s1" || fake.level != "frames" || string(profile) != "pprof" {
-		t.Errorf("session %q, level %q, profile %q", s.id, fake.level, profile)
+	if fake.level != "frames" || string(profile) != "pprof" {
+		t.Errorf("level %q, profile %q", fake.level, profile)
 	}
 	if len(fake.navigated) != 1 || fake.navigated[0] != "https://a.test/" {
 		t.Errorf("navigated %v", fake.navigated)
@@ -141,7 +142,7 @@ func TestAFailedCommandIsTheDriversErrorAndMessage(t *testing.T) {
 	server := httptest.NewServer(fake.handler())
 	defer server.Close()
 	ctx := context.Background()
-	s, err := newSession(ctx, server.URL)
+	s, err := driver.New(ctx, server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
