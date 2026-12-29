@@ -91,8 +91,8 @@ func TestAnSvgAScriptMakesIsDrawn(t *testing.T) {
 	s.frames("the svg drawn again", func() bool { return strings.Contains(s.picture("icon"), `d="M0 0h12v12z"`) })
 	s.eval(`host.appendChild(icon.cloneNode(true)).id = "copy"`)
 	s.layout()
-	if box := s.page.Doc.BorderBox(s.byID("copy")); box.W != 24 {
-		t.Errorf("a copy of it is %v wide", box.W)
+	if width := s.page.Doc.BorderBox(s.byID("copy")).W; width != 24 {
+		t.Errorf("a copy of it is %v wide", width)
 	}
 	s.quiet()
 }
