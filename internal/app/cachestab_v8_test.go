@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lantervale/ember/caches"
+
 	"github.com/lantervale/light/internal/devtools"
 	"github.com/lantervale/light/pkg/httpcache"
 	"github.com/lantervale/light/pkg/webdriver"
@@ -89,6 +91,40 @@ func TestTheBinOfTheBarEmptiesTheCachesListed(t *testing.T) {
 		t.Error("the measured text, not listed, was emptied too")
 	}
 	d.clean()
+}
+
+func TestTheBinOfTheFontsEmptiesThem(t *testing.T) {
+	d := cachesTab(t)
+	d.keepsAFont()
+	d.until("the tab lists the font", func() bool {
+		return strings.Contains(d.shownText("#dt-cache-fonts"), "4 B")
+	})
+	d.says("#dt-cache-fonts", "Fonts", "shared", "32 MB")
+
+	d.clickOn("#dt-cache-fonts-empty")
+
+	if kept := d.fonts.Stats().Entries; kept != 0 {
+		t.Errorf("%d fonts are still kept", kept)
+	}
+	d.says("#dt-cache-fonts", "Fonts", "–")
+	d.clean()
+}
+
+func TestTheFontsLeaveTheCachesAsLightEnds(t *testing.T) {
+	listed := len(caches.Shared.List())
+	s := show(t)
+	if held := len(caches.Shared.List()); held <= listed {
+		t.Fatalf("%d caches are shared, %d before light began", held, listed)
+	}
+
+	held := caches.Shared.List()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if left := len(caches.Shared.List()); left != len(held)-1 {
+		t.Errorf("%d of %d caches are left", left, len(held))
+	}
 }
 
 func TestTheCachesTabReadsThemAgainWhileItShows(t *testing.T) {
