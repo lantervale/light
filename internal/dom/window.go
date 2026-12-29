@@ -166,6 +166,15 @@ func (r *Runtime) navigate(a arguments) (any, error) {
 	return nothing()
 }
 
+// refill has what a reader left in the page's fields given back, as they came to it by the
+// tab's history.
+func (r *Runtime) refill(arguments) (any, error) {
+	if r.host.Refill != nil {
+		r.host.Refill()
+	}
+	return nothing()
+}
+
 func (r *Runtime) reload(arguments) (any, error) {
 	if r.host.Reload != nil && r.sends("", false) {
 		r.host.Reload()

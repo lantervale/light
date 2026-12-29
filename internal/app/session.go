@@ -75,7 +75,10 @@ type session struct {
 	// scrolled when the tab left it, by the step's number, and put the
 	// page last scrolled back there (anchors.go).
 	left map[int]left
-	put  *web.Page
+	// refilling is the page whose fields are filled again as its load ends, with what was left
+	// in them.
+	refilling refilling
+	put       *web.Page
 }
 
 // session is the shown tab's.

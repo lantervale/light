@@ -36,11 +36,31 @@ func (s *Screen) place(address string) bool {
 type left struct {
 	address string
 	scroll  geom.Vec2
+	// fields are what was typed and chosen in its fields.
+	fields []web.Field
 }
 
-// keep notes where the page tab stands on is scrolled, for the step it
-// is about to leave: restore puts the page back there when the tab's
-// history returns to the step.
+// refilling is a page that the tab came back to, and what was left in its fields.
+type refilling struct {
+	page   *web.Page
+	fields []web.Field
+}
+
+// refill gives the fields of page back what was left in them, once: page is as it was fetched
+// again, and heard of its load where it has scripts.
+func (session *session) refill(page *web.Page) {
+	waiting := session.refilling
+	if waiting.page != page {
+		return
+	}
+
+	session.refilling = refilling{}
+	page.Fill(waiting.fields)
+}
+
+// keep notes where the page tab stands on is scrolled and what is in its fields, for the step
+// it is about to leave: restore puts the page back so when the tab's history returns to the
+// step.
 func (s *Screen) keep(tab *tabs.Tab) {
 	session := s.sessionOf(tab)
 	if session.left == nil {
@@ -48,14 +68,18 @@ func (s *Screen) keep(tab *tabs.Tab) {
 	}
 	at := tab.Current()
 	if page := session.pages[at]; page != nil && page.Doc != nil {
-		session.left[tab.At()] = left{address: at, scroll: page.Doc.Scroll(page.Doc.HTML())}
+		session.left[tab.At()] = left{
+			address: at,
+			scroll:  page.Doc.Scroll(page.Doc.HTML()),
+			fields:  page.Fields(),
+		}
 	}
 }
 
-// restore scrolls the page tab came to through its history, or fetched
-// again, from the address from: where the step was left, a page fetched
-// again too; else, for another place of the page it was on, to the place
-// its address names, the top for one that names none.
+// restore scrolls the page tab came to through its history, or fetched again, from the address
+// from, "" for a reload. It goes where the step was left, and so does a page fetched again,
+// whose fields are filled again too but for a reload. Another place of the page it was on goes
+// to what its address names, the top for one that names none.
 func (s *Screen) restore(tab *tabs.Tab, from string) {
 	session := s.sessionOf(tab)
 	at := tab.Current()
@@ -66,6 +90,12 @@ func (s *Screen) restore(tab *tabs.Tab, from string) {
 	if was, kept := session.left[tab.At()]; kept && was.address == at {
 		web.Target(page.Doc, at)
 		page.Doc.SetScroll(page.Doc.HTML(), was.scroll)
+		if from != "" && page != session.pages[from] {
+			session.refilling = refilling{page: page, fields: was.fields}
+		}
+		if !s.scripting() || !page.Scripted() {
+			session.refill(page)
+		}
 		session.put = page
 		return
 	}
