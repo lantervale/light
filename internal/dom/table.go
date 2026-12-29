@@ -151,6 +151,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"log":          r.log,
 		"refill":       r.refill,
 		"clear":        r.clear,
+		"timerDropped": r.timerDropped,
 		"uncaught":     r.uncaught,
 		"where":        r.where,
 		"now":          func(arguments) (any, error) { return r.now(), nil },

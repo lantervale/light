@@ -59,7 +59,8 @@ EMBER_HIDDEN=1 go run -tags v8 ./cmd/light drive --address 127.0.0.1:4444   # wi
 
 It listens on this machine only (`127.0.0.1`, `::1` or `localhost`; any other address is refused at launch),
 answers 403 to a request whose `Host` is not this machine or that carries an `Origin`, and keeps its settings,
-history and cookies in memory unless `--dir` names a folder. [WebDriver](reference.md#webdriver) lists the commands.
+history and cookies in memory unless `--dir` names a folder. It logs each script it stops for running too long, and
+each timer that goes with one. [WebDriver](reference.md#webdriver) lists the commands.
 
 ### Measuring a page's load
 
