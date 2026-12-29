@@ -6,7 +6,7 @@ name: look
 
 on:
   push:
-    branches: [ui-engineer/look]
+    branches: [ui-engineer/look-warp]
   workflow_dispatch:
     inputs:
       page:
