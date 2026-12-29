@@ -492,6 +492,7 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	if about(n).ran {
 		r.neverRuns(c)
 	}
+	r.tickCopy(n, c)
 	if about(n).undecided {
 		r.note(c, func(k *nodeRecord) { k.undecided = true })
 		r.showIndeterminate(c)
