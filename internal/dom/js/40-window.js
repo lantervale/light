@@ -540,6 +540,7 @@ const valuesOf = (element) => {
 // height as laid out. An element ui has not styled yet answers by what
 // light knows of it: what its style attribute says, and whether and how
 // wide it is laid out.
+// One out of the page has none: every property is "", and there are no names.
 const computedStyle = (element, pseudo) => {
   const own = declarations(element.getAttribute("style") || "");
   const of = pseudo == null ? "" : String(pseudo);
@@ -547,6 +548,7 @@ const computedStyle = (element, pseudo) => {
     name = kebab(String(name));
     const known = of === "" ? valuesOf(element) : null;
     if (known && known.has(name)) return known.get(name);
+    if (!element.isConnected) return "";
     const computed = host("computed", element[REF], name, of);
     if (computed !== null) {
       if (known) known.set(name, computed);
@@ -571,6 +573,7 @@ const computedStyle = (element, pseudo) => {
   let listed = null;
   let since = -1;
   const names = () => {
+    if (!element.isConnected) return [];
     const changes = host("styleChanges", element[REF]);
     if (listed === null || changes !== since) {
       const style = host("computedStyle", element[REF]) || Array.from(own);

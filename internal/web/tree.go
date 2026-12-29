@@ -435,12 +435,21 @@ func (t *Tree) enter(n *webdom.Node, entered []*webdom.Node) []*webdom.Node {
 // answers the elements that entered the page with it and that its scripts are told
 // of: those to run among them.
 func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
+	return t.put(parent, child, before, webdom.InsertBefore)
+}
+
+// Move is Insert for a child of the same tree, on which what runs goes on.
+func (t *Tree) Move(parent, child, before *webdom.Node) []*webdom.Node {
+	return t.put(parent, child, before, webdom.MoveBefore)
+}
+
+func (t *Tree) put(parent, child, before *webdom.Node, link func(parent, child, before *webdom.Node)) []*webdom.Node {
 	if before == child {
 		before = webdom.NextSibling(child)
 	}
 	t.Remove(child)
 	t.settleStrays(child)
-	webdom.InsertBefore(parent, child, before)
+	link(parent, child, before)
 	t.changes++
 	t.rehold(parent)
 	if !t.Connected(parent) {
