@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 
@@ -17,7 +18,7 @@ import (
 )
 
 const (
-	// maxBytes is how much of a page's or a sheet's text is read.
+	// maxBytes is how much is read of a sheet's text, and of markup that a script gives.
 	maxBytes = 4 << 20
 	// maxPicture is the largest picture drawn.
 	maxPicture = 8 << 20
@@ -227,9 +228,9 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "limits",
-		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page's up to %d elements, "+
-			"which a bar under the header then says and light://tuning sets, and "+
-			"a picture drawn up to %d MB.", maxBytes>>20, PageElements, maxPicture>>20),
+		what: fmt.Sprintf("A page is read up to %d MB of its text and %d elements, "+
+			"which a bar under the header then says and light://tuning sets; a sheet is read up to %d MB, and "+
+			"a picture drawn up to %d MB.", PageText>>20, PageElements, maxBytes>>20, maxPicture>>20),
 	},
 }
 
@@ -280,9 +281,20 @@ func (b *builder) link(n *webdom.Node) {
 	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(n)
 }
 
-// cut is text up to what is read of a page or a sheet.
-func cut(text string) string {
-	return text[:min(len(text), maxBytes)]
+// cut is text up to what is read of a sheet.
+func cut(text string) string { return upTo(text, maxBytes) }
+
+// upTo is text up to so many bytes, and to the end of a character.
+func upTo(text string, bytes int) string {
+	if len(text) <= bytes {
+		return text
+	}
+
+	for bytes > 0 && !utf8.RuneStart(text[bytes]) {
+		bytes--
+	}
+
+	return text[:bytes]
 }
 
 // metaRefresh is the content of the first meta refresh of an HTML page,

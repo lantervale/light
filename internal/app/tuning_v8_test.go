@@ -134,6 +134,30 @@ func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
 	}
 }
 
+// TestTheTextOfAPageIsTunedAndHoldsForTheNextOne types how much is read and opens a page of more text.
+func TestTheTextOfAPageIsTunedAndHoldsForTheNextOne(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<18))})
+	d := driveWith(t, Options{Dir: t.TempDir(), Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	field := d.find("#tune-page-text")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	d.ok("POST", "/{s}/actions", keys("\uE003", "1", "\uE007"))
+	if d.config.PageText != 1 {
+		t.Fatalf("the setting is %d after 1 was typed", d.config.PageText)
+	}
+
+	d.ok("POST", "/{s}/light/context", `{"context":"content"}`)
+	d.open(srv.URL + "/text")
+	d.frame()
+
+	says := d.doc.ByID("cut-says")
+	if says == nil || !strings.Contains(says.Text(), "first 1 MB of text") {
+		t.Errorf("a page of more text than was typed says %v", says)
+	}
+}
+
 // TestTheLengthOfAPageIsTunedAndHoldsForTheNextOne types a shorter length and opens a page longer than that.
 func TestTheLengthOfAPageIsTunedAndHoldsForTheNextOne(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{"/long": typed("text/html", lines(shortest+1))})

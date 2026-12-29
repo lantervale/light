@@ -81,18 +81,20 @@ type XMLScope struct {
 // as text, nothing guessed, with the prefixes its elements were
 // written with. What is not well-formed is an *XMLError.
 func ParseXML(source string) (*webdom.Node, error) {
-	root, _, err := parseXMLUpTo(source, -1)
+	root, _, err := parseXMLUpTo(source, -1, false)
 
 	return root, err
 }
 
 // parseXMLUpTo is ParseXML up to so many elements that may be drawn, as parseUpTo is for
-// HTML: what comes after them is not read, well-formed or not. -1 is for all.
-func parseXMLUpTo(source string, most int) (*webdom.Node, *extent, error) {
+// HTML: what comes after them is not read, well-formed or not. -1 is for all. Of a document
+// that goes on after source, short, what source leaves open or half written is no fault.
+func parseXMLUpTo(source string, most int, short bool) (*webdom.Node, *extent, error) {
 	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(source, XMLScope{})
 	p.whole = true
 	p.most = most
+	p.short = short
 	if err := p.read(root); err != nil {
 		return nil, nil, err
 	}
@@ -121,6 +123,8 @@ type xmlParser struct {
 	// whole is a document, with its one root, and not what an element
 	// holds.
 	whole bool
+	// short is a document that goes on after the source.
+	short bool
 	// rooted is whether the root was read, and typed the doctype.
 	rooted, typed bool
 	open          []xmlOpen
@@ -188,7 +192,7 @@ func (p *xmlParser) read(into *webdom.Node) error {
 	for {
 		at := p.d.InputOffset()
 		token, err := p.d.RawToken()
-		if errors.Is(err, io.EOF) {
+		if errors.Is(err, io.EOF) || err != nil && p.brokenOff() {
 			return p.ended()
 		}
 		if err != nil {
@@ -236,8 +240,15 @@ func (p *xmlParser) latest(parent *webdom.Node) *webdom.Node {
 	return parent
 }
 
+// brokenOff reports whether the source ends in what was just read, and the document does not.
+func (p *xmlParser) brokenOff() bool {
+	return p.short && p.d.InputOffset() == int64(len(p.source))
+}
+
 func (p *xmlParser) ended() error {
 	switch {
+	case p.short && p.rooted:
+		return nil
 	case len(p.open) > 0:
 		return p.fail("the document ends in the element %s, which is not closed", spelled(p.open[len(p.open)-1].name))
 	case p.whole && !p.rooted:
