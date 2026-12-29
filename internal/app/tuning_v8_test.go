@@ -133,3 +133,32 @@ func TestTheMeasuredTextIsTunedOnItsPageAndKept(t *testing.T) {
 		t.Fatalf("the file holds %d MB, %v", kept.MeasuredText, err)
 	}
 }
+
+// TestTheLengthOfAPageIsTunedAndHoldsForTheNextOne types a shorter length and opens a page longer than that.
+func TestTheLengthOfAPageIsTunedAndHoldsForTheNextOne(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/long": typed("text/html", lines(shortest+1))})
+	d := driveWith(t, Options{Dir: t.TempDir(), Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open(srv.URL + "/long")
+	d.frame()
+	if d.doc.ByID("cut") != nil {
+		t.Fatal("a page is cut before its length was set")
+	}
+
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	field := d.find("#tune-page-elements")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	erase := []string{"\uE003", "\uE003", "\uE003", "\uE003", "\uE003", "\uE003"}
+	d.ok("POST", "/{s}/actions", keys(append(erase, "1", "0", "0", "0", "0", "\uE007")...))
+	if d.config.PageElements != shortest {
+		t.Fatalf("the setting is %d after 10000 was typed", d.config.PageElements)
+	}
+
+	d.ok("POST", "/{s}/light/context", `{"context":"content"}`)
+	d.open(srv.URL + "/long")
+	d.frame()
+	if d.doc.ByID("cut") == nil {
+		t.Error("a page longer than the length typed is not said to be cut")
+	}
+}
