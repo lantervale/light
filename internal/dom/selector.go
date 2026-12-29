@@ -598,25 +598,60 @@ var anchored = compound{tests: []func(*webdom.Node, matcher) bool{
 	func(n *webdom.Node, m matcher) bool { return n == m.anchor },
 }}
 
-// nth reads an+b, odd or even, and counts among the siblings, those of
-// the element's tag only when typed, from the last when last.
+// nth reads an+b, odd or even, and counts among the siblings, from the last
+// when last: those of the element's tag only when typed, else those that
+// the selectors after "of" match, where it has some.
 func (r *reader) nth(last, typed bool) (func(*webdom.Node, matcher) bool, error) {
 	end := strings.IndexByte(r.src[r.at:], ')')
 	if end < 0 {
 		end = len(r.src) - r.at
 	}
+	of := ofIn(r.src[r.at : r.at+end])
+	if of >= 0 {
+		end = of
+	}
 	a, b, ok := step(strings.ToLower(strings.Join(strings.Fields(r.src[r.at:r.at+end]), "")))
-	if !ok {
+	if !ok || of >= 0 && typed {
 		return nil, errSelector
 	}
 	r.at += end
-	return func(n *webdom.Node, _ matcher) bool {
-		at := position(n, last, typed)
+
+	var among selectors
+	if of >= 0 {
+		r.at += len(" of")
+		var err error
+		if among, err = r.list(); err != nil {
+			return nil, err
+		}
+	}
+
+	return func(n *webdom.Node, m matcher) bool {
+		counted := func(c *webdom.Node) bool {
+			return (!typed || webdom.TagName(c) == webdom.TagName(n)) && (among == nil || among.matches(c, m))
+		}
+		if !counted(n) {
+			return false
+		}
+		at := position(n, last, counted)
 		if a == 0 {
 			return at == b
 		}
 		return (at-b)%a == 0 && (at-b)/a >= 0
 	}, nil
+}
+
+// ofIn is where the space before the word "of" stands in what :nth-child()
+// was given, below 0 where it has none.
+func ofIn(text string) int {
+	for i := 0; i+len(" of") <= len(text); i++ {
+		after := i + len(" of")
+		ends := after == len(text) || !nameByte(text[after])
+		if space(text[i]) && text[i+1:after] == "of" && ends {
+			return i
+		}
+	}
+
+	return -1
 }
 
 // step reads an+b.
@@ -651,15 +686,21 @@ func step(text string) (int, int, bool) {
 	return a, b, err == nil
 }
 
-// position is n's place from 1 among its siblings.
-func position(n *webdom.Node, last, typed bool) int {
+// ofTheTag are the elements that count beside n: every one, or those of its
+// tag.
+func ofTheTag(n *webdom.Node, typed bool) func(*webdom.Node) bool {
+	return func(c *webdom.Node) bool { return !typed || webdom.TagName(c) == webdom.TagName(n) }
+}
+
+// position is n's place from 1 among its siblings that count.
+func position(n *webdom.Node, last bool, counts func(*webdom.Node) bool) int {
 	step := webdom.PreviousSibling
 	if last {
 		step = webdom.NextSibling
 	}
 	at := 1
 	for c := step(n); c != nil; c = step(c) {
-		if webdom.KindOf(c) == webdom.KindElement && (!typed || webdom.TagName(c) == webdom.TagName(n)) {
+		if webdom.KindOf(c) == webdom.KindElement && counts(c) {
 			at++
 		}
 	}
@@ -670,11 +711,13 @@ func position(n *webdom.Node, last, typed bool) int {
 func states() map[string]func(*webdom.Node, matcher) bool {
 	never := func(*webdom.Node, matcher) bool { return false }
 	nth := func(last, typed bool) func(*webdom.Node, matcher) bool {
-		return func(n *webdom.Node, _ matcher) bool { return position(n, last, typed) == 1 }
+		return func(n *webdom.Node, _ matcher) bool { return position(n, last, ofTheTag(n, typed)) == 1 }
 	}
 	only := func(typed bool) func(*webdom.Node, matcher) bool {
 		return func(n *webdom.Node, _ matcher) bool {
-			return position(n, false, typed) == 1 && position(n, true, typed) == 1
+			counts := ofTheTag(n, typed)
+
+			return position(n, false, counts) == 1 && position(n, true, counts) == 1
 		}
 	}
 	empty := func(n *webdom.Node, _ matcher) bool {
