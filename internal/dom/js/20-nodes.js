@@ -1063,6 +1063,7 @@ const styleMethods = {
     const property = kebab(String(name));
     const old = styleMethods.getPropertyValue(style, property);
     const longhands = style.checked ? covered(property) : [property];
+    if (![property, ...longhands].some((one) => holder(style, one) !== undefined)) return old;
     if (style.checked) split(style.map, property, longhands);
     style.map.delete(property);
     for (const longhand of longhands) style.map.delete(longhand);
@@ -1121,8 +1122,7 @@ const styleOf = (element) => {
       write() {
         const text = Array.from(map, ([name, value]) => `${name}: ${value};`).join(" ");
         rewritingStyle.add(element);
-        if (text) element.setAttribute("style", text);
-        else element.removeAttribute("style");
+        element.setAttribute("style", text);
         rewritingStyle.delete(element);
       },
     });
@@ -1142,8 +1142,7 @@ const styleOf = (element) => {
     set(_, name, value) {
       if (typeof name !== "string") return true;
       if (name === "cssText") {
-        if (value) element.setAttribute("style", String(value));
-        else element.removeAttribute("style");
+        element.setAttribute("style", value === null ? "" : String(value));
         return true;
       }
       if (name === "cssFloat") name = "float";

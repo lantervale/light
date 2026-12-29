@@ -47,9 +47,9 @@ const containsAbsolute = (element) => {
 // offsetParentOf is an element's offset parent (CSSOM View): the
 // nearest ancestor holding its absolutely positioned boxes, a table or
 // cell round a box that is not positioned, else the body; none for the
-// root, the body, an element not shown and a fixed one.
+// root, any body, an element not shown and a fixed one.
 const offsetParentOf = (element) => {
-  if (!element.isConnected || element === document.body || element === document.documentElement) return null;
+  if (!element.isConnected || element.localName === "body" || element === document.documentElement) return null;
   if (!host("laid", element[REF])) return null;
   const position = computedStyle(element).position || "static";
   if (position === "fixed") return null;
