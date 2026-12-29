@@ -104,6 +104,8 @@ func (s *Screen) webPage(address string) shownPage {
 	switch {
 	case page == nil:
 		return shownPage{body: []*ui.Node{html.P(ui.ID("loading"))}}
+	case errors.Is(page.Err, errAnswerGone):
+		return s.formGone(address)
 	case errors.Is(page.Err, context.DeadlineExceeded):
 		return s.unreachable(address, s.late(address))
 	case page.Err != nil:

@@ -473,7 +473,7 @@ const requestSubmit = (form, submitter) => {
   sendForm(form, submitter, false);
 };
 const resetForm = (form) => {
-  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
     if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
     else if (isFileField(field)) forgetFiles(field);
@@ -891,11 +891,16 @@ class Document extends Node {
   }
   cloneNode(deep) { return wrap(host("document", "clone", this[REF], Boolean(deep))); }
   evaluate(...args) { return new XPathEvaluator().evaluate(...args); }
-  elementFromPoint(x, y) { return this[PAGE] ? wrap(host("at", Number(x), Number(y))) : null; }
-  elementsFromPoint(x, y) {
-    const list = [];
-    for (let n = this.elementFromPoint(x, y); n; n = n.parentElement) list.push(n);
-    return list;
+  elementFromPoint(...at) {
+    const [x, y] = placeNamed(at);
+    return this[PAGE] ? wrap(host("at", x, y)) || rootAt(x, y) : null;
+  }
+  elementsFromPoint(...at) {
+    const [x, y] = placeNamed(at);
+    if (!this[PAGE]) return [];
+    const found = host("allAt", x, y).map(wrap);
+    const root = rootAt(x, y);
+    return root === null || found.includes(root) ? found : [...found, root];
   }
   getSelection() { return this[PAGE] ? window.getSelection() : null; }
   execCommand() { return false; }

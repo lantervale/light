@@ -1,27 +1,61 @@
 // ---- what a click a script sends does to the element it lands on
 
-// A click a person makes is ember's to act on. One a script sends, by
-// click() or dispatchEvent, is acted on here as the standard says: a
-// checkbox or a radio is set before the listeners run and set back if
-// one of them cancels the click, a submit button sends its form, a
-// link is followed.
+// A click a script sends, by click() or dispatchEvent, is acted on here as
+// the standard says: a checkbox or a radio is set before the listeners run
+// and set back if one of them cancels the click, a submit button sends its
+// form, a link is followed, a label clicks its control, and a summary opens
+// its details or closes it. Of a person's click
+// the page acts on a checkbox, a radio, their label and a reset button here
+// too (carries), so that its scripts find them set as they hear of it. The
+// rest is ember's to act on, once they let the click stand.
 const checkable = (node) => node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio");
 const activatable = (node) => node instanceof HTMLInputElement || node instanceof HTMLButtonElement ||
-  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href"));
-// preActivated sets a checkbox or a radio as a click does, and gives
-// what sets it back.
+  (node instanceof HTMLElement && (node[TAG] === "a" || node[TAG] === "area") && node.hasAttribute("href")) ||
+  detailsOpenedBy(node) !== null;
+// actorIn is the node of a click's path that acts on it, undefined for none: the innermost, a
+// label only where the click is on nothing in it that takes clicks itself.
+const clickTakers = /^(label|select|textarea|details|iframe|embed|object|video|audio)$/;
+const takesClicks = (element) => clickTakers.test(element[TAG]) ||
+  (element[TAG] === "img" && element.hasAttribute("usemap"));
+const actorIn = (path) => {
+  let taken = false;
+  for (const node of path) {
+    if (activatable(node)) return node;
+    if (!(node instanceof HTMLElement)) continue;
+    if (node instanceof HTMLLabelElement && !taken && node.control) return node;
+    taken = taken || takesClicks(node);
+  }
+  return undefined;
+};
+// carries is whether a person's click on node is acted on here, and not by ember.
+const carries = (node) => checkable(node) ||
+  (node instanceof HTMLLabelElement && checkable(node.control)) ||
+  ((node instanceof HTMLInputElement || node instanceof HTMLButtonElement) && node.type === "reset");
+// preActivated sets a checkbox or a radio as a click does: turned is whether that changed it,
+// and back sets it back.
 const preActivated = (input) => {
   if (!checkable(input)) return null;
   if (input.type === "checkbox") {
-    const was = input.checked;
-    input.checked = !was;
-    return () => { input.checked = was; };
+    const { checked, indeterminate } = input;
+    input.checked = !checked;
+    input.indeterminate = false;
+    return {
+      turned: true,
+      back() {
+        input.checked = checked;
+        input.indeterminate = indeterminate;
+      },
+    };
   }
   const was = radioGroup(input).find((radio) => radio.checked) || null;
+  const turned = !input.checked;
   input.checked = true;
-  return () => {
-    if (was && was !== input) was.checked = true;
-    else if (!was) input.checked = false;
+  return {
+    turned,
+    back() {
+      if (was && was !== input) was.checked = true;
+      else if (!was) input.checked = false;
+    },
   };
 };
 // A button whose type says nothing sends its form, unless it has a
@@ -42,12 +76,41 @@ const buttonActs = (button, type) => {
   if (type === "submit" || type === "image") requestSubmit(form, button);
   else if (type === "reset") resetForm(form);
 };
-const activated = (node) => {
-  if (checkable(node)) {
-    if (!node.isConnected) return;
-    dispatch(node, new Event("input", { bubbles: true, composed: true }));
-    dispatch(node, new Event("change", { bubbles: true }));
-  } else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
+// labelClicked has the click on a label click its control, which a person's gives the focus too.
+const labelClicked = (label, click) => {
+  const control = label.control;
+  if (!control || control.matches(":disabled")) return;
+  const { view, clientX, clientY, pointerId, pointerType } = click;
+  const { ctrlKey, shiftKey, altKey, metaKey } = click;
+  const next = new PointerEvent("click", {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    view,
+    clientX,
+    clientY,
+    pointerId,
+    pointerType,
+    ctrlKey,
+    shiftKey,
+    altKey,
+    metaKey,
+  });
+  if (click.isTrusted) {
+    control.focus();
+    trusted(next);
+  }
+  dispatch(control, next);
+};
+const activated = (node, turn, click) => {
+  if (turn) {
+    if (!node.isConnected || !turn.turned) return;
+    if (click.isTrusted) host("markChanged", node[REF]);
+    dispatch(node, trusted(new Event("input", { bubbles: true, composed: true })));
+    dispatch(node, trusted(new Event("change", { bubbles: true })));
+  } else if (node instanceof HTMLLabelElement) labelClicked(node, click);
+  else if (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) buttonActs(node, node.type);
+  else if (detailsOpenedBy(node)) detailsOpenedBy(node).toggleAttribute("open");
   else if (node.ownerDocument === document) host("activate", node[REF], activeNow() ? acts : -1);
 };
 // endReaderClick ends what a reader's click held back: light sends the form right
@@ -57,28 +120,30 @@ const endReaderClick = (held, stands) => {
   if (stands) setTimeout(releaseSends, 0, held);
   else releaseSends(held);
 };
-// checking is whether the click sent is a key's on a checkbox or a radio,
-// which its script sets, as for a click it made: ember leaves the key.
-let checking = false;
+// carrying is whether light sends a person's click that it leaves to be acted on here where that
+// can be (carries): the event's carried then tells it so, and ember leaves the click.
+let carrying = false;
 // activation is asked by dispatch of each event before it is sent: for
-// a click a script made it gives what to run once the listeners have,
+// a click acted on here it gives what to run once the listeners have,
 // told whether the click stands.
 activation = (event, path) => {
   const state = eventStates.get(event);
   if (state.type === "click" && event instanceof MouseEvent) noteImageClick(event, path[0]);
   if (state.trusted && activating(state.type, event)) acted(state.type, event);
   if (state.type !== "click" || !(event instanceof MouseEvent)) return null;
-  const node = activatable(path[0]) ? path[0] : state.bubbles ? path.slice(1).find(activatable) : undefined;
+  const node = actorIn(state.bubbles ? path : path.slice(0, 1));
   if (!node) return null;
 
   const held = holdSends(node);
-  if (state.trusted && !(checking && checkable(node))) return held && ((stands) => endReaderClick(held, stands));
+  state.carried = state.trusted && carrying && carries(node);
+  if (state.carried) host("carried");
+  if (state.trusted && !state.carried) return held && ((stands) => endReaderClick(held, stands));
 
-  const back = preActivated(node);
+  const turn = preActivated(node);
   return (stands) => {
     if (held) held.told = true;
-    if (stands) activated(node);
-    else if (back) back();
+    if (stands) activated(node, turn, event);
+    else if (turn) turn.back();
     releaseSends(held);
   };
 };
