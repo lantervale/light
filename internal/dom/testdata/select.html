@@ -1,0 +1,49 @@
+<!DOCTYPE html><body><script>
+const lines=[];
+const make=(attrs,html)=>{const d=document.createElement("div");d.innerHTML=`<select ${attrs}>${html}</select>`;document.body.append(d);return d.firstChild};
+const st=(s)=>`${[...s.selectedOptions].map(o=>o.index)} i=${s.selectedIndex} v=${s.value} o=${[...s.options].map(o=>+o.selected).join("")} a=${[...s.options].map(o=>+o.defaultSelected).join("")}`;
+const three="<option value=1>1<option value=2>2<option value=3>3";
+const cases={
+"fresh":s=>{}, "two by selected":s=>{s.options[0].selected=true;s.options[2].selected=true}, "one off":s=>{s.options[0].selected=s.options[2].selected=true;s.options[0].selected=false},
+"selectedIndex":s=>{s.options[0].selected=s.options[2].selected=true;s.selectedIndex=1}, "selectedIndex -1":s=>{s.options[1].selected=true;s.selectedIndex=-1},
+"value":s=>{s.options[0].selected=s.options[2].selected=true;s.value="2"}, "value of none":s=>{s.options[1].selected=true;s.value="x"},
+"attribute":s=>{s.options[1].setAttribute("selected","")}, "attribute after touched":s=>{s.options[0].selected=true;s.options[1].setAttribute("selected","")}, "attribute taken":s=>{s.options[1].setAttribute("selected","");s.options[1].removeAttribute("selected")},
+"defaultSelected":s=>{s.options[2].defaultSelected=true}, "append selected":s=>{s.options[0].selected=true;s.append(new Option("4","4",true,true))}, "append selected only":s=>{s.append(new Option("4","4",false,true))},
+"remove a chosen":s=>{s.options[0].selected=s.options[2].selected=true;s.options[2].remove()}, "remove before":s=>{s.options[2].selected=true;s.options[0].remove()}, "multiple off":s=>{s.options[0].selected=s.options[2].selected=true;s.multiple=false}, "multiple on":s=>{s.options[2].selected=true;s.multiple=true;s.options[0].selected=true},
+"reset":s=>{const f=document.createElement("form");s.before(f);f.append(s);s.options[1].defaultSelected=true;s.options[0].selected=true;s.options[2].selected=true;f.reset()},
+"all off":s=>{s.options[0].selected=true;s.options[0].selected=false}, "disabled":s=>{s.options[0].disabled=true;s.options[0].selected=true},
+"clone":s=>{s.options[0].selected=s.options[2].selected=true;const c=s.cloneNode(true);s.replaceWith(c);return c}, "form data":s=>{s.name="n";const f=document.createElement("form");s.before(f);f.append(s);s.options[0].selected=s.options[2].selected=true;lines.push("   data "+[...new FormData(f)].join("|"))},
+"live list":s=>{const l=s.selectedOptions;s.options[0].selected=s.options[1].selected=true;lines.push("   live "+l.length+" "+(l===s.selectedOptions))}, "optgroup":s=>{s.innerHTML="<optgroup><option value=a>a<option value=b>b</optgroup><option value=c>c";s.options[1].selected=true;s.options[2].selected=true}, ":checked":s=>{s.options[0].selected=s.options[2].selected=true;lines.push("   :checked "+s.querySelectorAll(":checked").length)},
+};
+for(const [kind,attrs] of Object.entries({multiple:"multiple",single:"",list:"size=3"}))for(const [name,act] of Object.entries(cases)){const s=make(attrs,three);let r;try{r=act(s)}catch(e){lines.push(e.name)}lines.push(`${kind} ${name}: ${st(r||s)}`)}
+const m=make("multiple",three.replace("value=1","value=1 selected").replace("value=3","value=3 selected"));lines.push("markup multiple: "+st(m));const o=make("",three.replace("value=1","value=1 selected").replace("value=2","value=2 selected"));lines.push("markup single: "+st(o));
+const d=document.createElement("select");d.multiple=true;d.innerHTML=three;d.options[0].selected=d.options[1].selected=true;lines.push("never shown: "+st(d));
+const say=(name,f)=>{let r;try{r=f()}catch(e){r=e.name}lines.push(name+": "+r)};
+const both=(o)=>`${o.selected} ${o.defaultSelected}`;
+say("loose, neither",()=>both(new Option("a","a")));
+say("loose, marked",()=>both(new Option("a","a",true)));
+say("loose, chosen",()=>both(new Option("a","a",false,true)));
+say("loose, set",()=>{const x=new Option("a","a");x.selected=true;return both(x)});
+say("loose, set off",()=>{const x=new Option("a","a",true,true);x.selected=false;return both(x)});
+say("comes marked, not chosen",()=>{const s=make("",three);s.append(new Option("4","4",true,false));return st(s)});
+say("comes marked, not chosen, in a list",()=>{const s=make("multiple",three);s.append(new Option("4","4",true,false));return st(s)});
+say("comes in an optgroup",()=>{const s=make("",three),g=document.createElement("optgroup");g.append(new Option("4","4",false,true));s.append(g);return st(s)});
+say("comes in a fragment",()=>{const s=make("",three),f=document.createDocumentFragment();f.append(new Option("4","4",false,true),new Option("5","5"));s.append(f);return st(s)});
+say("comes by add",()=>{const s=make("",three);s.add(new Option("4","4",false,true),0);return st(s)});
+say("comes by its place",()=>{const s=make("",three);s.options[1]=new Option("4","4",false,true);return st(s)});
+say("two come chosen",()=>{const s=make("",three);s.append(new Option("4","4",false,true),new Option("5","5",false,true));return st(s)});
+say("taken out and back",()=>{const s=make("",three);s.selectedIndex=1;const x=s.options[1];x.remove();s.append(x);return st(s)});
+say("first disabled, off",()=>{const s=make("","<option disabled>1<optgroup disabled><option>2</optgroup><option>3<option>4");s.selectedIndex=3;s.options[3].selected=false;return st(s)});
+say("first disabled, reset",()=>{const s=make("","<option disabled>1<option>2<option>3"),f=document.createElement("form");s.before(f);f.append(s);s.selectedIndex=2;f.reset();return st(s)});
+say("list, reset to none",()=>{const s=make("size=3",three),f=document.createElement("form");s.before(f);f.append(s);s.selectedIndex=2;f.reset();return st(s)});
+say("two marked, reset",()=>{const s=make("","<option selected>1<option selected>2<option>3"),f=document.createElement("form");s.before(f);f.append(s);s.selectedIndex=2;f.reset();return st(s)});
+say("index past the end",()=>{const s=make("",three);s.selectedIndex=9;return st(s)});
+say(":checked of a pop-up",()=>{const s=make("",three);s.selectedIndex=2;return [...s.querySelectorAll(":checked")].map(o=>o.index)});
+say("remove by place",()=>{const s=make("",three);s.remove(0);const one=st(s);while(s.length)s.remove(0);return one+" | "+st(s)+" "+s.isConnected});
+say("remove itself",()=>{const s=make("",three);s.remove();return s.isConnected});
+say("marked, not chosen, comes to a list",()=>{const s=make("multiple",three);s.selectedIndex=1;s.append(new Option("4","4",true,false));return st(s)});
+say("marked, not chosen, comes to a pop-up",()=>{const s=make("",three);s.selectedIndex=1;s.add(new Option("4","4",true),0);return st(s)});
+say("marked, not chosen, and another chosen",()=>{const s=make("multiple",three),f=document.createDocumentFragment();s.selectedIndex=2;f.append(new Option("4","4",true,false),new Option("5","5",false,true),new Option("6","6"));s.prepend(f);return st(s)});
+say("one marked comes with one that is not chosen",()=>{const s=make("",three),g=document.createElement("optgroup"),x=document.createElement("option");s.selectedIndex=1;x.defaultSelected=true;g.append(x,new Option("5","5",true,false));s.append(g);return st(s)});
+say("chosen again, let go of twice",()=>{const s=make("multiple",three);s.options[1].selected=true;s.options[1].selected=true;s.options[2].selected=false;return st(s)});
+window.done=lines.join("\n");</script>

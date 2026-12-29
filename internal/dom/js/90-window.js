@@ -91,13 +91,14 @@ class Image extends HTMLImageElement {
   }
 }
 class Option extends HTMLOptionElement {
-  constructor(text = "", value, _, selected) {
+  constructor(text = "", value, marked, selected) {
     const made = host("create", "option");
     super(token, made, "option");
     wrappers.set(made, this);
     this.textContent = text;
     if (value !== undefined) this.value = value;
-    if (selected) this.selected = true;
+    if (marked) this.setAttribute("selected", "");
+    this.selected = Boolean(selected);
   }
 }
 

@@ -61,7 +61,7 @@ func TestAPageThatIsCutSaysSo(t *testing.T) {
 	assert.Nil(t, s.doc.ByID("cut"), "the next page is whole")
 }
 
-func TestAPageWhoseTextIsTooLongSaysSoWithoutANumber(t *testing.T) {
+func TestAPageWhoseTextIsTooLongNamesHowMuchIsRead(t *testing.T) {
 	srv, _ := answers(t, map[string]answer{"/text": typed("text/html", "<p>"+strings.Repeat("words ", 1<<20))})
 	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
 
@@ -69,7 +69,31 @@ func TestAPageWhoseTextIsTooLongSaysSoWithoutANumber(t *testing.T) {
 	s.frame()
 
 	require.NotNil(t, s.doc.ByID("cut"))
-	assert.Equal(t, "This page is very long. light does not show its end.", s.doc.ByID("cut-says").Text())
+	assert.Equal(t, "This page is very long. light shows its first 4 MB of text, and not its end.",
+		s.doc.ByID("cut-says").Text())
+
+	s.configure(func(c *config.Config) { c.PageText = 8 })
+	s.visit(srv.URL + "/text?again")
+	s.frame()
+
+	assert.Nil(t, s.doc.ByID("cut"), "all its text is read now")
+}
+
+func TestAPageOfXMLWhoseTextIsTooLongShowsItsBeginning(t *testing.T) {
+	page := `<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="first">first</p>` +
+		strings.Repeat("<p>some words</p>", 1<<17) + `</body></html>`
+	srv, _ := answers(t, map[string]answer{"/page": typed("application/xhtml+xml", page)})
+	s := showWith(t, Options{Downloads: t.TempDir(), ScriptBudget: waitAtMost})
+	s.configure(func(c *config.Config) { c.PageText = 1 })
+
+	s.visit(srv.URL + "/page")
+	s.frame()
+
+	first := s.shownPage().Doc.ByID("first")
+	require.NotNil(t, first)
+	assert.Positive(t, s.shownPage().Doc.BorderBox(first).H)
+	require.NotNil(t, s.doc.ByID("cut"))
+	assert.Contains(t, s.doc.ByID("cut-says").Text(), "first 1 MB of text")
 }
 
 func TestTheBarOfACutPageIsClosedOnce(t *testing.T) {

@@ -148,6 +148,8 @@ type Host struct {
 	Memory uint64
 	// Cleared is told the console was cleared by a script.
 	Cleared func()
+	// Stopped is told that a script was stopped, and that a timer went with it.
+	Stopped func(what string)
 	// Navigate opens address in the page's tab, in place of the page in
 	// its history when replace is set, and Reload fetches the page again.
 	Navigate func(address string, replace bool)
@@ -641,6 +643,15 @@ func (r *Runtime) failed(err error) {
 		}
 	default:
 		r.say("error", err.Error(), "")
+		if errors.Is(err, script.ErrInterrupted) {
+			r.stopped(err.Error())
+		}
+	}
+}
+
+func (r *Runtime) stopped(what string) {
+	if r.host.Stopped != nil {
+		r.host.Stopped(what)
 	}
 }
 

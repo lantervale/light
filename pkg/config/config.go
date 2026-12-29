@@ -57,8 +57,11 @@ const (
 	MaxFontCache    = 256
 	MinPageElements = 10_000
 	MaxPageElements = 1_000_000
-	MinLeftPages    = 0
-	MaxLeftPages    = 4096
+	// Megabytes of a page's text; a longer answer is not taken at all.
+	MinPageText  = 1
+	MaxPageText  = 64
+	MinLeftPages = 0
+	MaxLeftPages = 4096
 )
 
 // The appearances light's own pages are drawn in.
@@ -156,6 +159,9 @@ type Config struct {
 	// PageElements is how many elements a page loaded from now on is read up
 	// to: memory, and time at each change of its layout, against its end.
 	PageElements int `json:"page_elements"`
+	// PageText is how many megabytes of text a page loaded from now on is read
+	// up to: memory, and time in which nothing moves, against its end.
+	PageText int `json:"page_text_mb"`
 	// LeftPages is how many megabytes the pages that a window's tabs left may
 	// hold together, 0 for none: memory against fetching a page gone back to.
 	LeftPages int `json:"left_pages_mb"`
@@ -232,6 +238,7 @@ func Default() Config {
 		MeasuredText: 16,
 		FontCache:    32,
 		PageElements: 200_000,
+		PageText:     4,
 		LeftPages:    256,
 		Preset:       PresetBalanced,
 		RenderScale:  FullScale,
@@ -268,6 +275,7 @@ func (c Config) Valid() Config {
 	c.MeasuredText = within(c.MeasuredText, MinMeasuredText, MaxMeasuredText, d.MeasuredText)
 	c.FontCache = within(c.FontCache, MinFontCache, MaxFontCache, d.FontCache)
 	c.PageElements = within(c.PageElements, MinPageElements, MaxPageElements, d.PageElements)
+	c.PageText = within(c.PageText, MinPageText, MaxPageText, d.PageText)
 	c.LeftPages = within(c.LeftPages, MinLeftPages, MaxLeftPages, d.LeftPages)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validPreset().validModel().validRecall().validTranslate()

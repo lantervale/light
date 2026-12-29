@@ -263,7 +263,7 @@ func controlStates() map[string]func(*webdom.Node, matcher) bool {
 		"default": byDefault, "indeterminate": undecided,
 		checked: func(n *webdom.Node, m matcher) bool {
 			if webdom.TagName(n) == option {
-				return has(n, "selected")
+				return m.chosen != nil && m.chosen(n)
 			}
 			return m.checked != nil && m.checked(n)
 		},

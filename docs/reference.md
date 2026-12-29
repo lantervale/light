@@ -621,7 +621,8 @@ The other values are limits of memory, which no preset moves:
 | Stylesheet cache (`parsed_sheets_mb`, 0 to 256 MB): the stylesheets kept parsed for every page, by the memory they take, so a sheet read lately, on any site, is not parsed again | 64 MB | Higher: more sheets skip parsing, for more memory. Lower: less memory; 0 keeps none, and every sheet is parsed each time |
 | Font cache (`font_cache_mb`, 0 to 256 MB): the fonts kept for the next pages of the site that brought them, as long as the site says they are fresh, so they are not asked for again | 32 MB | Higher: more sites show their next pages without asking for their fonts, for more memory. Lower: less memory; 0 keeps none, and every page asks for its fonts |
 | Measured text (`measured_text_mb`, 0 to 256 MB): the text each page keeps measured in its fonts, so a word seen before is not shaped again when the page lays out again; it applies to the pages loaded from now on | 16 MB | Higher: a long article's every word stays measured across its layouts, for more memory a page. Lower: less memory a page, the oldest half shaped again at the next layout; 0 keeps none |
-| Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it, or past the 4 MB of text that are read of any page, a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
+| Length of a page (`page_elements`, 10,000 to 1,000,000 elements): how much of a very long page is read and shown; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 200,000 | Higher: longer pages are whole, for about 6.5 MB of memory each thousand elements, and slower typing in them. Lower: a page that never ends takes less memory; more long pages lose their end |
+| Text of a page (`page_text_mb`, 1 to 64 MB): how much of a very long page's text is read, its markup with it; past it a bar says that the end is missing, and the scripts there do not run. It applies to the pages loaded from now on | 4 MB | Higher: longer pages are whole, for about 0.4 s and 70 to 100 MB of memory each MB, and the window does not move in that time; typing then answers more slowly in a page of very many elements, and not in a long article; a shorter page costs nothing more. Lower: a very long page shows sooner and takes less memory; more long pages lose their end |
 | Pages you left (`left_pages_mb`, 0 to 4096 MB): the pages the tabs of a window left, kept so that Back and Forward show them at once; past it the one left the longest ago is let go of, and fetched again when you come back to it. One with a field you filled in stays | 256 MB | Higher: more pages are there at once, for more memory. Lower: less memory; 0 keeps none, and Back always fetches the page again |
 
 Under each of the first three, the cache it bounds says what it holds against its limit, and its hits, misses and drops
@@ -962,7 +963,8 @@ with two buttons, and the tab's name goes italic:
   somewhere in the window (the address, a field of the page, a field of the developer tools): the bar then takes
   no focus, and Tab reaches it from there.
 - **Stop it** ends that script, with the Console's "ran too long" line. The page stays, and its next timers,
-  events and messages run. There is no choice to stop every script of the page.
+  events and messages run. A timer that repeats runs no more once one of its turns was stopped, and the Console says so.
+  There is no choice to stop every script of the page.
 
 While the script runs:
 
@@ -1302,7 +1304,8 @@ What does not:
   namespaces are resolved (`svg` and MathML as in HTML, an `xml:` or `xlink:` attribute under that name). The five
   entities of XML are read, and HTML's named ones under a doctype of XHTML or MathML. The encoding is the byte
   order mark's, else the header's, else the XML declaration's, else UTF-8. A document that is not well-formed is
-  not shown: light says where it stops (line and column) in place of the page, and never reads it as HTML. To
+  not shown: light says where it stops (line and column) in place of the page, and never reads it as HTML. One that is
+  only cut, as its text is longer than light reads ([Tuning](#tuning)), shows what came before. To
   its scripts such a page is a document of XML: `contentType` says its type, `createElement` keeps the case,
   `tagName` and attribute names are as written, `createCDATASection` works, `innerHTML`, `outerHTML` and
   `insertAdjacentHTML` read and write XML (markup that is not well-formed is a `SyntaxError` and changes

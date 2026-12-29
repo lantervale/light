@@ -20,6 +20,8 @@ var errSelector = errors.New("is not a valid selector")
 // matcher is what matching asks of the page beside its tree.
 type matcher struct {
 	checked, focused func(*webdom.Node) bool
+	// chosen reports whether an option is, in its select.
+	chosen func(*webdom.Node) bool
 	// value is what a control holds now.
 	value func(*webdom.Node) string
 	// said is what the page's rules said of its controls' values.

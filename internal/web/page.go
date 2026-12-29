@@ -97,6 +97,10 @@ func (p *Page) Cut() bool { return p.extent != nil && !p.extent.told && p.extent
 // were left out, 0 where its text was too long before.
 func (p *Page) ReadUpTo() int { return p.extent.most }
 
+// TextUpTo is how many bytes of the page's text were read, where that is why Cut says that its
+// end was left out, else 0.
+func (p *Page) TextUpTo() int { return p.extent.text }
+
 // ToldOfCut has Cut answer false from now on: the reader closed what said so.
 func (p *Page) ToldOfCut() { p.extent.told = true }
 

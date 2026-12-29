@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -457,6 +458,7 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 		Hold: &s.modalOf(tab).hold,
 		Slow: s.pageSlowed(tab, live), Patience: s.patience(),
 		Cleared: session.said.Clear,
+		Stopped: func(what string) { s.noteStopped(live.page, what) },
 		Wake:    s.wake,
 		Navigate: func(address string, replace bool) {
 			by := live.by(s)
@@ -749,4 +751,11 @@ func (s *Screen) evaluated(live *running, source string) (string, error) {
 		return "", errors.New("the line ran too long and was stopped")
 	}
 	return value, err
+}
+
+// noteStopped writes that a script was stopped where a run that nobody watches is read afterwards.
+func (s *Screen) noteStopped(page *web.Page, what string) {
+	if s.opts.Driven {
+		log.Printf("light: %s: %s", page.Address, what)
+	}
 }
