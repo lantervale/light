@@ -383,6 +383,7 @@ type Runtime struct {
 	// drawn yet, and so gives it to later.
 	focusing *ui.Node
 	sweepAt  time.Time
+	pace     sweepPace
 	// activation is the click a script was told of last (events.go).
 	activation activation
 	// byKey is what a key clicked last, until ui acts on that key
