@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 )
 
 // The namespaces of attributes, and what HTML's parser calls them.
@@ -52,15 +51,13 @@ func (t *turning) node(n *html.Node) *Node {
 	return made
 }
 
-// countsAsDrawn reports whether n is an element of the kind a page is measured by: none of
-// those round it, and none that is never drawn.
-func countsAsDrawn(n *html.Node) bool {
-	if n.Type != html.ElementNode {
-		return false
-	}
-	switch n.DataAtom { //nolint:exhaustive // all others count
-	case atom.Html, atom.Head, atom.Body, atom.Base, atom.Link, atom.Meta, atom.Script, atom.Style, atom.Template,
-		atom.Title:
+func countsAsDrawn(n *html.Node) bool { return n.Type == html.ElementNode && CountsAsDrawn(n.Data) }
+
+// CountsAsDrawn reports whether a page is measured by the elements of that name: not by
+// those round it, nor by those never drawn.
+func CountsAsDrawn(name string) bool {
+	switch name {
+	case "html", Head, Body, Base, Link, Meta, Script, Style, Template, Title:
 		return false
 	}
 
