@@ -30,17 +30,16 @@ func TestAnImgChoosesItsPictureInUIAmongItsSrcsetAndItsPicturesSources(t *testin
 			s := show(t)
 			s.scripts = scripts
 			doc := s.visit(site + "/")
-			if frame := doc.ByID("frame"); frame == nil || frame.Tag().String() != "picture" {
+			if frame := doc.ByID("frame"); frame == nil || frame.TagName() != "picture" {
 				t.Fatalf("the picture is built as %v", frame)
 			}
 			var sources []string
-			doc.ByID("frame").Walk(func(n *ui.Node) bool {
-				if !n.IsText() && n.Tag().String() == "source" {
+			for n := range doc.ByID("frame").Descendants() {
+				if !n.IsText() && n.TagName() == "source" {
 					srcset, _ := n.Attr("srcset")
 					sources = append(sources, srcset)
 				}
-				return true
-			})
+			}
 			if len(sources) != 3 {
 				t.Fatalf("the picture's sources are built as %q", sources)
 			}

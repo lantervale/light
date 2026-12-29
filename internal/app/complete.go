@@ -151,7 +151,8 @@ func (s *Screen) followComplete() {
 		s.stepOffer(step)
 	}
 	stage, field := s.doc.BorderBox(s.view.Parent()), s.doc.BorderBox(s.field)
-	if style := fmt.Sprintf("left: %gpx; width: %gpx", field.X-stage.X, field.W); c.root.Style() != style {
+	style := fmt.Sprintf("left: %gpx; width: %gpx", field.X-stage.X, field.W)
+	if shown, _ := c.root.Attr("style"); shown != style {
 		css.SetStyle(c.root, style)
 	}
 }

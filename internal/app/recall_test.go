@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/lantervale/ember/input"
-	"github.com/lantervale/ember/ui"
 
 	"context"
 
@@ -437,11 +436,10 @@ func TestTheSettingsSayTheFeatureIsOffUntilSwitchedOnAndForget(t *testing.T) {
 // ids are the ids of the elements of the shown page that have one.
 func (s *shown) ids() []string {
 	var out []string
-	s.node("page").Walk(func(n *ui.Node) bool {
+	for n := range s.node("page").Descendants() {
 		if n.ID() != "" {
 			out = append(out, n.ID())
 		}
-		return true
-	})
+	}
 	return out
 }

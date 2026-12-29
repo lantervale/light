@@ -208,8 +208,8 @@ func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document
 func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	page, _ := scripted(t, map[string]answer{"/vault/": markup(`<p id="p">text</p>`)}, "/vault/")
 	tree := page.Tree
-	if n := tree.Make(tree.Element("section", "")); n.Tag().String() != "section" || tree.Tag(n) != "section" {
-		t.Errorf("a section is a %s", n.Tag())
+	if n := tree.Make(tree.Element("section", "")); n.TagName() != "section" || tree.Tag(n) != "section" {
+		t.Errorf("a section is a %s", n.TagName())
 	}
 	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || tree.Tag(n) != "x-gauge" {
 		t.Errorf("a custom element is a %s named %s", n.TagName(), tree.Tag(n))

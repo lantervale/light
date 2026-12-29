@@ -111,9 +111,9 @@ func (s *shown) readable(theme, row string) {
 	if ground := s.backgroundOf(s.node(row)); theme == "light" && ground != selectedLight {
 		s.t.Errorf("light, %s: selected on %v, not the mockup's #dfe9fd", row, ground)
 	}
-	s.node(row).Walk(func(n *ui.Node) bool {
+	for n := range s.node(row).Descendants() {
 		if !n.IsText() || strings.TrimSpace(n.Text()) == "" {
-			return true
+			continue
 		}
 		element := n.Parent()
 		value, _ := css.ComputedValue(s.doc, element, "color")
@@ -123,8 +123,7 @@ func (s *shown) readable(theme, row string) {
 			s.t.Errorf("%s, %s: %q reads at %.2f:1, under 4.5:1 (%s over %v)", theme, row, n.Text(), got, value,
 				ground)
 		}
-		return true
-	})
+	}
 }
 
 func TestASelectedRowReadsInTheLightAndTheDarkTheme(t *testing.T) {

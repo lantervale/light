@@ -28,7 +28,7 @@ type Page struct {
 	// an element of the screen's own Document for a page of light's.
 	Doc  *ui.Document
 	Root *ui.Node
-	// Tag names an element ui has no element for; nil when n.Tag() names
+	// Tag names an element ui has no element for; nil when n.TagName() names
 	// them all.
 	Tag func(n *ui.Node) string
 	// Doctype is whether the tree begins with a doctype.
@@ -503,6 +503,18 @@ func (in *Inspector) find(step int) {
 	if in.count.Text() != text {
 		in.count.SetText(text)
 	}
+}
+
+func classesOf(n *ui.Node) []string {
+	class, _ := n.Attr("class")
+
+	return strings.Fields(class)
+}
+
+func styleOf(n *ui.Node) string {
+	style, _ := n.Attr("style")
+
+	return style
 }
 
 func toggle(n *ui.Node, class string, on bool) {
