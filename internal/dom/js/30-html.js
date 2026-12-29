@@ -444,7 +444,7 @@ const requestSubmit = (form, submitter) => {
   sendForm(form, submitter, false);
 };
 const resetForm = (form) => {
-  if (!dispatch(form, new Event("reset", { bubbles: true, cancelable: true }))) return;
+  if (!dispatch(form, trusted(new Event("reset", { bubbles: true, cancelable: true })))) return;
   for (const field of itemsOf(controlsOf(form))) {
     if (field instanceof HTMLInputElement && /^(checkbox|radio)$/.test(field.type)) field.checked = field.defaultChecked;
     else if (isFileField(field)) forgetFiles(field);

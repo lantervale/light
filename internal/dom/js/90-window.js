@@ -302,16 +302,19 @@ const calls = {
   permission: permissionAnswered,
   noteClicked,
   // event fires an event at a node, the window or the document, and
-  // says whether its default was prevented.
+  // says whether ember must leave its default: it was prevented, or
+  // acted on here (carries).
   event(ref, type, init) {
     const target = targetOf(ref);
     if (!target) return false;
     if (type === "submit" && target instanceof HTMLFormElement) return !readerSends(target, init || {});
-    checking = Boolean(init && init.checks);
+    const event = eventOf(type, init || {});
+    const outer = carrying;
+    carrying = Boolean(init && init.carries);
     try {
-      return !dispatch(target, eventOf(type, init || {}));
+      return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
-      checking = false;
+      carrying = outer;
     }
   },
   // sendForm sends a form as its reader asked.
