@@ -21,7 +21,10 @@ const pointsProbe = `
 		if (node instanceof Text) return "text(" + node.data + ") of " + (node.parentNode.id || node.parentNode.localName);
 		return node.id || node.localName;
 	};
-	const all = (x, y) => document.elementsFromPoint(x, y).map(nodeName).join() + " / " + nodeName(document.elementFromPoint(x, y));
+	const all = (x, y) => {
+		const first = nodeName(document.elementFromPoint(x, y));
+		return document.elementsFromPoint(x, y).map(nodeName).join() + " / " + first;
+	};
 	const caret = (x, y) => {
 		const position = document.caretPositionFromPoint(x, y), range = document.caretRangeFromPoint(x, y);
 		return (position ? nodeName(position.offsetNode) + " " + position.offset : "null") + " / " +
@@ -45,7 +48,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"not in its parent",
-			`<div id=a style='width:10px;height:10px'><p id=p style='position:absolute;left:100px;top:100px;width:50px;height:50px'></p></div>`,
+			`<div id=a style='width:10px;height:10px'>` +
+				`<p id=p style='position:absolute;left:100px;top:100px;width:50px;height:50px'></p></div>`,
 			`all(120,120)`,
 			"p,html / p",
 		},
@@ -57,13 +61,16 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"hidden",
-			`<p id=p style='height:50px'>w</p><div id=o style='position:absolute;inset:0;visibility:hidden'><b id=b style='visibility:visible;display:block;height:20px'></b></div>`,
+			`<p id=p style='height:50px'>w</p><div id=o style='position:absolute;inset:0;visibility:hidden'>` +
+				`<b id=b style='visibility:visible;display:block;height:20px'></b></div>`,
 			`all(5,5)`,
 			"b,p,body,html / b",
 		},
 		{
 			"z order",
-			`<div id=a style='position:absolute;inset:0;z-index:2'></div><div id=b style='position:absolute;inset:0;z-index:1'><i id=c style='position:absolute;inset:0;z-index:9'></i></div>`,
+			`<div id=a style='position:absolute;inset:0;z-index:2'></div>` +
+				`<div id=b style='position:absolute;inset:0;z-index:1'>` +
+				`<i id=c style='position:absolute;inset:0;z-index:9'></i></div>`,
 			`all(5,5)`,
 			"a,c,b,html / a",
 		},
@@ -99,7 +106,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"scrolled",
-			`<div id=a style='width:50px;height:50px;overflow:hidden'><p id=p style='height:50px'>w</p><p id=q style='height:50px'>w</p></div><script>a.scrollTop=50</script>`,
+			`<div id=a style='width:50px;height:50px;overflow:hidden'><p id=p style='height:50px'>w</p>` +
+				`<p id=q style='height:50px'>w</p></div><script>a.scrollTop=50</script>`,
 			`all(5,5)`,
 			"q,a,body,html / q",
 		},
@@ -117,7 +125,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"table",
-			`<table id=t style='border-spacing:0'><tbody id=y><tr id=r><td id=d style='width:50px;height:50px;padding:0'>x</td></tr></tbody></table>`,
+			`<table id=t style='border-spacing:0'><tbody id=y><tr id=r>` +
+				`<td id=d style='width:50px;height:50px;padding:0'>x</td></tr></tbody></table>`,
 			`all(25,25)`,
 			"d,t,body,html / d",
 		},
@@ -189,7 +198,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"caret under what takes no pointer",
-			`<p id=p style='font:20px/30px monospace'>abc</p><div id=o style='position:absolute;inset:0;pointer-events:none'></div>`,
+			`<p id=p style='font:20px/30px monospace'>abc</p>` +
+				`<div id=o style='position:absolute;inset:0;pointer-events:none'></div>`,
 			`caret(15,15)`,
 			"text(abc) of p 1 / text(abc) of p 1",
 		},
@@ -207,7 +217,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		},
 		{
 			"caret on a picture",
-			`<p id=p style='font:20px/30px monospace'>ab<img id=m width=40 height=20 src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='>cd</p>`,
+			`<p id=p style='font:20px/30px monospace'>ab<img id=m width=40 height=20 ` +
+				`src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='>cd</p>`,
 			`caret(34,20)`,
 			"p 1 / p 1",
 		},
@@ -233,8 +244,8 @@ func TestWhatIsAtAPointIsAsInChrome(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = fmt.Fprintf(w, "<!DOCTYPE html><title>Points</title><style>* { margin: 0 }</style><body>%s<script>%s</script>",
-					c.page, pointsProbe)
+				const top = "<!DOCTYPE html><title>Points</title><style>* { margin: 0 }</style>"
+				_, _ = fmt.Fprintf(w, top+"<body>%s<script>%s</script>", c.page, pointsProbe)
 			}))
 			defer srv.Close()
 			d := drive(t)
