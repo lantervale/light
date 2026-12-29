@@ -1,8 +1,6 @@
 package dom
 
 import (
-	"iter"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -21,8 +19,6 @@ type nodeRecord struct {
 	// nil for a node of the page (documents.go).
 	document *made
 	owner    *webdom.Node
-	// prefix is the one a script, or XML, gave the element.
-	prefix string
 	// ran is whether a script element ran, or never will, and forced whether
 	// its async is true while its attribute does not say so.
 	ran, forced bool
@@ -115,13 +111,6 @@ func (r *Runtime) ownerOf(n *webdom.Node) *webdom.Node {
 	}
 
 	return nil
-}
-
-// prefixed notes the prefixes XML gave the elements of what it read.
-func (r *Runtime) prefixed(all iter.Seq2[*webdom.Node, string]) {
-	for n, prefix := range all {
-		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
-	}
 }
 
 // unnoted lets go of what r alone knew, as it closes and its kin live on: the

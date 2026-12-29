@@ -94,10 +94,8 @@ type Tree struct {
 	// linksCode is whether a link of the page was ever given a
 	// javascript: address.
 	linksCode bool
-	// xml is a page read by XML's rules (documents.go), and prefixes
-	// what its elements were written with.
-	xml      bool
-	prefixes Prefixes
+	// xml is a page read by XML's rules (documents.go).
+	xml bool
 	// unshown is the tree of a document light shows as text: none of its nodes
 	// shows, and doc is shown nowhere.
 	unshown bool

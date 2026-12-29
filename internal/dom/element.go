@@ -505,7 +505,7 @@ var raw = map[string]bool{
 // outer markup, as a browser writes it.
 func (r *Runtime) html(n *webdom.Node, a arguments) (any, error) {
 	if r.xmlOf(n) {
-		return web.MarkupXML(n, a.flag(1), r.prefixOf), nil
+		return web.MarkupXML(n, a.flag(1)), nil
 	}
 	var out strings.Builder
 	if a.flag(1) {

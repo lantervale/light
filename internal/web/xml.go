@@ -80,29 +80,29 @@ type XMLScope struct {
 // read into: one root element, its namespaces resolved, CDATA sections
 // as text, nothing guessed, with the prefixes its elements were
 // written with. What is not well-formed is an *XMLError.
-func ParseXML(source string) (*webdom.Node, Prefixes, error) {
+func ParseXML(source string) (*webdom.Node, error) {
 	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(source, XMLScope{})
 	p.whole = true
 	if err := p.read(root); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return root, p.prefixes, nil
+	return root, nil
 }
 
 // ParseXMLFragment reads markup as what an element holds, within scope.
-func ParseXMLFragment(markup string, scope XMLScope) ([]*webdom.Node, Prefixes, error) {
+func ParseXMLFragment(markup string, scope XMLScope) ([]*webdom.Node, error) {
 	holder := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(markup, scope)
 	if err := p.read(holder); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var nodes []*webdom.Node
 	for c := webdom.FirstChild(holder); c != nil; c = webdom.FirstChild(holder) {
 		webdom.Remove(c)
 		nodes = append(nodes, c)
 	}
-	return nodes, p.prefixes, nil
+	return nodes, nil
 }
 
 type xmlParser struct {
@@ -116,8 +116,7 @@ type xmlParser struct {
 	open          []xmlOpen
 	scope         XMLScope
 	// named are HTML's entities the source names.
-	named    map[string]string
-	prefixes Prefixes
+	named map[string]string
 }
 
 // xmlOpen is an element that is not closed yet: its name as written,
@@ -129,7 +128,7 @@ type xmlOpen struct {
 }
 
 func newXMLParser(source string, scope XMLScope) *xmlParser {
-	p := &xmlParser{source: source, scope: scope, d: xml.NewDecoder(strings.NewReader(source)), prefixes: Prefixes{}}
+	p := &xmlParser{source: source, scope: scope, d: xml.NewDecoder(strings.NewReader(source))}
 	p.d.Strict = true
 	p.d.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	if scope.Entities {
@@ -329,9 +328,7 @@ func (p *xmlParser) start(parent *webdom.Node, t xml.StartElement) error {
 		return p.fail("the prefix of %s is not declared", spelled(t.Name))
 	}
 	n := webdom.NewElementNS(space, t.Name.Local)
-	if t.Name.Space != "" {
-		p.prefixes[n] = t.Name.Space
-	}
+	webdom.SetPrefix(n, t.Name.Space)
 	seen := map[xml.Name]bool{}
 	for _, a := range t.Attr {
 		name, failed := p.attribute(a)

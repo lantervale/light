@@ -358,9 +358,7 @@ func (r *Runtime) create(a arguments) (any, error) {
 	if isScript(n) {
 		r.force(n, true)
 	}
-	if prefix := a.text(3); prefix != "" {
-		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
-	}
+	webdom.SetPrefix(n, a.text(3))
 	return r.own(n, a, 2), nil
 }
 
@@ -452,9 +450,6 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	c := webdom.CopyOf(n)
 	if webdom.IsHTML(n, webdom.Template) {
 		r.tree.GiveContent(c)
-	}
-	if prefix := r.prefixOf(n); prefix != "" {
-		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	if about(n).ran {
 		r.neverRuns(c)

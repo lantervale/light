@@ -2,7 +2,6 @@ package dom
 
 import (
 	"errors"
-	"maps"
 	"strings"
 
 	"github.com/lantervale/light/internal/web"
@@ -154,7 +153,7 @@ func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error)
 	case "xml":
 		return r.xmlOf(n), nil
 	case "prefix":
-		return r.prefixOf(n), nil
+		return webdom.Prefix(n), nil
 	case "info":
 		if d := r.documentOf(n); d != nil {
 			return []any{d.media, d.xml, d.address, "", d.quirks}, nil
@@ -188,7 +187,7 @@ func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error)
 	case "clone":
 		return r.cloned(n, a.flag(2))
 	case "markup":
-		return web.MarkupXML(n, true, r.prefixOf), nil
+		return web.MarkupXML(n, true), nil
 	}
 	return nil, errors.New("light: no operation of documents named " + what)
 }
@@ -237,11 +236,10 @@ func (r *Runtime) parsed(a arguments) (any, error) {
 	}
 	root := r.tree.Parsed
 	if web.IsXML(media) {
-		read, prefixes, err := web.ParseXML(source)
+		read, err := web.ParseXML(source)
 		if err != nil {
 			return []any{0, err.Error()}, nil //nolint:nilerr // told to the script, which decides
 		}
-		r.prefixed(maps.All(prefixes))
 		root = func(string) *webdom.Node { return read }
 	}
 	parsed := root(source)
@@ -308,7 +306,7 @@ func (r *Runtime) tagged(root *webdom.Node, a arguments) []*webdom.Node {
 			}
 		default:
 			written := webdom.TagName(n)
-			if prefix := r.prefixOf(n); prefix != "" {
+			if prefix := webdom.Prefix(n); prefix != "" {
 				written = prefix + ":" + written
 			}
 			if name == "*" || written == name && (!folds || !ofHTML(n) || name == lower) ||
@@ -327,11 +325,10 @@ func (r *Runtime) tagged(root *webdom.Node, a arguments) []*webdom.Node {
 func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) {
 	var nodes []*webdom.Node
 	if r.xmlOf(n) {
-		read, prefixes, err := web.ParseXMLFragment(text, web.XMLScopeOf(n))
+		read, err := web.ParseXMLFragment(text, web.XMLScopeOf(n))
 		if err != nil {
 			return nil, errors.New("SyntaxError: " + err.Error())
 		}
-		r.prefixed(maps.All(prefixes))
 		nodes = read
 		for _, c := range nodes {
 			r.each(c, func(c *webdom.Node) {

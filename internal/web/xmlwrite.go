@@ -21,10 +21,9 @@ var (
 // attribute of a namespace under a prefix declared for it around it,
 // the one it was written with where that still names its namespace,
 // else one made for it (ns1, ns2…). What is written stands alone, so
-// it starts in no namespace whatever n is in. prefix is the prefix an
-// element was written or made with.
-func MarkupXML(n *webdom.Node, outer bool, prefix func(*webdom.Node) string) string {
-	w := xmlWriter{prefix: prefix, made: 1}
+// it starts in no namespace whatever n is in.
+func MarkupXML(n *webdom.Node, outer bool) string {
+	w := xmlWriter{made: 1}
 	declared := declarations{xmlAddress: {xmlPrefix}}
 	if outer {
 		w.node(n, "", declared)
@@ -37,8 +36,7 @@ func MarkupXML(n *webdom.Node, outer bool, prefix func(*webdom.Node) string) str
 }
 
 type xmlWriter struct {
-	out    strings.Builder
-	prefix func(*webdom.Node) string
+	out strings.Builder
 	// made numbers the next prefix made for a namespace none names.
 	made int
 }
@@ -168,7 +166,7 @@ func (w *xmlWriter) element(n *webdom.Node, around string, declared declarations
 // in, and whether its own declaration of one is left out.
 func (w *xmlWriter) start(n *webdom.Node, around string, declared declarations, local map[string]string,
 	fallback string, has bool) (string, string, bool) {
-	space, prefix, name, ignore := webdom.NamespaceOf(n), w.prefix(n), webdom.TagName(n), false
+	space, prefix, name, ignore := webdom.NamespaceOf(n), webdom.Prefix(n), webdom.TagName(n), false
 	candidate, found := declared.preferred(space, prefix)
 	if prefix == xmlnsPrefix {
 		candidate, found = xmlnsPrefix, true
