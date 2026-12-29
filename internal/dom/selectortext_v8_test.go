@@ -30,6 +30,11 @@ func TestATextThatIsNoSelectorLeavesTheRule(t *testing.T) {
 		{nested, "rules[0].cssRules[1]", "> b", "& > b 3 true auto/2"},
 		{nested, "rules[0].cssRules[1]", ":nope", "& b 3 true auto/2"},
 		{nested, "rules[0].cssRules[1]", "b,", "& b 3 true auto/2"},
+		{nested, "rules[0].cssRules[1]", "color: red; :is(p)", "& b 3 true auto/2"},
+		{nested, "rules[0].cssRules[1]", "@media all", "& b 3 true auto/2"},
+		{nested, "rules[0].cssRules[1]", "b } p", "& b 3 true auto/2"},
+		{nested, "rules[0].cssRules[1]", "b /* ; */", "& b 3 true auto/2"},
+		{top, "rules[0]", "[id='a;b{}']", `[id="a;b{}"] 1 true auto/auto`},
 	} {
 		s := run(t, `<style id="sheet">`+c.sheet+`</style><p class="a"><b></b></p>`)
 

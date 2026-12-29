@@ -179,10 +179,11 @@ accessors(HTMLDialogElement.prototype, {
 });
 
 // escaped is a close request from Esc: it goes to the newest open
-// dialog, which a closedby of none keeps open, and no further.
+// popover or dialog, which a closedby of none keeps open, and no further.
 const escaped = () => {
   const open = openDialogs();
   const newest = open[open.length - 1];
+  if (popoverEscaped(newest)) return;
   if (!newest || closedByOf(newest) === "none") return;
   requestClosing(newest, null);
 };

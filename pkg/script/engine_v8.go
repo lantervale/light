@@ -396,8 +396,9 @@ func (c *context) within(enter func() error) error {
 		}
 		c.armed++
 		c.running = true
-		run := c.armed
-		watchdog = time.AfterFunc(c.wait, func() { c.expire(run) })
+		// Go may hold a stopped timer for a while: it is given the engine, and nothing of the page.
+		run, shared := c.armed, c.isolate
+		watchdog = time.AfterFunc(c.wait, func() { shared.expire(run) })
 		c.watchdog, c.due = watchdog, time.Now().Add(c.wait)
 		c.watch.Unlock()
 	}
@@ -474,19 +475,19 @@ func (c *context) Pause() func() {
 // The run is stopped, unless its lateness is told of instead; a clock
 // that fired as it was being paused fires again once it goes on, and
 // one that fired as its run ended does nothing.
-func (c *context) expire(run uint64) {
-	c.watch.Lock()
-	defer c.watch.Unlock()
+func (i *isolate) expire(run uint64) {
+	i.watch.Lock()
+	defer i.watch.Unlock()
 	switch {
-	case c.gone || c.paused || !c.running || run != c.armed:
-	case c.late == nil:
-		c.expired = true
-		c.iso.TerminateExecution()
+	case i.gone || i.paused || !i.running || run != i.armed:
+	case i.late == nil:
+		i.expired = true
+		i.iso.TerminateExecution()
 	default:
-		c.ran += c.wait
-		if c.wait = c.late(c.ran); c.wait > 0 {
-			c.due = time.Now().Add(c.wait)
-			c.watchdog.Reset(c.wait)
+		i.ran += i.wait
+		if i.wait = i.late(i.ran); i.wait > 0 {
+			i.due = time.Now().Add(i.wait)
+			i.watchdog.Reset(i.wait)
 		}
 	}
 }
