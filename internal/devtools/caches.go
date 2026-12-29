@@ -29,9 +29,12 @@ type Cache struct {
 	Parts []CachePart
 }
 
-// CachePart is a cache of one page, by the page's name, or a shared one.
+// CachePart is a cache of one Document, or a shared one.
 type CachePart struct {
+	// Page is the name of the page it is in, and Of tells that page from another of the same
+	// name: the frames of a page have both of it.
 	Page string
+	Of   int
 	caches.Stats
 }
 
@@ -89,11 +92,7 @@ func (c Cache) sum() caches.Stats {
 		if part.Limit != all.Limit {
 			all.Limit = 0
 		}
-		all.Entries += part.Entries
-		all.Bytes += part.Bytes
-		all.Hits += part.Hits
-		all.Misses += part.Misses
-		all.Drops += part.Drops
+		all = added(all, part.Stats)
 	}
 
 	return all
@@ -153,6 +152,8 @@ var cacheColumns = []Column{
 // cachesState is what the tab keeps of one tab: the scope listed and what the filter holds.
 type cachesState struct {
 	Scope, Filter string
+	// Chosen is the ID of the cache the pane tells of, "" for none.
+	Chosen string
 }
 
 // drop is when a cache was last seen to let go of something, and which.
@@ -174,9 +175,12 @@ type cachesTool struct {
 
 	table                *Table
 	strip                *cacheStrip
+	pane                 *cachePane
 	filter, bin          *ui.Node
 	scopes               map[string]*ui.Node
 	over, overText, foot *ui.Node
+	// after is the point between how many overflow and the rest of the foot.
+	after *ui.Node
 }
 
 //nolint:gochecknoinits // the registration of the Caches tab
@@ -191,15 +195,17 @@ func newCaches(p *Panel) Tool {
 	c.table.SortBy(heldPlace, true)
 	c.table.Sorted = func(int, bool) { c.list() }
 	c.strip = newCacheStrip()
+	c.pane = newCachePane(p, func() { c.choose("") })
 
 	c.overText = html.Span()
 	c.over = html.Span(ui.ID("dt-caches-over"), p.Icon(pictureWarn), c.overText)
+	c.after = html.Span(ui.Text("·"))
 	c.foot = html.Span(ui.ID("dt-caches-foot"))
 
 	body := html.Div(
 		ui.ID("dt-caches"),
 		c.strip.node,
-		html.Div(ui.Class("dt-body"), c.table.Node()),
+		html.Div(ui.Class("dt-body"), c.table.Node(), c.pane.node),
 	)
 
 	return Tool{
@@ -284,7 +290,7 @@ func (c *cachesTool) show() {
 	if c.p.doc.Value(c.filter) != c.state().Filter {
 		c.p.doc.SetValue(c.filter, c.state().Filter)
 	}
-	c.p.fillFoot(c.over, c.foot)
+	c.p.fillFoot(c.over, c.after, c.foot)
 	c.look()
 }
 
@@ -364,7 +370,34 @@ func (c *cachesTool) list() {
 	}
 	c.table.Refill(rows)
 	c.strip.say(c.inOrder(listed))
+	c.sayChosen()
 	c.sayFoot(listed)
+}
+
+// choose shows the pane of the cache of id, or none for the one it shows.
+func (c *cachesTool) choose(id string) {
+	state := c.state()
+	if state.Chosen == id {
+		id = ""
+	}
+	state.Chosen = id
+	c.list()
+}
+
+// sayChosen marks the line and the block of the cache chosen, and has the pane tell of it.
+func (c *cachesTool) sayChosen() {
+	chosen := c.state().Chosen
+	for id, line := range c.lines {
+		toggle(line.row, "selected", id == chosen)
+	}
+	c.strip.choose(chosen)
+
+	at := slices.IndexFunc(c.kept.List, func(cache Cache) bool { return knownAs(cache).id == chosen })
+	if at < 0 {
+		c.pane.say(nil)
+		return
+	}
+	c.pane.say(&c.kept.List[at])
 }
 
 // inOrder are the caches listed as the table has them, from the top.
@@ -410,6 +443,7 @@ func (c *cachesTool) sayFoot(listed []Cache) {
 		}
 	}
 	toggle(c.over, "away", overflowing == 0)
+	toggle(c.after, "away", overflowing == 0)
 	setText(c.overText, strconv.Itoa(overflowing)+" overflowing")
 
 	var parts []string
@@ -453,6 +487,7 @@ func (c *cachesTool) line(cache Cache, is known) *cacheLine {
 		ui.ID("dt-cache-"+is.id),
 		ui.Class("dt-trow"),
 		ui.TabIndex(0),
+		ui.OnClick(func() { c.choose(is.id) }),
 		html.Span(
 			html.Span(ui.Class("dt-dot"), css.Style("background: "+is.colour)),
 			html.Span(ui.Text(is.name)),
@@ -475,7 +510,7 @@ func (l *cacheLine) say(cache Cache) Row {
 	share := reused(sum)
 	setText(l.held, heldOf(sum))
 	setText(l.limit, limitOf(sum))
-	setText(l.dropped, grouped(int(sum.Drops))) //nolint:gosec // a count that a run can reach
+	setText(l.dropped, times(sum.Drops))
 	setText(l.reused, "–")
 	if share >= 0 {
 		setText(l.reused, percent(share))

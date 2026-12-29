@@ -131,3 +131,15 @@ func TestTheCachesOfAPageGoByItsName(t *testing.T) {
 	}
 	d.clean()
 }
+
+func TestThePaneOfACacheSplitsItByPage(t *testing.T) {
+	d := cachesTab(t)
+
+	d.clickOn("#dt-cache-measured")
+
+	d.says("#dt-caches-detail", "Measured text", "the width of each word", "Entries", "By page", "Styled", windowsOwn)
+	if said := d.shownText("#dt-caches-pages"); strings.Contains(said, "Framed") {
+		t.Errorf("a frame has a line of its own: %q", said)
+	}
+	d.clean()
+}
