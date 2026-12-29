@@ -243,7 +243,7 @@ const readerSends = (form, init) => {
 const targetOf = (ref) => (ref === "window" ? window : ref === "document" ? document : wrap(ref));
 
 // mate has the objects of the nodes of a tree out of the page, by their
-// numbers, hold each other (TREE_MATES), and lets go of them. moved is whether a
+// numbers, hold each other (matesOf), and lets go of them. moved is whether a
 // node may have moved since the last sweep, at the state of the trees matedAsOf.
 let matedAsOf = -1;
 const mate = (refs, moved) => {
@@ -259,7 +259,7 @@ const mate = (refs, moved) => {
     wrappers.set(ref, new WeakRef(node));
     fresh = true;
   }
-  if (fresh) for (const node of mates) node[TREE_MATES] = mates;
+  if (fresh) for (const node of mates) tie(node, mates);
 };
 
 // sweep lets go of the objects of nodes that left the page: those of a tree
@@ -267,18 +267,14 @@ const mate = (refs, moved) => {
 const sweep = () => {
   const [detached, attached] = host("handles");
   const moved = matedAsOf !== bag.places;
-  const before = movedAgain.map((node) => [node, node[TREE_MATES]]);
   for (const refs of detached) mate(refs, moved);
   for (const ref of attached) {
-    const node = wrappers.get(ref);
-    if (node instanceof WeakRef) {
-      const alive = node.deref();
-      if (!alive) continue;
-      wrappers.set(ref, alive);
-      alive[TREE_MATES] = undefined;
-    }
+    const kept = wrappers.get(ref);
+    const node = kept instanceof WeakRef ? kept.deref() : kept;
+    if (!node) continue;
+    if (node !== kept) wrappers.set(ref, node);
+    if (matesOf(node) !== undefined) tie(node, undefined);
   }
-  for (const [node, mates] of before) if (node[TREE_MATES] === mates) node[TREE_MATES] = undefined;
   movedAgain.length = 0;
   const dead = [];
   for (const [ref, node] of wrappers) {

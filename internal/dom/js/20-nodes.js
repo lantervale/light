@@ -72,25 +72,32 @@ const nodeNamed = (ref, name) => {
   return node;
 };
 
-// TREE_MATES are the objects of the nodes in a tree out of the page, on each of
+// The mates of a node are the objects of the nodes in its tree, one out of the page, on each of
 // them: a script that holds one holds all, with what it put on them, as in a
 // browser. They are as the last sweep found them. An object made since for a
-// node of the tree holds them too, but for a text's.
-const TREE_MATES = Symbol("treeMates");
+// node of the tree holds them too, but for a text's. A node the page froze
+// takes no mark: its mates stand in a table, which the engine sees through more
+// seldom.
+const MATES = bag.MATES;
+const matesOf = (node) => (Object.isExtensible(node) ? node[MATES] : bag.frozenMates.get(node));
+const tie = (node, mates) => {
+  if (Object.isExtensible(node)) node[MATES] = mates;
+  else bag.frozenMates.set(node, mates);
+};
 const withItsMates = (ref, name) => {
   if (name[0] !== "~") return nodeNamed(ref, name);
   const space = name.indexOf(" ");
   const node = nodeNamed(ref, name.slice(space + 1));
   const kept = wrappers.get(Number(name.slice(1, space)));
   const mate = kept instanceof WeakRef ? kept.deref() : kept;
-  if (mate) node[TREE_MATES] = mate[TREE_MATES];
+  if (mate) tie(node, matesOf(mate));
   return node;
 };
 // movedAgain are the nodes of such trees that a script has moved since: they
 // are held as those of the page until the next sweep.
 const movedAgain = [];
 const moves = (node, ref) => {
-  if (node[TREE_MATES] === undefined) return;
+  if (matesOf(node) === undefined) return;
   wrappers.set(ref, node);
   movedAgain.push(node);
 };
@@ -556,6 +563,7 @@ const insert = (parent, child, before, replaced = null) => {
   }
   if (placed) detach(child);
   if (!placed) moves(child, ref);
+  moves(parent, into);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
   const frames = host("insert", into, ref, before ? before[REF] : 0, movedWithin);
