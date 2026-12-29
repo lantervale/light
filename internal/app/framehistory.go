@@ -169,6 +169,7 @@ func (s *Screen) cross(change tabs.Change) {
 	}
 	ahead := *tab
 	ahead.Take(change)
+	session.recall(&ahead)
 	s.depart(ahead.Current(), false, func() {
 		from := tab.Current()
 		s.keep(tab)

@@ -496,7 +496,10 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			by := live.by(s)
 			later(func() {
 				if replace {
-					by(func() { s.depart(address, false, func() { tab.Redirect(tab.Current(), address) }) })
+					by(func() {
+						fresh := s.session().answersForm(address)
+						s.depart(address, fresh, func() { tab.Redirect(tab.Current(), address) })
+					})
 					return
 				}
 				by(func() { s.Open(address) })

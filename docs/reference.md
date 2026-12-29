@@ -249,9 +249,12 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
 - **What a tab keeps.** The pages a tab left stay with it, so that Back and Forward show them at once, where they were
   left. All those a window's tabs left hold about 256 MB together at most, by their elements and their text: past
   that, the one left the longest ago is let go of, and fetched again when the tab comes back to it, scrolled to
-  where it was. One with a field you filled in, or that answered a form sent with a POST, stays as long as its tab: it
-  would not come back the same. A page whose scripts ran is always fetched again, with a GET, and without what was
-  typed in it. Back never sends a form again.
+  where it was. One with a field you filled in stays as long as its tab: it would not come back the same. A page
+  whose scripts ran is always fetched again, without what was typed in it.
+- **The answer of a form.** What answered a form sent with a POST is kept too, with its step of the tab's history: Back
+  and Forward make the page of it again, and neither send the form nor ask the site. It is kept in memory alone, never
+  on disk, and counts in the 256 MB. One that its site marks `no-store` is not kept, and one let go of neither: light
+  then asks for the page with a GET. A link to that address, or the address typed, always asks for the page.
 - **What a browser does that light does not.** A browser moves at the answer's first bytes and draws the page
   as it comes. light moves when the whole document is built, so the page held is held for the whole load.
 - **What you see.** At once: a line across the top of the page that fills as the load goes (asked, sent,
