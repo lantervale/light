@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"iter"
 	"strings"
 
 	"github.com/lantervale/ember/css"
@@ -37,65 +38,69 @@ func leavesTheSelector(text string) bool {
 }
 
 // scopeLimits answers what an @scope rule says before its block: the selectors of its start and of its
-// end, as CSSOM writes them, nil for one it does not give.
+// end, as CSSOM writes them, nil for one it does not give. A start in a style rule, which the script
+// says, is relative to that rule.
 func scopeLimits(a arguments) (any, error) {
+	text, nested := a.text(0), a.flag(1)
+
 	limits := [2]any{}
-	at := 0
-	for _, part := range bracketed(a.text(0)) {
-		if part.after == "to" {
-			at = 1
-		}
-		if at < len(limits) {
-			limits[at] = scopeSelectors(part.held)
-		}
-		at++
+	if held, rest, starts := inParentheses(text); starts {
+		limits[0] = scopeSelectors(held, nested)
+		text = rest
+	}
+	word, after := beforeParentheses(text)
+	if held, _, ends := inParentheses(after); ends && strings.EqualFold(word, "to") {
+		limits[1] = scopeSelectors(held, false)
 	}
 
 	return limits[:], nil
 }
 
-// bracket is what a pair of parentheses holds, and the word before it.
-type bracket struct{ after, held string }
-
-func bracketed(text string) []bracket {
-	var all []bracket
-	var word, held strings.Builder
-	depth := 0
-	for _, token := range tokensOf(text) {
-		closes := token.Kind == css.RParen
-		if closes {
-			depth--
+// beforeParentheses is what a text says before its first parenthesis, comments and spaces left out, and
+// the text from there on.
+func beforeParentheses(text string) (string, string) {
+	var said strings.Builder
+	for at := range outsideStrings(text) {
+		if text[at] == '(' {
+			return said.String(), text[at:]
 		}
-		switch {
-		case closes && depth == 0:
-			all = append(all, bracket{strings.ToLower(strings.TrimSpace(word.String())), held.String()})
-			word.Reset()
-			held.Reset()
-		case depth > 0:
-			held.WriteString(token.String())
-		case token.Kind != css.LParen:
-			word.WriteString(token.String())
-		}
-		if token.Kind == css.LParen || token.Kind == css.Function {
-			depth++
+		if !space(text[at]) {
+			said.WriteByte(text[at])
 		}
 	}
 
-	return all
+	return said.String(), ""
+}
+
+// inParentheses is what the parentheses that text begins with hold, and what follows them; false for a
+// text that begins otherwise.
+func inParentheses(text string) (string, string, bool) {
+	text = strings.TrimSpace(text)
+	if !strings.HasPrefix(text, "(") {
+		return "", text, false
+	}
+
+	for at, depth := range outsideStrings(text) {
+		if text[at] == ')' && depth == 1 {
+			return text[1:at], text[at+1:], true
+		}
+	}
+
+	return text[1:], "", true
 }
 
 // scopeSelectors are the selectors of a list as CSSOM writes them: each is written as one of a nested
-// rule, without the & that it was not given.
-func scopeSelectors(list string) string {
+// rule, with the & that it was not given where relative says that it has one.
+func scopeSelectors(list string, relative bool) string {
 	var written []string
 	for _, one := range betweenCommas(list) {
-		written = append(written, scopeSelector(one))
+		written = append(written, scopeSelector(one, relative))
 	}
 
 	return strings.Join(written, ", ")
 }
 
-func scopeSelector(text string) string {
+func scopeSelector(text string, relative bool) string {
 	text = strings.TrimSpace(text)
 	parts, _ := css.ParseRules("", "a { "+text+" { color: red } }", css.Browser())
 	if len(parts) != 1 {
@@ -108,7 +113,7 @@ func scopeSelector(text string) string {
 		return text
 	}
 	selector = strings.TrimSpace(selector)
-	if !strings.HasPrefix(text, "&") {
+	if !relative && !strings.HasPrefix(text, "&") {
 		selector = strings.TrimPrefix(selector, "& ")
 	}
 
@@ -118,23 +123,55 @@ func scopeSelector(text string) string {
 // betweenCommas are the parts of a list, split at its commas outside of any brackets.
 func betweenCommas(list string) []string {
 	var parts []string
-	var part strings.Builder
-	depth := 0
-	for _, token := range tokensOf(list) {
-		switch token.Kind { //nolint:exhaustive // the others are of a part
-		case css.Function, css.LParen, css.LBracket:
-			depth++
-		case css.RParen, css.RBracket:
-			depth--
-		case css.Comma:
-			if depth == 0 {
-				parts = append(parts, part.String())
-				part.Reset()
-				continue
-			}
+	from := 0
+	for at, depth := range outsideStrings(list) {
+		if list[at] == ',' && depth == 0 {
+			parts = append(parts, list[from:at])
+			from = at + 1
 		}
-		part.WriteString(token.String())
 	}
 
-	return append(parts, part.String())
+	return append(parts, list[from:])
+}
+
+// outsideStrings are the places of a CSS text that stand in no string and in no comment and are not
+// escaped, each with how many brackets it is in. A closing one is in those it closes.
+func outsideStrings(text string) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		depth := 0
+		quote := byte(0)
+		for at := 0; at < len(text); at++ {
+			c := text[at]
+			switch {
+			case c == '\\':
+				at++
+				continue
+			case quote != 0:
+				if c == quote {
+					quote = 0
+				}
+				continue
+			case c == '"' || c == '\'':
+				quote = c
+				continue
+			case strings.HasPrefix(text[at:], "/*"):
+				ends := strings.Index(text[at+2:], "*/")
+				if ends < 0 {
+					return
+				}
+				at += ends + 3
+				continue
+			}
+
+			if !yield(at, depth) {
+				return
+			}
+			switch c {
+			case '(', '[':
+				depth++
+			case ')', ']':
+				depth--
+			}
+		}
+	}
 }

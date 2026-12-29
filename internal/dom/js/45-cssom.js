@@ -385,7 +385,14 @@ class CSSScopeRule extends CSSGroupingRule {
   set cssText(_) {}
   _holdsRuns() { return true; }
   // _limits are the selectors of its start and of its end, null for none.
-  _limits() { return host("scopeLimits", this.conditionText); }
+  _limits() { return host("scopeLimits", this.conditionText, this._isInStyleRule()); }
+  _isInStyleRule() {
+    for (let rule = this._parent; rule; rule = rule._parent) {
+      if (rule instanceof CSSScopeRule) return false;
+      if (rule instanceof CSSStyleRule) return true;
+    }
+    return false;
+  }
 }
 class CSSLayerBlockRule extends CSSGroupingRule {
   get name() { return this.conditionText; }
