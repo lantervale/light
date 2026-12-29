@@ -703,6 +703,7 @@ class SVGElement extends Element {
   getBBox() { return new DOMRect(); }
 }
 withHandlers(SVGElement.prototype);
+class SVGStyleElement extends SVGElement {}
 
 // ---- the document
 

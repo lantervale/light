@@ -385,6 +385,7 @@ for (const [interfaceOf, properties] of [
   }],
   [HTMLMetaElement, { name: "name", httpEquiv: "http-equiv", content: "content", media: "media", scheme: "scheme" }],
   [HTMLStyleElement, { media: "media", type: "type" }],
+  [SVGStyleElement, { media: "media", type: "type", title: "title" }],
   [HTMLMarqueeElement, {
     behavior: keyword("behavior", ["scroll", "slide", "alternate"], { missing: "scroll" }),
     direction: keyword("direction", ["up", "right", "down", "left"], { missing: "left" }), bgColor: "bgcolor",
