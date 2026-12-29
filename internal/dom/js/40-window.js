@@ -127,8 +127,8 @@ const console = {
 let lastTimer = 0;
 const timers = new Map();
 let frames = new Map();
-// running is the timer whose callback is running: one that never
-// returned is dropped, so it does not stop the page again.
+// running is the timer whose callback is running, still set at the next
+// tick where it was stopped.
 let running = 0;
 const schedule = (repeat) => (callback, delay, ...args) => {
   if (typeof callback !== "function") {
@@ -137,7 +137,7 @@ const schedule = (repeat) => (callback, delay, ...args) => {
   }
   // A whole number of 32 bits, as in a browser: Infinity is 0.
   delay = Math.max(Number(delay) | 0, repeat ? 4 : 0);
-  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer });
+  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer, stopped: 0 });
   return lastTimer;
 };
 const setTimeout = schedule(false), setInterval = schedule(true);
@@ -160,9 +160,8 @@ const requestIdleCallback = (callback) => setTimeout(() => callback({ didTimeout
 // the earliest timer's time otherwise, -1 for nothing.
 const tick = (time, budget) => {
   if (running) {
-    const dropped = timers.get(running);
-    timers.delete(running);
-    if (dropped) host("timerDropped", dropped.every);
+    const timer = timers.get(running);
+    if (timer && host("timerStopped", ++timer.stopped, timer.every)) timers.delete(running);
     running = 0;
   }
   const until = Date.now() + budget;
@@ -175,6 +174,7 @@ const tick = (time, budget) => {
     running = id;
     guarded(timer.callback, window, timer.args);
     running = 0;
+    timer.stopped = 0;
     if (Date.now() > until) break;
   }
   if (Date.now() <= until) {

@@ -167,6 +167,19 @@ func TestTheFramesGoOnWhileAScriptRunsLong(t *testing.T) {
 	}
 }
 
+// TestATimerTheUserStopsRunsNoMore has an interval that would ask again at each of its turns.
+func TestATimerTheUserStopsRunsNoMore(t *testing.T) {
+	s := slowly(t, `<script>setInterval(() => { for (;;) {} }, 40)</script>`)
+	s.frames("told of", func() bool { _, on := s.rt.Slow(); return on })
+
+	s.rt.Stop()
+	s.frames("dropped", func() bool { return s.says("warn: a timer set for every 40ms runs no more") == 1 })
+
+	if len(s.noticed) != 1 {
+		t.Fatalf("the user is told at %v", s.noticed)
+	}
+}
+
 func TestAScriptThatRunsLongIsStoppedWhenTheUserSaysSo(t *testing.T) {
 	s := slowly(t, `<script>
 		window.stage = "none";
