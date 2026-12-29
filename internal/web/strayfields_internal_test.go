@@ -7,6 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lantervale/ember/dom"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
@@ -39,17 +43,31 @@ func TestAPagesStrayFieldsAreFoundWithTheirForm(t *testing.T) {
 				root, strays, _, err := parseUpTo(c.page, scripts, PageElements)
 				require.NoError(t, err)
 
-				var got []string
-				for field, form := range strays.form {
-					got = append(got, attr(field, "id")+" of "+attr(form, "id"))
-				}
-				slices.Sort(got)
+				got := strayUnder(root)
 				assert.Equal(t, c.want, got)
+				assert.Equal(t, len(c.want) > 0, strays)
 
 				assert.NotContains(t, strings.Join(attributesIn(root), " "), formMark)
 			}
 		})
 	}
+}
+
+// strayUnder are the elements under n that are of a form they are not in, each with its form.
+func strayUnder(n *webdom.Node) []string {
+	var found []string
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) != webdom.KindElement {
+			continue
+		}
+		if form := dom.FormOf(c); form != nil && !slices.Contains(slices.Collect(form.Descendants()), c) {
+			found = append(found, attr(c, "id")+" of "+attr(form, "id"))
+		}
+		found = append(found, strayUnder(c)...)
+	}
+	slices.Sort(found)
+
+	return found
 }
 
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/fetch"
@@ -90,7 +91,7 @@ func sent(form *ui.Node) {
 		if b.scripted() {
 			return
 		}
-		if submitter != nil && FormOf(submitter) != form {
+		if submitter != nil && dom.FormOf(submitter) != form {
 			submitter = nil
 		}
 		b.sendOrSay(form, submitter)
@@ -137,7 +138,7 @@ func EnterSends(form *ui.Node) (*ui.Node, bool) {
 	fields := 0
 	for n := range pageOf(form) {
 		switch {
-		case n.IsText() || FormOf(n) != form:
+		case n.IsText() || dom.FormOf(n) != form:
 		case submitting(n):
 			return n, !disabled(n)
 		case submitsImplicitly(n):
@@ -174,7 +175,7 @@ func SubmittedBy(control *ui.Node) *ui.Node {
 		return nil
 	}
 
-	return FormOf(control)
+	return dom.FormOf(control)
 }
 
 // submitting reports whether control is a button or an input that submits,
@@ -249,30 +250,6 @@ func Kind(of string) string { return strings.ToLower(strings.TrimSpace(of)) }
 func kindOf(control *ui.Node) string {
 	kind, _ := control.Attr("type")
 	return Kind(kind)
-}
-
-// FormOf is the form control is of, nil for none: the one its form
-// attribute names by its id, else the one it is in.
-func FormOf(control *ui.Node) *ui.Node {
-	if b := builderOf(control); b != nil {
-		if form := b.strays.of(control); form != nil {
-			return form
-		}
-	}
-	if id, named := control.Attr("form"); named {
-		for n := range pageOf(control) {
-			if of, _ := n.Attr("id"); of == id && n.TagName() == tagForm {
-				return n
-			}
-		}
-		return nil
-	}
-	for at := control.Parent(); at != nil; at = at.Parent() {
-		if !at.IsText() && at.TagName() == tagForm {
-			return at
-		}
-	}
-	return nil
 }
 
 // pageOf goes through all that is in one page with n, from what the page hangs from down.
@@ -385,7 +362,7 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 		_, disabled := n.Attr("disabled")
 		tag := n.TagName()
 		if name == "" || disabled || (tag != tagButton && tag != tagInput && tag != tagSelect && tag != tagTextarea) ||
-			FormOf(n) != form {
+			dom.FormOf(n) != form {
 			continue
 		}
 		value, _ := n.Attr("value")

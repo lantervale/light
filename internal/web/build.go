@@ -131,7 +131,7 @@ type builder struct {
 	// links to is read from.
 	base       *url.URL
 	references *references
-	strays     strayFields
+	strays     bool
 	links      Links
 	// preloads are the sheets and scripts asked for as the page's HTML
 	// came, nil for none.
