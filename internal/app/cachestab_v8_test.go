@@ -143,3 +143,23 @@ func TestThePaneOfACacheSplitsItByPage(t *testing.T) {
 	}
 	d.clean()
 }
+
+func TestARecordingOfTheCachesDrawsWhatWasHeld(t *testing.T) {
+	d := cachesTab(t)
+	d.clickOn("#dt-cache-measured")
+	d.says("#dt-caches-live", "Stopped")
+
+	d.clickOn("#dt-caches-record")
+
+	d.says("#dt-caches-live", "Recording, every 0.5 s")
+	d.says("#dt-caches-detail", "Last minute", "Stop")
+	d.win.TakeFrameRequest()
+	d.frame()
+	if _, at := d.win.TakeFrameRequest(); at.IsZero() || time.Until(at) > cacheLook {
+		t.Errorf("the next sample is asked for at %v", at)
+	}
+
+	d.clickOn("#dt-caches-record")
+	d.says("#dt-caches-live", "Stopped")
+	d.clean()
+}
