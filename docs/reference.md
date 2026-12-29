@@ -516,7 +516,8 @@ The Caches tab shows what light keeps so as to draw again faster, read twice a s
   draw, and the pages look the same.
 - **Pages you left** are those kept for Back and Forward: a page reused is one a step back or forward found there. Its bin
   lets go of them, and Back fetches them again, but not of a page with a field you filled in, nor of the answer of a
-  form you sent, which fetching would not give back.
+  form you sent, which fetching would not give back. They are to fill what they are given, so they are never said to
+  overflow.
 - **The tool bar** filters the caches by name and lists them All, those of each Page, or those Shared; at its right,
   the way to [Tuning](#tuning), where their limits are set.
 - **Record**, in the bar and in the pane, is one switch: while it is on, what each cache holds is noted twice a second,
