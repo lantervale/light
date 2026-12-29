@@ -871,7 +871,7 @@ func outsideTemplates(tops map[*webdom.Node]*Runtime) map[*webdom.Node]*Runtime 
 }
 
 // forget lets go of a tree that is out of the page, unless a script
-// holds a node of it: what ui has of its nodes, and whether its
+// holds a node of it: what light hung on its nodes, and whether its
 // scripts ran. A document a script made stays as long as a node of it is
 // held, wherever that node is: it can be asked for its document.
 func (r *Runtime) forget(top *webdom.Node) {

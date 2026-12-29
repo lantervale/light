@@ -42,7 +42,7 @@ var tested = map[string]func(t *testing.T){
 	"links":               linksOpenFromThePagesAddress,
 	"download links":      aLinkWithDownloadIsSaved,
 	"forms":               aFormIsSentWithAGet,
-	"attributes left out": handlersAndTheLikeAreNotCopied,
+	"attributes left out": handlersAreLeftOutWithoutScripts,
 	"refresh":             anImmediateRefreshIsFollowed,
 	"quirks mode":         TestThePicturesOfACellStayOnOneLineInQuirksMode,
 	"limits":              aLongPageIsCut,
@@ -624,7 +624,7 @@ func aFormIsSentWithAGet(t *testing.T) {
 	}
 }
 
-func handlersAndTheLikeAreNotCopied(t *testing.T) {
+func handlersAreLeftOutWithoutScripts(t *testing.T) {
 	doc, _ := built(t, `<body onload="go()"><div id="d" class="a b" title="kept" data-x="1" onclick="go()" tabindex="3"
 		href="/nowhere" style="top: 1px"></div><input id="i" autofocus name="q">
 		<img id="m" srcset="a.png 2x" sizes="50vw" alt="map">

@@ -176,10 +176,9 @@ var adaptations = []adaptation{
 		name: "scripts",
 		what: "No script is fetched or kept unless JavaScript is on in a build that has an engine. Then a " +
 			"page's scripts are kept in the order they run, the first " + strconv.Itoa(maxScripts) +
-			" of them, one with a src fetched as a sheet is. Scripts read the page as its parser made it: its " +
-			"comments, the elements ui has none for (svg, noscript, template, script, style…) and every " +
-			"attribute as written; ui is given only what it has an element for, as without scripts. A " +
-			"module script is kept with its address alone: the page's scripts fetch it, and what it imports.",
+			" of them, one with a src fetched as a sheet is. Scripts read and change the very page that is shown: " +
+			"its comments, its elements that draw nothing (template, script, style…) and every attribute as " +
+			"written. A module script is kept with its address alone: the page's scripts fetch it, and what it imports.",
 	},
 	{
 		name: "noscript",
@@ -189,7 +188,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "unknown elements",
-		what: "An element ui has none for (a custom element, nobr…) is ui's element of its name, inline by " +
+		what: "An element ui has no behaviour for (a custom element, nobr…) is one of its name, inline by " +
 			"default, matched by a type selector of that name, with its attributes and children.",
 	},
 	{
@@ -213,7 +212,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "attributes left out",
-		what: "Without scripts, on… handlers aren't copied. All else is, as the page writes it.",
+		what: "Without scripts, on… handlers are taken off. All else is kept, as the page writes it.",
 	},
 	{
 		name: "refresh",

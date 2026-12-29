@@ -1799,9 +1799,11 @@ Everything else is this repository and ember.
 A page goes through four steps:
 
 1. **Fetch**: the address, through its redirects; the answer is shown by its type.
-2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html). ember has no HTML parser.
-3. **Build**: each element becomes the ember element of the same name (`html.Div`, `html.P`, `html.Img`…), with its id,
-   classes, inline style and attributes; each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
+2. **Read the HTML** with [golang.org/x/net/html](https://pkg.go.dev/golang.org/x/net/html), and turn what it made into
+   the nodes of ember's `dom` (`internal/webdom`). ember has no HTML parser. From then on there is one tree: the page's
+   scripts read and change the nodes that are shown.
+3. **Build** the ui Document on that tree (`ui.Page`), and hang on it what is light's own: a link's following, a form's
+   sending, an iframe's document. Each `<link rel="stylesheet">` is fetched meanwhile, and its sheet parsed
    by ember's `css` on that fetch as it arrives (`css.PrepareSheet`), a `<style>` element's at once.
 4. **Style and draw**: ember's `ui` takes the sheets parsed, lays the page out and draws it. It reads no CSS text
    itself, and it gives a page no look of its own: light asks for the default one (`ui.Defaults`, in
@@ -1834,7 +1836,8 @@ the connection it opened; a connection to this machine is never in a pool a page
 | `internal/web` | An address turned into a page: the answer read by its kind, HTML built as a ui Document, and every adaptation made to it. |
 | `internal/look` | The default look light gives its Documents, the window and the pages: the sets of ember's `html` and `kit`. |
 | `internal/menu` | The context menu as a ui element. |
-| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the parser's tree, the ui Document following what it shows of it. |
+| `internal/dom` | The DOM a page's scripts see: a JavaScript prelude over one Go function that reads and changes the nodes the page is shown from. |
+| `internal/webdom` | The one door to the nodes of a page, which are ember's (`dom.Node`): what light asks of one, and the parser's tree turned into them. |
 | `internal/devtools` | The developer tools' panel as ui elements. |
 | `internal/shell` | The system's command that opens a file or shows it in its folder. |
 | `pkg/tabs` | Plain Go, no ember: tabs, each one's back and forward, what a typed address means, the `light://` addresses. |

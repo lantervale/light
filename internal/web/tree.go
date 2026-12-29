@@ -39,12 +39,10 @@ type Script struct {
 	Skipped string
 }
 
-// Tree is a page as its scripts read and change it: the tree its HTML
-// was read into, every element, text and comment of it where the page
-// wrote it, and what ui shows of it. The tree is the page; the
-// Document holds only the nodes ui has an element for, each made from
-// its node of the tree and kept like it, so what a script changes is
-// changed in the tree and shows from there.
+// Tree is a page as its scripts read and change it: every element, text and comment of
+// it where the page wrote it. Its nodes are those ui shows, so what a script changes
+// shows from there. The Tree adds what light hangs on them (hang.go), the page's sheets
+// and its indexes.
 type Tree struct {
 	b   *builder
 	doc *ui.Document
@@ -100,8 +98,8 @@ type Tree struct {
 	// what its elements were written with.
 	xml      bool
 	prefixes Prefixes
-	// unshown is the tree of a document light shows as text: ui has
-	// nothing of any of its nodes, and doc is shown nowhere.
+	// unshown is the tree of a document light shows as text: none of its nodes
+	// shows, and doc is shown nowhere.
 	unshown bool
 }
 
@@ -135,7 +133,7 @@ func (t *Tree) Root() *webdom.Node { return t.root }
 func (t *Tree) Document() *ui.Document { return t.doc }
 
 // Unshown reports whether the tree is of a document light shows as
-// the text it was sent, of which ui has no element.
+// the text it was sent.
 func (t *Tree) Unshown() bool { return t.unshown }
 
 // Changes is how many times the tree's nodes, their text or their
@@ -364,8 +362,7 @@ func (t *Tree) Forget(n *webdom.Node) {
 }
 
 // Take makes n and what is under it nodes of t, out of the tree of
-// another page: from lets go of them and of what ui had of them
-// there, and what its templates hold comes along. They are out of any
+// another page: from lets go of them, and what its templates hold comes along. They are out of any
 // tree until t is given them (Insert).
 func (t *Tree) Take(from *Tree, n *webdom.Node) {
 	from.Remove(n)

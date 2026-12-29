@@ -156,16 +156,14 @@ func (r *Runtime) of(do func(n *webdom.Node, a arguments) (any, error)) op {
 	}
 }
 
-// on is an operation on what ui has of the node its first argument
-// names: its element, and for a node ui shows nothing of one that is
-// nowhere, which has no box, no value and no state.
+// on is an operation on the node its first argument names, as ui shows it: for one
+// that never shows, an element that is nowhere, which has no box, no value and no state.
 func (r *Runtime) on(do func(n *ui.Node, a arguments) (any, error)) op {
 	return r.of(func(n *webdom.Node, a arguments) (any, error) { return do(r.shown(n), a) })
 }
 
-// shown is what ui has of n, an element that is nowhere for none, as
-// for every node of a document a script made: ui makes nothing of
-// those, so nothing of them is fetched.
+// shown is n where the page shows it, and an element that is nowhere for every node of
+// a document a script made: those never show, so nothing of them is fetched.
 func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	if r.home(n) != nil {
 		return emberhtml.Div()
@@ -179,8 +177,8 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	return emberhtml.Div()
 }
 
-// nodeOf is the node of the tree u shows, its nearest ancestor's that
-// shows one for an element ui made itself, nil for none.
+// nodeOf is u, or for what ui draws itself the nearest ancestor that is of the page,
+// nil for none.
 func (r *Runtime) nodeOf(u *ui.Node) *webdom.Node {
 	for ; u != nil; u = u.Parent() {
 		if isOfThePage(u) {
