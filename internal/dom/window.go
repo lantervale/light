@@ -193,7 +193,7 @@ func (r *Runtime) history(a arguments) (any, error) {
 		return 1, nil
 	default:
 		if r.here = a.text(1); r.host.Moved != nil {
-			r.host.Moved(how, r.here)
+			r.host.Moved(how, r.here, a.flag(2))
 		}
 		if a.flag(2) {
 			web.Reveal(r.doc, r.here)

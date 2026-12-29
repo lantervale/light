@@ -182,8 +182,6 @@ func (s *Screen) cross(change tabs.Change) {
 		session.note, session.returned = "", true
 		s.restore(tab, from)
 	})
-	// Taken by the load of that page, where one began: none is left for the next.
-	delete(session.answered, ahead.Current())
 }
 
 // arrive shows where a move through the tab's history left it: its
