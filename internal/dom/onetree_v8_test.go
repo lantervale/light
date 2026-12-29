@@ -28,6 +28,18 @@ func TestAPageOfOneTreeAnswersAsABrowserDoes(t *testing.T) {
 			"html,,0",
 		},
 		{
+			"the element at a point is the one there now, once what lay over it is hidden, moved or gone",
+			`<style>body { margin: 0 } div { position: absolute; width: 50px; height: 50px }</style>
+			<div id="under"></div><div id="over"></div>`,
+			`const at = () => document.elementFromPoint(5, 5).id, over = document.getElementById("over"), seen = [at()];
+			over.style.display = "none"; seen.push(at());
+			over.style.display = ""; seen.push(at());
+			over.style.left = "100px"; seen.push(at());
+			over.style.left = ""; over.remove(); seen.push(at());
+			return seen.join()`,
+			"over,under,over,under,under",
+		},
+		{
 			"a style left without a declaration stays, empty",
 			`<p id="p" style="color: red">words`,
 			`p.style.color = ""; const one = p.outerHTML; p.style.cssText = "top: 0"; p.style.cssText = "";
