@@ -56,7 +56,7 @@ func TestTheInspectorShowsTheMarkupOfAPageOfTheWeb(t *testing.T) {
 
 	words := doc.ByID("words")
 	row := s.inspect.RowOf(words)
-	s.in.SetMouse(row.Box().Center())
+	s.in.SetMouse(s.doc.BorderBox(row).Center())
 	s.frame()
 	s.frame()
 	host, _ := s.doc.BoxOf(s.host)
@@ -66,10 +66,10 @@ func TestTheInspectorShowsTheMarkupOfAPageOfTheWeb(t *testing.T) {
 		H: boxes.Border.H}); !ok || outlined != want {
 		t.Fatalf("the paragraph is outlined at %v (%t), the page has it at %v", outlined, ok, want)
 	}
-	if shown := s.node("dt-insp-hl-border").Box(); shown != outlined {
+	if shown := s.doc.BorderBox(s.node("dt-insp-hl-border")); shown != outlined {
 		t.Fatalf("the outline is drawn at %v, not %v", shown, outlined)
 	}
-	s.clickAt(row.Box().Center())
+	s.clickAt(s.doc.BorderBox(row).Center())
 	if s.inspect.Selected() != words {
 		t.Fatalf("a press on the row selected %v", s.inspect.Selected())
 	}
@@ -159,14 +159,14 @@ func TestTheInspectorShowsAPageOfLightsOwn(t *testing.T) {
 		t.Fatalf("the tree shows %q", rows)
 	}
 	title := s.node("page").Children()[0]
-	s.rightClickAt(title.Box().Center())
+	s.rightClickAt(s.doc.BorderBox(title).Center())
 	s.choose("Inspect element")
 	s.frame()
 	s.frame()
 	if s.inspect.Selected() != title {
 		t.Fatalf("the menu selected %v", s.inspect.Selected())
 	}
-	outline := s.node("dt-insp-outline").Box()
+	outline := s.doc.BorderBox(s.node("dt-insp-outline"))
 	if boxes, _ := s.doc.BoxesOf(title); outline != boxes.Border {
 		t.Fatalf("the title is outlined at %v, it is at %v", outline, boxes.Border)
 	}
@@ -192,7 +192,7 @@ func TestTheSheetOfARuleOpensItsSourceInATabBehind(t *testing.T) {
 	if from == nil {
 		t.Fatal("the rule of the map names no sheet to open")
 	}
-	s.clickAt(from.Box().Center())
+	s.clickAt(s.doc.BorderBox(from).Center())
 	if got, want := s.opened(), "["+srv.URL+"/] "+tabs.SourceOf(srv.URL+"/site.css")+" "+tabs.Home; got != want {
 		t.Fatalf("after a click on the rule's sheet the tabs are %s, want %s", got, want)
 	}

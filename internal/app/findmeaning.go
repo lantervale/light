@@ -324,7 +324,7 @@ func passagesOf(doc *ui.Document) []meant {
 }
 
 func headed(block *ui.Node) bool {
-	switch block.Tag().String() {
+	switch block.TagName() {
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		return true
 	}

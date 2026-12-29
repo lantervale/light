@@ -18,7 +18,7 @@ func TestTheConsoleNamesTheInspectedElement(t *testing.T) {
 	if got, err := s.evaluate("$0.id + ': ' + $0.textContent"); err != nil || got != `"count: 0 clicks"` {
 		t.Fatalf("$0 is %s, %v", got, err)
 	}
-	if head := s.session().pages[srv.URL+"/"].Tree.Head(); s.inspect.RowOf(head) == nil {
+	if head := doc.HTML().Children()[0]; head.TagName() != "head" || s.inspect.RowOf(head) == nil {
 		t.Fatal("the tree of a page loaded for its scripts has no row for its head")
 	}
 	s.inspect.Select(doc.ByID("more"))

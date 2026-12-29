@@ -5,6 +5,9 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/lantervale/light/cmd/light/globals"
@@ -73,13 +76,20 @@ func (d *Drive) transport() (http.RoundTripper, error) {
 	return t, nil
 }
 
+// Run serves WebDriver until light's last window closes, or until it is
+// asked to stop by a signal, as test runners do: it then ends as well
+// as by itself, its crash log's folder taken away when it holds nothing.
+// A second signal stops it at once.
 func (d *Drive) Run(ctx context.Context, build *globals.Build, profile *globals.Profile) error {
 	opts, err := d.Options(build, profile)
 	if err != nil {
 		return err
 	}
 	driven, w := open(opts, d.Open, profile.CrashLog(true))
-	driver, err := app.Drive(ctx, driven, d.Address)
+	asked, unasked := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer unasked()
+	context.AfterFunc(asked, unasked)
+	driver, err := app.Drive(asked, driven, d.Address)
 	if err != nil {
 		return err
 	}

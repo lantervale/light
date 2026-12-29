@@ -4,7 +4,8 @@ import (
 	"slices"
 
 	"github.com/lantervale/ember/ui"
-	"golang.org/x/net/html"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // dialogOps are the operations of the page's dialogs (js/42-dialogs.js).
@@ -19,8 +20,8 @@ func (r *Runtime) dialogOps() {
 // its closing stays the page's (CallerCloses). Closed by the page's
 // script, it is closed in ui at once, its focus trap with it, so the
 // focus the script gives back next lands outside the dialog.
-func (r *Runtime) setModal(n *html.Node, a arguments) (any, error) {
-	r.modals = slices.DeleteFunc(r.modals, func(open *html.Node) bool { return open == n })
+func (r *Runtime) setModal(n *webdom.Node, a arguments) (any, error) {
+	r.modals = slices.DeleteFunc(r.modals, func(open *webdom.Node) bool { return open == n })
 	if !a.flag(1) {
 		r.unmodal(n)
 		if stillOpen := a.flag(2); stillOpen {
@@ -58,7 +59,7 @@ func (r *Runtime) inert(n *ui.Node) bool {
 
 // unmodal closes in ui the dialog n the page's script closed, when ui
 // still has it open.
-func (r *Runtime) unmodal(n *html.Node) {
+func (r *Runtime) unmodal(n *webdom.Node) {
 	shown := r.tree.Node(n)
 	if shown == nil || !r.doc.Open(shown) {
 		return
@@ -68,7 +69,7 @@ func (r *Runtime) unmodal(n *html.Node) {
 
 // reshow shows in ui, not modal, the dialog n the page's script keeps
 // open though it left the top layer.
-func (r *Runtime) reshow(n *html.Node) {
+func (r *Runtime) reshow(n *webdom.Node) {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return

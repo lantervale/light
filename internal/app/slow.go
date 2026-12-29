@@ -132,7 +132,7 @@ func typing(doc *ui.Document) bool {
 
 // takesText reports whether n is a field a text is typed in.
 func takesText(n *ui.Node) bool {
-	switch n.Tag().String() {
+	switch n.TagName() {
 	case "textarea":
 		return true
 	case "input":

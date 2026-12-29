@@ -52,6 +52,10 @@ func TestTheCrashLogIsInTheFolderGiven(t *testing.T) {
 
 func TestADrivenLightsCrashLogIsNotThePersons(t *testing.T) {
 	t.Setenv("EMBER_CRASH_DIR", "")
+	temporary := t.TempDir()
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, temporary)
+	}
 
 	got := (&globals.Profile{}).CrashLog(true)
 

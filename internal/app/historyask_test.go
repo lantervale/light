@@ -197,7 +197,7 @@ func TestAQuestionIsAnsweredByWhatThePagesSaid(t *testing.T) {
 		}
 		return link == nil
 	})
-	s.clickAt(link.Box().Center())
+	s.clickAt(s.doc.BorderBox(link).Center())
 	s.until("the match opens", func() bool { return s.browser.Tab().Current() == site+"/charging" })
 }
 
@@ -358,7 +358,7 @@ func TestAMatchForgetsItsPageOrExcludesItsSite(t *testing.T) {
 			}
 			return button == nil
 		})
-		s.clickAt(button.Box().Center())
+		s.clickAt(s.doc.BorderBox(button).Center())
 		s.frame()
 	}
 	first := s.recalledRows()[0]

@@ -25,7 +25,7 @@ func TestANodeGoesFromADocumentToTheOneOfAKinsFrame(t *testing.T) {
 	s.running("", "one", "inner", "far", "boxed")
 	s.framedText("x")
 
-	shows := func() string { return s.session().pages[s.browser.Tab().Current()].Doc.Body().Text() }
+	shows := func() string { return wordsUnder(s.session().pages[s.browser.Tab().Current()].Doc.Body()) }
 
 	s.does("", `window.d = one.contentDocument; window.p = document.getElementById("mine");
 		p.onclick = () => { window.clicked = (window.clicked || 0) + 1; }; d.body.appendChild(p);`)

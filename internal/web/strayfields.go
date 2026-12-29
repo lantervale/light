@@ -2,13 +2,15 @@ package web
 
 import (
 	"bytes"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
+
+	"github.com/lantervale/ember/dom"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // A form owns the fields written between its two tags, though the parser may
@@ -19,10 +21,7 @@ import (
 // strayFields are the fields a page's parser gave a form they are not in,
 // each with its form.
 type strayFields struct {
-	form map[*html.Node]*html.Node
-	// ids are what names, to ui, each form that has any: its own id, or
-	// one light gives what ui has of it.
-	ids map[*html.Node]string
+	form map[*webdom.Node]*webdom.Node
 }
 
 // The attributes that mark, for one parse, a form and the fields written in it.
@@ -31,10 +30,10 @@ const (
 	fieldMark = "light-form-of"
 )
 
-//nolint:gochecknoglobals,exhaustive // the elements a form owns, not every element there is
-var owned = map[atom.Atom]bool{
-	atom.Button: true, atom.Fieldset: true, atom.Img: true, atom.Input: true, atom.Object: true, atom.Output: true,
-	atom.Select: true, atom.Textarea: true,
+//nolint:gochecknoglobals // a constant list: the elements a form owns
+var owned = map[string]bool{
+	webdom.Button: true, webdom.Fieldset: true, webdom.Img: true, webdom.Input: true, webdom.Object: true,
+	webdom.Output: true, webdom.Select: true, webdom.Textarea: true,
 }
 
 // tags are what a pass over the tags of a page tells of its forms: whether
@@ -47,16 +46,16 @@ type tags struct {
 
 // met tells of a tag, and answers the mark of a form or of a field of one,
 // "" for any other.
-func (t *tags) met(name atom.Atom, ends bool) string {
+func (t *tags) met(name string, ends bool) string {
 	switch {
-	case name == atom.Template && ends:
+	case name == webdom.Template && ends:
 		t.templates = max(t.templates-1, 0)
-	case name == atom.Template:
+	case name == webdom.Template:
 		t.templates++
 	case t.templates > 0:
-	case name == atom.Form && ends:
+	case name == webdom.Form && ends:
 		t.open = false
-	case name == atom.Form && !t.open:
+	case name == webdom.Form && !t.open:
 		t.open = true
 		t.fields = append(t.fields, 0)
 		return formMark
@@ -67,14 +66,12 @@ func (t *tags) met(name atom.Atom, ends bool) string {
 	return ""
 }
 
-// parsePage reads the HTML of a page, and which of its fields are stray.
-func parsePage(text string, scripts bool) (*html.Node, strayFields, error) {
-	parse := func(text string) (*html.Node, error) {
-		return html.ParseWithOptions(strings.NewReader(text), html.ParseOptionEnableScripting(scripts))
-	}
-	root, err := parse(text)
+// parseUpTo reads the HTML of a page up to so many elements, and which of its fields are
+// stray. The page's extent says where it was cut.
+func parseUpTo(text string, scripts bool, most int) (*webdom.Node, strayFields, *extent, error) {
+	root, last, err := webdom.ParseUpTo(text, scripts, most)
 	if err != nil {
-		return nil, strayFields{}, err
+		return nil, strayFields{}, nil, err
 	}
 	order, strays := attributeOrder(nil), strayFields{}
 	var written []int
@@ -85,34 +82,35 @@ func parsePage(text string, scripts bool) (*html.Node, strayFields, error) {
 	}
 
 	if !slices.Equal(written, within(root)) {
-		if marked, failed := parse(markFields(text)); failed == nil {
-			root, strays = marked, unmark(marked)
+		if marked, end, failed := webdom.ParseUpTo(markFields(text), scripts, most); failed == nil {
+			root, strays, last = marked, unmark(marked), end
 		}
 	}
 	order.restore(root)
-	return root, strays, nil
+
+	return root, strays, &extent{last: last, most: most}, nil
 }
 
 // formed reports whether a form is under n.
-func formed(n *html.Node) bool {
-	return firstUnder(n, func(n *html.Node) bool { return n.DataAtom == atom.Form }) != nil
+func formed(n *webdom.Node) bool {
+	return firstUnder(n, func(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Form) }) != nil
 }
 
 // within counts the fields that are in each form under n.
-func within(n *html.Node) []int {
+func within(n *webdom.Node) []int {
 	var counts []int
-	var walk func(n *html.Node, form int)
-	walk = func(n *html.Node, form int) {
+	var walk func(n *webdom.Node, form int)
+	walk = func(n *webdom.Node, form int) {
 		switch {
-		case n.DataAtom == atom.Template:
+		case webdom.IsHTML(n, webdom.Template):
 			return
-		case n.DataAtom == atom.Form:
+		case webdom.IsHTML(n, webdom.Form):
 			form = len(counts)
 			counts = append(counts, 0)
-		case form >= 0 && owned[n.DataAtom]:
+		case form >= 0 && owned[htmlName(n)]:
 			counts[form]++
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			walk(c, form)
 		}
 	}
@@ -138,7 +136,7 @@ func markFields(markup string) string {
 		// Reading the name of a tag writes it in lower case where it is.
 		raw := bytes.Clone(z.Raw())
 		name, _ := z.TagName()
-		mark := met.met(atom.Lookup(name), kind == html.EndTagToken)
+		mark := met.met(string(name), kind == html.EndTagToken)
 		if mark == "" {
 			_, _ = out.Write(raw)
 			continue
@@ -151,64 +149,49 @@ func markFields(markup string) string {
 }
 
 // unmark takes the marks off the elements under root, and answers the
-// fields that are not in the form they were written in.
-func unmark(root *html.Node) strayFields {
-	strays := strayFields{form: map[*html.Node]*html.Node{}, ids: map[*html.Node]string{}}
-	forms := map[string]*html.Node{}
-	var walk func(n, in *html.Node)
-	walk = func(n, in *html.Node) {
-		if number, marked := unmarked(n, formMark); marked && n.DataAtom == atom.Form {
+// fields that are not in the form they were written in, each tied to
+// it unless it says itself which form it is of.
+func unmark(root *webdom.Node) strayFields {
+	strays := strayFields{form: map[*webdom.Node]*webdom.Node{}}
+	forms := map[string]*webdom.Node{}
+	var walk func(n, in *webdom.Node)
+	walk = func(n, in *webdom.Node) {
+		if number, marked := unmarked(n, formMark); marked && webdom.IsHTML(n, webdom.Form) {
 			forms[number] = n
 		}
 		if number, marked := unmarked(n, fieldMark); marked {
 			if form := forms[number]; form != nil && form != in {
 				strays.form[n] = form
+				if _, says := lookup(n, tagForm); !says {
+					dom.SetFormOf(n, form)
+				}
 			}
 		}
-		if n.DataAtom == atom.Form {
+		if webdom.IsHTML(n, webdom.Form) {
 			in = n
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			walk(c, in)
 		}
 	}
 	walk(root, nil)
 
-	for _, form := range strays.form {
-		if strays.ids[form] == "" {
-			strays.ids[form] = strays.named(form)
-		}
-	}
 	return strays
 }
 
 // unmarked is the value of a mark of n, taken off it.
-func unmarked(n *html.Node, mark string) (string, bool) {
-	for i, a := range n.Attr {
-		if a.Key == mark {
-			n.Attr = append(n.Attr[:i:i], n.Attr[i+1:]...)
-			return a.Val, true
-		}
+func unmarked(n *webdom.Node, mark string) (string, bool) {
+	value, marked := webdom.Attr(n, mark)
+	if marked {
+		webdom.RemoveAttr(n, mark)
 	}
-	return "", false
-}
 
-// named is what names form to ui: its id, or one of light's.
-func (s strayFields) named(form *html.Node) string {
-	if id := attr(form, "id"); id != "" {
-		return id
-	}
-	taken := slices.Collect(maps.Values(s.ids))
-	for number := 1; ; number++ {
-		if name := formMark + "-" + strconv.Itoa(number); !slices.Contains(taken, name) {
-			return name
-		}
-	}
+	return value, marked
 }
 
 // of is the form n was written in, nil for a field that is in its form, was
 // moved, or says itself which form it is of.
-func (s strayFields) of(n *html.Node) *html.Node {
+func (s strayFields) of(n *webdom.Node) *webdom.Node {
 	form := s.form[n]
 	if form == nil || topOf(form) != topOf(n) {
 		return nil
@@ -219,29 +202,16 @@ func (s strayFields) of(n *html.Node) *html.Node {
 	return form
 }
 
-func topOf(n *html.Node) *html.Node {
-	for n.Parent != nil {
-		n = n.Parent
+func topOf(n *webdom.Node) *webdom.Node {
+	for webdom.Parent(n) != nil {
+		n = webdom.Parent(n)
 	}
 	return n
 }
 
-// nameStray is what has ui find the form of a stray field: a form attribute on
-// what it has of the field, and an id on what it has of the form. The
-// page's scripts read the tree, and see neither.
-func (b *builder) nameStray(n *html.Node) (string, string) {
-	if id := b.strays.ids[n]; id != "" && attr(n, "id") == "" {
-		return "id", id
-	}
-	if form := b.strays.of(n); form != nil {
-		return tagForm, b.strays.ids[form]
-	}
-	return "", ""
-}
-
 // FormOf is the form a stray field of the page was written in, nil for any
 // other element.
-func (t *Tree) FormOf(n *html.Node) *html.Node { return t.b.strays.of(n) }
+func (t *Tree) FormOf(n *webdom.Node) *webdom.Node { return t.b.strays.of(n) }
 
 // Strays reports whether the page has fields written in a form they are not
 // in.
@@ -249,7 +219,7 @@ func (t *Tree) Strays() bool { return len(t.b.strays.form) > 0 }
 
 // settleStrays has a field and its form be apart from then on, once a script
 // moves one of them without the other, as it moves n.
-func (t *Tree) settleStrays(n *html.Node) {
+func (t *Tree) settleStrays(n *webdom.Node) {
 	if !t.Strays() {
 		return
 	}
@@ -258,37 +228,19 @@ func (t *Tree) settleStrays(n *html.Node) {
 			continue
 		}
 		delete(t.b.strays.form, field)
-		if _, says := lookup(field, tagForm); !says && t.shown[field] != nil {
-			t.shown[field].RemoveAttr(tagForm)
-		}
 	}
 }
 
-// restray follows a script that changed the attribute name of n: a field
-// that says its form is no stray, nor once it says none any more, and a form
-// with stray fields is named to ui by the id it now has.
-func (t *Tree) restray(n *html.Node, name string) {
-	strays := t.b.strays
-	switch {
-	case name == tagForm:
-		delete(strays.form, n)
-	case name == "id" && strays.ids[n] != "":
-		strays.ids[n] = strays.named(n)
-		t.nameAgain(n)
-		for field := range strays.form {
-			t.nameAgain(field)
-		}
+// restray follows a script that changed the attribute name of n: a field that says
+// its form is no stray, nor once it says none any more.
+func (t *Tree) restray(n *webdom.Node, name string) {
+	if name == tagForm {
+		delete(t.b.strays.form, n)
 	}
 }
 
-func (t *Tree) nameAgain(n *html.Node) {
-	if name, value := t.b.nameStray(n); name != "" && t.shown[n] != nil {
-		t.shown[n].SetAttr(name, value)
-	}
-}
-
-func under(n, above *html.Node) bool {
-	for ; n != nil; n = n.Parent {
+func under(n, above *webdom.Node) bool {
+	for ; n != nil; n = webdom.Parent(n) {
 		if n == above {
 			return true
 		}

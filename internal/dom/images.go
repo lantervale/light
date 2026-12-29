@@ -5,11 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // What a page's img has of its picture, as its complete and decode()
@@ -28,7 +27,7 @@ func (r *Runtime) imageOps() {
 	r.ops["imageSizes"] = r.of(r.imageSizes)
 }
 
-func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) imageStateOp(n *webdom.Node, _ arguments) (any, error) {
 	return r.imageState(n), nil
 }
 
@@ -36,7 +35,7 @@ func (r *Runtime) imageStateOp(n *html.Node, _ arguments) (any, error) {
 // none, unseen when ui will not ask for it (a lazy img out of the page, and
 // any of another document than the page's, which loads nothing), loading
 // until ui has it, then ready, or broken when ui could not fetch or read it.
-func (r *Runtime) imageState(n *html.Node) string {
+func (r *Runtime) imageState(n *webdom.Node) string {
 	if !namesAPicture(n) {
 		return imageNone
 	}
@@ -73,7 +72,7 @@ func (r *Runtime) imageState(n *html.Node) string {
 // unchosen is how far the img n of the page is, that has pictures to choose
 // from and shows none: loading until ui has chosen, then what an img of no
 // picture is, broken when it has a src.
-func (r *Runtime) unchosen(n *html.Node) string {
+func (r *Runtime) unchosen(n *webdom.Node) string {
 	shown := r.tree.Node(n)
 	if shown == nil || lazy(n) {
 		return imageLoading
@@ -99,7 +98,7 @@ func (r *Runtime) unchosen(n *html.Node) string {
 
 // pictureOf is the address of the picture the img n shows, or loads out of
 // the page, "" for none or for one ui has yet to choose.
-func (r *Runtime) pictureOf(n *html.Node) string {
+func (r *Runtime) pictureOf(n *webdom.Node) string {
 	if shown := r.tree.Node(n); shown != nil {
 		if address, _ := ui.PictureOf(shown); address != "" {
 			return address
@@ -116,7 +115,7 @@ func (r *Runtime) pictureOf(n *html.Node) string {
 // imageSizes are the width and the height of the img n as it is laid out,
 // -1 for one that is not, then those of its picture, 0 until ui has it: a
 // picture chosen for a denser screen counts as that many times smaller.
-func (r *Runtime) imageSizes(n *html.Node, _ arguments) (any, error) {
+func (r *Runtime) imageSizes(n *webdom.Node, _ arguments) (any, error) {
 	r.fresh()
 	laid, natural := geom.V2(-1, -1), geom.Vec2{}
 
@@ -137,9 +136,9 @@ func (r *Runtime) imageSizes(n *html.Node, _ arguments) (any, error) {
 
 // densityOf is the density an img or a source beside it gives the picture
 // at address in its srcset ("a.png 2x"), 1 for none.
-func densityOf(n *html.Node, address string) float32 {
-	sets := []*html.Node{n}
-	if parent := n.Parent; parent != nil && parent.DataAtom == atom.Picture {
+func densityOf(n *webdom.Node, address string) float32 {
+	sets := []*webdom.Node{n}
+	if parent := webdom.Parent(n); parent != nil && webdom.IsHTML(parent, webdom.Picture) {
 		sets = append(sets, kids(parent, true)...)
 	}
 	for _, of := range sets {
@@ -154,21 +153,21 @@ func densityOf(n *html.Node, address string) float32 {
 // elsewhere reports whether n is of no document that loads anything: one a
 // script made, by a parser or by hand, or a template's. Pages read markup
 // they do not trust there.
-func (r *Runtime) elsewhere(n *html.Node) bool { return r.home(n) != nil || r.templated(n) }
+func (r *Runtime) elsewhere(n *webdom.Node) bool { return r.home(n) != nil || r.templated(n) }
 
 // templated reports whether n is of a template's document: in what one
 // holds, or in what was cloned or taken out of it and put nowhere since.
-func (r *Runtime) templated(n *html.Node) bool {
-	for n.Parent != nil {
-		n = n.Parent
+func (r *Runtime) templated(n *webdom.Node) bool {
+	for webdom.Parent(n) != nil {
+		n = webdom.Parent(n)
 	}
-	return r.loose[n] || n != r.tree.Root() && r.tree.InTemplate(n)
+	return about(n).loose || n != r.tree.Root() && r.tree.InTemplate(n)
 }
 
 // takeOut takes n out of its parent, and keeps that a template's document
 // made it.
-func (r *Runtime) takeOut(n *html.Node) {
-	templated := n.Parent != nil && r.templated(n)
+func (r *Runtime) takeOut(n *webdom.Node) {
+	templated := webdom.Parent(n) != nil && r.templated(n)
 	r.tree.Remove(n)
 	if templated {
 		r.loosen(n)
@@ -176,11 +175,8 @@ func (r *Runtime) takeOut(n *html.Node) {
 }
 
 // loosen notes n, the top of a tree that is nowhere, as a template's.
-func (r *Runtime) loosen(n *html.Node) {
-	if r.loose == nil {
-		r.loose = map[*html.Node]bool{}
-	}
-	r.loose[n] = true
+func (r *Runtime) loosen(n *webdom.Node) {
+	r.note(n, func(k *nodeRecord) { k.loose = true })
 }
 
 // htmlSpaces are the characters HTML takes for a space.
@@ -217,7 +213,7 @@ func listedDensity(set, address string) (float32, bool) {
 
 // namesAPicture reports whether the img n names a picture: by its src, or
 // by one to choose.
-func namesAPicture(n *html.Node) bool {
+func namesAPicture(n *webdom.Node) bool {
 	_, src := attribute(n, "src")
 
 	return src || choosesAPicture(n)
@@ -225,7 +221,7 @@ func namesAPicture(n *html.Node) bool {
 
 // namesNothing reports whether the img n has an empty src alone: there is
 // nothing to ask for, and it is broken at once.
-func namesNothing(n *html.Node) bool {
+func namesNothing(n *webdom.Node) bool {
 	src, has := attribute(n, "src")
 
 	return has && strings.Trim(src, htmlSpaces) == "" && !choosesAPicture(n)
@@ -233,16 +229,16 @@ func namesNothing(n *html.Node) bool {
 
 // choosesAPicture reports whether the img n has pictures to choose from, in
 // its srcset or in a source of the picture element it is in.
-func choosesAPicture(n *html.Node) bool {
+func choosesAPicture(n *webdom.Node) bool {
 	if offersPictures(n) {
 		return true
 	}
-	parent := n.Parent
-	if parent == nil || parent.DataAtom != atom.Picture {
+	parent := webdom.Parent(n)
+	if parent == nil || !webdom.IsHTML(parent, webdom.Picture) {
 		return false
 	}
-	for c := parent.FirstChild; c != nil && c != n; c = c.NextSibling {
-		if c.DataAtom == atom.Source && offersPictures(c) {
+	for c := webdom.FirstChild(parent); c != nil && c != n; c = webdom.NextSibling(c) {
+		if webdom.IsHTML(c, webdom.Source) && offersPictures(c) {
 			return true
 		}
 	}
@@ -251,7 +247,7 @@ func choosesAPicture(n *html.Node) bool {
 
 // offersPictures reports whether the srcset of n, an img or a source, lists
 // an address.
-func offersPictures(n *html.Node) bool {
+func offersPictures(n *webdom.Node) bool {
 	set, _ := attribute(n, "srcset")
 
 	return strings.Trim(set, htmlSpaces+",") != ""
@@ -259,17 +255,17 @@ func offersPictures(n *html.Node) bool {
 
 // watchImage has the img n told of its picture by load or error once
 // ui has it or could not get it.
-func (r *Runtime) watchImage(n *html.Node) {
-	if n.Type != html.ElementNode || n.DataAtom != atom.Img || slices.Contains(r.images, n) {
+func (r *Runtime) watchImage(n *webdom.Node) {
+	if !webdom.IsHTML(n, webdom.Img) || slices.Contains(r.images, n) {
 		return
 	}
 	r.images = append(r.images, n)
 }
 
 // watchImagesIn watches the imgs of n and below.
-func (r *Runtime) watchImagesIn(n *html.Node) {
+func (r *Runtime) watchImagesIn(n *webdom.Node) {
 	r.watchImage(n)
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		r.watchImagesIn(c)
 	}
 }
@@ -277,7 +273,7 @@ func (r *Runtime) watchImagesIn(n *html.Node) {
 // tellImages fires load or error at each img watched whose picture ui
 // has or could not get, in the order they were watched, and forgets it.
 func (r *Runtime) tellImages() {
-	var told []*html.Node
+	var told []*webdom.Node
 	for _, n := range r.images {
 		if lazy(n) && !r.laidOut(n) {
 			continue
@@ -293,19 +289,19 @@ func (r *Runtime) tellImages() {
 			told = append(told, n)
 		}
 	}
-	r.images = slices.DeleteFunc(r.images, func(n *html.Node) bool { return slices.Contains(told, n) })
+	r.images = slices.DeleteFunc(r.images, func(n *webdom.Node) bool { return slices.Contains(told, n) })
 }
 
 // lazy reports whether the img n loads only once it is rendered, near
 // the viewport: light tells it nothing until it is laid out.
-func lazy(n *html.Node) bool {
+func lazy(n *webdom.Node) bool {
 	loading, _ := attribute(n, "loading")
 	return strings.EqualFold(loading, "lazy")
 }
 
 // laidOut reports whether ui laid the img n out: false for one of no
 // box, as under display: none.
-func (r *Runtime) laidOut(n *html.Node) bool {
+func (r *Runtime) laidOut(n *webdom.Node) bool {
 	shown := r.tree.Node(n)
 	if shown == nil {
 		return false

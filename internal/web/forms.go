@@ -64,8 +64,9 @@ type Submission struct {
 // submitter of its form when clicked, for ui submits the form next and
 // sent sends it. The page's scripts, when they run, are asked in its place
 // (Tree.Submit) and hear Enter in a field themselves (Tree.Heard).
-func (b *builder) submits(control *ui.Node) {
+func submits(control *ui.Node) {
 	ui.OnClick(func() {
+		b := builderOf(control)
 		form := SubmittedBy(control)
 		switch {
 		case form == nil:
@@ -80,8 +81,9 @@ func (b *builder) submits(control *ui.Node) {
 // sent has form sent once ui submitted it: by a click on its submit
 // button, Enter in its field, the button or the form alone as HTML's
 // implicit submission has it, once its fields are valid.
-func (b *builder) sent(form *ui.Node) {
+func sent(form *ui.Node) {
 	ui.OnSubmit(func() {
+		b := builderOf(form)
 		submitter := b.pressed
 		b.pressed = nil
 		if b.scripted() {
@@ -184,7 +186,7 @@ func SubmittedBy(control *ui.Node) *ui.Node {
 // disabled or not.
 func submitting(control *ui.Node) bool {
 	kind := kindOf(control)
-	switch control.Tag().String() {
+	switch control.TagName() {
 	case tagButton:
 		return kind == typeSubmit || kind != tagButton && kind != typeReset && !commands(control)
 	case tagInput:
@@ -201,7 +203,7 @@ func disabled(control *ui.Node) bool {
 		return true
 	}
 	for in, at := control, control.Parent(); at != nil; in, at = at, at.Parent() {
-		if at.Tag().String() != "fieldset" {
+		if at.TagName() != "fieldset" {
 			continue
 		}
 		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
@@ -214,7 +216,7 @@ func disabled(control *ui.Node) bool {
 
 func firstLegend(fieldset *ui.Node) *ui.Node {
 	for _, held := range fieldset.Children() {
-		if !held.IsText() && held.Tag().String() == "legend" {
+		if !held.IsText() && held.TagName() == "legend" {
 			return held
 		}
 	}
@@ -235,7 +237,7 @@ func commands(button *ui.Node) bool {
 // under any type but those of the other controls, one HTML does not know
 // included.
 func submitsImplicitly(field *ui.Node) bool {
-	if field.Tag().String() != tagInput {
+	if field.TagName() != tagInput {
 		return false
 	}
 	switch kindOf(field) {
@@ -257,10 +259,15 @@ func kindOf(control *ui.Node) string {
 // FormOf is the form control is of, nil for none: the one its form
 // attribute names by its id, else the one it is in.
 func FormOf(control *ui.Node) *ui.Node {
+	if b := builderOf(control); b != nil {
+		if form := b.strays.of(control); form != nil {
+			return form
+		}
+	}
 	if id, named := control.Attr("form"); named {
 		var form *ui.Node
 		top(control).Walk(func(n *ui.Node) bool {
-			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.Tag().String() == tagForm {
+			if of, _ := n.Attr("id"); form == nil && !n.IsText() && of == id && n.TagName() == tagForm {
 				form = n
 			}
 			return form == nil
@@ -268,7 +275,7 @@ func FormOf(control *ui.Node) *ui.Node {
 		return form
 	}
 	for at := control.Parent(); at != nil; at = at.Parent() {
-		if !at.IsText() && at.Tag().String() == tagForm {
+		if !at.IsText() && at.TagName() == tagForm {
 			return at
 		}
 	}
@@ -371,7 +378,7 @@ func (b *builder) entries(form, submitter *ui.Node) []Entry {
 		}
 		name, _ := n.Attr("name")
 		_, disabled := n.Attr("disabled")
-		tag := n.Tag().String()
+		tag := n.TagName()
 		if name == "" || disabled || (tag != tagButton && tag != tagInput && tag != tagSelect && tag != tagTextarea) ||
 			FormOf(n) != form {
 			return true

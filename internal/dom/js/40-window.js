@@ -16,7 +16,7 @@ const shown = (value, depth = 0, seen = new Set()) => {
   }
   if (value instanceof Error) return value.stack ? own(value.stack) : `${value.name}: ${value.message}`;
   if (value instanceof Element) {
-    const classes = value.className ? "." + value.className.trim().split(/\s+/).join(".") : "";
+    const classes = [...value.classList].map((name) => "." + name).join("");
     return `<${value.localName}${value.id ? "#" + value.id : ""}${classes}>`;
   }
   if (value instanceof Text) return JSON.stringify(value.data);
@@ -742,8 +742,50 @@ const attachShadow = (element, init) => {
   });
   shadows.set(element, root);
   shadowsMade = true;
+  if (init.clonable) clonableShadows = true;
   hostTags.add(CSS.escape(local));
   return root;
+};
+
+// withShadowsOf is the copy of node that light just made, of number ref, with copies of the
+// shadow trees that are clonable. Its elements are built by their classes once these are
+// there, so that a class finds the one its element was copied with.
+const withShadowsOf = (node, ref, deep) => {
+  const before = heldBack;
+  let copy;
+  heldBack = true;
+  try {
+    copy = wrap(ref);
+    copyShadows(node, copy, deep);
+  } finally {
+    heldBack = before;
+  }
+
+  if (!heldBack && definitions.size > 0) upgradeWithin(copy);
+  return copy;
+};
+// upgradeWithin has node and all under it, in shadow trees too, built by their classes.
+const upgradeWithin = (node) => {
+  if (node instanceof HTMLElement) upgrade(node);
+  if (shadows.has(node)) upgradeWithin(shadows.get(node));
+  for (const child of kidsOf(node)) if (child instanceof Element) upgradeWithin(child);
+};
+// copyShadows gives copy, a copy of element, a copy of its shadow tree where that is
+// clonable, and when the copy is deep, those under element to what they were copied to.
+const copyShadows = (element, copy, deep) => {
+  const root = shadows.get(element);
+  if (root && root.clonable) {
+    const made = attachShadow(copy, root);
+    shadowStates.get(made).declared = shadowStates.get(root).declared;
+    for (const child of kidsOf(root)) insert(made, nodeCopy(child, true), null);
+  }
+  if (!deep) return;
+
+  if (element instanceof HTMLTemplateElement) copyShadows(element.content, copy.content, true);
+  const copies = kidsOf(copy);
+  kidsOf(element).forEach((child, i) => {
+    if (child instanceof Element) copyShadows(child, copies[i], true);
+  });
 };
 
 // Markup declares a shadow root with a template that says its mode: what
@@ -772,12 +814,15 @@ const declaredRoot = (template) => {
   return root;
 };
 
-// declareShadows gives the elements under top the shadow roots their
-// markup, just read, declares, before any of them is built by a class.
+// declareShadows gives the elements under top, and those its templates hold, the shadow
+// roots their markup, just read, declares, before any of them is built by a class.
 const declareIn = (top) => {
-  for (const template of foundIn(top, "template[shadowrootmode]")) {
+  for (const template of foundIn(top, "template")) {
     const root = template.parentNode === top ? null : declaredRoot(template);
-    if (!root) continue;
+    if (!root) {
+      declareIn(template.content);
+      continue;
+    }
     for (const child of kidsOf(template.content)) insert(root, child, null);
     detach(template);
     declareIn(root);

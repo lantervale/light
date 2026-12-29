@@ -17,10 +17,31 @@ func showing(n *ui.Node) string {
 		if c.IsText() {
 			parts[i] = `"` + c.Text() + `"`
 		} else {
-			parts[i] = c.Tag().String()
+			parts[i] = c.TagName()
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// wordsUnder is the text a page can show under n: none of a script's, nor of what
+// is for a browser without scripts, frames, canvases or films, nor of a picture.
+func wordsUnder(n *ui.Node) string {
+	var words strings.Builder
+	n.Walk(func(c *ui.Node) bool {
+		if c.IsText() {
+			words.WriteString(c.Text())
+		}
+
+		switch c.TagName() {
+		case "script", "style", "noscript", "template", "title", "iframe", "canvas",
+			"audio", "embed", "object", "svg", "video":
+			return false
+		}
+
+		return true
+	})
+
+	return words.String()
 }
 
 func TestScriptsChangeThePageAroundWhatUIDoesNotShow(t *testing.T) {
@@ -33,43 +54,44 @@ func TestScriptsChangeThePageAroundWhatUIDoesNotShow(t *testing.T) {
 	const rest = `<p id="second">Two</p><script type="text/plain">data</script>tail<!--c-->`
 	const pic = `<svg id="pic"><path d="M0 0"></path></svg>`
 	for _, c := range []struct{ name, script, html, shown string }{
-		{"nothing", ``, `<!--a--><p id="first">One</p>` + pic + `<!--b-->` + rest, `p svg p "tail"`},
+		{"nothing", ``, `<!--a--><p id="first">One</p>` + pic + `<!--b-->` + rest, `p svg p script "tail"`},
 		{"insertBefore a comment", `box.insertBefore(hr, b)`,
-			`<!--a--><p id="first">One</p>` + pic + `<hr><!--b-->` + rest, `p svg hr p "tail"`},
+			`<!--a--><p id="first">One</p>` + pic + `<hr><!--b-->` + rest, `p svg hr p script "tail"`},
 		{"insertBefore the first comment", `box.insertBefore(hr, box.firstChild)`,
-			`<hr><!--a--><p id="first">One</p>` + pic + `<!--b-->` + rest, `hr p svg p "tail"`},
+			`<hr><!--a--><p id="first">One</p>` + pic + `<!--b-->` + rest, `hr p svg p script "tail"`},
 		{"insertBefore an svg", `box.insertBefore(hr, pic)`,
-			`<!--a--><p id="first">One</p><hr>` + pic + `<!--b-->` + rest, `p hr svg p "tail"`},
+			`<!--a--><p id="first">One</p><hr>` + pic + `<!--b-->` + rest, `p hr svg p script "tail"`},
 		{"insertBefore the last comment", `box.insertBefore(hr, c)`,
 			`<!--a--><p id="first">One</p>` + pic +
 				`<!--b--><p id="second">Two</p><script type="text/plain">data</script>tail<hr><!--c-->`,
-			`p svg p "tail" hr`},
+			`p svg p script "tail" hr`},
 		{"after a comment", `a.after(hr, "x")`,
-			`<!--a--><hr>x<p id="first">One</p>` + pic + `<!--b-->` + rest, `hr "x" p svg p "tail"`},
-		{"a comment removed", `b.remove(); box.removeChild(a)`, `<p id="first">One</p>` + pic + rest, `p svg p "tail"`},
+			`<!--a--><hr>x<p id="first">One</p>` + pic + `<!--b-->` + rest, `hr "x" p svg p script "tail"`},
+		{"a comment removed", `b.remove(); box.removeChild(a)`, `<p id="first">One</p>` + pic + rest,
+			`p svg p script "tail"`},
 		{"a comment replaced", `box.replaceChild(hr, b)`,
-			`<!--a--><p id="first">One</p>` + pic + `<hr>` + rest, `p svg hr p "tail"`},
+			`<!--a--><p id="first">One</p>` + pic + `<hr>` + rest, `p svg hr p script "tail"`},
 		{"an element replaced by a comment", `box.replaceChild(document.createComment("gone"), first)`,
-			`<!--a--><!--gone-->` + pic + `<!--b-->` + rest, `svg p "tail"`},
+			`<!--a--><!--gone-->` + pic + `<!--b-->` + rest, `svg p script "tail"`},
 		{"a comment's text", `b.data = "B"; c.nodeValue += "!"; a.textContent = ""`,
-			`<!----><p id="first">One</p>` + pic + `<!--B-->` + rest[:len(rest)-8] + `<!--c!-->`, `p svg p "tail"`},
+			`<!----><p id="first">One</p>` + pic + `<!--B-->` + rest[:len(rest)-8] + `<!--c!-->`, `p svg p script "tail"`},
 		{"an svg moved", `box.appendChild(pic); box.prepend(box.querySelector("script"))`,
 			`<script type="text/plain">data</script><!--a--><p id="first">One</p><!--b--><p id="second">Two</p>tail<!--c-->` +
 				pic,
-			`p p "tail" svg`},
+			`script p p "tail" svg`},
 		{"an element in an svg, then out of it", `pic.appendChild(hr); const held = box.innerHTML.includes("<hr></svg>");
-			if (held) pic.after(hr)`, `<!--a--><p id="first">One</p>` + pic + `<hr><!--b-->` + rest, `p svg hr p "tail"`},
+			if (held) pic.after(hr)`, `<!--a--><p id="first">One</p>` + pic + `<hr><!--b-->` + rest, `p svg hr p script "tail"`},
 		{"an element built around what is not shown", `const d = document.createElement("div");
 			d.innerHTML = "<!--x--><b>y</b><svg><g></g></svg>z<template><i>t</i></template>"; box.insertBefore(d, b);
 			d.insertBefore(hr, d.childNodes[2])`,
 			`<!--a--><p id="first">One</p>` + pic +
 				`<div><!--x--><b>y</b><hr><svg><g></g></svg>z<template><i>t</i></template></div><!--b-->` + rest,
-			`p svg div p "tail"`},
+			`p svg div p script "tail"`},
 		{"a fragment with a comment", `const f = document.createDocumentFragment();
 			f.append(document.createComment("f"), hr, "t"); box.insertBefore(f, pic)`,
-			`<!--a--><p id="first">One</p><!--f--><hr>t` + pic + `<!--b-->` + rest, `p hr "t" svg p "tail"`},
+			`<!--a--><p id="first">One</p><!--f--><hr>t` + pic + `<!--b-->` + rest, `p hr "t" svg p script "tail"`},
 		{"a template's content", `box.insertBefore(tpl.content.cloneNode(true), b)`,
-			`<!--a--><p id="first">One</p>` + pic + `<li>row</li><!--kept--><!--b-->` + rest, `p svg li p "tail"`},
+			`<!--a--><p id="first">One</p>` + pic + `<li>row</li><!--kept--><!--b-->` + rest, `p svg li p script "tail"`},
 		{"cloneNode", `const copy = box.cloneNode(true); copy.id = "copy"; const same = copy.innerHTML === box.innerHTML;
 			if (same && copy.firstChild.nodeType === 8 && !copy.firstChild.isConnected)
 				box.replaceChildren(copy.childNodes[1], copy.childNodes[2])`,
@@ -77,7 +99,7 @@ func TestScriptsChangeThePageAroundWhatUIDoesNotShow(t *testing.T) {
 		{"innerHTML", `first.innerHTML = "<!--x--><b>y</b><svg><g></g></svg>z"; second.textContent = "";
 			box.insertBefore(hr, first.nextSibling)`,
 			`<!--a--><p id="first"><!--x--><b>y</b><svg><g></g></svg>z</p><hr>` + pic + `<!--b--><p id="second"></p>` +
-				`<script type="text/plain">data</script>tail<!--c-->`, `p hr svg p "tail"`},
+				`<script type="text/plain">data</script>tail<!--c-->`, `p hr svg p script "tail"`},
 		{"textContent", `box.textContent = "only"`, `only`, `"only"`},
 		{"textContent of nothing", `box.textContent = ""`, ``, ``},
 		{"normalize", `box.replaceChildren("a", "", a, "b", "", "c", hr, ""); const before = box.childNodes.length;

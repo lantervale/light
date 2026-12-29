@@ -5,9 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"golang.org/x/net/html"
-
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // treeOf is the tree of a page of that markup.
@@ -18,11 +17,11 @@ func treeOf(markup string) *web.Tree {
 
 // firstOf is the first element of the page of that id, found by reading
 // the page from its start.
-func firstOf(n *html.Node, id string) *html.Node {
-	if n.Type == html.ElementNode && web.IDOf(n) == id {
+func firstOf(n *webdom.Node, id string) *webdom.Node {
+	if webdom.KindOf(n) == webdom.KindElement && web.IDOf(n) == id {
 		return n
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		if found := firstOf(c, id); found != nil {
 			return found
 		}
@@ -31,14 +30,14 @@ func firstOf(n *html.Node, id string) *html.Node {
 }
 
 // called is the element of the page whose data-n is name.
-func called(t *testing.T, tree *web.Tree, name string) *html.Node {
+func called(t *testing.T, tree *web.Tree, name string) *webdom.Node {
 	t.Helper()
-	var find func(n *html.Node) *html.Node
-	find = func(n *html.Node) *html.Node {
-		if value, _ := tree.Attr(n, "data-n"); n.Type == html.ElementNode && value == name {
+	var find func(n *webdom.Node) *webdom.Node
+	find = func(n *webdom.Node) *webdom.Node {
+		if value, _ := tree.Attr(n, "data-n"); webdom.KindOf(n) == webdom.KindElement && value == name {
 			return n
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			if found := find(c); found != nil {
 				return found
 			}
@@ -157,12 +156,12 @@ func TestTheIDsFollowAnyChange(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
 	tree := treeOf(`<div data-n="top"></div>`)
 	top := called(t, tree, "top")
-	nodes := []*html.Node{top}
+	nodes := []*webdom.Node{top}
 	for range elements {
 		nodes = append(nodes, tree.Element("p", ""))
 	}
-	under := func(n, of *html.Node) bool {
-		for ; n != nil; n = n.Parent {
+	under := func(n, of *webdom.Node) bool {
+		for ; n != nil; n = webdom.Parent(n) {
 			if n == of {
 				return true
 			}
@@ -183,7 +182,7 @@ func TestTheIDsFollowAnyChange(t *testing.T) {
 		default:
 			into := nodes[random.IntN(len(nodes))]
 			if !under(into, n) {
-				tree.Insert(into, n, into.FirstChild)
+				tree.Insert(into, n, webdom.FirstChild(into))
 			}
 		}
 		for i := range ids {

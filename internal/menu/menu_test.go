@@ -87,7 +87,7 @@ func TestAMenuOpensAtThePointWithItsEntries(t *testing.T) {
 		t.Fatal("a closed menu is laid out")
 	}
 	s.open(geom.V2(100, 50))
-	box := s.menu.Node().Box()
+	box := s.doc.BorderBox(s.menu.Node())
 	if !s.menu.IsOpen() || box.X != 100 || box.Y != 50 {
 		t.Fatalf("open %v at %v", s.menu.IsOpen(), box)
 	}
@@ -105,7 +105,7 @@ func TestAMenuOpensAtThePointWithItsEntries(t *testing.T) {
 func TestAMenuOpenedNearAnEdgeStaysInside(t *testing.T) {
 	s := show(t)
 	s.open(geom.V2(width-10, height-10))
-	box := s.menu.Node().Box()
+	box := s.doc.BorderBox(s.menu.Node())
 	if box.X+box.W > width || box.Y+box.H > height || box.X < 0 || box.Y < 0 {
 		t.Fatalf("the menu is at %v in a window of %v by %v", box, width, height)
 	}
@@ -114,7 +114,7 @@ func TestAMenuOpenedNearAnEdgeStaysInside(t *testing.T) {
 func TestAClickChoosesAnEntryAndClosesTheMenu(t *testing.T) {
 	s := show(t)
 	s.open(geom.V2(100, 50))
-	s.clickAt(s.item(3).Box().Center())
+	s.clickAt(s.doc.BorderBox(s.item(3)).Center())
 	if len(s.chosen) != 1 || s.chosen[0] != "source" || s.menu.IsOpen() {
 		t.Fatalf("chosen %v, open %v", s.chosen, s.menu.IsOpen())
 	}
@@ -126,7 +126,7 @@ func TestADisabledEntryIsDimmedAndDoesNothing(t *testing.T) {
 	if v, _ := s.item(0).Attr("aria-disabled"); v != "true" {
 		t.Fatal("a disabled entry isn't marked")
 	}
-	s.clickAt(s.item(0).Box().Center())
+	s.clickAt(s.doc.BorderBox(s.item(0)).Center())
 	if len(s.chosen) != 0 || !s.menu.IsOpen() {
 		t.Fatalf("chosen %v, open %v", s.chosen, s.menu.IsOpen())
 	}
@@ -161,7 +161,7 @@ func TestAPressElsewhereClosesTheMenu(t *testing.T) {
 		t.Fatal("the menu stays open after a press outside it")
 	}
 	s.open(geom.V2(200, 100))
-	if box := s.menu.Node().Box(); box.X != 200 || !s.menu.IsOpen() {
+	if box := s.doc.BorderBox(s.menu.Node()); box.X != 200 || !s.menu.IsOpen() {
 		t.Fatalf("opened again, it is at %v", box)
 	}
 	s.menu.Close()

@@ -709,3 +709,26 @@ func TestACutOfAShotIsTheMeanOfThePixelsItStandsFor(t *testing.T) {
 		}
 	}
 }
+
+func TestADrivenLightEndsOnceItIsAskedTo(t *testing.T) {
+	s := showWith(t, Options{Downloads: t.TempDir()})
+	ctx, ask := context.WithCancel(context.Background())
+	defer ask()
+	driver, err := Drive(ctx, s.Profile, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = driver.Close() })
+	s.world.AddSystems(driver)
+
+	s.frame()
+	if s.world.ShouldQuit() {
+		t.Fatal("a driven light ends before it is asked to")
+	}
+
+	ask()
+	s.frame()
+	if !s.world.ShouldQuit() {
+		t.Error("a driven light asked to end goes on")
+	}
+}

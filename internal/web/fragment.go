@@ -61,7 +61,7 @@ func namesOf(fragment string) []string {
 func anchored(root *ui.Node, name string) *ui.Node {
 	var found *ui.Node
 	root.Walk(func(n *ui.Node) bool {
-		if found == nil && !n.IsText() && n.Tag().String() == "a" {
+		if found == nil && !n.IsText() && n.TagName() == "a" {
 			if of, _ := n.Attr("name"); of == name {
 				found = n
 			}

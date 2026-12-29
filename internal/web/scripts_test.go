@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/html"
-
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/netlog"
 )
@@ -31,13 +31,13 @@ func scripted(t *testing.T, by map[string]answer, path string) (*Page, *netlog.L
 }
 
 // byID is the element of that id in a page's tree, nil for none.
-func (t *Tree) byID(id string) *html.Node {
-	var find func(n *html.Node) *html.Node
-	find = func(n *html.Node) *html.Node {
-		if n.Type == html.ElementNode && attr(n, "id") == id {
+func (t *Tree) byID(id string) *webdom.Node {
+	var find func(n *webdom.Node) *webdom.Node
+	find = func(n *webdom.Node) *webdom.Node {
+		if webdom.KindOf(n) == webdom.KindElement && attr(n, "id") == id {
 			return n
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
+		for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 			if found := find(c); found != nil {
 				return found
 			}
@@ -143,18 +143,20 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 	tree, doc := page.Tree, page.Doc
 	var tags []string
 	var head []*ui.Node
-	for _, n := range tree.Head().Children() {
+	for _, n := range doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
 			head = append(head, n)
 			tags = append(tags, tree.Tag(n))
 		}
 	}
-	if got := strings.Join(tags, " "); got != "title meta link style script script" {
-		t.Errorf("out of sight are %s", got)
+	if got := strings.Join(tags, " "); got != "title meta link style script" {
+		t.Errorf("the head holds %s", got)
 	}
-	if doc.ByID("app") != nil || doc.ByID("inline") != nil || doc.ByID("without") != nil ||
-		strings.TrimSpace(doc.Body().Text()) != "shown" {
-		t.Errorf("the page shows %q, its scripts among its elements", doc.Body().Text())
+	if doc.ByID("without") != nil {
+		t.Error("the page holds elements of what is for browsers without scripts")
+	}
+	if inline := doc.ByID("inline"); inline == nil || inline.Parent() != doc.Body() {
+		t.Error("the script of the body is not in its place")
 	}
 	meta := head[1]
 	if content, _ := meta.Attr("content"); content != "3" || head[0].Text() != "Vault" {
@@ -184,18 +186,18 @@ func TestWithScriptsWhatTheyReadIsKeptOutOfSight(t *testing.T) {
 func theTemplateAndTheNoscriptAreKept(t *testing.T, tree *Tree, doc *ui.Document) {
 	t.Helper()
 	row := tree.byID("row")
-	if row == nil || row.FirstChild != nil || doc.ByID("row") != nil || tree.Node(row) != nil {
-		t.Fatalf("the template is %v, shown as %v", row, doc.ByID("row"))
+	if row == nil || webdom.FirstChild(row) != nil || doc.ByID("row") == nil || tree.Node(row) != doc.ByID("row") {
+		t.Fatalf("the template is %v, held as %v", row, doc.ByID("row"))
 	}
 	content := tree.Content(row)
-	if content == nil || content.FirstChild == nil || content.FirstChild != content.LastChild ||
-		attr(content.FirstChild, "class") != "item" || content.FirstChild.Parent != content {
+	if content == nil || webdom.FirstChild(content) == nil || webdom.FirstChild(content) != webdom.LastChild(content) ||
+		attr(webdom.FirstChild(content), "class") != "item" || webdom.Parent(webdom.FirstChild(content)) != content {
 		t.Errorf("the template's content is %v", content)
 	}
-	without := tree.byID("shown").NextSibling.NextSibling.NextSibling
-	if without.Data != "noscript" || without.FirstChild.Type != html.TextNode ||
-		without.FirstChild.Data != `<p id="without">without</p>` {
-		t.Errorf("the noscript is %v holding %v", without, without.FirstChild)
+	without := webdom.NextSibling(webdom.NextSibling(webdom.NextSibling(tree.byID("shown"))))
+	if webdom.TagName(without) != "noscript" || !webdom.IsText(webdom.FirstChild(without)) ||
+		webdom.Text(webdom.FirstChild(without)) != `<p id="without">without</p>` {
+		t.Errorf("the noscript is %v holding %v", without, webdom.FirstChild(without))
 	}
 	shown := doc.ByID("shown")
 	if tree.Tag(doc.ByID("map")) != "crypt-map" || tree.Tag(shown) != "p" || tree.Tag(doc.Body()) != "body" {
@@ -212,20 +214,25 @@ func TestATreeMakesWhatScriptsAskFor(t *testing.T) {
 	if n := tree.Make(tree.Element("x-gauge", "")); n.TagName() != "x-gauge" || tree.Tag(n) != "x-gauge" {
 		t.Errorf("a custom element is a %s named %s", n.TagName(), tree.Tag(n))
 	}
-	if path := tree.Element("path", "svg"); tree.Make(path) != nil || path.Namespace != "svg" {
-		t.Errorf("ui has %v of an SVG path", tree.Make(path))
+	for _, name := range []string{"path", "a", "title"} {
+		made := tree.Make(tree.Element(name, "svg"))
+		if made.TagName() != name || dom.NamespaceOf(made) != webdom.NamespaceSVG {
+			t.Errorf("ui has a %s of %q for an SVG %s", made.TagName(), dom.NamespaceOf(made), name)
+		}
 	}
 	nodes := tree.Fragment(`lead <b class="k" onclick="x()">bold</b><!--c--><script>never()</script><td>cell</td>`, "div")
-	if len(nodes) != 5 || nodes[0].Type != html.TextNode || nodes[0].Data != "lead " || attr(nodes[1], "class") != "k" ||
-		nodes[2].Type != html.CommentNode || nodes[3].Data != "script" || nodes[3].Parent != nil ||
-		nodes[4].Data != "cell" {
+	if len(nodes) != 5 || !webdom.IsText(nodes[0]) || webdom.Text(nodes[0]) != "lead " || attr(nodes[1], "class") != "k" ||
+		webdom.KindOf(nodes[2]) != webdom.KindComment ||
+		webdom.TagName(nodes[3]) != "script" || webdom.Parent(nodes[3]) != nil ||
+		webdom.Text(nodes[4]) != "cell" {
 		t.Fatalf("the fragment is %d nodes: %v", len(nodes), nodes)
 	}
 	if len(page.Scripts) != 0 {
 		t.Error("a fragment's script is among the page's")
 	}
 	rows := tree.Fragment(`<tr><td>a</td><td>b</td></tr>`, "tbody")
-	if len(rows) != 1 || rows[0].Data != "tr" || rows[0].FirstChild.NextSibling != rows[0].LastChild {
+	if len(rows) != 1 || webdom.TagName(rows[0]) != "tr" ||
+		webdom.NextSibling(webdom.FirstChild(rows[0])) != webdom.LastChild(rows[0]) {
 		t.Errorf("a row read in a tbody is %v", rows)
 	}
 }
@@ -247,7 +254,7 @@ func TestALinkScriptsMadeOpensWhereItSaysThen(t *testing.T) {
 	for _, n := range tree.Fragment("save", "a") {
 		tree.Insert(link, n, nil)
 	}
-	tree.Insert(tree.Of(doc.ByID("into")), link, nil)
+	tree.Insert(doc.ByID("into"), link, nil)
 	made := tree.Node(link)
 	if made == nil || made.Parent() != doc.ByID("into") || made.Text() != "save" {
 		t.Fatalf("the link made shows as %v", made)
@@ -288,13 +295,13 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 		t.Fatalf("the page keeps %+v", page.Scripts)
 	}
 	var kept []string
-	for _, n := range page.Tree.Head().Children() {
+	for _, n := range page.Doc.HTML().Children()[0].Children() {
 		if !n.IsText() {
 			kept = append(kept, page.Tree.Tag(n))
 		}
 	}
 	if got := strings.Join(kept, ","); got != "title,meta,script" {
-		t.Errorf("out of sight the page has %s", got)
+		t.Errorf("the head of the page holds %s", got)
 	}
 	if handler, _ := page.Doc.ByID("p").Attr("onclick"); handler != "go()" {
 		t.Errorf("the handler kept is %q", handler)
@@ -302,13 +309,17 @@ func scriptsAreKeptOnlyWhenTheyRun(t *testing.T) {
 	if href, _ := page.Doc.ByID("a").Attr("href"); href != "/next" {
 		t.Errorf("the link's href is %q", href)
 	}
-	if content := page.Tree.Content(page.Tree.byID("t")); content == nil || content.FirstChild.Data != "b" {
+	content := page.Tree.Content(page.Tree.byID("t"))
+	if content == nil || webdom.TagName(webdom.FirstChild(content)) != "b" {
 		t.Error("the template's content is not kept apart")
 	}
 	srv, seen := answers(t, by)
 	plain := load(t, srv.URL+"/")
-	if plain.Scripted() || seen.has("/app.js") || plain.Doc.ByID("t") != nil {
-		t.Error("without scripts the page keeps one, fetched it, or built its template")
+	if plain.Scripted() || seen.has("/app.js") {
+		t.Error("without scripts the page keeps one, or fetched it")
+	}
+	if template := plain.Doc.ByID("t"); template == nil || len(template.Children()) != 0 {
+		t.Error("without scripts the page has no template, or what it holds is among its elements")
 	}
 	if _, kept := plain.Doc.ByID("p").Attr("onclick"); kept {
 		t.Error("without scripts a handler is kept")

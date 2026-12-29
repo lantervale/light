@@ -79,7 +79,7 @@ const afterCut = (state) => {
 };
 const fragmentFor = (node) => (node.ownerDocument || node).createDocumentFragment();
 const textCopy = (node, at, count) => {
-  const copy = node.cloneNode(false);
+  const copy = nodeCopy(node, false);
   copy.data = node.substringData(at, count);
   return copy;
 };
@@ -106,13 +106,13 @@ const rangeTaken = (state, copying) => {
   if (whole.some((kid) => kid instanceof DocumentType)) refuse("A doctype is not taken out of its document.");
   const [node, offset] = copying ? [] : afterCut(state);
   const part = (kid, inner) => {
-    const copy = kid.cloneNode(false);
+    const copy = nodeCopy(kid, false);
     fragment.appendChild(copy);
     copy.appendChild(rangeTaken(inner, copying));
   };
   if (first instanceof CharacterData) cut(sn, so, sized(sn) - so);
   else if (first) part(first, { sn, so, en: first, eo: sized(first) });
-  for (const kid of whole) fragment.appendChild(copying ? kid.cloneNode(true) : kid);
+  for (const kid of whole) fragment.appendChild(copying ? nodeCopy(kid, true) : kid);
   if (last instanceof CharacterData) cut(en, 0, eo);
   else if (last) part(last, { sn: last, so: 0, en, eo });
   if (!copying) Object.assign(state, { sn: node, so: offset, en: node, eo: offset });
