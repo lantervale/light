@@ -173,9 +173,7 @@ func (r *Runtime) shown(n *webdom.Node) *ui.Node {
 	if u := r.tree.Make(n); u != nil {
 		return u
 	}
-	if u := r.tree.Node(n); u != nil {
-		return u
-	}
+
 	return emberhtml.Div()
 }
 

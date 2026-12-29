@@ -24,9 +24,8 @@ const (
 	cdataTag    = "#cdata-section"
 )
 
-// Scripts read the page's tree as its HTML was read (web.Tree): every
-// element, text and comment, shown or not. What ui shows of a node is
-// asked of the tree, which keeps it like the node.
+// Scripts read and change the nodes the page is shown from (web.Tree): every
+// element, text and comment of them, drawn or not.
 
 // element is the first child of n that is the element of HTML of that name, any
 // for "", nil for none.
@@ -98,7 +97,7 @@ func (r *Runtime) connected(u *ui.Node) bool {
 }
 
 // tagOf is the name the page gave u's element.
-func (r *Runtime) tagOf(u *ui.Node) string { return r.tree.Tag(u) }
+func (r *Runtime) tagOf(u *ui.Node) string { return webdom.TagName(u) }
 
 // nameOf is the name scripts know n by: an element's tag, after its
 // namespace when it is not HTML's ("svg:path"), in braces when it is
@@ -368,9 +367,7 @@ func (r *Runtime) create(a arguments) (any, error) {
 	if isScript(n) {
 		r.force(n, true)
 	}
-	if prefix := a.text(3); prefix != "" {
-		r.note(n, func(k *nodeRecord) { k.prefix = prefix })
-	}
+	webdom.SetPrefix(n, a.text(3))
 	return r.own(n, a, 2), nil
 }
 
@@ -462,9 +459,6 @@ func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	c := webdom.CopyOf(n)
 	if webdom.IsHTML(n, webdom.Template) {
 		r.tree.GiveContent(c)
-	}
-	if prefix := r.prefixOf(n); prefix != "" {
-		r.note(c, func(k *nodeRecord) { k.prefix = prefix })
 	}
 	if about(n).ran {
 		r.neverRuns(c)

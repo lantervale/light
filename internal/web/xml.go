@@ -80,39 +80,39 @@ type XMLScope struct {
 // read into: one root element, its namespaces resolved, CDATA sections
 // as text, nothing guessed, with the prefixes its elements were
 // written with. What is not well-formed is an *XMLError.
-func ParseXML(source string) (*webdom.Node, Prefixes, error) {
-	root, prefixes, _, err := parseXMLUpTo(source, -1)
+func ParseXML(source string) (*webdom.Node, error) {
+	root, _, err := parseXMLUpTo(source, -1)
 
-	return root, prefixes, err
+	return root, err
 }
 
 // parseXMLUpTo is ParseXML up to so many elements that may be drawn, as parseUpTo is for
 // HTML: what comes after them is not read, well-formed or not. -1 is for all.
-func parseXMLUpTo(source string, most int) (*webdom.Node, Prefixes, *extent, error) {
+func parseXMLUpTo(source string, most int) (*webdom.Node, *extent, error) {
 	root := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(source, XMLScope{})
 	p.whole = true
 	p.most = most
 	if err := p.read(root); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 
-	return root, p.prefixes, &extent{last: p.last, most: most}, nil
+	return root, &extent{last: p.last, most: most}, nil
 }
 
 // ParseXMLFragment reads markup as what an element holds, within scope.
-func ParseXMLFragment(markup string, scope XMLScope) ([]*webdom.Node, Prefixes, error) {
+func ParseXMLFragment(markup string, scope XMLScope) ([]*webdom.Node, error) {
 	holder := webdom.NewOfKind(webdom.KindDocument, "", "")
 	p := newXMLParser(markup, scope)
 	if err := p.read(holder); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var nodes []*webdom.Node
 	for c := webdom.FirstChild(holder); c != nil; c = webdom.FirstChild(holder) {
 		webdom.Remove(c)
 		nodes = append(nodes, c)
 	}
-	return nodes, p.prefixes, nil
+	return nodes, nil
 }
 
 type xmlParser struct {
@@ -126,8 +126,7 @@ type xmlParser struct {
 	open          []xmlOpen
 	scope         XMLScope
 	// named are HTML's entities the source names.
-	named    map[string]string
-	prefixes Prefixes
+	named map[string]string
 	// most is how many elements are read, -1 for all, and met how many were. last is the
 	// last of them once one was left out.
 	most, met int
@@ -144,11 +143,10 @@ type xmlOpen struct {
 
 func newXMLParser(source string, scope XMLScope) *xmlParser {
 	p := &xmlParser{
-		source:   source,
-		scope:    scope,
-		most:     -1,
-		d:        xml.NewDecoder(strings.NewReader(source)),
-		prefixes: Prefixes{},
+		source: source,
+		scope:  scope,
+		most:   -1,
+		d:      xml.NewDecoder(strings.NewReader(source)),
 	}
 	p.d.Strict = true
 	p.d.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
@@ -367,9 +365,7 @@ func (p *xmlParser) start(parent *webdom.Node, t xml.StartElement) error {
 		return p.fail("the prefix of %s is not declared", spelled(t.Name))
 	}
 	n := webdom.NewElementNS(space, t.Name.Local)
-	if t.Name.Space != "" {
-		p.prefixes[n] = t.Name.Space
-	}
+	webdom.SetPrefix(n, t.Name.Space)
 	seen := map[xml.Name]bool{}
 	for _, a := range t.Attr {
 		name, failed := p.attribute(a)

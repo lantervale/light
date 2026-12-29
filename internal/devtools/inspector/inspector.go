@@ -28,9 +28,6 @@ type Page struct {
 	// an element of the screen's own Document for a page of light's.
 	Doc  *ui.Document
 	Root *ui.Node
-	// Tag names an element ui has no element for; nil when n.TagName() names
-	// them all.
-	Tag func(n *ui.Node) string
 	// Doctype is whether the tree begins with a doctype.
 	Doctype bool
 	// Area is where the page shows in the Inspector's Document, in the

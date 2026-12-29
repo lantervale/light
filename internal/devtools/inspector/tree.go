@@ -52,15 +52,6 @@ type item struct {
 
 const headTag = "head"
 
-// tag is the name of the element n, "" for a text.
-func (in *Inspector) tag(n *ui.Node) string {
-	if named := in.pageOf(n).Tag; named != nil {
-		return named(n)
-	}
-
-	return n.TagName()
-}
-
 // childrenOf are the nodes the tree shows under n: its children but
 // the text that is only white space, and under an iframe the root of the
 // page it shows.
@@ -138,7 +129,7 @@ func (in *Inspector) build(n *ui.Node, parent *item) *item {
 	in.make(it)
 	open, set := in.state.toggled[n]
 	if !set {
-		open = it.depth < 2 && in.tag(n) != headTag && in.of(n) == nil && in.inner[n] == nil
+		open = it.depth < 2 && n.TagName() != headTag && in.of(n) == nil && in.inner[n] == nil
 	}
 	if open && it.expandable {
 		in.open(it)
@@ -166,7 +157,7 @@ func (in *Inspector) said(it *item) string {
 		return n.Text()
 	}
 	var b strings.Builder
-	b.WriteString(in.tag(n))
+	b.WriteString(n.TagName())
 	b.WriteString(" #" + n.ID() + " ." + strings.Join(classesOf(n), " ") + " ;" + styleOf(n))
 	for _, a := range n.Attrs() {
 		b.WriteString(" " + a.Name + "=" + a.Value)
@@ -220,7 +211,7 @@ func (in *Inspector) say(it *item) {
 		fill(it.row, twist, span("dt-insp-text", cut(spaced(it.n.Text()), long)))
 		return
 	}
-	n, name := it.n, in.tag(it.n)
+	n, name := it.n, it.n.TagName()
 	children := in.childrenOf(n)
 	text, inline := alone(children)
 	it.expandable = len(children) > 0 && !inline
@@ -328,7 +319,7 @@ func (in *Inspector) open(it *item) {
 	it.under = html.Div(ui.Class("dt-insp-kids"))
 	it.close = html.Div(ui.Class("dt-insp-row"), ui.Class("dt-insp-close"),
 		css.Style("padding-left: "+strconv.Itoa(6+it.depth*indent+2*hang)+"px"),
-		html.Span(ui.Class("dt-insp-twist")), closing(in.tag(it.n)))
+		html.Span(ui.Class("dt-insp-twist")), closing(it.n.TagName()))
 	in.rows[it.close] = it
 	it.node.Append(it.under, it.close)
 	in.list(it)
@@ -563,7 +554,7 @@ func (in *Inspector) named(n *ui.Node, query string) bool {
 		return slices.ContainsFunc(classesOf(n), func(c string) bool { return strings.EqualFold(c, query[1:]) })
 	}
 	var b strings.Builder
-	b.WriteString("<" + in.tag(n))
+	b.WriteString("<" + n.TagName())
 	if n.ID() != "" {
 		b.WriteString(` id="` + n.ID() + `"`)
 	}
