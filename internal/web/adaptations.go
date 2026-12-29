@@ -230,7 +230,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "limits",
-		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page built up to %d elements, "+
+		what: fmt.Sprintf("A page's or a sheet's text is read up to %d MB, a page's up to %d elements, "+
 			"which a bar under the header then says, and "+
 			"a picture drawn up to %d MB.", maxBytes>>20, maxElements, maxPicture>>20),
 	},

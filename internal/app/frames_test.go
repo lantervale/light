@@ -413,8 +413,10 @@ func wordsUnder(n *ui.Node) string {
 		}
 
 		switch c.TagName() {
-		case "script", "style", "noscript", "template", "title", "iframe", "canvas":
+		case "script", "style", "template", "title", "iframe", "canvas":
 			return false
+		case "noscript":
+			return len(c.Children()) > 0 && !c.Children()[0].IsText() // elements where no scripts run
 		}
 
 		return true

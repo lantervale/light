@@ -428,7 +428,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	timing.Mark(Built)
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures, page.references, page.extent = b.watch, b.references, b.extent
+	page.pictures, page.references = b.watch, b.references
 	if err = ctx.Err(); err != nil {
 		page.Err = err
 	}
@@ -456,11 +456,11 @@ func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, Prefixes
 		return root, prefixes, nil
 	}
 	page.Source = answer.Text()
-	root, strays, err := parsePage(cut(page.Source), l.Scripts)
+	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	page.strays = strays
+	page.strays, page.extent = strays, extent
 	return root, nil, nil
 }
 

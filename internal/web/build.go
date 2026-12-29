@@ -143,8 +143,6 @@ type builder struct {
 	sheets []stylesheet
 	// styled is what the Document has of each, for a page with a tree.
 	styled map[*webdom.Node]Styled
-	// extent tells whoever shows the page whether it was cut there.
-	extent *extent
 	// tree is the page as scripts read it, nil for a page loaded
 	// without them, and scripts the page's.
 	tree    *Tree
@@ -176,7 +174,6 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
 		held:       map[*webdom.Node]struct{}{},
-		extent:     &extent{},
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, templates: map[*webdom.Node]*webdom.Node{}}
