@@ -162,7 +162,7 @@ var adaptations = []adaptation{
 			"inside it, and what ember's svg reader doesn't draw is a warning.",
 	},
 
-	// The page's elements: linked, dropped, build, link and skipped below.
+	// The page's elements: linked, dropped, build, link and skips below.
 	{
 		name: "linked sheets",
 		what: "A link is fetched as a sheet when its rel is stylesheet and its media isn't print, the first " +
@@ -290,25 +290,20 @@ func build(namespace, tag string) *ui.Node {
 func (b *builder) skips(n *webdom.Node, key string) bool {
 	switch {
 	case b.tree == nil:
-		return skipped(key)
+		return strings.HasPrefix(key, "on")
 	case strings.HasPrefix(key, "on"):
 		if b.tree.handlers == nil {
 			b.tree.handlers = map[string]bool{}
 		}
 		b.tree.handlers[key] = true
 		return false
-	case undrawn(n):
-		return false
-	case key == hrefAttr:
-		if webdom.AtomOf(n) != atom.A {
-			return true
-		}
+	case key == hrefAttr && webdom.AtomOf(n) == atom.A:
 		if _, holds := CodeIn(attr(n, key)); holds {
 			b.tree.linksCode = true
 		}
-		return false
 	}
-	return skipped(key)
+
+	return false
 }
 
 // link makes a, an a element built from n, a link to its href: the href
@@ -321,7 +316,6 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	if href == "" {
 		return
 	}
-	a.SetAttr("href", href)
 	name, saved := lookup(n, "download")
 	if saved && strings.HasPrefix(href, "#") {
 		return
@@ -336,13 +330,6 @@ func (b *builder) link(a *ui.Node, n *webdom.Node) {
 	ui.OnClick(follow).Apply(a)
 	ui.OnPointerEnter(func() { b.links.Over(address) }).Apply(a)
 	ui.OnPointerLeave(func() { b.links.Over("") }).Apply(a)
-}
-
-// skipped reports whether an attribute stays off the element built: a
-// script's handler, autofocus, which would take the focus from light's own
-// window, and href, which link sets on an a alone.
-func skipped(key string) bool {
-	return strings.HasPrefix(key, "on") || key == "autofocus" || key == hrefAttr
 }
 
 // cut is text up to what is read of a page or a sheet.

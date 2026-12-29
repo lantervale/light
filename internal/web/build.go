@@ -702,11 +702,12 @@ func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 	e.SetExactNames(b.exactNames(n))
 
 	for a := range webdom.AttributesOf(n) {
-		name := a.Name
-		if readByHTML(a) {
-			name = a.Local() // an xlink:href is ui's href
+		if a.Namespace == "" {
+			b.attribute(n, e, a.Name, a.Value)
+			continue
 		}
-		b.attribute(n, e, name, a.Value)
+
+		b.spaced(e, a)
 	}
 	if name, value := b.nameStray(n); name != "" {
 		e.SetAttr(name, value)
@@ -717,6 +718,16 @@ func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 // on any element but one of HTML's in a page read as HTML.
 func (b *builder) exactNames(n *webdom.Node) bool {
 	return b.xml || !inHTML(n)
+}
+
+// spaced sets on e an attribute that has a namespace. The language of an element of XML
+// is given as HTML's lang too, which is what ui reads.
+func (b *builder) spaced(e *ui.Node, a webdom.Attribute) {
+	dom.SetAttrNS(e, a.Namespace, a.Name, a.Value)
+
+	if _, said := e.Attr("lang"); !said && a.Namespace == xmlAddress && a.Local() == "lang" {
+		e.SetAttr("lang", a.Value)
+	}
 }
 
 // attribute sets on e, the element built for n, an attribute of n's,
