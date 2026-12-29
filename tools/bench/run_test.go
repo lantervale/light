@@ -67,8 +67,9 @@ func TestALoadIsRecordedForItsWholeWindowAndItsTailCountsFromThePageBeingComplet
 	if open := fake.stoppedAt.Sub(fake.completeAt); open < loadWindow {
 		t.Errorf("the recording stopped %s after the page was complete, want %s at least", open, loadWindow)
 	}
-	sinceStart := ms(fake.completeAt.Sub(fake.startedAt))
-	if want := 2100 - sinceStart; m[MeasureTail] > want || m[MeasureTail] < want-500 {
+	// The recording is saved and read back, and so keeps the wall clock alone.
+	sinceStart := fake.completeAt.Round(0).Sub(fake.startedAt.Round(0))
+	if want := ms(2100*time.Millisecond - sinceStart); m[MeasureTail] > want || m[MeasureTail] < want-500 {
 		t.Errorf("the tail is %.0f ms, want the %.0f ms to the last frame that restyled", m[MeasureTail], want)
 	}
 	if m[MeasureRestyled] != 42 {
