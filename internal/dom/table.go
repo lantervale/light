@@ -120,6 +120,8 @@ func (r *Runtime) elementOps() map[string]op {
 		"laid":         r.on(r.laid),
 		"reveal":       r.on(r.reveal),
 		"scrolled":     r.on(r.scrolled),
+		"scroller":     r.on(r.scroller),
+		"scrolls":      r.on(r.scrolls),
 		"scrollTo":     r.on(r.scrollTo),
 		"scrollBy":     r.on(r.scrollBy),
 		"at":           r.at,

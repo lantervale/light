@@ -3,9 +3,11 @@
 package dom_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const scriptFocusPage = `<!DOCTYPE html>
@@ -63,13 +65,53 @@ func TestAFocusThatWasRefusedDoesNotComeLater(t *testing.T) {
 	assert.Equal(t, "first", s.eval(`document.activeElement.id`))
 }
 
-func TestADialogGivesTheFocusToTheListItBeginsWith(t *testing.T) {
-	s := run(t, scriptFocusPage)
-	s.eval("at('given').innerHTML = `<dialog id=d><div id=list class=list>${tall}</div><button id=b>b</button></dialog>`")
+func TestADialogGivesTheFocusToTheFirstThatTakesIt(t *testing.T) {
+	const (
+		list   = "<div id=list class=list>${tall}</div>"
+		button = "<button id=button>b</button>"
+	)
+	for content, want := range map[string]string{
+		list + button:        "list",
+		button + list:        "button",
+		"<p>text</p>" + list: "list",
+		"<div id=fits class=list>text</div>" + button: "button",
+		"<button disabled>b</button>" + list:          "list",
+		"<p>text</p>":                                 "",
+	} {
+		s := run(t, scriptFocusPage)
+		s.eval("at('given').innerHTML = `<dialog id=d>" + content + "</dialog>`")
 
-	s.eval(`at("d").showModal()`)
+		s.eval(`at("d").showModal()`)
 
-	assert.Equal(t, "list", s.eval(`document.activeElement.id`))
+		assert.Equal(t, want, s.eval(`document.activeElement.id`), content)
+	}
+}
+
+// TestALongDialogOpensInTheTimeOfItsLayout opens one of terms, its button at the end. A style asked
+// of each of its elements took fifteen times its layout.
+func TestALongDialogOpensInTheTimeOfItsLayout(t *testing.T) {
+	const terms = "'<p><span>word</span> <b>b</b></p>'.repeat(3000)"
+	timed := func(open string) float64 {
+		s := run(t, scriptFocusPage)
+		s.eval("at('given').innerHTML = `<dialog id=d>${" + terms + "}<button id=button>b</button></dialog>`")
+
+		took := s.eval(`(() => {
+			const began = performance.now();
+			` + open + `;
+			at("d").scrollHeight;
+			return performance.now() - began;
+		})()`)
+		ms, err := strconv.ParseFloat(took, 64)
+		require.NoError(t, err)
+
+		return ms
+	}
+
+	layout := timed(`at("d").setAttribute("open", "")`)
+	opened := timed(`at("d").showModal()`)
+
+	t.Logf("its layout %.0f ms, opened %.0f ms", layout, opened)
+	assert.Less(t, opened, 5*layout+20)
 }
 
 // TestARefusedFocusLeavesTheOneThereIs and the next are as Chrome 158.

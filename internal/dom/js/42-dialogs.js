@@ -46,29 +46,29 @@ const dialogInvalid = (message) => new DOMException(message, "InvalidStateError"
 const focusables = "button, input:not([type=hidden]), select, textarea, a[href], [tabindex], iframe, dialog, " +
   "details > summary:first-of-type";
 
-// scrollsFurther reports whether an element holds more than it shows a way its user scrolls it.
-const scrollsFurther = (element) => {
-  const style = computedStyle(element);
-  const scrolls = (overflow) => overflow === "auto" || overflow === "scroll";
-
-  return scrolls(style.overflowY) && element.scrollHeight > element.clientHeight ||
-    scrolls(style.overflowX) && element.scrollWidth > element.clientWidth;
-};
-
 // takesFocus reports whether a script may give an element the focus: by what it is, unless it is
 // disabled, or as it scrolls, whatever it holds.
 const takesFocus = (element) => {
   if (element.matches(":disabled")) return false;
 
-  return element.matches(focusables) || scrollsFurther(element);
+  return element.matches(focusables) || host("scrolls", element[REF]);
+};
+
+// firstToFocus is the first element in a dialog that takes the focus, null for none.
+const firstToFocus = (dialog) => {
+  const control = Array.from(dialog.querySelectorAll(focusables)).find((element) => !element.matches(":disabled"));
+  const scroller = wrap(host("scroller", dialog[REF]));
+  if (!control || !scroller) return control || scroller;
+
+  const scrollerIsFirst = scroller.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return scrollerIsFirst ? scroller : control;
 };
 
 // focusIn gives the focus to the dialog's element with autofocus, else to
 // its first that takes the focus.
 const focusIn = (dialog) => {
   const asked = dialog.querySelector("[autofocus]");
-  const first = Array.from(dialog.querySelectorAll("*")).find(takesFocus);
-  const control = asked || first;
+  const control = asked || firstToFocus(dialog);
   if (control) control.focus();
 };
 
