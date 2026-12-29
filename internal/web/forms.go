@@ -11,6 +11,8 @@ import (
 
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/identity"
+
+	"github.com/lantervale/light/internal/webdom"
 )
 
 const (
@@ -205,6 +207,30 @@ func disabled(control *ui.Node) bool {
 		if _, off := at.Attr("disabled"); off && in != firstLegend(at) {
 			return true
 		}
+	}
+
+	return false
+}
+
+// TakesFocus reports whether n is one of the elements that take the focus: a control that is not
+// disabled, a link, or one that asks to by its tabindex.
+func TakesFocus(n *ui.Node) bool {
+	if disabled(n) {
+		return false
+	}
+	if _, asks := n.Attr("tabindex"); asks {
+		return true
+	}
+
+	switch htmlName(n) {
+	case webdom.Button, webdom.Select, webdom.Textarea:
+		return true
+	case webdom.Input:
+		return kindOf(n) != typeHidden
+	case webdom.A:
+		_, links := n.Attr("href")
+
+		return links
 	}
 
 	return false

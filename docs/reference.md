@@ -775,6 +775,9 @@ of different origins share no object: what one knows of the other goes through l
   document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
   frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
   puts in the page with no address loads before the script goes on.
+- **A field with `autofocus`** takes the focus as its page opens, one in a frame too, where that frame and those around
+  it are of the page's own origin. It is given once, to the first that asks, and not where something has the focus by
+  then, the page was opened at a place in it, or the reader pressed in it or types an address.
 - **A document's identity** is set by light when it is shown and never read from its scripts: its origin (that
   of the address its answer came from, the parent's for a `srcdoc`, `null` in a sandbox without
   `allow-same-origin`), `window.origin`, the `Origin`, `Referer` and `Sec-Fetch-Site` of its requests, the origin
