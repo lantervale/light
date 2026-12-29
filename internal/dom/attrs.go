@@ -22,11 +22,10 @@ func (r *Runtime) written(n *webdom.Node) string {
 func (r *Runtime) stated(n *webdom.Node, name, value string) {
 	u := r.tree.Node(n)
 	switch {
-	case u == nil:
-	case name == "value":
-		r.doc.SetValue(u, value)
 	case name == checked:
-		r.doc.SetChecked(u, true)
+		r.tickedAsWritten(n)
+	case u != nil && name == "value":
+		r.doc.SetValue(u, value)
 	}
 }
 
@@ -69,11 +68,11 @@ func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 		}
 	case opRemove:
 		space, local := a.text(2), a.text(3)
-		if u := r.tree.Node(n); u != nil && space == "" && local == checked {
-			r.doc.SetChecked(u, false)
-		}
 		follow := r.changing(n, space+local)
 		r.tree.RemoveAttrNS(n, space, local)
+		if space == "" && local == checked {
+			r.tickedAsWritten(n)
+		}
 		follow()
 	}
 	return nothing()

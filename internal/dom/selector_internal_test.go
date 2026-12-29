@@ -74,6 +74,12 @@ func TestSelectorsMatchAsABrowsersDo(t *testing.T) {
 		"li:nth-child(2n)":                "two four",
 		"li:nth-child(-n+2)":              "one two",
 		"li:nth-last-child(1)":            "four",
+		"li:nth-child(2 of .item)":        "two",
+		"li:nth-last-child(1 of .item)":   "three",
+		"li:nth-child(odd of .item, li)":  "one three",
+		":nth-child(1 of .chosen)":        "two",
+		"a:nth-child(1 of .chosen)":       "",
+		"li:not(:nth-child(1 of li))":     "two three four",
 		"p:first-of-type":                 "para",
 		"p:last-of-type":                  "empty",
 		"p:nth-of-type(2)":                "empty",
@@ -154,7 +160,8 @@ func TestHasLooksBelowAndAfterItsElement(t *testing.T) {
 
 func TestASelectorThatIsNoneIsRefused(t *testing.T) {
 	for _, selector := range []string{"", "li >", "> li", "li:unheard-of", "[a=", "li::unheard-of", "#", ".", "li,,p",
-		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", ":not(", "a b)", "li:has(+)", "li:has(~ , a)",
+		".5", "[a=5]", "ns|li", "|", "li:lang()", "li:nth-child(x)", "li:nth-child(2 of)", "li:nth-of-type(1 of li)",
+		":not(", "a b)", "li:has(+)", "li:has(~ , a)",
 		"::highlight(foo):hover", "li::selection:focus", "::highlight(foo)::before"} {
 		if parsed, err := parseSelectors(selector); err == nil {
 			t.Errorf("%q is read as %v", selector, parsed)

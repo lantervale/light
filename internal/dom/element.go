@@ -41,11 +41,11 @@ func (r *Runtime) setAttr(n *webdom.Node, a arguments) (any, error) {
 
 func (r *Runtime) removeAttr(n *webdom.Node, a arguments) (any, error) {
 	name := a.text(1)
-	if u := r.tree.Node(n); u != nil && name == checked {
-		r.doc.SetChecked(u, false)
-	}
 	follow := r.changing(n, name)
 	r.tree.RemoveAttr(n, name)
+	if name == checked {
+		r.tickedAsWritten(n)
+	}
 	follow()
 	return nothing()
 }
@@ -102,7 +102,12 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 		}
 	}
 
-	return r.retyping(n, name)
+	retyped, reticked := r.retyping(n, name), r.retick(n, name)
+
+	return func() {
+		retyped()
+		reticked()
+	}
 }
 
 // retyping is asked before the attribute name of n changes, and answers what to do after: an
@@ -135,13 +140,6 @@ func (r *Runtime) setValue(n *ui.Node, a arguments) (any, error) {
 	} else {
 		n.SetAttr("value", a.text(1))
 	}
-	return nothing()
-}
-
-func (r *Runtime) checked(n *ui.Node, _ arguments) (any, error) { return r.doc.Checked(n), nil }
-
-func (r *Runtime) setChecked(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetChecked(n, a.flag(1))
 	return nothing()
 }
 

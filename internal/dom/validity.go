@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lantervale/light/internal/webdom"
@@ -198,24 +199,39 @@ func boxed(n *webdom.Node) bool {
 	return webdom.TagName(n) == input && (kind == checkbox || kind == radios)
 }
 
-func radio(n *webdom.Node) bool {
-	kind, _ := attribute(n, "type")
-	return webdom.TagName(n) == input && strings.EqualFold(kind, radios)
+func radio(n *webdom.Node) bool { return inputOf(n, radios) }
+
+// inputOf reports whether n is an input of that type.
+func inputOf(n *webdom.Node, kind string) bool {
+	said, _ := attribute(n, "type")
+
+	return webdom.TagName(n) == input && strings.EqualFold(said, kind)
 }
 
-// undecided reports whether n shows neither state: a radio button of a
-// group none of which is chosen, a progress bar that has no value.
+// undecided reports whether n shows neither state: a checkbox of which a
+// script says so, a radio button of a group none of which is chosen, a
+// progress bar that has no value.
 func undecided(n *webdom.Node, m matcher) bool {
+	if showsNeither(n) {
+		return true
+	}
 	if webdom.TagName(n) == "progress" {
 		return !has(n, "value")
 	}
 	if !radio(n) || m.checked == nil {
 		return false
 	}
+	return !slices.ContainsFunc(radioGroup(n), m.checked)
+}
+
+// radioGroup are the radio buttons of which one is chosen, n among them:
+// those of its name in its form, or in its tree out of any.
+func radioGroup(n *webdom.Node) []*webdom.Node {
 	name, _ := attribute(n, "name")
 	if name == "" {
-		return !m.checked(n)
+		return []*webdom.Node{n}
 	}
+
 	form, top := formOf(n), n
 	for webdom.Parent(top) != nil {
 		top = webdom.Parent(top)
@@ -223,17 +239,28 @@ func undecided(n *webdom.Node, m matcher) bool {
 	if form != nil {
 		top = form
 	}
-	chosen := false
-	walk(top, func(c *webdom.Node) bool {
+
+	group := []*webdom.Node{}
+	ofIt := func(c *webdom.Node) bool {
 		if webdom.KindOf(c) != webdom.KindElement || !radio(c) {
-			return !chosen
+			return false
 		}
-		if other, _ := attribute(c, "name"); other == name && formOf(c) == form {
-			chosen = chosen || m.checked(c)
+		other, _ := attribute(c, "name")
+
+		return other == name && formOf(c) == form
+	}
+	walk(top, func(c *webdom.Node) bool {
+		if ofIt(c) {
+			group = append(group, c)
 		}
-		return !chosen
+
+		return true
 	})
-	return !chosen
+	if top == n {
+		group = append(group, n)
+	}
+
+	return group
 }
 
 // controlStates are the pseudo-classes of form controls and of what
@@ -265,7 +292,7 @@ func controlStates() map[string]func(*webdom.Node, matcher) bool {
 			if webdom.TagName(n) == option {
 				return m.chosen != nil && m.chosen(n)
 			}
-			return m.checked != nil && m.checked(n)
+			return m.checked != nil && m.checked(n) && !showsNeither(n)
 		},
 		"valid": func(n *webdom.Node, m matcher) bool {
 			return m.said.valid[n] || grouped(n) && !holds(n, m.said.invalid)
