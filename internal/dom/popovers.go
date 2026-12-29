@@ -1,12 +1,35 @@
 package dom
 
-import "github.com/lantervale/light/internal/webdom"
+import (
+	"slices"
+	"strings"
+
+	"github.com/lantervale/ember/ui"
+
+	"github.com/lantervale/light/internal/webdom"
+)
 
 // popoverOps are the operations of the page's popovers (js/43-popovers.js).
 func (r *Runtime) popoverOps() {
 	r.ops["popoverOpen"] = r.of(r.popoverOpen)
 	r.ops["showPopover"] = r.of(r.showPopover)
 	r.ops["hidePopover"] = r.of(r.hidePopover)
+}
+
+// escapes reports whether Esc is the page's now: its script closes the dialog shown modal or the
+// popover that opened last, at once or when it is free, and ui none.
+func (r *Runtime) escapes() bool {
+	return len(r.modals) > 0 || slices.ContainsFunc(r.doc.OpenPopovers(), dismissible)
+}
+
+// dismissed are the kinds of popover that their reader closes. Any other is a manual one.
+const dismissed = "auto hint"
+
+// dismissible reports whether the reader closes the popover n.
+func dismissible(n *ui.Node) bool {
+	kind, _ := n.Attr("popover")
+
+	return kind == "" || slices.Contains(strings.Fields(dismissed), strings.ToLower(kind))
 }
 
 // popoverOpen reports whether ui shows n as an open popover.

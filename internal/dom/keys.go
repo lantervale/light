@@ -13,8 +13,8 @@ import (
 // nothing, as keydown then keyup. The keys that type are told with
 // their text by the screen, a field's by its own handlers (Tree.Heard).
 // Enter and Space on what they click are told at once too, with the click.
-// Esc on a dialog shown modal is the page's: its script closes the
-// dialog or not, ui nothing.
+// Esc on a dialog shown modal is the page's, and on a popover: its
+// script closes it or not, ui nothing.
 func (r *Runtime) pressed(e ui.Event) bool {
 	if r.closed || !r.hears() {
 		return false
@@ -31,10 +31,10 @@ func (r *Runtime) pressed(e ui.Event) bool {
 	if !silent || inField(e.Node) {
 		return false
 	}
+	escapes := e.Key == device.KeyEscape && r.escapes()
 	r.whenFree(func() { prevented = r.keyed(name, name, held) })
 
-	escapedModal := e.Key == device.KeyEscape && len(r.modals) > 0
-	return prevented || escapedModal
+	return prevented || escapes
 }
 
 // hears reports whether the page hears the keys pressed in the window.
