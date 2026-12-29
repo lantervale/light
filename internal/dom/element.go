@@ -93,7 +93,13 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 		return r.marking(n)
 	}
 	if list := listAsked(n, name); list != nil {
-		return func() { r.choosesOne(list) }
+		was := has(n, name)
+
+		return func() {
+			if was != has(n, name) || name == "size" {
+				r.choosesOne(list)
+			}
+		}
 	}
 
 	return r.retyping(n, name)

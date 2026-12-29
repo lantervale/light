@@ -13,6 +13,9 @@ import (
 // ui keeps which options of a select are chosen, and goes by their selected attributes. A browser
 // does so too, but for an option that a script or the reader chose, or let go of: that one keeps
 // what it was given, whatever becomes of its attribute, until its form is reset (nodeRecord.byHand).
+//
+// The same is noted on its select. One without that goes by its markup alone, which ui does by
+// itself, and is not asked: ui reads the whole list for an answer once anything of it changed.
 
 const (
 	// selectedMark is the attribute by which markup chooses an option, and disabledMark the one
@@ -26,10 +29,7 @@ const (
 func selectOf(o *webdom.Node) *webdom.Node {
 	grouped := false
 	for at := webdom.Parent(o); at != nil; at = webdom.Parent(at) {
-		if !webdom.IsHTML(at, webdom.TagName(at)) {
-			continue
-		}
-		switch webdom.TagName(at) {
+		switch htmlNameOf(at) {
 		case selects:
 			return at
 		case option, "hr", "datalist":
@@ -46,17 +46,43 @@ func selectOf(o *webdom.Node) *webdom.Node {
 }
 
 // optionsOf are the options of a select in their order, whose places ui goes by.
-func optionsOf(list *webdom.Node) []*webdom.Node {
-	var options []*webdom.Node
-	walk(list, func(n *webdom.Node) bool {
-		if webdom.IsHTML(n, option) && selectOf(n) == list {
-			options = append(options, n)
-		}
+func optionsOf(list *webdom.Node) []*webdom.Node { return offeredIn(list, false, nil) }
 
-		return true
-	})
+// offeredIn adds the options that a select counts under n to options, n within an optgroup of it
+// or not: selectOf, asked from above.
+func offeredIn(n *webdom.Node, grouped bool, options []*webdom.Node) []*webdom.Node {
+	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
+		if webdom.KindOf(c) != webdom.KindElement {
+			continue
+		}
+		switch htmlNameOf(c) {
+		case option:
+			options = append(options, c)
+		case selects, "hr", "datalist":
+		case optgroup:
+			if !grouped {
+				options = offeredIn(c, true, options)
+			}
+		default:
+			options = offeredIn(c, grouped, options)
+		}
+	}
 
 	return options
+}
+
+// options are the options of a select, for its scripts.
+func (r *Runtime) options(list *webdom.Node, _ arguments) (any, error) {
+	return r.found(optionsOf(list), true), nil
+}
+
+// htmlNameOf is the name of an element of HTML, "" for another.
+func htmlNameOf(n *webdom.Node) string {
+	if webdom.NamespaceOf(n) != webdom.NamespaceHTML {
+		return ""
+	}
+
+	return webdom.TagName(n)
 }
 
 // showsAll reports whether a select is a list, which may have none chosen: one that opens its
@@ -115,6 +141,40 @@ func (r *Runtime) isChosen(o *webdom.Node, _ arguments) (any, error) {
 	return r.chosenOptions()(o), nil
 }
 
+// leavesChosen answers whether the option o is chosen as it leaves its select, nothing for one that
+// is in none, "maybe" for one of
+// a select that goes by its markup: it is then, where no other is marked (chosenUnlessMarked).
+func (r *Runtime) leavesChosen(o *webdom.Node, _ arguments) (any, error) {
+	list := selectOf(o)
+	switch {
+	case list == nil:
+		return nothing()
+	case has(o, selectedMark) || about(list).byHand:
+		return r.chosenOptions()(o), nil
+	case showsAll(list) || !firstOffered(o):
+		return false, nil
+	}
+
+	return "maybe", nil
+}
+
+// firstOffered reports whether no option before o among its siblings may be chosen by itself.
+func firstOffered(o *webdom.Node) bool {
+	for at := webdom.PreviousSibling(o); at != nil; at = webdom.PreviousSibling(at) {
+		if webdom.IsHTML(at, option) && mayBeChosen(at) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// chosenUnlessMarked answers whether an option that may have been the chosen one of the select list
+// as it left was: nobody steered the select, so it was unless another is marked.
+func (r *Runtime) chosenUnlessMarked(list *webdom.Node, _ arguments) (any, error) {
+	return !slices.ContainsFunc(optionsOf(list), func(o *webdom.Node) bool { return has(o, selectedMark) }), nil
+}
+
 // chooses has a select choose these options alone, and with none its first that may be chosen,
 // where it always has one.
 func (r *Runtime) chooses(list *webdom.Node, chosen []*webdom.Node) {
@@ -156,7 +216,7 @@ func listAsked(n *webdom.Node, name string) *webdom.Node {
 // choosesOne has a select that is no list, or no longer one, choose its first option where it has
 // none chosen.
 func (r *Runtime) choosesOne(list *webdom.Node) {
-	if !showsAll(list) && len(r.doc.SelectedOptions(list)) == 0 {
+	if about(list).byHand && !showsAll(list) && len(r.doc.SelectedOptions(list)) == 0 {
 		r.chooses(list, nil)
 	}
 }
@@ -175,7 +235,7 @@ func mayBeChosen(o *webdom.Node) bool {
 // its select choose as a browser does then.
 func (r *Runtime) marking(o *webdom.Node) func() {
 	list := selectOf(o)
-	if list == nil {
+	if list == nil || !about(list).byHand {
 		return func() {}
 	}
 
@@ -200,49 +260,48 @@ func (r *Runtime) marking(o *webdom.Node) func() {
 	}
 }
 
-// turn has a script choose the option at a place, besides the others where the select takes
-// several, or let go of it. As in Chrome, one that is so already is not chosen by hand.
-func (r *Runtime) turn(list *ui.Node, a arguments) (any, error) {
-	at, on := int(a.number(1)), a.flag(2)
-	options := optionsOf(list)
-	if at < 0 || at >= len(options) {
+// turn has a script choose the option o, at a place of a select, besides the others where that
+// takes several, or let go of it. As in Chrome, one that is so already is not chosen by hand.
+func (r *Runtime) turn(o *webdom.Node, a arguments) (any, error) {
+	list, at, on := selectOf(o), int(a.number(1)), a.flag(2)
+	if list == nil {
 		return nothing()
 	}
-
-	o, chosen := options[at], r.chosenIn(list)
-	if slices.Contains(chosen, o) == on {
+	places := slices.Clone(r.doc.SelectedOptions(list))
+	if slices.Contains(places, at) == on {
 		return nothing()
 	}
 
 	r.setByHand(o)
+	r.setByHand(list)
 	switch {
 	case !on:
-		chosen = slices.DeleteFunc(chosen, func(n *webdom.Node) bool { return n == o })
+		places = slices.DeleteFunc(places, func(place int) bool { return place == at })
 	case has(list, "multiple"):
-		chosen = append(chosen, o)
+		places = append(places, at)
 	default:
-		chosen = []*webdom.Node{o}
+		places = []int{at}
 	}
-	r.chooses(list, chosen)
-
-	return nothing()
-}
-
-// choose has a script choose these options of a select alone, by their places.
-func (r *Runtime) choose(list *ui.Node, a arguments) (any, error) {
-	places := placesIn(a)
-	for at, o := range optionsOf(list) {
-		if slices.Contains(places, at) {
-			r.setByHand(o)
-		}
+	if len(places) == 0 {
+		r.chooses(list, nil)
+		return nothing()
 	}
 	r.doc.SetSelectedOptions(list, places...)
 
 	return nothing()
 }
 
+// choose has a script choose these options of a select alone, by their places.
+func (r *Runtime) choose(list *ui.Node, a arguments) (any, error) {
+	r.setByHand(list)
+	r.doc.SetSelectedOptions(list, placesIn(a)...)
+
+	return nothing()
+}
+
 // rechoose has a select choose the options it had chosen, by their places, once others came.
 func (r *Runtime) rechoose(list *ui.Node, a arguments) (any, error) {
+	r.setByHand(list)
 	options := optionsOf(list)
 	var chosen []*webdom.Node
 	for _, at := range placesIn(a) {
@@ -266,11 +325,10 @@ func placesIn(a arguments) []int {
 
 // resetChoice has a select choose what its markup chooses, as its form is reset.
 func (r *Runtime) resetChoice(list *ui.Node, _ arguments) (any, error) {
+	r.forgetByHand(list)
 	var marked []*webdom.Node
 	for _, o := range optionsOf(list) {
-		if about(o).byHand {
-			r.note(o, func(k *nodeRecord) { k.byHand = false })
-		}
+		r.forgetByHand(o)
 		if has(o, selectedMark) {
 			marked = append(marked, o)
 		}
@@ -299,6 +357,12 @@ func (r *Runtime) setByHand(o *webdom.Node) {
 	}
 }
 
+func (r *Runtime) forgetByHand(n *webdom.Node) {
+	if about(n).byHand {
+		r.note(n, func(k *nodeRecord) { k.byHand = false })
+	}
+}
+
 // pickedByHand notes that the reader clicked n, where it is an option of a list, chosen before or
 // not.
 func (r *Runtime) pickedByHand(n *webdom.Node) {
@@ -307,6 +371,7 @@ func (r *Runtime) pickedByHand(n *webdom.Node) {
 	}
 	if list := selectOf(n); list != nil && showsAll(list) {
 		r.setByHand(n)
+		r.setByHand(list)
 	}
 }
 
@@ -315,6 +380,7 @@ func (r *Runtime) choseByHand(list *webdom.Node) {
 	if !webdom.IsHTML(list, selects) {
 		return
 	}
+	r.setByHand(list)
 	for _, o := range r.chosenIn(list) {
 		r.setByHand(o)
 	}

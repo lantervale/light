@@ -98,7 +98,7 @@ class Option extends HTMLOptionElement {
     this.textContent = text;
     if (value !== undefined) this.value = value;
     if (marked) this.setAttribute("selected", "");
-    choosesLater(this, Boolean(selected));
+    if (Boolean(selected) !== this.hasAttribute("selected")) choosesLater(this, Boolean(selected));
   }
 }
 
