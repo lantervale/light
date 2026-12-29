@@ -13,9 +13,11 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // trees compares a page as its scripts read it with what ui has of it.
@@ -111,35 +113,29 @@ func (c *trees) element(n *html.Node) {
 	c.under(n)
 }
 
+// attributes compares those of n with those of ui's element, each by its namespace and its
+// name as written.
 func (c *trees) attributes(n *html.Node, u *ui.Node) {
-	written := map[string]bool{}
-	for _, a := range n.Attr {
-		name := a.Key
-		if a.Namespace != "" {
-			name = a.Namespace + ":" + name
-		}
-		written[name] = true
+	type key struct{ namespace, name string }
 
-		got, has := u.Attr(name)
+	written := map[key]string{}
+	for a := range webdom.AttributesOf(n) {
+		written[key{a.Namespace, a.Name}] = a.Value
+	}
+
+	for a := range dom.AttributesOf(u) {
+		at := key{a.Namespace, a.Name}
+		value, has := written[at]
 		switch {
-		case !has && strings.TrimSpace(a.Val) == "":
-			c.differf("empty attribute lost: "+name, n, "%s=%q", name, a.Val)
 		case !has:
-			c.differf("attribute lost: "+name, n, "%s=%q", name, a.Val)
-		case got != a.Val:
-			c.differf("attribute changed: "+name, n, "%s=%q is %q in ui", name, a.Val, got)
-		}
-	}
-
-	for _, a := range u.Attrs() {
-		if !written[a.Name] {
 			c.differf("attribute added: "+a.Name, n, "ui has %s=%q", a.Name, a.Value)
+		case value != a.Value:
+			c.differf("attribute changed: "+a.Name, n, "%s=%q is %q in ui", a.Name, value, a.Value)
 		}
+		delete(written, at)
 	}
-	for _, name := range []string{"id", "class", "style"} {
-		if got, _ := u.Attr(name); got != "" && !written[name] {
-			c.differf("attribute added: "+name, n, "ui has %s=%q", name, got)
-		}
+	for at, value := range written {
+		c.differf("attribute lost: "+at.name, n, "%s=%q", at.name, value)
 	}
 }
 
@@ -236,11 +232,7 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 	}
 
 	c.check(t, []string{
-		"attribute lost: autofocus",
-		"attribute lost: href",
 		"content left out: svg",
-		"empty attribute lost: autofocus",
-		"empty attribute lost: href",
 		"left out: audio",
 		"left out: embed",
 		"left out: object",
@@ -370,7 +362,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				root().setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", "z");
 				root().setAttributeNS("urn:x", "y:w", "z")
 			`,
-			known: []string{"attribute lost: urn:x:y:w", "attribute lost: xlink:href"},
+			known: nil,
 		},
 		{
 			name:  "a shadow root",

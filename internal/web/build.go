@@ -715,7 +715,7 @@ func (b *builder) attributes(n *webdom.Node, e *ui.Node) {
 			continue
 		}
 
-		b.spaced(e, a)
+		b.spaced(e, a.Namespace, a.Name, a.Value)
 	}
 	if name, value := b.nameStray(n); name != "" {
 		e.SetAttr(name, value)
@@ -730,18 +730,18 @@ func (b *builder) exactNames(n *webdom.Node) bool {
 
 // spaced sets on e an attribute that has a namespace. The language of an element of XML
 // is given as HTML's lang too, which is what ui reads.
-func (b *builder) spaced(e *ui.Node, a webdom.Attribute) {
-	dom.SetAttrNS(e, a.Namespace, a.Name, a.Value)
+func (b *builder) spaced(e *ui.Node, namespace, name, value string) {
+	dom.SetAttrNS(e, namespace, name, value)
 
-	if _, said := e.Attr("lang"); !said && a.Namespace == xmlAddress && a.Local() == "lang" {
-		e.SetAttr("lang", a.Value)
+	if _, said := e.Attr("lang"); !said && namespace == xmlAddress && name == "xml:lang" {
+		e.SetAttr("lang", value)
 	}
 }
 
 // attribute sets on e, the element built for n, an attribute of n's,
 // unless it is one that stays off it.
 func (b *builder) attribute(n *webdom.Node, e *ui.Node, key, value string) {
-	if key == "id" || key == "class" || key == "style" || !b.skips(n, key) {
+	if !b.skips(n, key) {
 		e.SetAttr(key, value)
 	}
 }

@@ -757,12 +757,7 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 
 // unset takes an attribute n lost off what ui has of it.
 func (t *Tree) unset(n *webdom.Node, name string) {
-	u := t.shown[n]
-	switch {
-	case u == nil:
-	case name == "id" || name == "class" || name == "style":
-		u.SetAttr(name, "")
-	default:
+	if u := t.shown[n]; u != nil {
 		u.RemoveAttr(name)
 	}
 }

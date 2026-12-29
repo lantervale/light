@@ -625,8 +625,8 @@ func handlersAndTheLikeAreNotCopied(t *testing.T) {
 		<img id="m" srcset="a.png 2x" sizes="50vw" alt="map">
 		<a id="a" href="/vaults" onmouseover="go()">vaults</a>`, nil)
 	for id, want := range map[string]map[string]bool{
-		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": true, "href": false},
-		"i": {"name": true, "autofocus": false},
+		"d": {"title": true, "data-x": true, "onclick": false, "tabindex": true, "href": true},
+		"i": {"name": true, "autofocus": true},
 		"m": {"alt": true, "srcset": true, "sizes": true},
 		"a": {"href": true, "onmouseover": false},
 	} {

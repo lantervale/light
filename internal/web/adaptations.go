@@ -214,7 +214,7 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "attributes left out",
-		what: "on… handlers and autofocus aren't copied, nor an href on anything but an a.",
+		what: "Without scripts, on… handlers aren't copied. All else is, as the page writes it.",
 	},
 	{
 		name: "refresh",
@@ -285,8 +285,7 @@ func build(namespace, tag string) *ui.Node {
 }
 
 // skips reports whether an attribute of n stays off the element built
-// for it: those skipped, but a script's handlers and a link's href once
-// scripts run, and none on an element that is never drawn.
+// for it: a script's handler alone, in a page whose scripts do not run.
 func (b *builder) skips(n *webdom.Node, key string) bool {
 	switch {
 	case b.tree == nil:
