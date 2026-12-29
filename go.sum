@@ -409,6 +409,8 @@ github.com/lantervale/ember v0.2.11-0.20261229144907-e151fc0f627c h1:KitVrjkMtuN
 github.com/lantervale/ember v0.2.11-0.20261229144907-e151fc0f627c/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
 github.com/lantervale/ember v0.2.11-0.20261229173932-f7596cb07a4d h1:QLdiS6XwCg4pLd4hSkA35OssYIuDqlZLpvL+3azTu5s=
 github.com/lantervale/ember v0.2.11-0.20261229173932-f7596cb07a4d/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
+github.com/lantervale/ember v0.2.11-0.20261229175317-374724c72283 h1:tkl7zRiEwHVsXV0I2MwIzSbJf5SmYU28g8NurPGXn5E=
+github.com/lantervale/ember v0.2.11-0.20261229175317-374724c72283/go.mod h1:K4HRC53PDs/KGUlzTnqlisIz8FhyNQxF9SYmARYHoAY=
 github.com/lantervale/v8go-tommie v0.45.1-0.20261229062522-74c629e25426 h1:JKzRi/0HdWJuzIvfTuB56EUcI4UZZlwbC1PMqegVCyM=
 github.com/lantervale/v8go-tommie v0.45.1-0.20261229062522-74c629e25426/go.mod h1:xdxQ2aXatRk2zH81CPZX9OAEGfpb80F/fEYCcIWaTtU=
 github.com/ldez/exptostd v0.4.5 h1:kv2ZGUVI6VwRfp/+bcQ6Nbx0ghFWcGIKInkG/oFn1aQ=
