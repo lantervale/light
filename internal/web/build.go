@@ -147,10 +147,8 @@ type builder struct {
 	scripts []*Script
 	// xml is set for a page read by XML's rules.
 	xml bool
-	// quirks is set for a page in quirks mode, and held are its table cells
-	// whose pictures are kept on one line.
+	// quirks is set for a page in quirks mode.
 	quirks bool
-	held   map[*webdom.Node]struct{}
 	// doc is the Document built, and charset the encoding the page came
 	// in, which its forms are sent in.
 	doc     *ui.Document
@@ -171,7 +169,6 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		links:      links,
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
-		held:       map[*webdom.Node]struct{}{},
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, templates: map[*webdom.Node]*webdom.Node{}}

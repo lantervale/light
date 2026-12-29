@@ -172,7 +172,7 @@ func (in *Inspector) place() {
 // size of its border box.
 func (in *Inspector) labelled(n *ui.Node, border geom.Rect) string {
 	var b strings.Builder
-	b.WriteString(in.tag(n))
+	b.WriteString(n.TagName())
 	if n.ID() != "" {
 		b.WriteString("#" + n.ID())
 	}

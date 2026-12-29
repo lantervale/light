@@ -7,10 +7,8 @@ import (
 	"github.com/lantervale/light/internal/webdom"
 )
 
-func noPrefix(*webdom.Node) string { return "" }
-
 func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
-	root, prefixes, err := ParseXML(`<p:r xmlns:p="urn:p" xmlns="urn:d" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
+	root, err := ParseXML(`<p:r xmlns:p="urn:p" xmlns="urn:d" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
 		`a="1" p:b="2" xml:lang="en" xlink:href="h"><c p:d="3"/><p:e/></p:r>`)
 	if err != nil {
 		t.Fatal(err)
@@ -33,10 +31,10 @@ func TestAnXMLDocumentKeepsItsNamesAsWritten(t *testing.T) {
 		t.Errorf("the attributes are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	c, e := webdom.FirstChild(r), webdom.LastChild(r)
-	if prefixes[r] != "p" || prefixes[c] != "" || prefixes[e] != "p" || webdom.TagName(r) != "r" ||
+	if webdom.Prefix(r) != "p" || webdom.Prefix(c) != "" || webdom.Prefix(e) != "p" || webdom.TagName(r) != "r" ||
 		webdom.NamespaceOf(r) != "urn:p" || webdom.NamespaceOf(c) != "urn:d" {
-		t.Errorf("the prefixes are %q %q %q, the root %s in %s, c in %s", prefixes[r], prefixes[c], prefixes[e],
-			webdom.TagName(r), webdom.NamespaceOf(r), webdom.NamespaceOf(c))
+		t.Errorf("the prefixes are %q %q %q, the root %s in %s, c in %s", webdom.Prefix(r), webdom.Prefix(c),
+			webdom.Prefix(e), webdom.TagName(r), webdom.NamespaceOf(r), webdom.NamespaceOf(c))
 	}
 }
 
@@ -58,7 +56,7 @@ func TestXMLIsWrittenWithThePrefixesItsNamespacesNeed(t *testing.T) {
 			`<?xml-stylesheet href="a"?><!DOCTYPE r SYSTEM "s"><!--c--><r><![CDATA[<]]>&amp;</r>`},
 		{"XML's own prefix needs no declaration", `<r xml:lang="en"/>`, ""},
 	} {
-		root, prefixes, err := ParseXML(c.source)
+		root, err := ParseXML(c.source)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -66,7 +64,7 @@ func TestXMLIsWrittenWithThePrefixesItsNamespacesNeed(t *testing.T) {
 		if want == "" {
 			want = c.source
 		}
-		if got := MarkupXML(root, false, func(n *webdom.Node) string { return prefixes[n] }); got != want {
+		if got := MarkupXML(root, false); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, want)
 		}
 	}
@@ -75,11 +73,13 @@ func TestXMLIsWrittenWithThePrefixesItsNamespacesNeed(t *testing.T) {
 	webdom.SetAttrNS(made, "uri3", "p:a", "1")
 	webdom.SetAttrNS(made, "uri3", "b", "2")
 	webdom.SetAttrNS(made, "uri4", "q:c", "3")
-	webdom.Append(made, webdom.NewElementNS("uri5", "child"))
-	prefixed := func(*webdom.Node) string { return "p" }
+	child := webdom.NewElementNS("uri5", "child")
+	webdom.SetPrefix(made, "p")
+	webdom.SetPrefix(child, "p")
+	webdom.Append(made, child)
 	want := `<ns1:root xmlns:ns1="uri1" xmlns:p="uri2" xmlns:ns2="uri3" ns2:a="1" ns2:b="2" xmlns:ns3="uri4" ns3:c="3">` +
 		`<p:child xmlns:p="uri5"/></ns1:root>`
-	if got := MarkupXML(made, true, prefixed); got != want {
+	if got := MarkupXML(made, true); got != want {
 		t.Errorf("an element a script made:\n got %s\nwant %s", got, want)
 	}
 }

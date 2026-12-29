@@ -88,6 +88,7 @@ func (s *Screen) takeOffer(at int) {
 		s.submitted("? " + row.words)
 		return
 	}
+	s.leaveAddress()
 	s.Open(row.address)
 }
 
