@@ -327,9 +327,7 @@ func TestAScriptReadsAnSvgBack(t *testing.T) {
 			name: "a style of SVG counts for the page",
 			script: `$("two").innerHTML = "<svg><style>p { width: 9px }</style></svg><p>a</p>";
 				return getComputedStyle($("two").lastChild).width`,
-			want:  "9px",
-			today: "800px",
-			why:   "a style in an svg is read for its picture alone",
+			want: "9px",
 		},
 	})
 }
