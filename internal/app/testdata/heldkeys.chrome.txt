@@ -1,0 +1,59 @@
+b···Enter: keydown@b keypress@b click@b submit@f 1 keyup@b | b i=abc t=one c=false k=false r=false d=false
+b···Space: keydown@b keypress@b 1 keyup@b click@b submit@f | b i=abc t=one c=false k=false r=false d=false
+p···Enter: keydown@p keypress@p click@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+p···Space: keydown@p keypress@p 1 keyup@p click@p | p i=abc t=one c=false k=false r=false d=false
+c···Enter: keydown@c keypress@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c···Space: keydown@c keypress@c 1 keyup@c click@c input@c change@c | c i=abc t=one c=true k=false r=false d=false
+r···Enter: keydown@r keypress@r 1 keyup@r | r i=abc t=one c=false k=false r=false d=false
+r···Space: keydown@r keypress@r 1 keyup@r click@r input@r change@r | r i=abc t=one c=false k=false r=true d=false
+a···Enter: keydown@a click@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+a···Space: keydown@a keypress@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+s···Enter: keydown@s keypress@s click@s toggle@d 1 keyup@s | s i=abc t=one c=false k=false r=false d=true
+s···Space: keydown@s keypress@s 1 keyup@s click@s toggle@d | s i=abc t=one c=false k=false r=false d=true
+i···Enter: keydown@i keypress@i beforeinput@i click@b submit@f 1 keyup@i | i i=abc t=one c=false k=false r=false d=false
+i···Space: keydown@i keypress@i beforeinput@i input@i 1 keyup@i | i i= abc t=one c=false k=false r=false d=false
+t···Enter: keydown@t keypress@t beforeinput@t input@t 1 keyup@t | t i=abc t=/one c=false k=false r=false d=false
+t···Space: keydown@t keypress@t beforeinput@t input@t 1 keyup@t | t i=abc t= one c=false k=false r=false d=false
+p·keydown··Enter: keydown@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+p·keydown··Space: keydown@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+p·keypress··Enter: keydown@p keypress@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+p·keypress··Space: keydown@p keypress@p 1 keyup@p click@p | p i=abc t=one c=false k=false r=false d=false
+p·keyup··Enter: keydown@p keypress@p click@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+p·keyup··Space: keydown@p keypress@p 1 keyup@p | p i=abc t=one c=false k=false r=false d=false
+c·keydown··Enter: keydown@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·keydown··Space: keydown@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·keypress··Enter: keydown@c keypress@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·keypress··Space: keydown@c keypress@c 1 keyup@c click@c input@c change@c | c i=abc t=one c=true k=false r=false d=false
+c·keyup··Enter: keydown@c keypress@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·keyup··Space: keydown@c keypress@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·click··Enter: keydown@c keypress@c 1 keyup@c | c i=abc t=one c=false k=false r=false d=false
+c·click··Space: keydown@c keypress@c 1 keyup@c click@c | c i=abc t=one c=false k=false r=false d=false
+a·keydown··Enter: keydown@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+a·keydown··Space: keydown@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+a·keypress··Enter: keydown@a click@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+a·keypress··Space: keydown@a keypress@a 1 keyup@a | a i=abc t=one c=false k=false r=false d=false
+s·keyup··Enter: keydown@s keypress@s click@s toggle@d 1 keyup@s | s i=abc t=one c=false k=false r=false d=true
+s·keyup··Space: keydown@s keypress@s 1 keyup@s | s i=abc t=one c=false k=false r=false d=false
+i·keydown··Enter: keydown@i 1 keyup@i | i i=abc t=one c=false k=false r=false d=false
+i·keydown··Space: keydown@i 1 keyup@i | i i=abc t=one c=false k=false r=false d=false
+i·keypress··Enter: keydown@i keypress@i 1 keyup@i | i i=abc t=one c=false k=false r=false d=false
+i·keypress··Space: keydown@i keypress@i 1 keyup@i | i i=abc t=one c=false k=false r=false d=false
+t·keypress··Enter: keydown@t keypress@t 1 keyup@t | t i=abc t=one c=false k=false r=false d=false
+t·keypress··Space: keydown@t keypress@t 1 keyup@t | t i=abc t=one c=false k=false r=false d=false
+p··keydown·Enter: keydown@p keypress@other click@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+p··keydown·Space: keydown@p keypress@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+c··keydown·Enter: keydown@c keypress@other click@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+c··keydown·Space: keydown@c keypress@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+p··keyup·Enter: keydown@p keypress@p click@p 1 keyup@p | other i=abc t=one c=false k=false r=false d=false
+p··keyup·Space: keydown@p keypress@p 1 keyup@p | other i=abc t=one c=false k=false r=false d=false
+i··keydown·Space: keydown@i keypress@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+a··keydown·Enter: keydown@a keypress@other click@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+a··keydown·Space: keydown@a keypress@other 1 keyup@other | other i=abc t=one c=false k=false r=false d=false
+k···Enter: keydown@k keypress@k click@b submit@f 1 keyup@k | k i=abc t=one c=false k=false r=false d=false
+k···Space: keydown@k keypress@k 1 keyup@k click@k input@k change@k | k i=abc t=one c=false k=true r=false d=false
+k·keydown··Enter: keydown@k 1 keyup@k | k i=abc t=one c=false k=false r=false d=false
+k·keydown··Space: keydown@k 1 keyup@k | k i=abc t=one c=false k=false r=false d=false
+k·keypress··Enter: keydown@k keypress@k 1 keyup@k | k i=abc t=one c=false k=false r=false d=false
+k·keypress··Space: keydown@k keypress@k 1 keyup@k click@k input@k change@k | k i=abc t=one c=false k=true r=false d=false
+l···Enter: keydown@l keypress@l 1 keyup@l | l i=abc t=one c=false k=false r=false d=false
+l···Space: keydown@l keypress@l 1 keyup@l | l i=abc t=one c=false k=false r=false d=false

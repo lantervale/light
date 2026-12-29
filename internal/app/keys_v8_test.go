@@ -21,6 +21,10 @@ var (
 	keysPage string
 	//go:embed testdata/keys.chrome.txt
 	keysInChrome string
+	//go:embed testdata/heldkeys.html
+	heldKeysPage string
+	//go:embed testdata/heldkeys.chrome.txt
+	heldKeysInChrome string
 )
 
 // keysOfWebDriver are the keys that type nothing, as WebDriver writes them.
@@ -110,4 +114,41 @@ func TestAFieldRefusesALetterAndKeepsTheFigures(t *testing.T) {
 				`{"script":"return heard.join('') + ' ' + i.value","args":[]}`))
 		})
 	}
+}
+
+// TestAHeldKeyClicksAndComesUpAsInChrome holds Enter and Space down on each kind of element, then
+// lets go: the page notes a 1 in between. It is let through, prevented at each step, and the focus
+// moved as it goes down and as it comes up. The answers are Chrome 158's.
+func TestAHeldKeyClicksAndComesUpAsInChrome(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.open(siteOfOne(t, heldKeysPage))
+	d.frame()
+
+	for line := range strings.Lines(strings.ReplaceAll(heldKeysInChrome, "\r", "")) {
+		row, want, _ := strings.Cut(strings.TrimSuffix(line, "\n"), ": ")
+		asked := strings.Split(row, "·")
+		d.ok("POST", "/{s}/execute/sync", fmt.Sprintf(`{"script":"reset('%s', '%s', '%s')","args":[]}`,
+			asked[0], asked[1], asked[2]))
+
+		d.ok("POST", "/{s}/actions", keyStep("keyDown", asked[3]))
+		d.frame()
+		d.frame()
+		d.ok("POST", "/{s}/execute/sync", `{"script":"mark('1')","args":[]}`)
+		d.ok("POST", "/{s}/actions", keyStep("keyUp", asked[3]))
+		d.frame()
+		d.frame()
+
+		var told string
+		answer := d.ok("POST", "/{s}/execute/sync", `{"script":"return tell()","args":[]}`)
+		require.NoError(t, json.Unmarshal([]byte(answer), &told))
+		assert.Equal(t, want, told, row)
+	}
+}
+
+// keyStep is a key that goes down, or comes up, alone.
+func keyStep(way, key string) string {
+	step := `{"type":"` + way + `","value":"` + keysOfWebDriver[key] + `"}`
+
+	return `{"actions":[{"type":"key","id":"k","actions":[` + step + `]}]}`
 }

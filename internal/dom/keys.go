@@ -32,6 +32,7 @@ func (r *Runtime) pressed(e ui.Event) bool {
 		return prevented || r.carried
 	}
 	if entersIn(e) {
+		r.keysDown[e.Key] = strokeTold(e, held)
 		return false
 	}
 
@@ -47,29 +48,45 @@ func (r *Runtime) pressed(e ui.Event) bool {
 func (r *Runtime) KeyPrevented(k device.Key) bool { return r.keysStopped[k] }
 
 // released is told of a key let go of (web.Tree.Released): the scripts hear of one they heard
-// go down. It waits its turn as the key itself did, where a script runs long.
-func (r *Runtime) released(e ui.Event) {
+// go down. It waits its turn as the key itself did, where a script runs long. It reports whether ui
+// must not click by it.
+func (r *Runtime) released(e ui.Event) bool {
 	if r.closed {
-		return
+		return false
 	}
 
-	hears := r.hears()
-	r.whenFree(func() { r.letGo(e, hears) })
+	left, inTime, hears := false, true, r.hears()
+	r.carried = false
+	r.whenFree(func() { left = r.letGo(e, hears, inTime) })
+	inTime = false
+
+	return left || r.carried
 }
 
-func (r *Runtime) letGo(e ui.Event, hears bool) {
+func (r *Runtime) letGo(e ui.Event, hears, inTime bool) bool {
 	s, down := r.keysDown[e.Key]
 	delete(r.keysDown, e.Key)
 	if !down || !hears {
-		return
+		return false
 	}
 
 	s.repeat = false
+	if r.spaced != nil && e.Key == device.KeySpace {
+		return r.spaceReleased(s, heldWith(e), inTime)
+	}
 	r.waiting = append(r.waiting, func() { r.Fire(r.keyTarget(), "keyup", s.carries(heldWith(e))) })
+
+	if e.Key != device.KeySpace || r.spaceLeft == nil {
+		return false
+	}
+	prevented := r.spaceLeft
+	r.spaceLeft = nil
+
+	return r.heldBack(prevented, true, inTime)
 }
 
 func heldWith(e ui.Event) Keys {
-	return Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
+	return Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super, Repeat: e.Repeat}
 }
 
 // hears reports whether the page hears the keys pressed in the window.

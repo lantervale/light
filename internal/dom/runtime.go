@@ -400,11 +400,13 @@ type Runtime struct {
 	// byKey is what a key clicked last, until ui acts on that key
 	// (keyclicks.go).
 	byKey *ui.Node
+	// spaced is what Space went down on, until it comes up (keyclicks.go).
+	spaced *ui.Node
+	// spaceLeft is what Space went down on where a script prevented it, until it comes up.
+	spaceLeft *ui.Node
 	// breaking is the textarea whose line ui breaks for an Enter scripts
-	// let be, until the input it makes is told to them, and broke the
-	// keys held with it (events.go).
+	// let be, until the input it makes is told to them.
 	breaking *ui.Node
-	broke    Keys
 	// bases is the page's use of its site's databases (indexeddb.go),
 	// and assisting what it asked of the model (translator.go).
 	bases     bases
@@ -711,11 +713,7 @@ func (r *Runtime) frame() bool {
 	began := r.sheets.changes
 	waiting := r.waiting
 	r.waiting = nil
-	if field := r.breaking; field != nil {
-		r.breaking = nil
-		held := r.broke
-		waiting = append(waiting, func() { r.Fire(field, "keyup", enter(held)) })
-	}
+	r.breaking = nil
 	for _, run := range waiting {
 		run()
 	}
