@@ -848,7 +848,7 @@ class Document extends Node {
     if (bag.mixed && !(node instanceof Attr) && keptBy(node) !== keptBy(this)) {
       return wrap(host("document", "import", this[REF], refOf(node), Boolean(deep)));
     }
-    return this.adoptNode(node.cloneNode(deep));
+    return this.adoptNode(node instanceof Attr ? node.cloneNode() : nodeCopy(node, Boolean(deep)));
   }
   adoptNode(node) {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");

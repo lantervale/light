@@ -307,6 +307,8 @@ type Runtime struct {
 	listed mediaWatches
 
 	handles
+	// strayTitle is the title of a document whose head has none (titleElement).
+	strayTitle strayTitle
 	// selectors are the selectors read so far.
 	selectors map[string]selectors
 	// validity is what the page last said of its controls' values.
