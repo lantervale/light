@@ -170,7 +170,7 @@ func TestACacheTellsWhatItHoldsAndDid(t *testing.T) {
 	cache.Put(third, fresh, make([]byte, 3))
 
 	want := caches.Stats{
-		Name:       "answers",
+		Name:       "fonts",
 		Entries:    2,
 		Bytes:      7,
 		Limit:      10,
@@ -190,7 +190,7 @@ func TestACacheTellsWhatItHoldsAndDid(t *testing.T) {
 	}
 
 	cache.Empty()
-	want = caches.Stats{Name: "answers", Limit: 10, LimitBytes: true}
+	want = caches.Stats{Name: "fonts", Limit: 10, LimitBytes: true}
 	if got := cache.Stats(); got != want {
 		t.Errorf("emptied, it tells %+v", got)
 	}

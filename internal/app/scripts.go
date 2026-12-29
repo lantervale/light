@@ -146,6 +146,7 @@ func (s *Screen) runScripts() {
 		}
 	}
 	s.runFrames(set)
+	s.offerFocus(set)
 	if set != nil {
 		set.deliver()
 	}
@@ -374,6 +375,9 @@ func (s *Screen) within(live *running, over pointed) (*ui.Node, geom.Vec2) {
 
 // pressIn tells the scripts under the pointer of a press.
 func (s *Screen) pressIn(over pointed, set *framed) {
+	if set != nil {
+		set.focusOffered = true
+	}
 	for _, other := range s.scripted(set) {
 		other.pressed, other.keyboard = false, false
 	}

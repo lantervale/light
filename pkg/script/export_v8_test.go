@@ -17,3 +17,14 @@ func Profiling(ctx Context) bool {
 	c, ok := ctx.(*context)
 	return ok && c.profiler != nil
 }
+
+// HeapUsed is how many bytes the scripts of ctx's engine hold, once it has collected what it can.
+func HeapUsed(ctx Context) uint64 {
+	c, ok := ctx.(*context)
+	if !ok || c.ctx == nil {
+		return 0
+	}
+	c.iso.LowMemoryNotification()
+
+	return c.iso.GetHeapStatistics().UsedHeapSize
+}

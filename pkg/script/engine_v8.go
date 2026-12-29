@@ -679,15 +679,45 @@ func (f *function) Call(args ...any) (any, error) {
 	if f.c.ctx == nil {
 		return nil, ErrClosed
 	}
+	values, made, err := f.c.arguments(args)
+	defer f.c.letGo(made)
+	if err != nil {
+		return nil, err
+	}
+
+	return f.c.guarded(func() (*v8.Value, error) { return f.fn.Call(v8.Undefined(f.c.iso), values...) })
+}
+
+// arguments are args as a script's, and those of them that were made for the call. The engine keeps
+// what is made until it is let go of, or the page closes.
+func (c *context) arguments(args []any) ([]v8.Valuer, []*v8.Value, error) {
 	values := make([]v8.Valuer, len(args))
+	made := make([]*v8.Value, 0, len(args))
 	for i, arg := range args {
-		value, err := f.c.value(arg)
+		value, err := c.value(arg)
 		if err != nil {
-			return nil, err
+			return nil, made, err
 		}
 		values[i] = value
+
+		switch arg.(type) {
+		case nil, bool, *function: // the engine's own, made once, or a script's
+		default:
+			made = append(made, value)
+		}
 	}
-	return f.c.guarded(func() (*v8.Value, error) { return f.fn.Call(v8.Undefined(f.c.iso), values...) })
+
+	return values, made, nil
+}
+
+// letGo lets go of values made for a call that is over. What a script kept of them stays its own.
+func (c *context) letGo(made []*v8.Value) {
+	if c.ctx == nil {
+		return // they went with the page
+	}
+	for _, value := range made {
+		value.Release()
+	}
 }
 
 func (f *function) Release() {

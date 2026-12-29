@@ -118,10 +118,7 @@ func (d *Driver) release() {
 // as after a press in it.
 func (d *Driver) listening(s *Screen, live *running) {
 	set := s.session().frames[s.shownWeb()]
-	for _, other := range s.scripted(set) {
-		other.keyboard = false
-	}
-	live.keyboard = true
+	s.giveKeys(set, live)
 }
 
 // pressed is where an element is pressed: the middle of its box, in

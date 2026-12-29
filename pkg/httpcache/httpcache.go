@@ -116,6 +116,9 @@ func (c *Cache) trim() {
 	}
 }
 
+// Name is what the Cache goes by among the caches of light and of ember: it keeps fonts alone.
+const Name = "fonts"
+
 // Stats is what the Cache holds against its limit, and what it did
 // since it was last emptied: a drop is an answer gone stale, or one that
 // left for want of room.
@@ -124,7 +127,7 @@ func (c *Cache) Stats() caches.Stats {
 	defer c.mu.Unlock()
 
 	return caches.Stats{
-		Name:       "answers",
+		Name:       Name,
 		Entries:    len(c.byKey),
 		Bytes:      c.held,
 		Limit:      c.most,
