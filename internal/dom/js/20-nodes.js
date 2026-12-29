@@ -223,6 +223,8 @@ const kinWatch = () => {
   for (const one of all) one.watch(any);
 };
 let observing = () => false;
+// choiceLeaves is told of an option, or a group of them, about to leave its select (30-html.js).
+let choiceLeaves = () => {};
 
 // observed tells the mutation observers of a change (60-observers.js),
 // and watching is whether there is any to tell.
@@ -609,6 +611,7 @@ const detach = (child) => {
   if (shownAs.size > 0) {
     popoversLeaving(child);
   }
+  if (child instanceof HTMLOptionElement || child instanceof HTMLOptGroupElement) choiceLeaves(child);
   const leaving = customLeaving([child]);
   // Only an observer, a hook and a slot need the parent: light removes a
   // node without one as nothing.

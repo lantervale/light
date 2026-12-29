@@ -142,6 +142,9 @@ func (r *Runtime) refocus(n *ui.Node) {
 // key, then, unless they prevented it, the submit of the field's form
 // when it has one.
 func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
+	if event == "input" {
+		r.choseByHand(field)
+	}
 	if event == "input" && r.breaking == field {
 		r.breaking = nil
 		broke := r.broke

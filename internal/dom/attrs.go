@@ -50,7 +50,7 @@ func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 	case "set":
 		space, local, value := a.text(2), a.text(4), a.text(5)
 		_, had := r.tree.AttrNS(n, space, local)
-		follow := r.retyping(n, space+local)
+		follow := r.changing(n, space+local)
 		r.tree.SetAttrNS(n, space, a.text(3), local, value)
 		if space == "" {
 			r.stated(n, local, value)
@@ -60,7 +60,7 @@ func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 	case "replace":
 		space, local, value := a.text(2), a.text(4), a.text(5)
 		_, had := r.tree.AttrNS(n, space, local)
-		follow := r.retyping(n, space+local)
+		follow := r.changing(n, space+local)
 		r.tree.ReplaceAttrNS(n, space, a.text(3), local, value)
 		if space == "" {
 			r.stated(n, local, value)
@@ -72,7 +72,7 @@ func (r *Runtime) attribute(n *webdom.Node, a arguments) (any, error) {
 		if u := r.tree.Node(n); u != nil && space == "" && local == checked {
 			r.doc.SetChecked(u, false)
 		}
-		follow := r.retyping(n, space+local)
+		follow := r.changing(n, space+local)
 		r.tree.RemoveAttrNS(n, space, local)
 		follow()
 	}
