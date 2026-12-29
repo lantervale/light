@@ -40,7 +40,10 @@ type handles struct {
 	// lingering are the documents scripts made and let go of that stay for a
 	// node of theirs a script holds (forgetLingering).
 	lingering map[*webdom.Node]bool
-	made      int
+	// apart are the trees out of the page at the last sweep, by their top,
+	// each with the number of a node of it (held, mateOf).
+	apart map[*webdom.Node]int
+	made  int
 }
 
 func newHandles(shared *numbers) handles {

@@ -3,12 +3,11 @@ package dom
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-
-	"golang.org/x/net/html/atom"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
@@ -30,14 +29,14 @@ const (
 // element, text and comment, shown or not. What ui shows of a node is
 // asked of the tree, which keeps it like the node.
 
-// element is the first child of n that is an element of that tag, nil
-// for none.
-func element(n *webdom.Node, tag atom.Atom) *webdom.Node {
+// element is the first child of n that is the element of HTML of that name, any
+// for "", nil for none.
+func element(n *webdom.Node, name string) *webdom.Node {
 	if n == nil {
 		return nil
 	}
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
-		if webdom.KindOf(c) == webdom.KindElement && (tag == 0 || webdom.AtomOf(c) == tag) && ofHTML(c) {
+		if ofHTML(c) && (name == "" || webdom.TagName(c) == name) {
 			return c
 		}
 	}
@@ -45,11 +44,11 @@ func element(n *webdom.Node, tag atom.Atom) *webdom.Node {
 }
 
 // top is the page's html element, nil for a page left without one.
-func (r *Runtime) top() *webdom.Node { return element(r.tree.Root(), 0) }
+func (r *Runtime) top() *webdom.Node { return element(r.tree.Root(), "") }
 
-func (r *Runtime) head() *webdom.Node { return element(r.top(), atom.Head) }
+func (r *Runtime) head() *webdom.Node { return element(r.top(), webdom.Head) }
 
-func (r *Runtime) body() *webdom.Node { return element(r.top(), atom.Body) }
+func (r *Runtime) body() *webdom.Node { return element(r.top(), webdom.Body) }
 
 // kids are the children of n, its elements only when asked.
 func kids(n *webdom.Node, elements bool) []*webdom.Node {
@@ -155,14 +154,28 @@ func (r *Runtime) document(arguments) (any, error) {
 func (r *Runtime) topLevel(arguments) (any, error) { return r.refs(kids(r.tree.Root(), false)), nil }
 
 // tag is the name scripts make the object of n by, after a space when n
-// is of a document a script made.
+// is of a document a script made. Before it stands "~12 " when the node of
+// that number is a mate of n's.
 func (r *Runtime) tag(n *webdom.Node, _ arguments) (any, error) {
 	name := r.nameOf(n)
 	if r.ownerOf(n) != nil {
-		return " " + name, nil
+		name = " " + name
+	}
+	if mate := r.mateOf(n); mate != 0 {
+		name = "~" + strconv.Itoa(mate) + " " + name
 	}
 
 	return name, nil
+}
+
+// mateOf is the number of a node whose object holds those of the tree n is
+// in, one out of the page as the last sweep found it; 0 for none.
+func (r *Runtime) mateOf(n *webdom.Node) int {
+	if len(r.apart) == 0 {
+		return 0
+	}
+
+	return r.apart[r.outermost(n)]
 }
 
 // parent is the number of n's parent, 0 for none, and "document" for a
@@ -437,7 +450,7 @@ func (r *Runtime) clone(n *webdom.Node, a arguments) (any, error) {
 // copyOf is a copy of n, of what it holds too when deep.
 func (r *Runtime) copyOf(n *webdom.Node, deep bool) *webdom.Node {
 	c := webdom.CopyOf(n)
-	if webdom.AtomOf(n) == atom.Template && ofHTML(n) {
+	if webdom.IsHTML(n, webdom.Template) {
 		r.tree.GiveContent(c)
 	}
 	if prefix := r.prefixOf(n); prefix != "" {
@@ -568,7 +581,7 @@ func (r *Runtime) fragment(a arguments) (any, error) {
 func (r *Runtime) markup(text, within string) []*webdom.Node {
 	made := r.tree.Fragment(text, within)
 	never := func(c *webdom.Node) bool {
-		if webdom.KindOf(c) == webdom.KindElement && webdom.AtomOf(c) == atom.Script {
+		if isScript(c) {
 			r.neverRuns(c)
 		}
 		return true
@@ -779,21 +792,39 @@ func (r *Runtime) global(a arguments) (any, error) {
 	return -1 - window, nil
 }
 
-// held are the numbers of the nodes that left the page, and of those
-// in it.
+// held are the numbers of the nodes out of the page, those of a tree
+// together, and of those in it. What a template holds is of the tree the
+// template is in.
 func (r *Runtime) held(arguments) (any, error) {
-	detached, attached := []int{}, []int{}
+	detached, attached := map[*webdom.Node][]int{}, []int{}
 	for id, n := range r.nodes {
 		if r.keeper(n) != r {
 			continue
 		}
-		if r.tree.Connected(n) {
+		if top := r.outermost(n); top == r.tree.Root() {
 			attached = append(attached, id)
 		} else {
-			detached = append(detached, id)
+			detached[top] = append(detached[top], id)
 		}
 	}
-	return []any{detached, attached}, nil
+
+	trees := slices.AppendSeq([][]int{}, maps.Values(detached))
+
+	r.apart = make(map[*webdom.Node]int, len(detached))
+	for top, ids := range detached {
+		r.apart[top] = ids[0]
+	}
+
+	return []any{trees, attached}, nil
+}
+
+// outermost is the last node above n, past the templates it is in.
+func (r *Runtime) outermost(n *webdom.Node) *webdom.Node {
+	for up := r.outOf(n); up != nil; up = r.outOf(n) {
+		n = up
+	}
+
+	return n
 }
 
 // let forgets the nodes no script holds any more, and with them the

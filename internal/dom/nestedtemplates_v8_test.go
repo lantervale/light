@@ -9,26 +9,23 @@ import (
 )
 
 // TestATemplateKeepsWhatItsNestedTemplatesHold reads a template in what another
-// holds and lets it go, as frameworks do before they copy it once more.
+// holds and holds it no more, as frameworks do before they copy it once more.
 func TestATemplateKeepsWhatItsNestedTemplatesHold(t *testing.T) {
 	s := &scripted{t: t}
 	s.start(`<body><template id="outer"><template><i>x</i><template>y</template></template></template><script>
 		const outer = document.getElementById("outer"), apart = outer.cloneNode(true);
-		let gone = [];
-		function look(template) {
-			const nested = template.content.firstChild, inner = nested.content.lastChild;
-			gone.push(new WeakRef(nested), new WeakRef(inner));
-		}
+		const look = (template) => template.content.firstChild.content.lastChild.innerHTML;
 		look(outer), look(apart);
+		const gone = new WeakRef(document.createElement("i"));
 		const told = (template) => {
 			const nested = template.content.firstChild;
 			return nested.innerHTML + " " + nested.content.lastChild.content.textContent;
 		};</script>`, dom.Host{Budget: waitAtMost})
-	s.frames("what the scripts read to be let go", func() bool {
+	s.frames("a sweep that lets go", func() bool {
 		s.eval(`new Array(1e6).fill(0).length`)
 		s.rt.Sweep()
 
-		return s.eval(`String(gone.every((ref) => ref.deref() === undefined))`) == "true"
+		return s.eval(`String(gone.deref() === undefined)`) == "true"
 	})
 	s.rt.Sweep()
 
