@@ -140,6 +140,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"setCookie":    r.setCookie,
 		"canCookie":    r.cookieEnabled,
 		"log":          r.log,
+		"refill":       r.refill,
 		"clear":        r.clear,
 		"uncaught":     r.uncaught,
 		"where":        r.where,

@@ -384,6 +384,7 @@ const calls = {
     if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
     if (state === "complete") {
       dispatch(window, new Event("load"));
+      host("refill");
       dispatch(window, new PageTransitionEvent("pageshow"));
     }
   },
