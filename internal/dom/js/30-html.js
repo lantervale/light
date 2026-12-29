@@ -740,6 +740,17 @@ const qualified = (uri, name) => {
   return [spaceOf(space), local, prefix];
 };
 
+// titleElementOf is the element that names a document: the first title of
+// HTML in it, or, where it is an svg, that svg's own. Those of the
+// pictures in it name the pictures.
+const titleElementOf = (doc) => {
+  const top = doc.documentElement;
+  if (top && top[NS] === "svg" && top[TAG] === "svg") {
+    return kidsOf(top).find((kid) => kid instanceof Element && kid[NS] === "svg" && kid[TAG] === "title") || null;
+  }
+  return foundIn(doc, "title").find((title) => title instanceof HTMLElement) || null;
+};
+
 // legacyEvents are the kinds of event createEvent knows, by the names
 // it knew them by.
 const legacyEvents = {
@@ -856,7 +867,7 @@ class Document extends Node {
   }
   get title() {
     if (this[PAGE]) return host("title");
-    const title = this.querySelector("title");
+    const title = titleElementOf(this);
     return title ? title.textContent.replace(/[\t\n\f\r ]+/g, " ").trim() : "";
   }
   set title(text) {
@@ -864,7 +875,7 @@ class Document extends Node {
       host("setTitle", String(text));
       return;
     }
-    let title = this.querySelector("title");
+    let title = titleElementOf(this);
     if (!title && this.head) title = this.head.appendChild(this.createElement("title"));
     if (title) title.textContent = String(text);
   }
@@ -953,6 +964,9 @@ class Document extends Node {
   adoptNode(node) {
     if (node instanceof Document) throw new DOMException("The node provided is of type '#document', which may not be adopted.", "NotSupportedError");
     if (node instanceof Attr) return attrAdopted(this, node);
+    if (node instanceof ShadowRoot) {
+      throw new DOMException("The node provided is a shadow root, which may not be adopted.", "HierarchyRequestError");
+    }
     const ref = refOf(node);
     const owner = ownerRef(node);
     detach(node);

@@ -333,6 +333,7 @@ const parentRef = (node) => {
 
 // nodeCopy is a copy of node, whatever a page's class makes of cloneNode.
 const nodeCopy = (node, deep) => {
+  if (node instanceof ShadowRoot) throw new DOMException("A shadow root may not be copied.", "NotSupportedError");
   const ref = host("clone", node[REF], deep);
   const copy = clonableShadows ? withShadowsOf(node, ref, deep) : wrap(ref);
   if (openMet) cameOpen([copy]);
