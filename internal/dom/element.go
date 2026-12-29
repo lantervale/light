@@ -102,11 +102,14 @@ func (r *Runtime) changing(n *webdom.Node, name string) func() {
 		}
 	}
 
-	retyped, reticked := r.retyping(n, name), r.retick(n, name)
+	retyped := r.retyping(n, name)
+	reticked := r.retick(n, name)
+	started := r.startsCaret(n, name)
 
 	return func() {
 		retyped()
 		reticked()
+		started()
 	}
 }
 
@@ -123,6 +126,20 @@ func (r *Runtime) retyping(n *webdom.Node, name string) func() {
 	return func() {
 		if typed != "" && !r.takesText(n) {
 			r.tree.SetAttr(n, "value", typed)
+		}
+	}
+}
+
+// startsCaret is asked before the attribute name of n changes, and answers what to do after: an
+// input that told no caret and tells one now has it before its text.
+func (r *Runtime) startsCaret(n *webdom.Node, name string) func() {
+	if name != "type" || !webdom.IsHTML(n, input) || r.hasCaret(n) {
+		return func() {}
+	}
+
+	return func() {
+		if r.hasCaret(n) {
+			r.doc.SetSelectionRange(n, 0, 0)
 		}
 	}
 }
@@ -214,15 +231,45 @@ func (r *Runtime) selectNoText(arguments) (any, error) {
 	return nothing()
 }
 
+// selection is where a field's selection begins and ends, in the UTF-16 units that scripts count.
 func (r *Runtime) selection(n *ui.Node, _ arguments) (any, error) {
 	from, to := r.doc.SelectionRange(n)
-	return []int{from, to}, nil
+	text := []rune(r.doc.Value(n))
+
+	return []int{unitsIn(text, from), unitsIn(text, to)}, nil
+}
+
+// unitsIn is how many UTF-16 units the first characters of text take.
+func unitsIn(text []rune, characters int) int {
+	return len(utf16.Encode(text[:min(characters, len(text))]))
+}
+
+// tellsCaret answers a script whether n tells its selection, and lets it be set.
+func (r *Runtime) tellsCaret(n *ui.Node, _ arguments) (any, error) { return r.hasCaret(n), nil }
+
+// hasCaret reports whether scripts know of a selection in n: in a line of text of any kind but an
+// e-mail address, and in a textarea.
+func (r *Runtime) hasCaret(n *ui.Node) bool {
+	if r.tagOf(n) != input {
+		return r.tagOf(n) == "textarea"
+	}
+
+	kind, _ := n.Attr("type")
+	switch strings.ToLower(kind) {
+	case "email", "number", "date", "month", "week", "time", "datetime-local", "range", "color", "file":
+		return false
+	}
+
+	return r.takesText(n)
 }
 
 // selectRange selects a field's text from one place to another, where the caret
 // stands: a selection backward ends before it begins.
 func (r *Runtime) selectRange(n *ui.Node, a arguments) (any, error) {
-	r.doc.SetSelectionRange(n, int(a.number(1)), int(a.number(2)))
+	text := r.doc.Value(n)
+	from, to := charactersIn(text, int(a.number(1))), charactersIn(text, int(a.number(2)))
+	r.doc.SetSelectionRange(n, from, to)
+
 	return nothing()
 }
 

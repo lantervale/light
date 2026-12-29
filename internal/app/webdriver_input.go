@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/input"
+	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/pkg/webdriver"
 )
@@ -250,7 +252,9 @@ func (d *Driver) ElementSendKeys(ctx context.Context, element, text string) erro
 			if !state.Enabled {
 				return webdriver.Errorf(webdriver.ElementNotInteractable, "the element is disabled")
 			}
-			if !state.Focused {
+			if state.Focused {
+				caretToEnd(live.page.Doc)
+			} else {
 				d.click(f, &at)
 			}
 			f.frames(1)
@@ -262,6 +266,18 @@ func (d *Driver) ElementSendKeys(ctx context.Context, element, text string) erro
 			return nil
 		})
 	})
+}
+
+// caretToEnd puts the caret after the text of the field that is typed in, of every type: a script
+// may not move it in a number or an address.
+func caretToEnd(doc *ui.Document) {
+	field := doc.FocusedElement()
+	if field == nil {
+		return
+	}
+	end := utf8.RuneCountInString(doc.Value(field))
+
+	doc.SetSelectionRange(field, end, end)
 }
 
 // selectAll is what Send Keys takes to select a field's whole text:

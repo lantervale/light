@@ -108,6 +108,7 @@ func (r *Runtime) elementOps() map[string]op {
 		"selectText":       r.of(r.selectText),
 		"selectNoText":     r.selectNoText,
 		"selection":        r.on(r.selection),
+		"tellsCaret":       r.on(r.tellsCaret),
 		selects:            r.on(r.selectRange),
 		"focus":            r.on(r.focus),
 		"blur":             r.on(r.blur),
