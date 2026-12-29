@@ -13,6 +13,7 @@ import (
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/console"
 	"github.com/lantervale/light/pkg/content"
+	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/files"
 	"github.com/lantervale/light/pkg/netlog"
 	"github.com/lantervale/light/pkg/tabs"
@@ -42,7 +43,12 @@ type session struct {
 	// posts are the forms on their way to an address with a POST, each
 	// sent by the load of its address that follows, once.
 	posts map[string]web.Submission
-	log   *netlog.Log
+	// answers are the answers of the forms sent, by the step of the tab's history that shows
+	// each, and answered the one that makes the page of the load of its address that follows,
+	// once, as Back and Forward come to it (sentforms.go).
+	answers  map[int]*keptAnswer
+	answered map[string]*fetch.Answer
+	log      *netlog.Log
 	// told is the last request LIGHT_TIMING was told of.
 	told    int
 	said    *console.Lines
@@ -75,8 +81,9 @@ func (s *Screen) sessionOf(tab *tabs.Tab) *session {
 	if s.sessions[tab] == nil {
 		s.sessions[tab] = &session{
 			pages: map[string]*web.Page{}, loads: map[string]*load{}, posts: map[string]web.Submission{},
-			log:  netlog.New(s.config.Requests),
-			said: console.New(consoleLines), kept: map[string]dom.Storage{}, frames: map[*web.Page]*framed{},
+			answered: map[string]*fetch.Answer{},
+			log:      netlog.New(s.config.Requests),
+			said:     console.New(consoleLines), kept: map[string]dom.Storage{}, frames: map[*web.Page]*framed{},
 			tools: devtools.State{Preserve: s.config.PreserveLog},
 		}
 		s.keepBodies(s.sessions[tab])
@@ -150,12 +157,17 @@ func (s *Screen) begin(tab *tabs.Tab, address string) {
 	loader, ctx := s.current(), netlog.With(s.began(ctx), session.log, "navigation", netlog.Document)
 	sent, posting := session.posts[address]
 	delete(session.posts, address)
+	answer := session.answered[address]
+	delete(session.answered, address)
 	go func() {
 		defer cancel()
 		var loaded *web.Page
-		if posting {
+		switch {
+		case posting:
 			loaded = loader.Post(ctx, sent, links)
-		} else {
+		case answer != nil:
+			loaded = loader.Again(ctx, address, answer, links)
+		default:
 			loaded = loader.Load(ctx, address, links)
 		}
 		s.landing(func() { s.land(tab, address, l, loaded) })
@@ -209,6 +221,7 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 	// The frame after this one marks the page drawn: it comes at once.
 	s.wake()
 	tab.Redirect(address, page.Address)
+	s.keepAnswer(tab, page)
 	if page.Icon != nil {
 		s.pictures.Store(faviconOf(page.Address), page.Icon)
 	}

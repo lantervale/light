@@ -218,14 +218,42 @@ func (l *Loader) Post(ctx context.Context, sent Submission, links Links) *Page {
 	return l.load(fetch.Referring(ctx, sent.Referrer), sent.Address, sent.Form, links)
 }
 
+// Again makes the page at address of the answer that a page was made of before (SentAnswer):
+// what it needs is fetched, and it is not. A script may have named the page otherwise since.
+func (l *Loader) Again(ctx context.Context, address string, answer *fetch.Answer, links Links) *Page {
+	at, err := url.Parse(address)
+	if err != nil {
+		return &Page{Address: address, Err: err}
+	}
+	again := *answer
+	again.Address, again.URL = address, at
+
+	page := guarded(ctx, address, func() *Page { return l.read(ctx, &again, links, nil) })
+	page.answer = answer
+
+	return page
+}
+
+// guarded is the page that made makes, or one that says what broke it.
+//
 //nolint:nonamedreturns // a page that breaks the build is answered from the recover
-func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, links Links) (page *Page) {
+func guarded(ctx context.Context, address string, made func() *Page) (page *Page) {
 	defer func() {
 		if r := recover(); r != nil {
 			page = &Page{Address: address, Err: fmt.Errorf("the page broke light: %v", r)}
 		}
 		page.Timing = timingOf(ctx)
 	}()
+
+	return made()
+}
+
+func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, links Links) *Page {
+	return guarded(ctx, address, func() *Page { return l.loadFollowing(ctx, address, form, links) })
+}
+
+// loadFollowing is load, through the redirects and the refreshes on the way.
+func (l *Loader) loadFollowing(ctx context.Context, address string, form *fetch.Form, links Links) *Page {
 	timing := timingOf(ctx)
 	for hops := 0; ; hops++ {
 		timing.Mark(Asked)
@@ -339,6 +367,7 @@ func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links, fr
 		TLS:        answer.TLS,
 		references: from,
 		posted:     answer.Posted,
+		answer:     sentAnswer(answer),
 	}
 	status := fmt.Sprintf("%d %s", answer.Status, http.StatusText(answer.Status))
 	switch {
