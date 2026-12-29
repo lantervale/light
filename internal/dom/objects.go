@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
 )
@@ -68,7 +66,7 @@ func (r *Runtime) revokeObject(a arguments) (any, error) {
 	// the browser looks at them a little later.
 	var naming []any
 	walk(r.tree.Root(), func(n *webdom.Node) bool {
-		if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Iframe {
+		if !webdom.IsHTML(n, webdom.Iframe) {
 			return true
 		}
 		src, _ := attribute(n, "src")

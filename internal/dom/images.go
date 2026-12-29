@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
 
@@ -140,7 +138,7 @@ func (r *Runtime) imageSizes(n *webdom.Node, _ arguments) (any, error) {
 // at address in its srcset ("a.png 2x"), 1 for none.
 func densityOf(n *webdom.Node, address string) float32 {
 	sets := []*webdom.Node{n}
-	if parent := webdom.Parent(n); parent != nil && webdom.AtomOf(parent) == atom.Picture {
+	if parent := webdom.Parent(n); parent != nil && webdom.IsHTML(parent, webdom.Picture) {
 		sets = append(sets, kids(parent, true)...)
 	}
 	for _, of := range sets {
@@ -236,11 +234,11 @@ func choosesAPicture(n *webdom.Node) bool {
 		return true
 	}
 	parent := webdom.Parent(n)
-	if parent == nil || webdom.AtomOf(parent) != atom.Picture {
+	if parent == nil || !webdom.IsHTML(parent, webdom.Picture) {
 		return false
 	}
 	for c := webdom.FirstChild(parent); c != nil && c != n; c = webdom.NextSibling(c) {
-		if webdom.AtomOf(c) == atom.Source && offersPictures(c) {
+		if webdom.IsHTML(c, webdom.Source) && offersPictures(c) {
 			return true
 		}
 	}
@@ -258,7 +256,7 @@ func offersPictures(n *webdom.Node) bool {
 // watchImage has the img n told of its picture by load or error once
 // ui has it or could not get it.
 func (r *Runtime) watchImage(n *webdom.Node) {
-	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Img || slices.Contains(r.images, n) {
+	if !webdom.IsHTML(n, webdom.Img) || slices.Contains(r.images, n) {
 		return
 	}
 	r.images = append(r.images, n)

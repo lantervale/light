@@ -315,7 +315,7 @@ func (r *Runtime) sizeOf(w *watch) (extent, bool) {
 
 // hasNoSize reports whether an element is inline and not replaced.
 func (r *Runtime) hasNoSize(doc *ui.Document, element *webdom.Node, n *ui.Node) bool {
-	if !ofHTML(element) || replaced[webdom.AtomOf(element)] {
+	if !ofHTML(element) || isReplaced(element) {
 		return false
 	}
 
