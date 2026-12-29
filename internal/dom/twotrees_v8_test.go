@@ -172,7 +172,7 @@ func (c *trees) children(n *html.Node, u *ui.Node) {
 // says.
 func (c *trees) said(k *html.Node, shown *ui.Node) {
 	kind := webdom.KindOf(k)
-	kinds := map[webdom.Kind]dom.Kind{
+	kinds := map[webdom.Kind]dom.Kind{ //nolint:exhaustive // of what an element can hold
 		webdom.KindText: dom.KindText, webdom.KindCDATA: dom.KindCDATA, webdom.KindComment: dom.KindComment,
 		webdom.KindInstruction: dom.KindInstruction,
 	}

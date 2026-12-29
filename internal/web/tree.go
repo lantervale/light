@@ -554,7 +554,7 @@ func (t *Tree) Take(from *Tree, n *webdom.Node) {
 
 // copiedKinds are ui's kinds of the nodes that are no elements, by the door's.
 //
-//nolint:gochecknoglobals // a constant table
+//nolint:gochecknoglobals,exhaustive // a constant table, without elements and documents
 var copiedKinds = map[webdom.Kind]dom.Kind{
 	webdom.KindText:        dom.KindText,
 	webdom.KindCDATA:       dom.KindCDATA,
