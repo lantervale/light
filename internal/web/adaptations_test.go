@@ -647,6 +647,12 @@ func handlersAreLeftOutWithoutScripts(t *testing.T) {
 }
 
 func aLongPageIsCut(t *testing.T) {
+	const elements = 1000
+	loader := testLoader()
+	loader.Elements = elements
+	read := func(address string) *Page {
+		return loader.Load(t.Context(), address, Links{Open: func(string) {}, Over: func(string) {}})
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/big":
@@ -659,20 +665,20 @@ func aLongPageIsCut(t *testing.T) {
 			return
 		case "/whole":
 			w.Header().Set("Content-Type", "text/html")
-			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
+			_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", elements-1) + `<p id="last">the end</p>` + "\n<!-- end -->"))
 			return
 		}
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", maxElements+50)))
+		_, _ = w.Write([]byte(strings.Repeat("<p>line</p>", elements+50)))
 	}))
 	t.Cleanup(srv.Close)
-	long := load(t, srv.URL)
-	if n := len(long.Doc.Body().Children()); n != maxElements || !long.Cut() {
-		t.Errorf("%d elements built, want %d; told as cut: %v", n, maxElements, long.Cut())
+	long := read(srv.URL)
+	if n := len(long.Doc.Body().Children()); n != elements || !long.Cut() || long.ReadUpTo() != elements {
+		t.Errorf("%d elements built, want %d; told as cut: %v", n, elements, long.Cut())
 	}
-	whole := load(t, srv.URL+"/whole")
+	whole := read(srv.URL + "/whole")
 	if last := whole.Doc.ByID("last"); last == nil || last.Text() != "the end" || whole.Cut() {
-		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", maxElements, last != nil, whole.Cut())
+		t.Errorf("a page of %d elements is shown to its end: %v, told as cut: %v", elements, last != nil, whole.Cut())
 	}
 	if n := len(load(t, srv.URL+"/big").Doc.Body().Text()); n != maxBytes {
 		t.Errorf("%d bytes read, want %d", n, maxBytes)
@@ -759,5 +765,56 @@ func anImmediateRefreshIsFollowed(t *testing.T) {
 	}
 	if page := load(t, srv.URL+"/away"); page.Err == nil || !strings.Contains(page.Err.Error(), "ftp://files.test/") {
 		t.Errorf("a refresh to another scheme gives %v", page.Err)
+	}
+}
+
+func TestAPageIsReadUpToTwoHundredThousandElementsWhereNothingSaysIt(t *testing.T) {
+	text := strings.Repeat("<p>", PageElements+1)
+
+	_, _, extent, err := parseUpTo(text, true, testLoader().elements())
+	if err != nil || extent.last == nil || extent.most != 200_000 {
+		t.Errorf("a page of %d elements is read up to %d, cut: %v, %v", PageElements+1, extent.most, extent.last != nil, err)
+	}
+}
+
+func TestAPageOfXMLIsReadUpToItsLengthToo(t *testing.T) {
+	document := func(lines int) string {
+		body := strings.Repeat("<p>line</p>", lines)
+		return `<html ` + xhtml + `><head><title>T</title></head><body>` + body + "</body></html>"
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xhtml+xml")
+		lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+		_, _ = w.Write([]byte(document(lines)))
+	}))
+	t.Cleanup(srv.Close)
+	loader := testLoader()
+	loader.Elements = 1000
+
+	for lines, cut := range map[int]bool{1000: false, 1050: true} {
+		at := srv.URL + "/?lines=" + strconv.Itoa(lines)
+		page := loader.Load(t.Context(), at, Links{Open: func(string) {}, Over: func(string) {}})
+		if page.Err != nil {
+			t.Fatal(page.Err)
+		}
+		if n := len(page.Doc.Body().Children()); n != 1000 || page.Cut() != cut {
+			t.Errorf("of %d lines %d are read, told as cut: %v", lines, n, page.Cut())
+		}
+	}
+}
+
+// TestAPageWhoseTextIsCutSaysSo reads a page of more text than is read, and fewer elements than are.
+func TestAPageWhoseTextIsCutSaysSo(t *testing.T) {
+	const line = `<p class="a-line-of-a-long-page">some words of it</p>`
+	long := strings.Repeat(line, maxBytes/len(line)+100)
+	loader := &Loader{Frame: &Frame{}, Scripts: true}
+
+	page := loader.Local("https://site.test/", long, Links{})
+	if !page.Cut() || page.ReadUpTo() != 0 {
+		t.Errorf("a page of %d bytes is told as cut: %v, after %d elements", len(long), page.Cut(), page.ReadUpTo())
+	}
+
+	if short := loader.Local("https://site.test/", long[:maxBytes], Links{}); short.Cut() {
+		t.Error("a page of as much text as is read is told as cut")
 	}
 }
