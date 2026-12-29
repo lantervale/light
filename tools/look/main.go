@@ -56,22 +56,20 @@ func run(light, out string, v view) error {
 		v.address = address
 	}
 	for _, appearance := range appearances() {
-		taken := tried(triesOn(runtime.GOOS), os.Stderr, func() error {
-			return look(ctx, light, out, appearance, v)
-		})
-		if taken != nil {
-			return fmt.Errorf("%s: %w", appearance, taken)
+		if err := look(ctx, light, out, appearance, v); err != nil {
+			return fmt.Errorf("%s: %w", appearance, err)
 		}
 	}
 
 	return nil
 }
 
-// windowsTries is how often a picture is tried on Windows, where three of the first five got no answer.
+// windowsTries is how often a window is asked for its picture on Windows, where most first ones got
+// no answer.
 const windowsTries = 6
 
 // triesOn is how often a picture is tried on a system. On Windows a software adapter often never
-// answers for the picture it drew (lantervale/ember#1337), and does the next time.
+// answers for the picture it drew (lantervale/ember#1337).
 func triesOn(system string) int {
 	if system == "windows" {
 		return windowsTries
