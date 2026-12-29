@@ -392,6 +392,9 @@ func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document 
 	if b.tree != nil {
 		opts = append(opts, ui.KeysFirst(), css.CSS(scriptedText))
 	}
+	if b.xml {
+		opts = append(opts, ui.ExactNames())
+	}
 	if b.loader.Zoom > 0 {
 		opts = append(opts, ui.Zoom(b.loader.Zoom))
 	}

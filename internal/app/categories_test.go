@@ -597,7 +597,7 @@ func TestAPageThatWarnsShowsItsBarUnderTheHeaderAndItsTriangleOnTheTab(t *testin
 	}
 	bar := s.node("category-bar")
 	if !s.visible("category-bar") || bar.Children()[0].TagName() != "svg" ||
-		!strings.Contains(bar.Children()[0].Markup(), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
+		!strings.Contains(shapesOf(bar.Children()[0]), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
 		!strings.HasSuffix(bar.Children()[2].Text(), "It can be wrong.") {
 		t.Fatalf("the bar reads %q", bar.Text())
 	}
@@ -607,7 +607,7 @@ func TestAPageThatWarnsShowsItsBarUnderTheHeaderAndItsTriangleOnTheTab(t *testin
 	}
 	label := s.node("category-label")
 	if name, line, sign := s.tabCategory(0); name != "Danger" || !line || !sign ||
-		!strings.Contains(s.labelMark().Markup(), "M6 1.5 11.2 10.5") || label.Text() != "Danger" {
+		!strings.Contains(shapesOf(s.labelMark()), "M6 1.5 11.2 10.5") || label.Text() != "Danger" {
 		t.Fatalf("the tab shows %q, its line %v, its triangle %v", name, line, sign)
 	}
 	if sign, _ := s.doc.BoxOf(s.sorting.marks[s.strip[0].tab].sign); sign.W <= 0 || sign.X > s.box("close-0").X {
@@ -958,10 +958,10 @@ func TestABannerIsOfTheKindItsCategoryNamesAndSaysItsReadersMessage(t *testing.T
 			}
 		}
 		sign := bar.Children()[0]
-		if signs[sign.Markup()] || sign.TagName() != "svg" || !sign.HasClass("sign") || !s.seen(sign) {
-			t.Errorf("the %s banner has another's sign, or none: %s", kind, sign.Markup())
+		if signs[shapesOf(sign)] || sign.TagName() != "svg" || !sign.HasClass("sign") || !s.seen(sign) {
+			t.Errorf("the %s banner has another's sign, or none: %s", kind, shapesOf(sign))
 		}
-		signs[sign.Markup()] = true
+		signs[shapesOf(sign)] = true
 		if !s.visible("category-bar") || bar.Children()[1].Text() != "Danger" ||
 			!strings.HasSuffix(bar.Children()[2].Text(), "It can be wrong.") || s.box("view").Y != s.box("stage").Y+36 {
 			t.Errorf("the %s banner reads %q", kind, bar.Text())
@@ -1004,7 +1004,7 @@ func TestACategoriesFileWrittenBeforeTheBannersWarnsAsItDid(t *testing.T) {
 	}
 	bar := s.node("category-bar")
 	if !s.visible("category-bar") || !bar.HasClass("warning") || bar.HasClass("info") || bar.HasClass("danger") ||
-		!strings.Contains(bar.Children()[0].Markup(), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
+		!strings.Contains(shapesOf(bar.Children()[0]), "M6 1.5 11.2 10.5") || bar.Children()[1].Text() != "Danger" ||
 		bar.Children()[2].Text() != councilReason+" It can be wrong." {
 		t.Fatalf("the bar of a file written before the banners is %v, %q", attr(bar, "class"), bar.Text())
 	}

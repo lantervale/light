@@ -159,7 +159,7 @@ func (in *Inspector) said(it *item) string {
 	var b strings.Builder
 	b.WriteString(n.TagName())
 	b.WriteString(" #" + n.ID() + " ." + strings.Join(classesOf(n), " ") + " ;" + styleOf(n))
-	for _, a := range n.Attrs() {
+	for a := range othersOf(n) {
 		b.WriteString(" " + a.Name + "=" + a.Value)
 	}
 	children := in.childrenOf(n)
@@ -235,7 +235,7 @@ func (in *Inspector) say(it *item) {
 	if len(classesOf(n)) > 0 {
 		attribute("class", strings.Join(classesOf(n), " "))
 	}
-	for _, a := range n.Attrs() {
+	for a := range othersOf(n) {
 		if a.Name != device {
 			attribute(a.Name, a.Value)
 		}
@@ -561,7 +561,7 @@ func (in *Inspector) named(n *ui.Node, query string) bool {
 	if len(classesOf(n)) > 0 {
 		b.WriteString(` class="` + strings.Join(classesOf(n), " ") + `"`)
 	}
-	for _, a := range n.Attrs() {
+	for a := range othersOf(n) {
 		b.WriteString(" " + a.Name + `="` + a.Value + `"`)
 	}
 	b.WriteString(">")

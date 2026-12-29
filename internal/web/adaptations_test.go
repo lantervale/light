@@ -439,8 +439,10 @@ func anSvgElementIsAPicture(t *testing.T) {
 			t.Errorf("the picture lacks %s: %s", want, picture)
 		}
 	}
-	if markup := doc.ByID("sized").Markup(); !strings.Contains(markup, `xlink:href="#in-svg"`) {
-		t.Errorf("the markup is %s", markup)
+	address, _ = ui.PictureOf(doc.ByID("sized"))
+	picture, _ = url.PathUnescape(address)
+	if !strings.Contains(picture, `xlink:href="#in-svg"`) {
+		t.Errorf("the picture is %s", picture)
 	}
 	if warns := doc.Warnings(); len(warns) > 0 {
 		t.Errorf("an svg element warns: %v", warns)
