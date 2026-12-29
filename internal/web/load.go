@@ -73,10 +73,15 @@ type Loader struct {
 	// Elements is how many elements a page of HTML is read up to, 0 for
 	// PageElements.
 	Elements int
+	// Text is how many bytes of a page's text are read, 0 for PageText.
+	Text int
 }
 
 // PageElements is how many elements a page is read up to where nothing says it.
 const PageElements = 200_000
+
+// PageText is how many bytes of a page's text are read where nothing says it.
+const PageText = 4 << 20
 
 func (l *Loader) elements() int {
 	if l.Elements == 0 {
@@ -84,6 +89,14 @@ func (l *Loader) elements() int {
 	}
 
 	return l.Elements
+}
+
+func (l *Loader) text() int {
+	if l.Text == 0 {
+		return PageText
+	}
+
+	return l.Text
 }
 
 // inlineAddress is the address of a frame's srcdoc.
@@ -490,26 +503,41 @@ func language(header string) string {
 }
 
 // parse reads an answer into its tree: by XML's rules for a document
-// sent as XML, which is shown whole or not at all, else as HTML.
+// sent as XML, which shows nothing where it is not well-formed, else as
+// HTML. Either is read up to the loader's elements and text.
 func (l *Loader) parse(page *Page, answer *fetch.Answer) (*webdom.Node, error) {
+	root, err := l.parseText(page, answer)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(page.Source) > l.text() {
+		page.extent.textRanOut(root, l.text())
+	}
+
+	return root, nil
+}
+
+func (l *Loader) parseText(page *Page, answer *fetch.Answer) (*webdom.Node, error) {
 	if IsXML(page.Media) {
 		page.Source = DecodeXML(answer.Body, answer.Header.Get("Content-Type"))
-		root, extent, err := parseXMLUpTo(cut(page.Source), l.elements())
+		text := upTo(page.Source, l.text())
+		root, extent, err := parseXMLUpTo(text, l.elements(), len(text) < len(page.Source))
 		if err != nil {
 			return nil, fmt.Errorf("its XML is not well-formed, and nothing of it is shown: %w", err)
 		}
 		page.extent = extent
+
 		return root, nil
 	}
+
 	page.Source = answer.Text()
-	root, strays, extent, err := parseUpTo(cut(page.Source), l.Scripts, l.elements())
+	root, strays, extent, err := parseUpTo(upTo(page.Source, l.text()), l.Scripts, l.elements())
 	if err != nil {
 		return nil, fmt.Errorf("reading its HTML: %w", err)
 	}
-	if len(page.Source) > maxBytes {
-		extent.textRanOut(root)
-	}
 	page.strays, page.extent = strays, extent
+
 	return root, nil
 }
 

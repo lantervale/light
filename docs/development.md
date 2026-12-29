@@ -59,7 +59,8 @@ EMBER_HIDDEN=1 go run -tags v8 ./cmd/light drive --address 127.0.0.1:4444   # wi
 
 It listens on this machine only (`127.0.0.1`, `::1` or `localhost`; any other address is refused at launch),
 answers 403 to a request whose `Host` is not this machine or that carries an `Origin`, and keeps its settings,
-history and cookies in memory unless `--dir` names a folder. [WebDriver](reference.md#webdriver) lists the commands.
+history and cookies in memory unless `--dir` names a folder. It logs each script it stops for running too long, and
+each timer that goes with one. [WebDriver](reference.md#webdriver) lists the commands.
 
 ### Measuring a page's load
 
@@ -198,7 +199,8 @@ packs the binary with `light-model` and the wgpu-native library, checked against
 `tools/release/wgpu-native.sha256`, into a `.dmg` holding `light.app` on macOS (its SBOM made there, from the app:
 syft reads no DMG), a `.tar.gz` on Linux and a `.zip` on Windows; the next job adds the other archives' SBOMs, the
 source archive and the checksums (`tools/release/assemble.sh`), and the last signs them and publishes the GitHub
-release, once every target built.
+release (`tools/release/publish.sh`), once every target built. Under the notes GitHub lists what changed since the last
+release published.
 Run by hand from the Actions tab, the workflow does the same as a snapshot and publishes nothing, unless it runs on
 a `v*` tag with `publish` set.
 

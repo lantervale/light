@@ -812,8 +812,14 @@ func TestAPageWhoseTextIsCutSaysSo(t *testing.T) {
 	loader := &Loader{Frame: &Frame{}, Scripts: true}
 
 	page := loader.Local("https://site.test/", long, Links{})
-	if !page.Cut() || page.ReadUpTo() != 0 {
-		t.Errorf("a page of %d bytes is told as cut: %v, after %d elements", len(long), page.Cut(), page.ReadUpTo())
+	if !page.Cut() || page.ReadUpTo() != 0 || page.TextUpTo() != PageText {
+		t.Errorf("a page of %d bytes is told as cut: %v, after %d elements and %d bytes", len(long), page.Cut(),
+			page.ReadUpTo(), page.TextUpTo())
+	}
+
+	longer := &Loader{Frame: &Frame{}, Scripts: true, Text: len(long)}
+	if whole := longer.Local("https://site.test/", long, Links{}); whole.Cut() {
+		t.Error("a page is told as cut where all its text is read")
 	}
 
 	if short := loader.Local("https://site.test/", long[:maxBytes], Links{}); short.Cut() {

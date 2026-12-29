@@ -111,9 +111,7 @@ runs them on your machine only.
 - **What is inside a web component's shadow tree is not drawn** (#267). Sites built on them can look empty in places.
 - You cannot choose a file in a page's file field by hand yet.
 - Of the mouse, a page's scripts do not hear the right and middle buttons or a double click, and there is no touch.
-- The text of a page is read up to 4 MB. A longer one loses its end, and the bar says so.
-- Going back to a page with scripts loads it again, without what you had typed in it (#601). Back to the answer of a form
-  you sent asks for the page anew, which can show another one (#600).
+- The text of a page is read up to 4 MB, which `light://tuning` sets. A longer one loses its end, and the bar says so.
 - Escape does not close github.com's search (#591), and the button of a form in a dialog (`method="dialog"`) does not
   close it (#590).
 - It draws what ember's UI draws: many pages look right, many do not.
@@ -121,9 +119,11 @@ runs them on your machine only.
 - A few web platform checks that passed on v0.2.18 fail now, most of them on XML pages or on the look of a drop-down
   list. The [table in the pull request](https://github.com/lantervale/light/pull/589) names each with its reason, and
   [the known losses](https://github.com/lantervale/light/blob/main/tools/wpt/losses.md) say which stay.
-- A drop-down list whose options a script adds may not show them.
-- Of the archives, the macOS app for Apple silicon was run by hand before the release: pages, forms, the keyboard, a
-  dialog, Back and Forward, a very long page, Tuning and the settings. The others were built and not run.
+- A page's scripts hear the letters and Enter in a text field, and no other key: the arrows do not move through a site's
+  suggestions and Escape does not close them (#625).
+- The macOS app for Apple silicon was built from this code and run by hand before the release: pages, forms, the
+  keyboard, a dialog, Back and Forward, a very long page, Tuning and the settings. The archives themselves were built
+  and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
 

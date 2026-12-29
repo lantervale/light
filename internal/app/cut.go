@@ -48,13 +48,13 @@ func (s *Screen) openCut(page *web.Page) {
 		css.AddSheet(s.doc, cutSheet)
 	}
 
-	shown := "light does not show its end."
-	if most := page.ReadUpTo(); most > 0 {
-		shown = "light shows its first " + thousands(most) + " elements, and not its end."
+	shown := thousands(page.ReadUpTo()) + " elements"
+	if text := page.TextUpTo(); text > 0 {
+		shown = strconv.Itoa(text>>20) + " MB of text"
 	}
 	says := html.Span(
 		ui.ID("cut-says"),
-		ui.Text("This page is very long. "+shown),
+		ui.Text("This page is very long. light shows its first "+shown+", and not its end."),
 	)
 	dismiss := html.Button(
 		ui.ID("cut-close"),

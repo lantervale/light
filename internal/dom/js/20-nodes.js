@@ -580,6 +580,7 @@ const insert = (parent, child, before, replaced = null) => {
   moves(parent, into);
   const owner = strangers ? ownerRef(child) : 0;
   const leaves = strangers && (parent instanceof Document || owner !== ownerRef(parent));
+  const choice = choiceBefore(parent, child);
   const found = host("insert", into, ref, before ? before[REF] : 0, movedWithin, groupMet);
   const entered = found ? found.map(wrap) : [];
   if (leaves) ownerLeft(owner);
@@ -594,6 +595,7 @@ const insert = (parent, child, before, replaced = null) => {
   for (const frame of entered) if (!(frame instanceof HTMLDetailsElement)) emptyFrames.push(frame[REF]);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
+  if (choice) choiceAfter(choice);
   for (const details of entered) if (details instanceof HTMLDetailsElement) joinsGroup(details);
   return child;
 };
