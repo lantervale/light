@@ -4,8 +4,6 @@ import (
 	"strings"
 	"unicode"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/webdom"
 )
 
@@ -36,13 +34,13 @@ func directionality(n *webdom.Node, m matcher) string {
 			continue
 		}
 		dir := strings.ToLower(attrOf(at, "dir"))
-		auto := dir == "auto" || webdom.AtomOf(at) == atom.Bdi && dir != leftToRight && dir != rightToLeft
+		auto := dir == "auto" || webdom.IsHTML(at, webdom.Bdi) && dir != leftToRight && dir != rightToLeft
 		switch {
 		case dir == leftToRight || dir == rightToLeft:
 			return dir
 		case auto:
 			return autoDirection(at, m)
-		case webdom.AtomOf(at) == atom.Input && strings.EqualFold(attrOf(at, "type"), "tel"):
+		case webdom.IsHTML(at, webdom.Input) && strings.EqualFold(attrOf(at, "type"), "tel"):
 			return leftToRight
 		}
 	}
@@ -57,9 +55,9 @@ func directionality(n *webdom.Node, m matcher) string {
 func autoDirection(n *webdom.Node, m matcher) string {
 	var text string
 	switch {
-	case webdom.AtomOf(n) == atom.Input && !textualInput(n):
+	case webdom.IsHTML(n, webdom.Input) && !textualInput(n):
 		return leftToRight
-	case webdom.AtomOf(n) == atom.Input || webdom.AtomOf(n) == atom.Textarea:
+	case webdom.IsHTML(n, webdom.Input) || webdom.IsHTML(n, webdom.Textarea):
 		text = attrOf(n, "value")
 		if m.value != nil {
 			text = m.value(n)
@@ -108,7 +106,7 @@ func directedText(n *webdom.Node) string {
 			case webdom.IsText(k):
 				text.WriteString(webdom.Text(k))
 			case webdom.KindOf(k) != webdom.KindElement:
-			case webdom.AtomOf(k) == atom.Bdi || attrOf(k, "dir") != "":
+			case webdom.IsHTML(k, webdom.Bdi) || attrOf(k, "dir") != "":
 			default:
 				visit(k)
 			}

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
@@ -372,10 +370,14 @@ func charactersIn(text string, units int) int {
 // replaced are the elements whose box is a replaced element's, which
 // keeps its size inline.
 //
-//nolint:gochecknoglobals,exhaustive // the replaced elements, not every element there is
-var replaced = map[atom.Atom]bool{
-	atom.Img: true, atom.Video: true, atom.Canvas: true, atom.Iframe: true, atom.Embed: true, atom.Object: true,
-	atom.Input: true, atom.Select: true, atom.Textarea: true, atom.Button: true, atom.Svg: true,
+//nolint:gochecknoglobals // a constant table
+var replaced = map[string]bool{
+	webdom.Img: true, webdom.Video: true, webdom.Canvas: true, webdom.Iframe: true, webdom.Embed: true,
+	webdom.Object: true, webdom.Input: true, webdom.Select: true, webdom.Textarea: true, webdom.Button: true,
+}
+
+func isReplaced(n *webdom.Node) bool {
+	return ofHTML(n) && replaced[webdom.TagName(n)] || webdom.IsSVG(n, webdom.Svg)
 }
 
 // clientBox is what CSSOM View's client and scroll sizes read of an
@@ -395,7 +397,7 @@ func (r *Runtime) clientBox(element *webdom.Node, _ arguments) (any, error) {
 		return none, nil
 	}
 	display, _ := css.ComputedValue(r.doc, n, "display")
-	if display == inlined && !replaced[webdom.AtomOf(element)] {
+	if display == inlined && !isReplaced(element) {
 		return none, nil
 	}
 

@@ -5,8 +5,6 @@ import (
 	"maps"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -105,7 +103,7 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 			if c != root {
 				k.owner = root
 			}
-			if webdom.AtomOf(c) == atom.Script {
+			if isScript(c) {
 				k.ran = true
 			}
 		})
@@ -166,8 +164,8 @@ func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error)
 		}
 		return []any{r.page.Media, r.tree.XML(), r.page.Address, r.page.Encoding, r.tree.Quirks()}, nil
 	case "parts":
-		top := element(n, 0)
-		return []int{r.ref(firstElement(n)), r.ref(element(top, atom.Head)), r.ref(element(top, atom.Body))}, nil
+		top := element(n, "")
+		return []int{r.ref(firstElement(n)), r.ref(element(top, webdom.Head)), r.ref(element(top, webdom.Body))}, nil
 	case "byId":
 		return r.ref(r.identified(n, a.text(2))), nil
 	case "tagged":
@@ -340,7 +338,7 @@ func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) 
 		nodes = read
 		for _, c := range nodes {
 			r.each(c, func(c *webdom.Node) {
-				if webdom.AtomOf(c) == atom.Script {
+				if isScript(c) {
 					r.neverRuns(c)
 				}
 			})

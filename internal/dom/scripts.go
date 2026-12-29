@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -33,8 +31,7 @@ type scriptsOf struct {
 
 // isScript reports whether n is a script element, of HTML or of SVG.
 func isScript(n *webdom.Node) bool {
-	return n != nil && webdom.KindOf(n) == webdom.KindElement &&
-		(webdom.AtomOf(n) == atom.Script && ofHTML(n) || webdom.TagName(n) == "script" && ofSVG(n))
+	return n != nil && (webdom.IsHTML(n, webdom.Script) || webdom.IsSVG(n, webdom.Script))
 }
 
 // ofHTML reports whether n is an element of HTML.

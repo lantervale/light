@@ -4,10 +4,9 @@ import (
 	"maps"
 	"slices"
 
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/geom"
 	"github.com/lantervale/ember/ui"
+	"github.com/lantervale/light/internal/webdom"
 )
 
 // The events a page hears as its view moves.
@@ -70,7 +69,7 @@ func (r *Runtime) heeds(event string) bool {
 	if r.moves.heeded[event] {
 		return true
 	}
-	body := element(element(r.tree.Root(), 0), atom.Body)
+	body := element(element(r.tree.Root(), ""), webdom.Body)
 	if body == nil {
 		return false
 	}

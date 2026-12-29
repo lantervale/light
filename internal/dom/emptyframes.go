@@ -1,8 +1,6 @@
 package dom
 
 import (
-	"golang.org/x/net/html/atom"
-
 	"github.com/lantervale/ember/ui"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/frames"
@@ -43,7 +41,7 @@ func (r *Runtime) emptyFrames(n *webdom.Node) any {
 }
 
 func namesNoDocument(n *webdom.Node) bool {
-	if webdom.KindOf(n) != webdom.KindElement || webdom.AtomOf(n) != atom.Iframe {
+	if !webdom.IsHTML(n, webdom.Iframe) {
 		return false
 	}
 	src, _ := attribute(n, "src")
