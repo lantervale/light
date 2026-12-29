@@ -117,21 +117,21 @@ func TestTheStartPageShowsTheBookmarksAsChipsAndAFolderAsOne(t *testing.T) {
 		t.Fatalf("the chips are %q, want %q", got, want)
 	}
 	chips := s.node("home-bookmarks").Children()[1].Children()
-	if first, last := chips[0].Box(), chips[2].Box(); first.Y != last.Y || first.H != 36 {
+	if first, last := s.doc.BorderBox(chips[0]), s.doc.BorderBox(chips[2]); first.Y != last.Y || first.H != 36 {
 		t.Fatalf("the chips are at %v and %v", first, last)
 	}
 	head, all := s.box("home-bookmarks"), s.box("all-bookmarks")
-	if all.X+all.W != head.X+head.W || all.Y > chips[0].Box().Y {
+	if all.X+all.W != head.X+head.W || all.Y > s.doc.BorderBox(chips[0]).Y {
 		t.Fatalf("“All bookmarks” at %v is not at the right end of the section's head %v", all, head)
 	}
 	s.clean()
-	s.clickAt(chips[2].Box().Center())
+	s.clickAt(s.doc.BorderBox(chips[2]).Center())
 	s.at(bookmarksPage)
 	s.click("home")
 	s.click("all-bookmarks")
 	s.at(bookmarksPage)
 	s.click("home")
-	s.clickAt(s.node("home-bookmarks").Children()[1].Children()[1].Box().Center())
+	s.clickAt(s.doc.BorderBox(s.node("home-bookmarks").Children()[1].Children()[1]).Center())
 	s.at("www.harbourferry.test/")
 }
 
@@ -150,14 +150,14 @@ func TestTheStartPageOffersTheLastPagesVisitedEachOnce(t *testing.T) {
 	if src(cards[1].Children()[0].Children()[0]) != logo {
 		t.Fatal("the card of a page of light's own does not show its logo")
 	}
-	first, second, third := cards[0].Box(), cards[1].Box(), cards[2].Box()
+	first, second, third := s.doc.BorderBox(cards[0]), s.doc.BorderBox(cards[1]), s.doc.BorderBox(cards[2])
 	if first.W < 560 || second.X != first.X || second.W != first.W || second.Y != first.Y+first.H+10 ||
 		third.X != first.X || third.Y != second.Y+second.H+10 {
 		t.Fatalf("in a window 1024 wide the cards are at %v, %v and %v", first, second, third)
 	}
-	if side := s.node("home-side"); len(side.Children()) != 0 || side.Box().X != first.X+first.W+24 {
+	if side := s.node("home-side"); len(side.Children()) != 0 || s.doc.BorderBox(side).X != first.X+first.W+24 {
 		t.Fatalf("with nothing beside the cards %v the side holds %d sections at %v", first, len(side.Children()),
-			side.Box())
+			s.doc.BorderBox(side))
 	}
 	s.clean()
 	s.clickAt(third.Center())
@@ -237,7 +237,7 @@ func TestTheStartPageStacksInANarrowWindowAndIsShadedByTheDarkMode(t *testing.T)
 	s.frame()
 	s.frame()
 	cards := s.node("continue").Children()[1].Children()
-	first, second := cards[0].Box(), cards[1].Box()
+	first, second := s.doc.BorderBox(cards[0]), s.doc.BorderBox(cards[1])
 	if second.X != first.X || second.Y < first.Y+first.H || first.W != second.W {
 		t.Fatalf("in a window 760 wide the cards are at %v and %v", first, second)
 	}
@@ -251,9 +251,9 @@ func TestTheStartPageStacksInANarrowWindowAndIsShadedByTheDarkMode(t *testing.T)
 		t.Fatalf("in a window 760 wide the side %v is not under the pages %v", side, pages)
 	}
 	chips := s.node("home-bookmarks").Children()[1].Children()
-	page, last := s.box("page"), chips[len(chips)-1].Box()
-	if len(chips) != homeChips || last.Y <= chips[0].Box().Y || last.X+last.W > page.X+page.W {
-		t.Fatalf("%d chips, the first at %v, the last at %v, in a page %v", len(chips), chips[0].Box(), last, page)
+	page, last := s.box("page"), s.doc.BorderBox(chips[len(chips)-1])
+	if len(chips) != homeChips || last.Y <= s.doc.BorderBox(chips[0]).Y || last.X+last.W > page.X+page.W {
+		t.Fatalf("%d chips, the first at %v, the last at %v, in a page %v", len(chips), s.doc.BorderBox(chips[0]), last, page)
 	}
 	s.clean()
 	s.configure(func(c *config.Config) { c.Appearance = config.AppearanceDark })
@@ -321,8 +321,8 @@ func TestTheStartPageHasTheSizesOfItsMockup(t *testing.T) {
 		pages.W != 580 {
 		t.Fatalf("what the page holds is at %v: the bookmarks %v, the pages %v", held, marks, pages)
 	}
-	head, cards := s.node("continue").Children()[0].Box(), s.node("continue").Children()[1].Children()
-	if card := cards[0].Box(); head.H != 30 || card.Y != head.Y+head.H+10 || card.H != 66 {
+	head, cards := s.doc.BorderBox(s.node("continue").Children()[0]), s.node("continue").Children()[1].Children()
+	if card := s.doc.BorderBox(cards[0]); head.H != 30 || card.Y != head.Y+head.H+10 || card.H != 66 {
 		t.Fatalf("the head of the pages is at %v, their first card %v", head, card)
 	}
 	for _, c := range []struct {
@@ -367,13 +367,13 @@ func TestATabClosedIsOfferedAgainBesideTheLastPages(t *testing.T) {
 		t.Fatalf("the tabs closed are headed %q", head)
 	}
 	pages, side, rows := s.box("continue"), s.box("home-side"), s.node("recently-closed").Children()[1].Children()
-	if side.X != pages.X+pages.W+24 || side.Y != pages.Y || side.W != 356 || rows[0].Box().H != 36 ||
-		rows[1].Box().Y != rows[0].Box().Y+36 {
-		t.Fatalf("the side is at %v beside the pages %v, its rows at %v and %v", side, pages, rows[0].Box(),
-			rows[1].Box())
+	if side.X != pages.X+pages.W+24 || side.Y != pages.Y || side.W != 356 || s.doc.BorderBox(rows[0]).H != 36 ||
+		s.doc.BorderBox(rows[1]).Y != s.doc.BorderBox(rows[0]).Y+36 {
+		t.Fatalf("the side is at %v beside the pages %v, its rows at %v and %v", side, pages, s.doc.BorderBox(rows[0]),
+			s.doc.BorderBox(rows[1]))
 	}
 	s.clean()
-	s.clickAt(rows[1].Box().Center())
+	s.clickAt(s.doc.BorderBox(rows[1]).Center())
 	s.at(tabs.Page(guideName))
 	s.click("home")
 	if got := strings.Join(s.texts("recently-closed", "shut"), ", "); got != "History | just now, Examples | just now" {

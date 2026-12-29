@@ -91,7 +91,7 @@ func TestWhatIsNeverDrawnStandsInItsPlaceWithScriptsAndWithout(t *testing.T) {
 		if doc.ByID("held") != nil {
 			t.Errorf("scripts %v: what a template holds is among its children", scripts)
 		}
-		first, last := doc.ByID("first").Box(), doc.ByID("last").Box()
+		first, last := doc.BorderBox(doc.ByID("first")), doc.BorderBox(doc.ByID("last"))
 		if gap := last.Y - first.Y - first.H; gap > 20 {
 			t.Errorf("scripts %v: %v points stand between the paragraphs, more than their margin", scripts, gap)
 		}
@@ -106,7 +106,7 @@ func TestANoscriptIsDrawnWhereNoScriptsRunAlone(t *testing.T) {
 		doc := loader.Local("https://site.test/", markup, web.Links{}).Doc
 		doc.Layout(geom.V2(400, 400))
 
-		drawn := doc.Body().Box().H > 0
+		drawn := doc.BorderBox(doc.Body()).H > 0
 		if drawn == scripts {
 			t.Errorf("scripts %v: what is for a browser without scripts is drawn: %v", scripts, drawn)
 		}

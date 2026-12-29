@@ -236,12 +236,9 @@ func TestTheTwoTreesAfterManyChanges(t *testing.T) {
 	}
 
 	c.check(t, []string{
-		"added under table: tbody",
-		"added under tbody: tr",
 		"attribute lost: autofocus",
 		"attribute lost: href",
 		"content left out: svg",
-		"elsewhere under table: tr",
 		"empty attribute lost: autofocus",
 		"empty attribute lost: href",
 		"left out: audio",
@@ -261,7 +258,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 		{
 			name:  "a row in a table with no tbody",
 			act:   `one("", "<table></table>"); root().querySelector("table").append(document.createElement("tr"))`,
-			known: []string{"added under table: tbody", "elsewhere under table: tr"},
+			known: nil,
 		},
 		{
 			name: "a row before a table's row",
@@ -271,7 +268,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				t.append(document.createElement("tr"));
 				t.insertBefore(document.createElement("tr"), t.firstChild)
 			`,
-			known: []string{"added under table: tbody", "elsewhere under table: tr"},
+			known: nil,
 		},
 		{
 			name: "a caption before a table's row",
@@ -281,7 +278,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				t.append(document.createElement("tr"));
 				t.insertBefore(document.createElement("caption"), t.firstChild)
 			`,
-			known: []string{"added under table: tbody", "elsewhere under table: tr"},
+			known: nil,
 		},
 		{
 			name: "a row taken out of its table",
@@ -291,7 +288,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				t.append(document.createElement("tr"));
 				t.firstChild.remove()
 			`,
-			known: []string{"added under table: tbody"},
+			known: nil,
 		},
 		{
 			name: "a row moved from its tbody to its table",
@@ -300,7 +297,7 @@ func TestTheTwoTreesAfterOneChange(t *testing.T) {
 				const t = root().querySelector("table");
 				t.append(t.querySelector("tr"))
 			`,
-			known: []string{"added under tbody: tr", "elsewhere under table: tr"},
+			known: nil,
 		},
 		{
 			name: "cells in a tbody",

@@ -86,7 +86,7 @@ type shown struct {
 func (s *shown) click(n *ui.Node) {
 	s.t.Helper()
 	host, _ := s.doc.BoxOf(s.host)
-	s.in.SetMouse(n.Box().Center().Add(geom.V2(host.X, host.Y)))
+	s.in.SetMouse(s.page.Doc.BorderBox(n).Center().Add(geom.V2(host.X, host.Y)))
 	s.frame()
 	s.in.SetMouseButton(input.MouseLeft, true)
 	s.frame()

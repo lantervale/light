@@ -12,7 +12,6 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-cascade/all-prop-initial-color.html` | lantervale/ember#1840 | No fault of the page's: readers see it right. `light drive` asks for text at its exact coverage on `html`, `all: initial` now rightly takes that off the element, and the reference keeps it, so one is a little heavier. A rule on every element would win it, in the mode the bench times pages in too | more pages with `all: initial` fall the same way: then the setting itself is to change |
 | `css/css-content/quotes-024.html` | lantervale/ember#1780 | The Mac's Thai font swaps its vowel and tone marks by Apple's `morx` table, which ember does not read: one letter is a quarter of a pixel away | lantervale/ember#1876 is done |
 | `css/css-multicol/multicol-span-all-dynamic-add-008.html` | lantervale/ember#1780 | 2 pixels, by one level of 255. The cause is not found | it is more than that |
-| `css/css-properties-values-api/font-size-animation.html` | lantervale/ember#1882 | Keyframes move `font-size`, `width` and a registered `--length`, all in `em`. The width follows the font as it moves (225px), and `--length` takes each keyframe's own font (250px); the page wants them alike. Rare on real pages | row 17 of lantervale/ember#1766 is done |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
 
 ## Chrome fails these too, so they cannot be won
@@ -23,19 +22,21 @@ does not settle a page of text.
 
 **That Chrome fails a page does not say that light draws it right.** So light's own difference stands beside Chrome's:
 a row where light is off by far more is to be looked at. light's figures are of 28 December 2026, on ember
-f020bc75, and were the same on 0669974e. They are taken again when the pin moves.
+cc42d7b9, and all but the first were the same on f020bc75. They are taken again when the pin moves.
 
 The two in bold were as Chrome's on ember d8afbd35 (66 pixels, by 64), and grew since. Both reset their text by
 `all: initial`, and grew for the reason of `all-prop-initial-color` above: in a light built with the exact text on every
 element, both are 66 pixels off again, by 64, and `all-prop-initial-color` passes.
 
 `inherited-animation-opacity` passed by luck: the child did not inherit its parent's moving opacity, and now does, as
-it should. What is left is a fault of its own: `mix-blend-mode: plus-lighter` is not applied to a popover inside a
-translucent parent, moving or still (row 19 of lantervale/ember#1766).
+it should. Since lantervale/ember#1977 it blends with the page too, and is 3 pixels off, by one level.
+
+`text-overflow-027` was won against Chrome: the page wants `123456 FE…`, and Chrome draws `123456 F…`. light draws it
+as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
-| `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 10,000, by 17 to 29 |
+| `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 3, by 1 |
 | `css/css-align/self-alignment/block-justify-self.html` | lantervale/ember#1780 | 11, by 38 | 1, by 21 |
 | `css/css-contain/contain-layout-018.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
 | `css/css-contain/contain-paint-025.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |
@@ -46,7 +47,9 @@ translucent parent, moving or still (row 19 of lantervale/ember#1766).
 | `css/css-display/display-contents-fieldset.html` | lantervale/ember#1780 | 68, by 79 | **200, by 103** |
 | `css/css-display/display-contents-td-001.html` | lantervale/ember#1780 | 68, by 79 | 66, by 64 |
 | `css/css-fonts/font-face-unicode-range-nbsp.html` | lantervale/ember#1780 | 59, by 67 | 71, by 64 |
+| `css/css-grid/grid-flex-spanning-items-001.html` | lantervale/ember#1987 | not counted: fails, and light draws it as Chrome does | 5,900, by 255 |
 | `css/css-lists/content-property/marker-text-matches-lower-greek.html` | lantervale/ember#1780 | 28, by 62 | 36, by 64 |
+| `css/css-overflow/text-overflow-027.html` | lantervale/ember#1935 | not counted: draws `123456 F…` | 67, by 255 |
 | `css/css-pseudo/active-selection-016.html` | lantervale/ember#1793 | 169, by 88 | 181, by 65 |
 | `css/css-pseudo/first-letter-before-dynamic-punctuation.html` | lantervale/ember#1793 | 79, by 76 | 81, by 64 |
 | `css/css-pseudo/first-line-insert-text-node-dynamic.html` | lantervale/ember#1780 | 38, by 81 | 49, by 64 |

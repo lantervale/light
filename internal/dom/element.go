@@ -282,7 +282,7 @@ func (r *Runtime) active(arguments) (any, error) {
 func (r *Runtime) box(n *ui.Node, _ arguments) (any, error) {
 	r.fresh()
 	r.reflow(n)
-	b := n.Box()
+	b := r.doc.BorderBox(n)
 	return edged(b), nil
 }
 

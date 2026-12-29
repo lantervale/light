@@ -151,7 +151,7 @@ func aSitesSheetIsReadAsABrowserReadsIt(t *testing.T) {
 		"edge": geom.V2(130, 21), // its border's, by the -webkit- name; the view is 1024 wide
 		"go":   geom.V2(80, 33),  // a button's border's, as in a browser
 	} {
-		if got := doc.ByID(id).Box(); geom.V2(got.W, got.H) != want {
+		if got := doc.BorderBox(doc.ByID(id)); geom.V2(got.W, got.H) != want {
 			t.Errorf("#%s is %v by %v, want %v", id, got.W, got.H, want)
 		}
 	}
@@ -269,7 +269,7 @@ func theViewportScrolls(t *testing.T) {
 	if !doc.ScrollingViewport() {
 		t.Fatal("the page's viewport doesn't scroll")
 	}
-	page := doc.HTML().Box()
+	page := doc.BorderBox(doc.HTML())
 	if last := box(t, doc, "last"); page.Y != 0 || page.H != last.Y+last.H || page.H <= 4000 {
 		t.Fatalf("html is %v, as high as the view and not the page: its bottom right is where "+
 			"body's picture goes, and #last ends at %v", page, last.Y+last.H)
@@ -281,7 +281,7 @@ func theViewportScrolls(t *testing.T) {
 	for range glide {
 		s.frame()
 	}
-	first := -doc.HTML().Box().Y
+	first := -doc.BorderBox(doc.HTML()).Y
 	if first <= 0 {
 		t.Fatal("the wheel over the page doesn't scroll it")
 	}
@@ -295,7 +295,7 @@ func theViewportScrolls(t *testing.T) {
 	for range glide {
 		s.frame()
 	}
-	if end := doc.HTML().Box(); end.Y+end.H != host.H {
+	if end := doc.BorderBox(doc.HTML()); end.Y+end.H != host.H {
 		t.Errorf("at its end the page's box is %v in a view %v high: its bottom, the picture's, isn't the view's",
 			end, host.H)
 	}
@@ -502,7 +502,7 @@ func aLinkWithDownloadIsSaved(t *testing.T) {
 		"named": srv.URL + "/crypt/files/q3.csv as figures.csv", "bare": srv.URL + "/map.png as ", "place": "",
 	} {
 		s.saved = ""
-		s.in.SetMouse(doc.ByID(id).Box().Center().Add(geom.V2(host.X, host.Y)))
+		s.in.SetMouse(doc.BorderBox(doc.ByID(id)).Center().Add(geom.V2(host.X, host.Y)))
 		s.frame()
 		s.in.SetMouseButton(input.MouseLeft, true)
 		s.frame()
@@ -536,10 +536,10 @@ func linksOpenFromThePagesAddress(t *testing.T) {
 	for i, want := range []string{srv.URL + "/crypt/vaults?x=1", srv.URL + "/top", "http://cdn.test/a",
 		"http://other.test/", srv.URL + "/crypt/index.html#top", "", ""} {
 		a := doc.ByID("a" + strconv.Itoa(i))
-		if href, _ := a.Attr("href"); href != hrefs[i] || a.Box().W != 120 {
-			t.Errorf("a link to %q has the href %q and is %v wide, want :link's 120", hrefs[i], href, a.Box().W)
+		if href, _ := a.Attr("href"); href != hrefs[i] || doc.BorderBox(a).W != 120 {
+			t.Errorf("a link to %q has the href %q and is %v wide, want :link's 120", hrefs[i], href, doc.BorderBox(a).W)
 		}
-		s.in.SetMouse(a.Box().Center().Add(geom.V2(host.X, host.Y)))
+		s.in.SetMouse(doc.BorderBox(a).Center().Add(geom.V2(host.X, host.Y)))
 		s.frame()
 		s.frame()
 		if got := s.status.Text(); got != want {
@@ -552,7 +552,7 @@ func linksOpenFromThePagesAddress(t *testing.T) {
 	s.frame()
 	s.frame()
 	s.at(srv.URL + "/crypt/index.html")
-	s.in.SetMouse(doc.ByID("a1").Box().Center().Add(geom.V2(host.X, host.Y)))
+	s.in.SetMouse(doc.BorderBox(doc.ByID("a1")).Center().Add(geom.V2(host.X, host.Y)))
 	s.frame()
 	s.in.SetMouseButton(input.MouseLeft, true)
 	s.frame()

@@ -640,8 +640,7 @@ func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 	t.redraw(parent)
 	if into := t.shown[parent]; into != nil && t.holds(parent) {
 		if u := t.Make(child); u != nil {
-			holder, before := t.next(into, u, webdom.NextSibling(child))
-			place(holder, u, before)
+			place(into, u, t.next(into, webdom.NextSibling(child)))
 		}
 	}
 	t.rehold(parent)
@@ -659,30 +658,16 @@ func (t *Tree) Insert(parent, child, before *webdom.Node) []*webdom.Node {
 // atTop reports whether n holds the page's html element, or its body.
 func (t *Tree) atTop(n *webdom.Node) bool { return n == t.root || webdom.Parent(n) == t.root }
 
-// next is where ui puts u, a child of into: before what it has of the
-// first of n and the nodes after it that it has anything of there, nil for
-// none. A row of a table without a tbody is in one ui added: another row
-// goes in it too, and anything else before it.
-func (t *Tree) next(into, u *ui.Node, n *webdom.Node) (*ui.Node, *ui.Node) {
+// next is what ui has of the first of n and the nodes after it that stands in into, nil
+// for none: what goes before n goes before it.
+func (t *Tree) next(into *ui.Node, n *webdom.Node) *ui.Node {
 	for ; n != nil; n = webdom.NextSibling(n) {
-		after := t.shown[n]
-		if after == nil || after.Parent() == nil {
-			continue
+		if after := t.shown[n]; after != nil && after.Parent() == into {
+			return after
 		}
-
-		holder := after.Parent()
-		switch {
-		case holder == into:
-			return into, after
-		case holder.Parent() != into:
-			continue
-		case u.TagName() == after.TagName():
-			return holder, after
-		}
-		return into, holder
 	}
 
-	return into, nil
+	return nil
 }
 
 // place puts child in parent before one of its children, at its end

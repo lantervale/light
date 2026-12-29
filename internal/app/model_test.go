@@ -163,7 +163,7 @@ func TestTurningTheModelOnProposesOneAndDownloadsNothingBeforeItIsAgreedTo(t *te
 		t.Fatalf("the row left the card open %v, the menu open %v", s.cardShown(), s.choosing())
 	}
 	card, button := s.box("model"), s.box("menu")
-	if notch := s.card.root.Children()[0].Box().Center().X; notch < button.X || notch > button.X+button.W ||
+	if notch := s.doc.BorderBox(s.card.root.Children()[0]).Center().X; notch < button.X || notch > button.X+button.W ||
 		card.Y < button.Y+button.H {
 		t.Fatalf("the card %v does not hang from the menu's button %v", card, button)
 	}
@@ -240,7 +240,7 @@ func TestAModelAgreedToIsDownloadedShownComingAndCancelled(t *testing.T) {
 			s.doc.ByID("robot") != nil)
 	}
 	card, mark := s.box("model"), s.box("robot")
-	if notch := s.card.root.Children()[0].Box().Center().X; notch < mark.X || notch > mark.X+mark.W {
+	if notch := s.doc.BorderBox(s.card.root.Children()[0]).Center().X; notch < mark.X || notch > mark.X+mark.W {
 		t.Fatalf("once on the card %v does not hang from the mark %v", card, mark)
 	}
 	if got := s.node("model-title").Text(); got != "Downloading" {
@@ -717,7 +717,7 @@ func TestTheCardStaysOpenWhileThePointerMovesOverThePage(t *testing.T) {
 	s.rewrite()
 	s.frame()
 	s.click("robot")
-	at := s.node("continue").Children()[1].Children()[0].Box().Center()
+	at := s.doc.BorderBox(s.node("continue").Children()[1].Children()[0]).Center()
 	for i := range 20 {
 		s.in.SetMouse(geom.V2(962-float32(i)*20, 64+float32(i)*22))
 		s.frame()

@@ -310,7 +310,7 @@ func TestACommandClickWhileAFieldHasTheKeyboard(t *testing.T) {
 	}
 	card := s.node("continue").Children()[1].Children()[0]
 	last, _ := card.Attr(linked)
-	s.clickHolding(card.Box().Center(), input.KeyLeftSuper)
+	s.clickHolding(s.doc.BorderBox(card).Center(), input.KeyLeftSuper)
 	if got, want := s.opened(), "[light://home] "+srv.URL+"/vaults "+last; got != want {
 		t.Fatalf("from the start page, its search focused, the tabs are %s, want %s", got, want)
 	}

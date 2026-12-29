@@ -321,7 +321,7 @@ func TestAPressOnARowSelectsItsNode(t *testing.T) {
 	if !s.row(s.words).HasClass("selected") {
 		t.Fatal("the row of the selected node is not marked")
 	}
-	s.clickAt(s.node("dt-insp-tree").Children()[0].Box().Center())
+	s.clickAt(s.doc.BorderBox(s.node("dt-insp-tree").Children()[0]).Center())
 	if s.in.Selected() != s.words {
 		t.Fatal("a press on the doctype, which is no node, moved the selection")
 	}
@@ -337,7 +337,7 @@ func TestAPressOnARowSelectsItsNode(t *testing.T) {
 		t.Fatalf("selected, the foot of the page is left out of sight at %v", at.Border)
 	}
 	s.click(s.row(s.card))
-	row, pane := s.row(s.card).Box(), s.box(s.node("dt-insp-tree"))
+	row, pane := s.doc.BorderBox(s.row(s.card)), s.box(s.node("dt-insp-tree"))
 	if row.W < pane.W-20 {
 		t.Fatalf("the selected row is %v wide in a pane %v wide", row.W, pane.W)
 	}
@@ -396,12 +396,12 @@ func TestTheRowUnderThePointerOutlinesItsElementOnThePage(t *testing.T) {
 		if want.Border.W != 300 || want.Border.H != 60 {
 			t.Fatalf("the card's border box is %v", want.Border)
 		}
-		border := s.node("dt-insp-hl-border").Box()
+		border := s.doc.BorderBox(s.node("dt-insp-hl-border"))
 		if border.X != want.Border.X+origin.X || border.Y != want.Border.Y+origin.Y || border.W != 300 || border.H != 60 {
 			t.Fatalf("own %t: the border box is outlined at %v, the page has it at %v from %v", own, border,
 				want.Border, origin)
 		}
-		margin, content := s.node("dt-insp-hl-margin").Box(), s.box(s.node("dt-insp-hl-content"))
+		margin, content := s.doc.BorderBox(s.node("dt-insp-hl-margin")), s.box(s.node("dt-insp-hl-content"))
 		if margin.W != 340 || margin.H != 80 || content.W != 286 || content.H != 46 {
 			t.Fatalf("own %t: the margin box is %v and the content box %v", own, margin, content)
 		}
@@ -428,7 +428,7 @@ func TestTheSelectedElementStaysOutlinedWhileTheInspectorShows(t *testing.T) {
 	s.click(s.row(s.words))
 	want, _ := s.page.Doc.BoxesOf(s.words)
 	area := s.box(s.web)
-	outline := s.node("dt-insp-outline").Box()
+	outline := s.doc.BorderBox(s.node("dt-insp-outline"))
 	if outline.X != want.Border.X+area.X || outline.Y != want.Border.Y+area.Y || outline.W != want.Border.W {
 		t.Fatalf("the outline is at %v, the paragraph at %v", outline, want.Border)
 	}
