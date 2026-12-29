@@ -87,6 +87,8 @@ func (r *Runtime) elementOps() map[string]op {
 		checked:        r.on(r.checked),
 		"setChecked":   r.on(r.setChecked),
 		"selected":     r.on(r.selected),
+		"chosen":       r.on(r.chosen),
+		"choose":       r.on(r.choose),
 		"selectedText": r.selectedText,
 		"selectedEnds": r.selectedEnds,
 		"selectText":   r.of(r.selectText),

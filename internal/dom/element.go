@@ -104,6 +104,71 @@ func (r *Runtime) setSelected(n *ui.Node, a arguments) (any, error) {
 	return nothing()
 }
 
+// chosen are the options a select has chosen, by their places: of a list each, else the one.
+func (r *Runtime) chosen(n *ui.Node, _ arguments) (any, error) {
+	chosen := r.doc.SelectedOptions(n)
+	if chosen == nil {
+		return []int{}, nil
+	}
+
+	return chosen, nil
+}
+
+// chosenOptions answers whether an option is chosen, asking each select once: the answers hold
+// while nothing changes.
+func (r *Runtime) chosenOptions() func(option *webdom.Node) bool {
+	asked := map[*webdom.Node]map[*webdom.Node]bool{}
+
+	return func(o *webdom.Node) bool {
+		list := webdom.Parent(o)
+		for list != nil && webdom.TagName(list) != selects {
+			list = webdom.Parent(list)
+		}
+		if list == nil {
+			return has(o, "selected")
+		}
+
+		chosen, known := asked[list]
+		if !known {
+			chosen = r.chosenIn(list)
+			asked[list] = chosen
+		}
+
+		return chosen[o]
+	}
+}
+
+func (r *Runtime) chosenIn(list *webdom.Node) map[*webdom.Node]bool {
+	var options []*webdom.Node
+	walk(list, func(n *webdom.Node) bool {
+		if webdom.IsHTML(n, option) {
+			options = append(options, n)
+		}
+
+		return true
+	})
+
+	chosen := map[*webdom.Node]bool{}
+	for _, at := range r.doc.SelectedOptions(list) {
+		if at < len(options) {
+			chosen[options[at]] = true
+		}
+	}
+
+	return chosen
+}
+
+// choose has a select choose these options alone.
+func (r *Runtime) choose(n *ui.Node, a arguments) (any, error) {
+	places := make([]int, 0, len(a)-1)
+	for i := 1; i < len(a); i++ {
+		places = append(places, int(a.number(i)))
+	}
+	r.doc.SetSelectedOptions(n, places...)
+
+	return nothing()
+}
+
 // selectedText is the text selected, as the page shows it once it is laid
 // out.
 func (r *Runtime) selectedText(arguments) (any, error) {

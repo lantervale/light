@@ -614,6 +614,7 @@ const maxSelectors = 512
 
 func (r *Runtime) matcher(scope *webdom.Node) matcher {
 	return matcher{
+		chosen: r.chosenOptions(),
 		checked: func(n *webdom.Node) bool {
 			if u := r.tree.Node(n); u != nil {
 				return r.doc.Checked(u)

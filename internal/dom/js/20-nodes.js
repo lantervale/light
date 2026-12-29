@@ -585,6 +585,7 @@ const insert = (parent, child, before, replaced = null) => {
   if (frames) emptyFrames.push(...frames);
   if (!hushed) loadEmptyFrames();
   childrenMoved(parent);
+  optionsCame(parent);
   return child;
 };
 const detach = (child) => {
