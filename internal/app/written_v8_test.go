@@ -20,16 +20,22 @@ const writtenPage = `<script>
 	const heard = [];
 	const take = () => { const all = heard.splice(0); return JSON.stringify(all); };
 	document.addEventListener("click", (e) => heard.push("click " + e.target.id));
-	document.addEventListener("toggle", (e) => heard.push(["toggle", e.target.id, e.oldState, e.newState, e.isTrusted, e.bubbles].join(" ")), true);
+	document.addEventListener("toggle", (e) => {
+		heard.push(["toggle", e.target.id, e.oldState, e.newState, e.isTrusted, e.bubbles].join(" "));
+	}, true);
 	new MutationObserver((all) => {
-		for (const m of all) heard.push(["record", m.target.id, m.attributeName, m.oldValue, ">", m.target.getAttribute(m.attributeName)].join(" "));
+		for (const m of all) {
+			const now = m.target.getAttribute(m.attributeName);
+			heard.push(["record", m.target.id, m.attributeName, m.oldValue, ">", now].join(" "));
+		}
 	}).observe(document, { attributes: true, attributeOldValue: true, subtree: true });
 	customElements.define("x-box", class extends HTMLElement {
 		static observedAttributes = ["style"];
 		attributeChangedCallback(name, was) { if (was !== null) heard.push("called back"); }
 	});
 </script>
-<style>body { margin: 0 } summary { height: 20px } x-box, textarea { position: absolute; top: 200px; box-sizing: border-box; }
+<style>body { margin: 0 } summary { height: 20px }
+	x-box, textarea { position: absolute; top: 200px; box-sizing: border-box; }
 	x-box { display: block; left: 0; resize: both; overflow: hidden; } textarea { left: 200px; margin: 0; }</style>
 <details id="d" open="yes"><summary id="s">more</summary><p>inside</p></details>
 <x-box id="box" style="width: 100px; height: 100px"></x-box>
@@ -58,7 +64,8 @@ func (d *driven) heard() []string {
 	}
 
 	var text string
-	require.NoError(d.t, json.Unmarshal([]byte(d.ok("POST", "/{s}/execute/sync", `{"script":"return take()","args":[]}`)), &text))
+	taken := d.ok("POST", "/{s}/execute/sync", `{"script":"return take()","args":[]}`)
+	require.NoError(d.t, json.Unmarshal([]byte(taken), &text))
 	var lines []string
 	require.NoError(d.t, json.Unmarshal([]byte(text), &lines))
 
@@ -75,8 +82,9 @@ func (d *driven) point(places ...[2]int) {
 	}
 	moves = append(moves, `{"type":"pointerUp","button":0}`)
 
-	d.ok("POST", "/{s}/actions", `{"actions":[{"type":"pointer","id":"mouse","parameters":{"pointerType":"mouse"},"actions":[`+
-		strings.Join(moves, ",")+`]}]}`)
+	mouse := `{"type":"pointer","id":"mouse","parameters":{"pointerType":"mouse"},"actions":[` +
+		strings.Join(moves, ",") + `]}`
+	d.ok("POST", "/{s}/actions", `{"actions":[`+mouse+`]}`)
 }
 
 func TestAPageHearsOfADetailsAPersonOpens(t *testing.T) {
@@ -90,7 +98,8 @@ func TestAPageHearsOfADetailsAPersonOpens(t *testing.T) {
 	assert.Equal(t, []string{"click s", "record d open  > ", "toggle d closed open true false"}, d.heard())
 
 	d.ok("POST", "/{s}/actions", keys(" "))
-	assert.Equal(t, []string{"click s", "record d open  > ", "toggle d open closed true false"}, d.heard(), "by the space bar")
+	closed := []string{"click s", "record d open  > ", "toggle d open closed true false"}
+	assert.Equal(t, closed, d.heard(), "by the space bar")
 }
 
 func TestAPageHearsOfTheOtherQuestionAPersonCloses(t *testing.T) {
