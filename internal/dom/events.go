@@ -143,10 +143,8 @@ func (r *Runtime) refocus(n *ui.Node) {
 func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 	if event == "input" && r.breaking == field {
 		r.breaking = nil
-		broke := r.broke
 		r.waiting = append(r.waiting, func() {
 			r.Fire(field, event, map[string]any{inputTypeField: insertLineBreak})
-			r.Fire(field, "keyup", enter(broke))
 		})
 		return
 	}
@@ -162,7 +160,6 @@ func (r *Runtime) heard(field *ui.Node, event string, held Keys) {
 			r.Fire(field, event, carried)
 			return
 		}
-		defer r.Fire(field, "keyup", enter(held))
 		if r.entersField(field, held) {
 			return
 		}
@@ -203,8 +200,7 @@ func (r *Runtime) selectionMoved() {
 // breakLine is Enter pressed in a textarea, told to scripts before ui
 // breaks its line, as a browser tells them: keydown, keypress, then
 // beforeinput, each once no script prevented the one before. It reports
-// whether one did; the keyup comes after the input of the line break,
-// at the next frame.
+// whether one did.
 func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
 	prevented := false
 	r.whenFree(func() {
@@ -214,11 +210,9 @@ func (r *Runtime) breakLine(field *ui.Node, held Keys) bool {
 			r.fired(field, "beforeinput", map[string]any{inputTypeField: insertLineBreak})
 	})
 	if !prevented {
-		r.breaking, r.broke = field, held
-		return false
+		r.breaking = field
 	}
-	r.waiting = append(r.waiting, func() { r.Fire(field, "keyup", enter(held)) })
-	return true
+	return prevented
 }
 
 // insertLineBreak is the inputType of a line Enter breaks.
@@ -240,6 +234,9 @@ func enter(held Keys) map[string]any {
 
 // with is init with the keys held.
 func with(held Keys, init map[string]any) map[string]any {
+	if held.Repeat {
+		init["repeat"] = true
+	}
 	init["ctrlKey"], init["shiftKey"], init["altKey"], init["metaKey"] = held.Ctrl, held.Shift, held.Alt, held.Meta
 	return init
 }

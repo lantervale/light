@@ -8,12 +8,8 @@ import (
 	"github.com/lantervale/light/internal/webdom"
 )
 
-// spaceKey is the key of the space bar as scripts name it, spaceCode its
-// code.
-const (
-	spaceKey  = " "
-	spaceCode = "Space"
-)
+// spaceKey is the key of the space bar as scripts name it.
+const spaceKey = " "
 
 // clicksBy is how the keys click an element that has the focus, as a
 // browser has them: Enter as it goes down, Space as it comes up.
@@ -39,23 +35,24 @@ func keysClicking(n *ui.Node) clicksBy {
 	return clicksBy{}
 }
 
-// clickedByKey tells the scripts of Enter or Space pressed on n, which has
-// the focus, with the click it makes there. It reports whether it was
-// theirs to hear, then whether ui must leave the key: a script prevented
-// it or its click, moved the focus, or a browser does nothing of it.
+// clickedByKey tells the scripts of Enter or Space pressed on what has the focus, with the click
+// that Enter makes there: Space clicks as it comes up (released). It reports whether it was theirs
+// to hear, then whether ui must leave the key: a script prevented it or its click.
 func (r *Runtime) clickedByKey(e ui.Event, held Keys) (bool, bool) {
 	n := e.Node
-	enters, spaces := e.Key == device.KeyEnter || e.Key == device.KeyPadEnter, e.Key == device.KeySpace
-	if !enters && !spaces || !r.clicksAt(n, held) {
+	enters := e.Key == device.KeyEnter || e.Key == device.KeyPadEnter
+	if !enters && e.Key != device.KeySpace || !r.clicksAt(n, held) {
 		return false, false
 	}
 
-	r.byKey = nil
-	by := keysClicking(n)
-	if spaces {
-		return true, r.spaced(n, by, held)
+	r.byKey, r.spaced = nil, nil
+	s := strokeTold(e, held)
+	r.keysDown[e.Key] = s
+	if enters {
+		return true, r.entered(n, s, held)
 	}
-	return true, r.entered(n, by, held)
+
+	return true, r.spacePressed(n, s, held)
 }
 
 // clicksAt reports whether n is one whose Enter and Space are told with
@@ -68,42 +65,49 @@ func (r *Runtime) clicksAt(n *ui.Node, held Keys) bool {
 	return keysClicking(n) != clicksBy{}
 }
 
-// entered is Enter on n: the click comes between the key and its release.
-func (r *Runtime) entered(n *ui.Node, by clicksBy, held Keys) bool {
-	prevented := r.fired(n, "keydown", enter(held))
-	link := n.TagName() == webdom.A
-	if !prevented && !link {
-		typed := enter(held)
-		typed["charCode"] = '\r'
-		prevented = r.fired(r.keyTarget(), "keypress", typed)
-	}
-
-	moved := r.keyTarget() != n
-	if by.enter && !prevented && !moved {
-		prevented = r.keyClicked(n, held)
-	}
-	r.fired(r.keyTarget(), "keyup", enter(held))
-
-	return prevented || moved || !by.enter
-}
-
-// spaced is Space on n: the click comes after its release.
-func (r *Runtime) spaced(n *ui.Node, by clicksBy, held Keys) bool {
-	space := func() map[string]any {
-		return with(held, map[string]any{keyField: spaceKey, codeField: spaceCode})
-	}
-	prevented := r.fired(n, "keydown", space())
-	if !prevented {
-		typed := space()
-		typed["charCode"] = ' '
-		r.fired(r.keyTarget(), "keypress", typed)
-	}
-	prevented = r.fired(r.keyTarget(), "keyup", space()) || prevented
-
-	if moved := r.keyTarget() != n; prevented || moved {
+// entered is Enter on n. A link is followed as it hears the keydown, but not again as the key
+// repeats; anything else is clicked by the keypress, which goes to what has the focus by then.
+func (r *Runtime) entered(n *ui.Node, s stroke, held Keys) bool {
+	if r.fired(n, "keydown", s.carries(held)) {
 		return true
 	}
-	return !by.space || r.keyClicked(n, held)
+
+	target := r.keyTarget()
+	link := target.TagName() == webdom.A
+	if link && target == n && !s.repeat {
+		return r.keyClicked(n, held)
+	}
+	if r.fired(target, "keypress", s.typing(held)) || link {
+		return true
+	}
+
+	clicked := r.keyTarget()
+
+	return keysClicking(clicked).enter && r.keyClicked(clicked, held)
+}
+
+// spacePressed is Space on n as it goes down. What the scripts do with its keypress changes
+// nothing of the click.
+func (r *Runtime) spacePressed(n *ui.Node, s stroke, held Keys) bool {
+	if r.fired(n, "keydown", s.carries(held)) {
+		return true
+	}
+	if r.keyTarget() == n && keysClicking(n).space {
+		r.spaced = n
+	}
+	r.fired(r.keyTarget(), "keypress", s.typing(held))
+
+	return false
+}
+
+// spaceReleased is Space let go of, which clicks what it went down on where that has the focus
+// still. It reports whether ui must leave the click.
+func (r *Runtime) spaceReleased(s stroke, held Keys) bool {
+	n := r.spaced
+	r.spaced = nil
+	prevented := r.fired(r.keyTarget(), "keyup", s.carries(held))
+
+	return prevented || n != nil && r.keyTarget() == n && r.keyClicked(n, held)
 }
 
 // keyClicked tells the scripts of a key's click on n and of the submit it

@@ -757,7 +757,8 @@ of different origins share no object: what one knows of the other goes through l
   frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
   puts in the page with no address loads before the script goes on.
 - **The keys** are told as Chrome tells them, before light acts: `keydown`, then `keypress` for a key that types, then
-  `beforeinput` and `input` where it changes a field, and `keyup` as the key comes up, on what has the focus then. One
+  `beforeinput` and `input` where it changes a field, and `keyup` as the key comes up, on what has the focus then.
+  Enter clicks a button or a link as it goes down, and Space clicks as it comes up, where the focus stayed. One
   that a script prevents does nothing: no letter, no caret moved, no page scrolled, no focus gone, no dialog closed.
   light's own keys go to the page first too, and it may prevent them, but not a new tab, a new window, closing a tab
   and quitting: the page hears nothing of these. On macOS the menu bar takes its keys before any window does, so a

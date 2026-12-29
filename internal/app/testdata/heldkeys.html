@@ -1,0 +1,8 @@
+<!DOCTYPE html><title>held</title><body><div id=box></div>
+<script>let h=[],stop="",move="";
+for(const t of["keydown","keypress","beforeinput","input","change","keyup","click","submit","toggle"])addEventListener(t,e=>{const w=e.target.id||e.target.nodeName;h.push(t+(e.repeat?"*":"")+"@"+w);if(t===stop)e.preventDefault();if(t===move)el("other").focus()},true);
+const el=id=>document.getElementById(id);
+const reset=(id,s,m)=>{stop=s;move=m;box.innerHTML='<form id=f onsubmit="return false"><input id=i value=abc><input id=k type=checkbox><button id=b>b</button></form><button id=p type=button>p</button><textarea id=t>one</textarea><input id=c type=checkbox><input id=r type=radio><a id=a href="#x">a</a><details id=d><summary id=s>s</summary>in</details><button id=other type=button>o</button><select id=l><option>1<option>2</select>';el(id).focus();h=[]};
+const mark=(m)=>{h.push(m);return 1};
+const tell=()=>{const a=document.activeElement;const r=h.join(" ")+" | "+(a.id||a.nodeName)+" i="+i.value+" t="+t.value.replace(/\n/g,"/")+" c="+c.checked+" k="+k.checked+" r="+el("r").checked+" d="+d.open;h=[];return r}
+</script>
