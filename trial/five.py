@@ -4,20 +4,28 @@ import pathlib
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 light, seconds, first = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-page = pathlib.Path('trial/page.html').resolve().as_uri()
+page = 'http://127.0.0.1:9490/page.html'
+server = subprocess.Popen([sys.executable, '-m', 'http.server', '9490', '--bind', '127.0.0.1', '--directory', 'trial'], stderr=subprocess.DEVNULL)
 tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
 
 
 def ask(port, method, path, body=None):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data, {'Content-Type': 'application/json'}, method=method)
-    return json.load(urllib.request.urlopen(request, timeout=90))['value']
+    try:
+        return json.load(urllib.request.urlopen(request, timeout=90))['value']
+    except urllib.error.HTTPError as refused:
+        print(method, path, refused.read()[:300], flush=True)
+        raise
 
 
 def held(pid):
+    if sys.platform == 'darwin':
+        return int(subprocess.run(['ps', '-o', 'rss=', '-p', str(pid)], capture_output=True, text=True).stdout or 0) // 1024
     for line in open(f'/proc/{pid}/status'):
         if line.startswith('VmRSS'):
             return int(line.split()[1]) // 1024
@@ -56,5 +64,6 @@ while time.time() - began < seconds:
 
 for _, p in lights:
     p.kill()
+server.kill()
 for port, _ in lights:
     print(port, (tmp / f'light-{port}' / 'log').read_text()[-400:])
