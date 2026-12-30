@@ -40,12 +40,12 @@ class Notification extends EventTarget {
     };
     noteStates.set(this, state);
     if (host("notifyPermission") !== "granted") {
-      setTimeout(() => dispatch(this, new Event("error")), 0);
+      setTimeout(() => dispatch(this, trusted(new Event("error"))), 0);
       return;
     }
     noteShown.set(state.number, this);
     host("notify", state.number, state.title, state.body);
-    setTimeout(() => dispatch(this, new Event("show")), 0);
+    setTimeout(() => dispatch(this, trusted(new Event("show"))), 0);
   }
   static get permission() { return host("notifyPermission"); }
   static get maxActions() { return 0; }
@@ -74,7 +74,7 @@ class Notification extends EventTarget {
   close() {
     const state = noteOf(this);
     if (!noteShown.delete(state.number)) return;
-    setTimeout(() => dispatch(this, new Event("close")), 0);
+    setTimeout(() => dispatch(this, trusted(new Event("close"))), 0);
   }
 }
 withHandlers(Notification.prototype, ["click", "show", "error", "close"]);
@@ -92,5 +92,5 @@ const permissionAnswered = (permission) => {
 // noteClicked is a click on the notification light knows by number.
 const noteClicked = (number) => {
   const note = noteShown.get(number);
-  if (note) dispatch(note, new Event("click", { cancelable: true }));
+  if (note) dispatch(note, trusted(new Event("click", { cancelable: true })));
 };
