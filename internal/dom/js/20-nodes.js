@@ -1218,21 +1218,25 @@ const datasetOf = (element) => {
 
 // ---- elements
 
-// writeMarkup puts what markup says in element, in the place of what it
-// holds, with the shadow roots it declares when declares says so.
-const writeMarkup = (element, markup, { declares = false } = {}) => {
-  const removed = watching ? kidsOf(element) : null;
-  const leaving = customEmptying(element);
-  emptied(element);
-  host("setHTML", element[REF], markup);
-  if (declares) declareShadows(element instanceof HTMLTemplateElement ? element.content : element);
+// writeMarkup puts what markup says in node, an element or a shadow root, in
+// the place of what it holds, with the shadow roots it declares when declares
+// says so. A template holds it in its content.
+const writeMarkup = (node, markup, { declares = false } = {}) => {
+  const holder = node instanceof HTMLTemplateElement ? node.content : node;
+  const removed = watching ? kidsOf(holder) : [];
+  const leaving = customEmptying(holder);
+  emptied(holder);
+  host("setHTML", node[REF], markup);
+  if (declares) declareShadows(holder);
   customLeft(leaving);
-  customWrittenIn(element);
-  childrenMoved(element);
-  if (mayOpen(markup)) cameOpen([element instanceof HTMLTemplateElement ? element.content : element].flatMap(kidsOf));
+  customWrittenIn(holder);
+  childrenMoved(holder);
+  if (mayOpen(markup)) cameOpen(kidsOf(holder));
 
   if (!watching) return;
-  observed({ type: "childList", target: element, removedNodes: removed, addedNodes: kidsOf(element) });
+  const added = kidsOf(holder);
+  if (removed.length === 0 && added.length === 0) return;
+  observed({ type: "childList", target: holder, removedNodes: removed, addedNodes: added });
 };
 // besideTheRoot is the error of markup put where only a root may stand, or
 // beside an element that is in nothing.

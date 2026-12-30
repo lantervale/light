@@ -247,3 +247,41 @@ func TestWhatLeavesAWatchedSubtreeIsFollowedUntilItsObserverIsTold(t *testing.T)
 	}
 	s.quiet()
 }
+
+func TestMarkupWrittenIsToldOfWhereItIsHeld(t *testing.T) {
+	const tools = `const told = (node, run) => {
+			const o = new MutationObserver(() => {});
+			o.observe(node, { childList: true, subtree: true });
+			run();
+			return o.takeRecords().map((r) => (r.target === node ? "it" : r.target.nodeName) +
+				":+" + [...r.addedNodes].map((n) => n.nodeName) + ":-" + [...r.removedNodes].map((n) => n.nodeName)).join(" ");
+		};
+		const template = document.createElement("template");
+		const root = document.createElement("div").attachShadow({ mode: "open" });`
+	for _, c := range []struct{ name, script, want string }{
+		{"a template's content hears of it", `told(template.content, () => {
+			template.innerHTML = "<b></b>t";
+			template.innerHTML = "<i></i>";
+		})`, "it:+B,#text:- it:+I:-B,#text"},
+		{"the template itself does not", `told(template, () => { template.innerHTML = "<b></b>"; })`, ""},
+		{"a template keeps the children put in itself", `(() => {
+			template.append(document.createElement("u"));
+			template.innerHTML = "<b></b>";
+			return [template.childNodes.length, template.content.childNodes.length].join();
+		})()`, "1,1"},
+		{"a shadow root hears of it once", `told(root, () => {
+			root.innerHTML = "<b></b><i></i>";
+			root.innerHTML = "<u></u>";
+			root.setHTMLUnsafe("");
+		})`, "it:+B,I:- it:+U:-B,I it:+:-U"},
+		{"nothing in the place of nothing is no change", `told(document.body, () => {
+			document.body.innerHTML = "";
+		}) + told(root, () => { root.innerHTML = ""; })`, ""},
+	} {
+		s := run(t, "<!DOCTYPE html><body></body>")
+		if got := s.eval(tools + c.script); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+		s.quiet()
+	}
+}
