@@ -310,7 +310,7 @@ func TestACacheThatNothingLetsGoOfHasNoBin(t *testing.T) {
 		shared bool
 		row    string
 	}{
-		"layout":      {"kept layout", false, "Layout | page | 1 kB | – | – | 0 |"},
+		"layout":      {"kept layout", false, "Kept layout | page | 1 kB | – | – | 0 |"},
 		"images":      {"pictures", false, "Pictures | page | 1 kB | – | – | 0 |"},
 		"read":        {"fonts read", false, "Fonts in use | page | 1 kB | – | – | 0 |"},
 		"machine":     {"characters of the machine's fonts", true, "Installed fonts | shared | 1 kB | – | – | 0 |"},

@@ -126,7 +126,7 @@ var knownCaches = map[cacheKey]known{
 	},
 	{"kept layout", false}: {
 		id:     "layout",
-		name:   "Layout",
+		name:   "Kept layout",
 		keeps:  "where the parts of a page stand",
 		colour: "#c7dbe8",
 		stays:  true,
