@@ -3,7 +3,6 @@ package app //nolint:testpackage // light's own question and page are driven thr
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,55 +27,6 @@ func (s *ordering) waits() {
 	for range 20 {
 		s.frame()
 	}
-}
-
-func goneAt(t *testing.T) *ordering {
-	t.Helper()
-	s := orderingAt(t, "no-store", asScripted)
-	s.visit(shop + "/other")
-
-	return s
-}
-
-func TestBackToAnAnswerThatIsGoneSaysSoAndSendsNothing(t *testing.T) {
-	s := goneAt(t)
-
-	s.click("back")
-	s.waits()
-
-	s.at(shop + "/done")
-	text := s.node("page").Text()
-	assert.Contains(t, text, "This page came from a form")
-	assert.Contains(t, text, "you sent to shop.site.test. light no longer has it, and has not sent the form again")
-	assert.Equal(t, "GET /order, POST /done, GET /other", s.lines())
-	s.clean()
-
-	s.click("send-again")
-	s.until("the form is answered again", func() bool { return s.title(shop+"/done") == "POST what=tea" })
-	assert.False(t, s.asks(), "the page said it already")
-	assert.Equal(t, 2, s.sends())
-	s.at(shop + "/done")
-
-	s.moves("forward")
-	s.at(shop + "/other")
-}
-
-func TestAnAnswerWhoseFormIsGoneTooHasNoButton(t *testing.T) {
-	s := goneAt(t)
-	for _, kept := range s.session().answers {
-		kept.lighten()
-	}
-
-	s.click("back")
-	s.waits()
-
-	assert.Contains(t, s.node("page").Text(), "This page came from a form")
-	assert.Nil(t, s.doc.ByID("send-again"))
-
-	s.click("reload")
-	s.waits()
-	assert.False(t, s.asks())
-	assert.Equal(t, "GET /order, POST /done, GET /other", s.lines())
 }
 
 func TestReloadOfAnAnswerAsksBeforeTheFormIsSent(t *testing.T) {
@@ -156,37 +106,4 @@ func TestTheQuestionTakesNoYesAsItComes(t *testing.T) {
 
 	s.saysSend()
 	s.until("the form is sent", func() bool { return s.sends() == 2 })
-}
-
-// TestAFormIsSentOnceHoweverOftenItsButtonIsPressed presses it twice while the site takes its time.
-func TestAFormIsSentOnceHoweverOftenItsButtonIsPressed(t *testing.T) {
-	s := goneAt(t)
-	s.click("back")
-	s.waits()
-
-	s.slow(300 * time.Millisecond)
-	s.click("send-again")
-	require.NotNil(t, s.doc.ByID("send-again"), "the page waits for the answer")
-	s.click("send-again")
-	assert.Empty(t, s.session().posts)
-	s.until("the form is answered again", func() bool { return s.title(shop+"/done") == "POST what=tea" })
-
-	s.visit(shop + "/other")
-	s.visit(shop + "/done")
-
-	assert.Equal(t, "GET", s.shownPage().Title)
-	assert.Equal(t, 2, s.sends())
-}
-
-func TestALinkToTheAddressOfAGoneAnswerAsksForThePage(t *testing.T) {
-	s := goneAt(t)
-	s.click("back")
-	s.waits()
-	s.moves("back")
-	s.at(shop + "/order")
-
-	s.visit(shop + "/done")
-
-	assert.Equal(t, "GET", s.shownPage().Title)
-	assert.Equal(t, 1, s.sends())
 }

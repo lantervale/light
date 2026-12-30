@@ -81,15 +81,7 @@ func (v view) taken(ctx context.Context, s *driver.Session) ([]byte, error) {
 		return nil, err
 	}
 
-	var picture []byte
-	err := tried(triesOn(runtime.GOOS), os.Stderr, func() error {
-		var failed error
-		picture, failed = s.Screenshot(ctx)
-
-		return failed
-	})
-
-	return picture, err
+	return s.Screenshot(ctx)
 }
 
 // settle is how long light has to show what a click changed.

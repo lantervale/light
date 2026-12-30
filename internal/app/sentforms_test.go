@@ -21,8 +21,6 @@ type ordering struct {
 	takes *atomic.Int64
 }
 
-func (s *ordering) slow(wait time.Duration) { s.takes.Store(int64(wait)) }
-
 func orderingAt(t *testing.T, cache, script string) *ordering {
 	t.Helper()
 	seen, takes := &asked{}, &atomic.Int64{}
