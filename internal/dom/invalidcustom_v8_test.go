@@ -37,7 +37,7 @@ func TestAnInvalidCustomPropertyReadsAsEmpty(t *testing.T) {
 		{"one that is not set", `read("color: red")`, ""},
 		{"one with a fallback", `read("--x: var(--none, red)")`, "red"},
 		{"one inherited", `read("--x: 1", "--above")`, "up"},
-		{"one of an element off the page", `readOffThePage()`, "red"},
+		{"one of an element off the page", `readOffThePage()`, ""},
 	} {
 		if got := s.eval(c.script); got != c.want {
 			t.Errorf("%s reads %q, not %q", c.name, got, c.want)
