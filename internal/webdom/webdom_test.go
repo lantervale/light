@@ -178,6 +178,32 @@ func TestAFragmentIsParsedInTheNamespaceOfWhatHoldsIt(t *testing.T) {
 	}
 }
 
+func TestAFragmentInAForeignElementIsNotReadByTheNameHTMLHasForIt(t *testing.T) {
+	names := []string{
+		"template", "html", "head", "body", "frameset", "form",
+		"table", "caption", "colgroup", "tbody", "thead", "tfoot", "tr", "td",
+	}
+	for _, namespace := range []string{webdom.NamespaceSVG, webdom.NamespaceMathML} {
+		for _, name := range names {
+			within := webdom.Within{Name: name, Namespace: namespace}
+
+			nodes, err := webdom.ParseFragment("<b></b>words<td></td>", within, true)
+
+			if err != nil || len(nodes) != 3 {
+				t.Errorf("in %v: %d nodes, %v", within, len(nodes), err)
+				continue
+			}
+			bold, words, cell := nodes[0], nodes[1], nodes[2]
+			if webdom.NamespaceOf(bold) != webdom.NamespaceHTML || webdom.Text(words) != "words" {
+				t.Errorf("in %v: %q of %q, then %q", within, webdom.TagName(bold), webdom.NamespaceOf(bold), webdom.Text(words))
+			}
+			if webdom.TagName(cell) != "td" || webdom.NamespaceOf(cell) != namespace {
+				t.Errorf("in %v: the cell is %q of %q", within, webdom.TagName(cell), webdom.NamespaceOf(cell))
+			}
+		}
+	}
+}
+
 func TestANodeWithNoParentIsRemovedAsNothing(t *testing.T) {
 	alone := webdom.NewElementNS(webdom.NamespaceHTML, "p")
 
