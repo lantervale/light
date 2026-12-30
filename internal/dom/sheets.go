@@ -508,8 +508,10 @@ func (r *Runtime) readsSelector(st *sheet, a arguments) (any, error) {
 		return false, nil
 	}
 
-	// Every element and every part of one takes a colour.
-	rule := a.text(1) + " { color: red }"
+	// Every element and every part of one takes a colour. ui leaves out a selector of a part that it
+	// has none of, as a ::-webkit- name of Chrome's own, and drops a list for one that is none: * is
+	// left where all the others may stand.
+	rule := a.text(1) + " , * { color: red }"
 	if nested := a.flag(2); nested {
 		rule = "a { " + rule + " }"
 	}

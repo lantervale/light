@@ -135,3 +135,32 @@ func TestAScriptsSelectorGoesByTheNamespacesOfItsSheet(t *testing.T) {
 		})
 	}
 }
+
+// TestAScriptsSelectorMayNameAPartOfChromesControls has the answers of Chrome 159, which takes any
+// ::-webkit- name.
+func TestAScriptsSelectorMayNameAPartOfChromesControls(t *testing.T) {
+	const refused = "SyntaxError u"
+	for selector, want := range map[string]string{
+		"b::-webkit-search-decoration":    "0 b::-webkit-search-decoration",
+		"b::-webkit-slider-thumb":         "0 b::-webkit-slider-thumb",
+		"b::-webkit-nope":                 "0 b::-webkit-nope",
+		"b::-webkit-nope:hover":           "0 b::-webkit-nope:hover",
+		"i::-webkit-nope, :nope":          refused,
+		"b::-moz-nope":                    refused,
+		"b:-webkit-nope":                  refused,
+		"b,":                              refused,
+		", b":                             refused,
+		"b::nope, b::-webkit-search-nope": refused,
+	} {
+		t.Run(selector, func(t *testing.T) {
+			script := `
+				const selector = "` + selector + `";
+				const put = () => group.insertRule(selector + " { color: red }", 0);
+				const [group, other] = rules;
+				other.selectorText = selector;
+				return said(put) + " " + other.selectorText;`
+
+			assert.Equal(t, want, askedOfASheet(t, "@media all { p {} } u {}", script))
+		})
+	}
+}
