@@ -185,7 +185,8 @@ func TestLightsOwnCachesLeaveTheListAsItEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if left := len(caches.Shared.List()); left != len(held)-2 {
+	const own = 3 // the fonts, the pages left and the network logs
+	if left := len(caches.Shared.List()); left != len(held)-own {
 		t.Errorf("%d of %d caches are left", left, len(held))
 	}
 }
