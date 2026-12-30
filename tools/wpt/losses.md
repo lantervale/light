@@ -17,6 +17,15 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
 | `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
 
+## The standard has moved, and Chrome has not
+
+Chrome fails these by its behaviour, not by its fonts, and light does as Chrome does. They are won the day that Chrome
+turns.
+
+| Page | Since | What Chrome does | Look again when |
+|---|---|---|---|
+| `html/semantics/popovers/popover-light-dismiss-command-edge-cases.html`, 5 of its 11 checks | lantervale/ember#2137 | A press on a button whose `commandfor` names an open popover leaves it open, whatever the command (`show-modal`, `request-close`, one of the page's own), and in a form too unless its type says `submit`. The test wants it closed, by whatwg/html#12184. Asked of Chrome 158 and 159, 30 December 2026 | Chrome closes it: then `popoverNamedBy` in ember and `popoverNamedOn` in light turn together |
+
 ## Chrome fails these too, so they cannot be won
 
 Chrome 158 on a Mac, in the Mac's own fonts, draws the page and its reference differently as well (css-values and

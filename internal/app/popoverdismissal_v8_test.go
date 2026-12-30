@@ -86,7 +86,8 @@ func TestAPageHearsThatAPressDismissedAPopover(t *testing.T) {
 				addEventListener(type, (e) => said.push(e.newState ? type + " " + e.target.id : type), true);
 			}
 			const seen = (e) => e.getBoundingClientRect().height > 0;
-			const open = () => [menu, inner, stays].filter((e) => e.matches(":popover-open") && seen(e)).map((e) => e.id).join(" ");
+			const open = () => [menu, inner, stays].filter((e) => e.matches(":popover-open") && seen(e))
+				.map((e) => e.id).join(" ");
 			own.addEventListener("click", () => menu.showPopover());
 			given.popoverTargetElement = menu;
 			given.popoverTargetAction = "show";
