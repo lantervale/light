@@ -13,6 +13,7 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-borders/border-shape/border-shape-replaced-hit-test.html` | light 3a0f7a6 | It passed by luck: light told a page of no `pointerdown`, so the page heard no hit, whatever was hit. ember computes `border-shape` and neither draws nor hits by it. Of the 73 pages that name it, 29 passed on 27 December. Few sites use it | ember draws `border-shape` |
 | `css/css-content/quotes-024.html` | lantervale/ember#1780 | The Mac's Thai font swaps its vowel and tone marks by Apple's `morx` table, which ember does not read: one letter is a quarter of a pixel away | lantervale/ember#1876 is done |
 | `css/css-multicol/multicol-span-all-dynamic-add-008.html` | lantervale/ember#1780 | 2 pixels, by one level of 255. The cause is not found | it is more than that |
+| `css/css-properties-values-api/animation/custom-property-animation-transform-list-multiple-values.html`, over `var(--invalid, invalid)` | lantervale/light#696 | ember's: an animation that adds to one of an invalid value adds to the property's initial value: a length gave 22 pixels where Chrome has 15. Before, it added to nothing at all, and was right by luck. ember's main has it right | the next pin of ember, which ends it |
 | `css/css-ruby/root-block-ruby.xhtml` | lantervale/light#574 | It passed by luck: light drew neither the page nor its reference, as a text straight under the `html` of an XHTML page was lost. Both are shown now, and `display: block ruby` is drawn as `block`, which ember has not learnt | ember knows `block ruby` |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
 | `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
@@ -41,6 +42,13 @@ engine-render, light on ember dfabb52b, 29 December 2026).
 `text-overflow-027` was won against Chrome: the page wants `123456 FE…`, and Chrome draws `123456 F…`. light draws it
 as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 
+The two pages of `word-break` in Thai were won against Chrome, as light knew no words of Thai. Asked for the lines of
+both pages' texts, Chrome 159 and light on ember de4d5482 give the same: Chrome breaks between the words under
+`keep-all` too, and knows no `word-break: manual` (30 December 2026).
+
+`parse-class-prefix` lost its check of `:is(.foo-*)`: `CSS.supports()` says no to it, as Chrome 159 does, which does not
+know `.foo-*`.
+
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
 | `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 3, by 1 |
@@ -67,8 +75,11 @@ as Chrome does since lantervale/ember#1935 (both looked at, 28 December 2026).
 | `css/css-ruby/ruby-justification-002.html` | between ember d8afbd35 and 0669974e | 471, by 255 | 496, by 255 |
 | `css/css-text/text-spacing-trim/text-spacing-trim-fallback-002.html?class=chws,htb` | lantervale/ember#1780 | 374, by 71 | 390, by 64 |
 | `css/css-text/text-spacing-trim/text-spacing-trim-fallback-002.html?class=halt,htb` | lantervale/ember#1780 | 374, by 71 | 390, by 64 |
+| `css/css-text/word-break/word-break-keep-all-003.html` | lantervale/light#696 | not counted: 10 lines, as light, where the page wants 7 | 14,494, by 255 |
+| `css/css-text/word-break/word-break-manual-001.html` | lantervale/light#696 | not counted: 3 lines, as light, where the page wants 1 | 17,353, by 255 |
 | `css/css-writing-modes/bidi-plaintext-001.html` | lantervale/ember#1780 | 115, by 73 | 121, by 64 |
 | `css/css-writing-modes/bidi-plaintext-002.html` | lantervale/ember#1780 | 67, by 69 | 76, by 63 |
+| `css/selectors/parsing/parse-class-prefix.tentative.html`, `:is(.foo-*)` | lantervale/light#696 | no picture: says no, as light | no picture |
 | `css/CSS2/bidi-text/unicode-bidi-002.xht` | lantervale/ember#1780 | 57, by 73 | 56, by 64 |
 | `css/CSS2/box-display/display-007.xht` | lantervale/ember#1780 | 70, by 66 | 78, by 64 |
 | `css/CSS2/colors/color-applies-to-001.xht` | lantervale/ember#1793 | 316, by 73 | 300, by 64 |
