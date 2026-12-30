@@ -17,11 +17,12 @@ import (
 // put sets an attribute of n, and what of n's state it stands for.
 func (r *Runtime) put(n *webdom.Node, name, value string) {
 	_, had := attribute(n, name)
+	showed := showsPicture(n)
 	follow := r.changing(n, name)
 	r.tree.SetAttr(n, name, value)
 	r.stated(n, name, value)
 	follow()
-	if name == "src" || name == "srcset" {
+	if name == "src" || name == "srcset" || !showed && showsPicture(n) {
 		r.watchImage(n)
 	}
 	r.scriptAttr(n, name, had)

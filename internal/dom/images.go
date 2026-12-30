@@ -230,6 +230,9 @@ func namesNothing(n *webdom.Node) bool {
 // choosesAPicture reports whether the img n has pictures to choose from, in
 // its srcset or in a source of the picture element it is in.
 func choosesAPicture(n *webdom.Node) bool {
+	if imageButton(n) {
+		return false
+	}
 	if offersPictures(n) {
 		return true
 	}
@@ -253,10 +256,22 @@ func offersPictures(n *webdom.Node) bool {
 	return strings.Trim(set, htmlSpaces+",") != ""
 }
 
-// watchImage has the img n told of its picture by load or error once
-// ui has it or could not get it.
+// showsPicture reports whether n is an img, or an input that is an image button.
+func showsPicture(n *webdom.Node) bool { return webdom.IsHTML(n, webdom.Img) || imageButton(n) }
+
+func imageButton(n *webdom.Node) bool {
+	if !webdom.IsHTML(n, webdom.Input) {
+		return false
+	}
+	kind, _ := attribute(n, "type")
+
+	return strings.EqualFold(kind, image)
+}
+
+// watchImage has n told of its picture, if it shows one, by load or error
+// once ui has it or could not get it.
 func (r *Runtime) watchImage(n *webdom.Node) {
-	if !webdom.IsHTML(n, webdom.Img) || slices.Contains(r.images, n) {
+	if !showsPicture(n) || slices.Contains(r.images, n) {
 		return
 	}
 	r.images = append(r.images, n)
@@ -275,6 +290,10 @@ func (r *Runtime) watchImagesIn(n *webdom.Node) {
 func (r *Runtime) tellImages() {
 	var told []*webdom.Node
 	for _, n := range r.images {
+		if !showsPicture(n) {
+			told = append(told, n)
+			continue
+		}
 		if lazy(n) && !r.laidOut(n) {
 			continue
 		}
@@ -295,6 +314,9 @@ func (r *Runtime) tellImages() {
 // lazy reports whether the img n loads only once it is rendered, near
 // the viewport: light tells it nothing until it is laid out.
 func lazy(n *webdom.Node) bool {
+	if imageButton(n) {
+		return false
+	}
 	loading, _ := attribute(n, "loading")
 	return strings.EqualFold(loading, "lazy")
 }
