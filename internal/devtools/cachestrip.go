@@ -1,6 +1,7 @@
 package devtools
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/lantervale/ember/css"
@@ -39,14 +40,17 @@ func newCacheStrip() *cacheStrip {
 // say shows the caches listed, in the order of the table.
 func (s *cacheStrip) say(listed []Cache) {
 	held := 0
+	for _, cache := range listed {
+		held += cache.sum().Bytes
+	}
+
 	var blocks []*ui.Node
 	for _, cache := range listed {
 		bytes := cache.sum().Bytes
 		if bytes == 0 {
 			continue
 		}
-		held += bytes
-		blocks = append(blocks, s.block(cache, bytes))
+		blocks = append(blocks, s.block(cache, bytes, held))
 	}
 
 	setText(s.held, keptBytes(held))
@@ -54,7 +58,8 @@ func (s *cacheStrip) say(listed []Cache) {
 	refill(s.bar, blocks)
 }
 
-func (s *cacheStrip) block(cache Cache, bytes int) *ui.Node {
+// block is the block of cache, which holds bytes of the held of all.
+func (s *cacheStrip) block(cache Cache, bytes, held int) *ui.Node {
 	is := knownAs(cache)
 	b := s.blocks[is.id]
 	if b == nil {
@@ -70,9 +75,18 @@ func (s *cacheStrip) block(cache Cache, bytes int) *ui.Node {
 	says := is.name + " " + keptBytes(bytes)
 	setText(b.label, says)
 	b.node.SetAttr("title", says)
-	css.SetStyle(b.node, "flex-grow: "+strconv.Itoa(bytes)+"; background: "+is.colour)
+	css.SetStyle(b.node, "flex-grow: "+strconv.Itoa(blockShare(bytes, held))+"; background: "+is.colour)
 
 	return b.node
+}
+
+// blockShare is how wide the block of bytes is, in thousandths of the bar. A count of bytes would be
+// another style at each look, and ember keeps each style it read, up to thousands of them.
+func blockShare(bytes, held int) int {
+	const whole = 1000
+	share := float64(bytes) / float64(held)
+
+	return max(1, int(math.Round(share*whole)))
 }
 
 // fit shows the label of each block that is wide enough for it, as doc last laid them out.
