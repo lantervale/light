@@ -30,6 +30,8 @@ type Report struct {
 	// Wrong are the pages that a light did not lay out as they were recorded, each "target, build: what
 	// it has, and what the recording has".
 	Wrong []string `json:"wrong,omitempty"`
+	// Skipped are the pages that a run held to the budgets did not time, as they look wrong.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // loadRule numbers how a load is recorded, its row and the reload's; it

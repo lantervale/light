@@ -53,8 +53,11 @@ func run(args []string) int {
 		usage()
 		return 2
 	}
-	if errors.Is(err, errOverBudget) {
+	switch {
+	case errors.Is(err, errOverBudget):
 		return 3
+	case errors.Is(err, errNothingChecked):
+		return 4
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -67,6 +70,9 @@ func run(args []string) int {
 // errOverBudget is run -check's answer to a measure over its budget: the
 // findings are printed already, the exit code says it.
 var errOverBudget = errors.New("bench: over budget")
+
+// errNothingChecked is its answer where every page looks wrong, so that none was timed.
+var errNothingChecked = errors.New("bench: nothing was checked")
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: bench build [-out BIN]")
@@ -149,7 +155,7 @@ func runRun(ctx context.Context, args []string) error {
 	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
 	var checked bool
 	var budgetsPath string
-	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one")
+	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one, 4 where no page could be timed")
 	flags.StringVar(&budgetsPath, "budgets", "", "the budgets checked against; "+budgetsFile+" by default")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -195,7 +201,11 @@ func checkReport(report *Report, budgets *Budgets) error {
 	if _, err := os.Stdout.WriteString("\n" + ruleNote(report, budgets)); err != nil {
 		return err
 	}
-	if printCheck(os.Stdout, findings, unbudgeted) {
+	over := printCheck(os.Stdout, findings, unbudgeted)
+	if err := sayUnchecked(os.Stdout, report); err != nil {
+		return err
+	}
+	if over {
 		return errOverBudget
 	}
 

@@ -30,8 +30,8 @@ type runner struct {
 	// checked is set for a run held to the budgets: a page that looks wrong is not timed.
 	checked bool
 	// failures are the scenarios that did not run to their end so far, and wrong the pages that do not
-	// look as they were recorded.
-	failures, wrong []string
+	// look as they were recorded, skipped those of them that were not timed.
+	failures, wrong, skipped []string
 }
 
 // runTimeout is the longest one run of one page may take, and
@@ -80,7 +80,7 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 		samples = append(samples, got...)
 	}
 	report.Results = aggregate(samples)
-	report.Failures, report.Wrong = r.failures, r.wrong
+	report.Failures, report.Wrong, report.Skipped = r.failures, r.wrong, r.skipped
 	report.Provenance.LoadEnd = loadAverage(ctx)
 
 	return report, nil
@@ -194,6 +194,7 @@ func (r *runner) runPage(ctx context.Context, p Page) ([]sample, error) {
 	}
 	r.wrong = append(r.wrong, wrong...)
 	if r.checked && len(wrong) > 0 {
+		r.skipped = append(r.skipped, p.Name)
 		return nil, nil
 	}
 

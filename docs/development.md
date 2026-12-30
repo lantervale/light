@@ -91,7 +91,8 @@ served as `kit.ember.test`. `task bench:record -- wikipedia-home` records one pa
 Beside each recording lies `looks.json`: how many elements its pages have, and how many of them are out of the flow
 (`absolute` or `fixed`), as the light that recorded them laid them out. Before a page is timed it is loaded once in
 each light and counted again. One that is off by more than a tenth is named as looking wrong, at the top of the report:
-its times are of a broken page. With `-check` it is not timed. `task bench:looks -- -light BIN` keeps the counts of
+its times are of a broken page. With `-check` it is not timed: the check names it
+last, and exits 4 where no page was left to time. `task bench:looks -- -light BIN` keeps the counts of
 recordings made before, or by a light that showed a page wrongly; use one that shows them right, as a release does.
 
 The recordings are third-party content and stay out of the repository (`.bench/` is ignored). Each machine records

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -107,5 +108,31 @@ func TestAPageIsLookedAtOnceItIsComplete(t *testing.T) {
 	}
 	if order := strings.Join(asked, ", "); order != "open https://a.test/, complete?, count" {
 		t.Errorf("asked %s", order)
+	}
+}
+
+func TestACheckSaysAtItsEndWhatItDidNotTimeAndFailsOnNothing(t *testing.T) {
+	timed := []Result{{Target: "kit/kit-09-button", Scenario: ScenarioRest, Build: BuildLight}}
+	for name, c := range map[string]struct {
+		report Report
+		says   string
+		fails  bool
+	}{
+		"every page timed": {Report{Results: timed}, "", false},
+		"one of them not": {
+			Report{Results: timed, Skipped: []string{"github-repo"}},
+			"\n**NOT CHECKED, as they look wrong: github-repo**\n", false,
+		},
+		"none of them": {
+			Report{Skipped: []string{"github-repo", "kit"}},
+			"\n**NOT CHECKED, as they look wrong: github-repo, kit**\nNo page was timed: the check fails.\n", true,
+		},
+	} {
+		var said strings.Builder
+		err := sayUnchecked(&said, &c.report)
+
+		if said.String() != c.says || errors.Is(err, errNothingChecked) != c.fails {
+			t.Errorf("%s: %q, %v", name, said.String(), err)
+		}
 	}
 }
