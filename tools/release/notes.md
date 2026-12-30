@@ -39,7 +39,7 @@ It is built on ember at commit [2de3944f](https://github.com/lantervale/ember/co
 
 - A page can write in a field while you type in it, and puts an emoji or a bold mark where your caret is.
 - A "select all" box shows a dash when only some of its list is ticked.
-- A box you ticked stays ticked when the page writes its markup again.
+- A box you ticked stays ticked when a script sets its `checked` attribute again, as some frameworks do.
 - A page hears your click on a box or a button before it takes effect, and can refuse it.
 - In a list where you can choose several, a page knows and sets each choice.
 - "Show password" shows it.
@@ -67,9 +67,12 @@ It is built on ember at commit [2de3944f](https://github.com/lantervale/ember/co
 **What you see on pages**
 
 - Icons and charts that a script writes as text into an `svg` are drawn. Their place was empty.
-- A `style` inside an `svg` counts for the page.
+- A `style` inside an `svg` counts for the page, though not yet for the shapes of another `svg`.
 - A very long paragraph is laid out in about half a second where it took sixteen (1.5 MB of text, on a Mac).
 - An `svg` keeps its proportions when the page fits it to a width, and so do pictures in a row.
+- Pages whose scripts freeze their elements, as some libraries that keep a page's state do, work. Their scripts stopped
+  with an error.
+- A page without a title is no longer named after its first icon.
 - How much of a very long page's text is read is a value of `light://tuning` now.
 
 ## What to download
