@@ -11,7 +11,8 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
-	_ "github.com/lantervale/ember/ui/svg" // the "svg pictures" adaptation
+	_ "github.com/lantervale/ember/ui/svg"   // the "svg pictures" adaptation
+	_ "github.com/lantervale/ember/ui/words" // Thai, Lao, Khmer and Burmese break between words
 
 	"github.com/lantervale/light/internal/look"
 	"github.com/lantervale/light/internal/webdom"

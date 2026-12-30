@@ -395,5 +395,6 @@ other areas together.
 
 ## Licence
 
-Code under [MIT](LICENSE). The pages in the screenshots belong to their authors. V8, wgpu-native, llama.cpp and
-the models have their own licences; the archives carry those of what they ship.
+Code under [MIT](LICENSE). The pages in the screenshots belong to their authors. V8, wgpu-native, llama.cpp,
+the models and the lists of words that light breaks lines by have their own licences; the archives carry those of what
+they ship.

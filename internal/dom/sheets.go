@@ -400,6 +400,7 @@ func (r *Runtime) sheetOps() {
 		"sheet":            r.of(r.sheetOfNode),
 		"readsSelector":    named(r.readsSelector),
 		"scopeLimits":      scopeLimits,
+		"namespaceOf":      namespaceDeclared,
 		"sheets":           r.sheetList,
 		"sheetState":       r.sheetState,
 		"sheetRules":       named(func(st *sheet, _ arguments) (any, error) { return st.has.Rules(), nil }),
@@ -478,14 +479,22 @@ func (r *Runtime) sheetState(a arguments) (any, error) {
 // rule as ui writes it: its selectors as CSSOM's selectorText has them.
 func (r *Runtime) insertRule(st *sheet, a arguments) (any, error) {
 	at := int(a.number(2))
-	if err := css.InsertRule(st.has, at, a.text(1)); err != nil {
+	if err := css.InsertRule(st.has, at, ended(a.text(1))); err != nil {
 		return nil, errors.New("SyntaxError: Failed to parse the rule '" + a.text(1) + "'.")
 	}
+	if refused := mayStand(st.has, at); refused != nil {
+		return nil, errors.Join(refused, st.has.DeleteRule(at))
+	}
+
 	return st.has.Rule(at), nil
 }
 
 func (r *Runtime) deleteRule(st *sheet, a arguments) (any, error) {
-	if err := st.has.DeleteRule(int(a.number(1))); err != nil {
+	at := int(a.number(1))
+	if refused := mayLeave(st.has, at); refused != nil {
+		return nil, refused
+	}
+	if err := st.has.DeleteRule(at); err != nil {
 		return nil, errors.New("IndexSizeError: " + err.Error())
 	}
 	return nothing()
@@ -505,14 +514,7 @@ func (r *Runtime) readsSelector(st *sheet, a arguments) (any, error) {
 		rule = "a { " + rule + " }"
 	}
 
-	var names strings.Builder
-	for _, one := range st.has.Rules() {
-		if !strings.HasPrefix(one, "@namespace") {
-			break
-		}
-		names.WriteString(one)
-	}
-	read, _ := css.Parse("", names.String()+rule, css.Browser())
+	read, _ := css.Parse("", namespacesOf(st.has)+rule, css.Browser())
 
 	// The one round it is read too, and holds no declaration.
 	for _, one := range read.Rules {
