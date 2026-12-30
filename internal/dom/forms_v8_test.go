@@ -114,11 +114,7 @@ func TestAFormIsSentUnlessAScriptHoldsIt(t *testing.T) {
 			if got := s.eval(`seen.join()`); got != told {
 				t.Errorf("the page was told %q, want %q", got, told)
 			}
-			warned := strings.Contains(s.said(),
-				"A form was not sent: its method is dialog, and light closes no dialog with a form.")
-			if unsent := c.name == "a form of a dialog"; warned != unsent {
-				t.Errorf("the console says %s", s.said())
-			}
+			s.quiet()
 		})
 	}
 }

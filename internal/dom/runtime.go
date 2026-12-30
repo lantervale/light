@@ -731,11 +731,7 @@ func (r *Runtime) frame() bool {
 	}
 	r.tellView()
 	r.tellMedia()
-	next, ticked := r.enter("tick", r.now(), float64(r.host.slice().Milliseconds())).(float64)
-	if !ticked {
-		next = -1
-	}
-	r.nextTimer = next
+	r.enter("tick", r.now(), float64(r.host.slice().Milliseconds()))
 	r.tellWatches(changed || r.sheets.changes != began)
 	if time.Now().After(r.sweepAt) {
 		r.sweep()
@@ -746,8 +742,21 @@ func (r *Runtime) frame() bool {
 	}
 	r.watchFonts()
 	r.watchPermission()
-	return r.fonts.waited || next >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
+	r.nextTimer = r.nextDue()
+
+	return r.fonts.waited || r.nextTimer >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
 		len(r.later) > 0 || r.assisting.running != 0
+}
+
+// nextDue is when, on the page's clock, the next timer or frame callback is due, below 0 for none.
+func (r *Runtime) nextDue() float64 {
+	due, err := r.quietly("nextDue")
+	next, said := due.(float64)
+	if err != nil || !said {
+		return -1
+	}
+
+	return next
 }
 
 // Next says when the page's scripts need their next frame, for a host
