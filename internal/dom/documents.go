@@ -177,6 +177,8 @@ func (r *Runtime) answers(what string, n *webdom.Node, a arguments) (any, error)
 		}
 		r.receive(child)
 		r.adopt(child, to)
+		r.watchNew(child)
+
 		return nothing()
 	case "import":
 		child, missing := r.node(a, 2)
