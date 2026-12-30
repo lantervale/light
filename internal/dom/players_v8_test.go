@@ -138,22 +138,42 @@ func TestAPlayerOfTheMarkupTellsThatItCannotPlay(t *testing.T) {
 	s.eval(`said.length = 0; document.getElementById("into").innerHTML = '<video id="f" src="f.mp4"></video>'`)
 	s.frames("the new one is told", func() bool { return s.eval(`said.length`) == "2" })
 	assert.Equal(t, "loadstart f,error f", s.eval(`said.join()`))
+
+	s.eval(`said.length = 0; document.body.prepend(document.getElementById("f"))`)
+	for range 5 {
+		s.rt.Frame()
+	}
+	assert.Equal(t, "", s.eval(`said.join()`), "one that is moved tells nothing again")
 	s.quiet()
 }
 
+// TestWhatAPlayerHasIsAsInChrome asks each question of a page of its own, as some change the video.
 func TestWhatAPlayerHasIsAsInChrome(t *testing.T) {
-	s := run(t, mediaPage)
-	for script, want := range map[string]string{
-		`String(new Audio()) + new Audio("a.mp3").getAttribute("src") + new Audio().preload`:                          "[object HTMLAudioElement]a.mp3auto",
-		`Audio.prototype === HTMLAudioElement.prototype && Audio.length === 0`:                                        "true",
-		`[video.duration, video.currentTime, video.volume, video.muted, video.ended].join()`:                          "NaN,0,1,false,false",
-		`[video.buffered.length, video.seekable.length, video.videoWidth].join()`:                                     "0,0,0",
-		`[video.NETWORK_NO_SOURCE, HTMLMediaElement.HAVE_ENOUGH_DATA, MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED].join()`: "3,4,4",
-		`try { video.volume = 2 } catch (error) { error.name }`:                                                       "IndexSizeError",
-		`try { video.buffered.start(0) } catch (error) { error.name }`:                                                "IndexSizeError",
-		`video.currentTime = 5; video.currentTime`:                                                                    "5",
-		`video.canPlayType("video/mp4")`:                                                                              "",
+	const thrown = `const thrown = (act) => { try { act() } catch (error) { return error.name } }; `
+	for name, c := range map[string]struct{ script, want string }{
+		"new Audio()": {
+			`String(new Audio()) + new Audio("a.mp3").getAttribute("src") + new Audio().preload`,
+			"[object HTMLAudioElement]a.mp3auto",
+		},
+		"Audio": {`Audio.prototype === HTMLAudioElement.prototype && Audio.length === 0`, "true"},
+		"its numbers": {
+			`[video.duration, video.currentTime, video.volume, video.muted, video.ended].join()`,
+			"NaN,0,1,false,false",
+		},
+		"what it holds": {`[video.buffered.length, video.seekable.length, video.videoWidth].join()`, "0,0,0"},
+		"constants": {
+			`[video.NETWORK_NO_SOURCE, HTMLMediaElement.HAVE_ENOUGH_DATA, MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED].join()`,
+			"3,4,4",
+		},
+		"too loud":         {thrown + `thrown(() => { video.volume = 2 })`, "IndexSizeError"},
+		"no range":         {thrown + `thrown(() => video.buffered.start(0))`, "IndexSizeError"},
+		"a time set":       {`video.currentTime = 5; video.currentTime`, "5"},
+		"what it can play": {`video.canPlayType("video/mp4")`, ""},
 	} {
-		assert.Equal(t, want, s.eval(script), script)
+		t.Run(name, func(t *testing.T) {
+			s := run(t, mediaPage)
+
+			assert.Equal(t, c.want, s.eval(c.script))
+		})
 	}
 }
