@@ -143,9 +143,18 @@ helper() {
 		go build -trimpath -ldflags "$flags" -o "$to" .)
 }
 
+# wordNotices copies into the folder $1 the notices of the lists of words that light breaks lines by.
+wordNotices() {
+	for f in "$ember"/ui/words/LICENSE-*; do
+		cp "$f" "$1/"
+		chmod u+w "$1/$(basename "$f")"
+	done
+}
+
 # licences copies what the archive owes its parts into the folder $1.
 licences() {
 	cp LICENSE README.md "$wgpu"/LICENSE-wgpu-native.* "$1/"
+	wordNotices "$1"
 	# What light-model is built on, each module's licence under its last name.
 	(cd helper/model && GOWORK=off GOFLAGS='' GOOS="$goos" GOARCH="$goarch" go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' .) |
 		sort -u | while read -r path dir; do

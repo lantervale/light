@@ -8,7 +8,7 @@ const sheetHost = (...args) => {
   try {
     return light(...args);
   } catch (error) {
-    const named = /^(SyntaxError|IndexSizeError|InvalidStateError): (.*)$/s.exec(error.message);
+    const named = /^(SyntaxError|IndexSizeError|InvalidStateError|HierarchyRequestError): (.*)$/s.exec(error.message);
     if (named) throw new DOMException(named[2], named[1]);
     throw error;
   } finally {
@@ -103,7 +103,8 @@ const cssBlock = (text) => {
   return [text.trim(), null];
 };
 
-const STYLE_RULE = 1, IMPORT_RULE = 3, MEDIA_RULE = 4, FONT_FACE_RULE = 5, KEYFRAMES_RULE = 7, SUPPORTS_RULE = 12;
+const STYLE_RULE = 1, IMPORT_RULE = 3, MEDIA_RULE = 4, FONT_FACE_RULE = 5, KEYFRAMES_RULE = 7,
+  NAMESPACE_RULE = 10, SUPPORTS_RULE = 12;
 
 // A rule keeps its text, and reads it only when a script asks for a
 // part of it. One that changes writes its text back to its sheet.
@@ -131,7 +132,7 @@ class CSSRule {
   // _isRun reports whether the rule is a run of declarations.
   get _isRun() { return false; }
 }
-define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES_RULE, SUPPORTS_RULE });
+define(CSSRule, { STYLE_RULE, IMPORT_RULE, MEDIA_RULE, FONT_FACE_RULE, KEYFRAMES_RULE, NAMESPACE_RULE, SUPPORTS_RULE });
 
 // ruleStyle is the declarations of a rule as scripts write them:
 // rule.style.color, rule.style.setProperty(…), rule.style.cssText.
@@ -167,6 +168,9 @@ const ruleStyle = (rule, read, write, checked) => {
   });
 };
 
+// opensSheet finds a rule that stands in a sheet alone, before its others.
+const opensSheet = /^@(import|namespace)(?![\w-])/i;
+
 // A grouping rule holds rules: @media, @supports, @layer, @container,
 // and a style rule with rules nested in it.
 class CSSGroupingRule extends CSSRule {
@@ -174,7 +178,7 @@ class CSSGroupingRule extends CSSRule {
   // the runs of declarations between them, each a CSSNestedDeclarations,
   // or in an @function rule a CSSFunctionDeclarations.
   get cssRules() {
-    if (!this._rules) this._rules = CSSRuleList.from(nestedParts(cssBlock(this._text)[1] || "").map((part) => this._ruleOf(part)));
+    if (!this._rules) this._rules = CSSRuleList.from(this._children().map((part) => this._ruleOf(part)));
     return this._rules;
   }
   _ruleOf(part) {
@@ -192,7 +196,11 @@ class CSSGroupingRule extends CSSRule {
     return Array.from(declarations(text)).some(([name, value]) => declared(name, unmarked(value)) !== null);
   }
   // _children are the parts of the block the rules held are read from.
-  _children() { return nestedParts(cssBlock(this._text)[1] || ""); }
+  _children() {
+    const parts = nestedParts(cssBlock(this._text)[1] || "");
+
+    return parts.filter((part) => !opensSheet.test(part.text));
+  }
   // _holdsRuns reports whether a run of declarations may stand among
   // the rules held: in a group rule nested in a style rule.
   _holdsRuns() { return Boolean(this._parent); }
@@ -235,12 +243,19 @@ class CSSGroupingRule extends CSSRule {
     const rules = this.cssRules;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     const [part] = nestedParts(String(text));
+    if (part && opensSheet.test(part.text)) {
+      throw new DOMException("An @import or an @namespace stands in no other rule.", "HierarchyRequestError");
+    }
     const run = part && part.kind === "declarations";
     const taken = run && this._takesRun(part.text);
     if (!part || run && (!this._holdsRuns() || !taken)) {
       throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     }
-    rules.splice(index, 0, this._ruleOf(part));
+    const rule = this._ruleOf(part);
+    if (rule instanceof CSSStyleRule && !rule._reads(rule.selectorText)) {
+      throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
+    }
+    rules.splice(index, 0, rule);
     const held = rules.length;
     this._rewrite();
     if (this.cssRules.length !== held) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
@@ -293,11 +308,12 @@ class CSSStyleRule extends CSSGroupingRule {
   // A text that is no selector changes nothing, and says nothing.
   set selectorText(selector) {
     const written = String(selector).trim();
-    if (written === "") return;
-    if (this._sheet && !sheetHost("readsSelector", this._sheet._id, written, this._isNested())) return;
+    if (written === "" || !this._reads(written)) return;
 
     this._changed(`${written} { ${cssBlock(this._text)[1] || ""} }`);
   }
+  // _reads reports whether a text is a selector that the rule may have.
+  _reads(text) { return !this._sheet || sheetHost("readsSelector", this._sheet._id, text, this._isNested()); }
   // _isNested reports whether the rule stands in a style rule or in an
   // @scope, however far up.
   _isNested() {
@@ -488,6 +504,21 @@ class CSSImportRule extends CSSRule {
     return named ? named[1] : "";
   }
   get styleSheet() { return null; }
+}
+
+// CSSNamespaceRule is an @namespace rule: the prefix it declares, empty
+// for the sheet's default, and the address it stands for.
+class CSSNamespaceRule extends CSSRule {
+  get type() { return NAMESPACE_RULE; }
+  get namespaceURI() { return host("namespaceOf", this._text)[1]; }
+  get prefix() { return host("namespaceOf", this._text)[0]; }
+  get cssText() {
+    const [prefix, address] = host("namespaceOf", this._text);
+    const named = prefix === "" ? "" : `${CSS.escape(prefix)} `;
+
+    return `@namespace ${named}url(${cssStringText(address)});`;
+  }
+  set cssText(_) {}
 }
 
 // cssUnescaped is an identifier or a string's content as CSS reads its
@@ -762,6 +793,7 @@ const atRules = {
   media: CSSMediaRule, supports: CSSSupportsRule, container: CSSContainerRule, scope: CSSScopeRule,
   keyframes: CSSKeyframesRule,
   "-webkit-keyframes": CSSKeyframesRule, "font-face": CSSFontFaceRule, import: CSSImportRule,
+  namespace: CSSNamespaceRule,
   "position-try": CSSPositionTryRule, property: CSSPropertyRule,
   function: CSSFunctionRule,
 };
@@ -957,6 +989,6 @@ CSS.registerProperty = function registerProperty(definition) {
 define(window, {
   CSSStyleSheet, StyleSheet, StyleSheetList, MediaList, CSSRule, CSSRuleList, CSSStyleRule, CSSGroupingRule, CSSNestedDeclarations,
   CSSConditionRule, CSSMediaRule, CSSSupportsRule, CSSContainerRule, CSSScopeRule, CSSLayerBlockRule, CSSLayerStatementRule,
-  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
+  CSSKeyframesRule, CSSFontFaceRule, CSSImportRule, CSSNamespaceRule, CSSPositionTryRule, CSSPositionTryDescriptors, CSSPropertyRule,
   CSSFunctionRule, CSSFunctionDeclarations, CSSFunctionDescriptors,
 });
