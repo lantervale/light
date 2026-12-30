@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/lantervale/light/tools/internal/driver"
 )
@@ -13,32 +14,33 @@ import (
 type row struct {
 	address       string
 	before, after layout
-	// unreached is why there is nothing to compare, nil where there is.
-	unreached error
+	// unreached is why the light compared with did not show it, so that nothing can be said of the
+	// other one, and broken why that other one alone did not. Both are nil for a page in both.
+	unreached, broken error
 }
 
 // compared opens address in one light and then the other. A live page may change between the two, so
 // one that differs is opened in both once more.
 func compared(ctx context.Context, before, after *driver.Session, address string) row {
-	r := opening(ctx, before, after, address)
-	if r.unreached != nil || len(r.differences()) == 0 {
+	r := opening(ctx, before, after, address, settling)
+	if len(r.differences()) == 0 {
 		return r
 	}
 
-	return opening(ctx, before, after, address)
+	return opening(ctx, before, after, address, settling)
 }
 
-func opening(ctx context.Context, before, after *driver.Session, address string) row {
+func opening(ctx context.Context, before, after *driver.Session, address string, rest time.Duration) row {
 	r := row{address: address}
-	if r.before, r.unreached = shownBy(ctx, before, address, settling); r.unreached != nil {
+	if r.before, r.unreached = shownBy(ctx, before, address, rest); r.unreached != nil {
 		return r
 	}
-	r.after, r.unreached = shownBy(ctx, after, address, settling)
+	r.after, r.broken = shownBy(ctx, after, address, rest)
 
 	return r
 }
 
-// seen is a number of a layout that is compared: two are the same within slack, or a tenth.
+// seen is a number of a layout that is compared: two are the same within slack, or a fiftieth.
 type seen struct {
 	name  string
 	of    func(layout) int
@@ -47,20 +49,27 @@ type seen struct {
 
 func compares() []seen {
 	return []seen{
-		{name: "height", of: func(l layout) int { return l.Height }, slack: 200},
-		{name: "shown", of: func(l layout) int { return l.Shown }, slack: 50},
-		{name: "positioned", of: func(l layout) int { return l.Positioned }, slack: 10},
-		{name: "widest icon", of: func(l layout) int { return l.Icon }, slack: 8},
+		{name: "height", of: func(l layout) int { return l.Height }, slack: 100},
+		{name: "shown", of: func(l layout) int { return l.Shown }, slack: 10},
+		{name: "positioned", of: func(l layout) int { return l.Positioned }, slack: 3},
+		{name: "widest icon", of: func(l layout) int { return l.Icon }, slack: 2},
 	}
 }
 
 // differences are the numbers of r that differ by more than a live page's do from one minute to the next.
 func (r row) differences() []string {
+	switch {
+	case r.unreached != nil:
+		return nil
+	case r.broken != nil:
+		return []string{"not shown: " + inOneLine(r.broken)}
+	}
+
 	var names []string
 	for _, number := range compares() {
 		before, after := number.of(r.before), number.of(r.after)
 		apart := max(before, after) - min(before, after)
-		if apart > max(number.slack, max(before, after)/10) {
+		if apart > max(number.slack, max(before, after)/50) {
 			names = append(names, number.name)
 		}
 	}
@@ -70,7 +79,7 @@ func (r row) differences() []string {
 
 func (r row) verdict() string {
 	if r.unreached != nil {
-		return "not reached: " + strings.Join(strings.Fields(r.unreached.Error()), " ")
+		return "not reached: " + inOneLine(r.unreached)
 	}
 	if names := r.differences(); len(names) > 0 {
 		return "**differs: " + strings.Join(names, ", ") + "**"
@@ -78,6 +87,8 @@ func (r row) verdict() string {
 
 	return "the same"
 }
+
+func inOneLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
 // table is the rows for a pull request, each number as it was and as it is.
 func table(rows []row) string {
@@ -88,6 +99,8 @@ func table(rows []row) string {
 			switch {
 			case r.unreached != nil:
 				return "–"
+			case r.broken != nil:
+				return fmt.Sprintf("%d → –", before)
 			case before == after:
 				return fmt.Sprint(after)
 			}

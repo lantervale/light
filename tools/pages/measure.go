@@ -92,10 +92,15 @@ const (
 	// settling is how long a page has between two looks at it, and looks how many there are at most.
 	settling = 2 * time.Second
 	looks    = 8
+	// apage is the longest one page may take: one that hangs takes no time from those after it.
+	apage = 90 * time.Second
 )
 
 // shownBy has s open address, and is its layout once two looks in a row give the same.
 func shownBy(ctx context.Context, s *driver.Session, address string, rest time.Duration) (layout, error) {
+	ctx, cancel := context.WithTimeout(ctx, apage)
+	defer cancel()
+
 	if err := s.Navigate(ctx, address); err != nil {
 		return layout{}, err
 	}

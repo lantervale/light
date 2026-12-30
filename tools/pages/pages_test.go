@@ -82,9 +82,34 @@ func TestWhatALivePageChangesIsNoDifference(t *testing.T) {
 	later.Elements += 40
 	later.Shown += 45
 	later.Positioned += 3
-	later.Height += 180
+	later.Height += 380
 
 	assert.Empty(t, row{before: github, after: later}.differences())
+}
+
+func TestASmallPageThatLosesAPartDiffers(t *testing.T) {
+	small := layout{Elements: 197, Shown: 175, Positioned: 2, Height: 3490}
+	less := small
+	less.Shown -= 20
+
+	assert.Equal(t, []string{"shown"}, row{before: small, after: less}.differences())
+}
+
+func TestAPageThatOnlyTheNewLightFailsToShowDiffers(t *testing.T) {
+	r := opening(t.Context(), lightWith(t, 1500, 0), lightWith(t, 0, 0), "https://a.test/", 0)
+	same := row{address: "https://b.test/", before: github, after: github}
+
+	require.NoError(t, r.unreached)
+	assert.Contains(t, r.verdict(), "**differs: not shown: https://a.test/ has no elements**")
+	assert.Contains(t, table([]row{r}), "| 1500 → – | 5000 → – |")
+	assert.EqualError(t, failure([]row{r, same}), "1 of 2 pages differ")
+}
+
+func TestAPageThatNeitherLightShowsWasNotReached(t *testing.T) {
+	r := opening(t.Context(), lightWith(t, 0, 0), lightWith(t, 0, 0), "https://a.test/", 0)
+
+	assert.Contains(t, r.verdict(), "not reached")
+	assert.Empty(t, r.differences())
 }
 
 // TestAPageLaidOverItselfDiffers has the numbers of github.com while an empty :is() matched all of it.

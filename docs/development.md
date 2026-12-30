@@ -148,9 +148,9 @@ task pages -- -against /path/to/the/last/release/light
 ```
 
 It counts what a reader would see: the page's height, the elements that show, those taken out of the flow, and the
-widest icon. A number that differs by more than a tenth is a difference, and the task fails. The pages are live, so
-one that differs is opened twice, nothing of them is kept, and one that was not reached is named. It takes about four
-minutes and needs the Internet.
+widest icon. A number that differs by more than a fiftieth is a difference, and so is a page that only the new light
+fails to show; the task fails then. The pages are live, so one that differs is opened twice, nothing of them is kept,
+and one that the last release did not reach either is named. It takes about four minutes and needs the Internet.
 
 ## Development
 
