@@ -324,7 +324,7 @@ const calls = {
   permission: permissionAnswered,
   noteClicked,
   // mediaMet has a media that came with the page's markup choose its source.
-  mediaMet(ref) { mediaState(wrap(ref)); },
+  mediaMet(ref) { mediaMet(wrap(ref)); },
   // event fires an event at a node, the window or the document, and
   // says whether ember must leave its default: it was prevented, or
   // acted on here (carries).

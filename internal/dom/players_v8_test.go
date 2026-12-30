@@ -157,29 +157,28 @@ func TestAPlayerOfTheMarkupTellsThatItCannotPlay(t *testing.T) {
 	s.quiet()
 }
 
-// TestALazyVideoTellsThatItCannotPlayOnceItIsNear: one below the page, or not shown, is not asked for.
+// TestALazyVideoTellsThatItCannotPlayOnceItIsNear: the box around it says so, as light shows no video.
 func TestALazyVideoTellsThatItCannotPlayOnceItIsNear(t *testing.T) {
-	s := run(t, `<script>
+	s := run(t, `<style>.player { width: 300px; height: 150px }</style><script>
 		const said = [];
 		document.addEventListener("error", (event) => said.push(event.target.id), true);
 	</script>
-	<video id="near" loading="lazy" src="a.mp4" width="100" height="50"></video>
-	<video id="hidden" loading="lazy" src="b.mp4" style="display: none"></video>
+	<div class="player"><video id="near" loading="lazy" src="a.mp4"></video></div>
+	<div class="player" style="display: none"><video id="hidden" loading="lazy" src="b.mp4"></video></div>
 	<div id="space" style="height: 9000px"></div>
-	<video id="far" loading="lazy" src="c.mp4" width="100" height="50"></video>`)
-
+	<div class="player"><video id="far" loading="lazy" src="c.mp4"></video></div>`)
 	told := func() string {
 		for range 10 {
 			s.rt.Frame()
 			s.layout()
 		}
 
-		return s.eval(`said.join()`)
+		return s.eval(`said.splice(0).join()`)
 	}
 	assert.Equal(t, "near", told())
 
 	s.eval(`document.getElementById("space").style.height = "10px"`)
-	assert.Equal(t, "near,far", told())
+	assert.Equal(t, "far", told())
 	s.quiet()
 }
 

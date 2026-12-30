@@ -128,26 +128,38 @@ const sourceLoads = (media, state) => {
   });
 };
 
-// A media with loading="lazy" waits until it is shown, this near to the
-// view, or is lazy no more.
+// A media with loading="lazy" waits until it is this near to the view, or is
+// lazy no more. light shows none, so that a media has no box: the element
+// it is in stands for it.
 const nearness = "1250px";
 let nearView = null;
 const loadsWhenNear = (media) => {
-  const near = (entries) => {
+  const around = media.parentElement;
+  if (!around) return;
+
+  nearView = nearView || new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) {
-      if (isIntersecting) mediaIsNear(target);
+      if (isIntersecting) nearAround(target);
     }
-  };
-  nearView = nearView || new IntersectionObserver(near, { rootMargin: nearness });
-  nearView.observe(media);
+  }, { rootMargin: nearness });
+  nearView.observe(around);
+};
+const nearAround = (around) => {
+  nearView.unobserve(around);
+  for (const child of kidsOf(around)) {
+    if (child instanceof HTMLMediaElement) mediaIsNear(child);
+  }
 };
 const mediaIsNear = (media) => {
   const state = mediaState(media);
   if (!state.far) return;
 
   state.far = false;
-  nearView.unobserve(media);
   sourceLoads(media, state);
+};
+// mediaMet takes up a media that entered the page.
+const mediaMet = (media) => {
+  if (mediaState(media).far) loadsWhenNear(media);
 };
 const mediaFails = (media, state) => {
   state.error = new MediaError(token);
