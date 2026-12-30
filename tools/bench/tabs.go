@@ -16,6 +16,7 @@ import (
 
 	"github.com/lantervale/light/internal/profiler"
 	"github.com/lantervale/light/tools/internal/driver"
+	"github.com/lantervale/light/tools/internal/recording"
 )
 
 // tabsRunner measures what tabs that are not shown hold, and what coming back to one costs: at once, and
@@ -106,6 +107,9 @@ func (r *tabsRunner) run(ctx context.Context) (*Report, error) {
 	}
 
 	dir := filepath.Join(r.corpus, page.Recording)
+	if _, err = os.Stat(filepath.Join(dir, recording.File)); err != nil {
+		return nil, fmt.Errorf("bench: %s has no recording at %s: run record first", page.Name, dir)
+	}
 	address := "127.0.0.1:" + strconv.Itoa(r.replayPort)
 	replay, err := startReplay(ctx, r.replay, dir, address, false)
 	if err != nil {
