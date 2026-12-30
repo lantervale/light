@@ -157,6 +157,43 @@ func TestAPlayerOfTheMarkupTellsThatItCannotPlay(t *testing.T) {
 	s.quiet()
 }
 
+// TestAVideoThatAScriptPutsInTellsThatItCannotPlay: however it does, and once each.
+func TestAVideoThatAScriptPutsInTellsThatItCannotPlay(t *testing.T) {
+	for name, script := range map[string]string{
+		"outerHTML":          `const p = document.createElement("p"); box.append(p); p.outerHTML = markup`,
+		"insertAdjacentHTML": `box.insertAdjacentHTML("beforeend", markup)`,
+		"a template's clone": `const from = document.createElement("template");
+			from.innerHTML = markup;
+			box.append(from.content.cloneNode(true))`,
+		"parsed apart": `box.append(new DOMParser().parseFromString(markup, "text/html").body.firstChild)`,
+		"made, then put in": `const made = document.createElement("video");
+			made.src = "a.mp4";
+			box.append(made)`,
+		"lazy, then put in": `const made = document.createElement("video");
+			made.loading = "lazy";
+			made.src = "a.mp4";
+			box.append(made)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, `<div id="box" style="height: 100px"></div><script>
+				const markup = '<video src="a.mp4"></video>';
+				const box = document.getElementById("box");
+				const said = [];
+				for (const kind of ["loadstart", "error"]) box.addEventListener(kind, () => said.push(kind), true);
+			</script>`)
+
+			s.eval(`(() => { ` + script + ` })(); 0`)
+			for range 12 {
+				s.rt.Frame()
+				s.layout()
+			}
+
+			assert.Equal(t, "loadstart error", s.eval(`said.join(" ")`))
+			s.quiet()
+		})
+	}
+}
+
 // TestALazyVideoTellsThatItCannotPlayOnceItIsNear: the box around it says so, as light shows no video.
 func TestALazyVideoTellsThatItCannotPlayOnceItIsNear(t *testing.T) {
 	s := run(t, `<style>.player { width: 300px; height: 150px }</style><script>

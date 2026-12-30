@@ -259,12 +259,24 @@ func (r *Runtime) watchImage(n *webdom.Node) {
 	if !webdom.IsHTML(n, webdom.Img) || slices.Contains(r.images, n) {
 		return
 	}
+	r.note(n, func(k *nodeRecord) { k.pictured = true })
 	r.images = append(r.images, n)
 }
 
-// watchImagesIn watches the imgs of n and below, and notes the audio and video.
+// watchNew watches the imgs of n and below, which was made or came to a document, once that is
+// one that loads pictures.
+func (r *Runtime) watchNew(n *webdom.Node) {
+	if r.keeper(n) == r && !r.elsewhere(n) {
+		r.watchImagesIn(n)
+	}
+}
+
+// watchImagesIn watches the imgs of n and below, but those that told already: one that is moved
+// says nothing again. It notes the audio and video there, too.
 func (r *Runtime) watchImagesIn(n *webdom.Node) {
-	r.watchImage(n)
+	if !about(n).pictured {
+		r.watchImage(n)
+	}
 	r.notePlayer(n)
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		r.watchImagesIn(c)
@@ -288,6 +300,7 @@ func (r *Runtime) tellImages() {
 			r.fire(n, "error", nil)
 		case imageNone, imageUnseen:
 			told = append(told, n)
+			r.note(n, func(k *nodeRecord) { k.pictured = false })
 		}
 	}
 	r.images = slices.DeleteFunc(r.images, func(n *webdom.Node) bool { return slices.Contains(told, n) })
