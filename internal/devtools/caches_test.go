@@ -315,6 +315,7 @@ func TestACacheThatNothingLetsGoOfHasNoBin(t *testing.T) {
 		"read":        {"fonts read", false, "Fonts in use | page | 1 kB | – | – | 0 |"},
 		"machine":     {"characters of the machine's fonts", true, "Installed fonts | shared | 1 kB | – | – | 0 |"},
 		"gpu-letters": {"glyph atlases on the GPU", true, "Letters on the GPU | shared | 1 kB | – | – | 0 |"},
+		"log":         {"network log", true, "Network log | shared | 1 kB | – | – | 0 |"},
 		"gpu-images":  {"pictures on the GPU", true, "Pictures on the GPU | shared | 1 kB | – | – | 0 |"},
 	}
 	s := showCaches(t)
