@@ -1,12 +1,14 @@
 // Command bench measures light's rendering on a fixed corpus of pages, the
 // harness of ember#751: record builds the corpus with tools/replay,
 // ember's kit pages exported; run drives the scenarios and reports;
-// budgets sets the budgets from a report, and run -check holds a run to
-// them. build builds a light that names the ember it was built with.
+// tabs measures what tabs that are not shown hold, and what coming
+// back to one costs; budgets sets the budgets from a report, and run -check
+// holds a run to them. build builds a light that names the ember it was built with.
 //
 //	go run ./tools/bench build [-out .bench/light]
 //	go run ./tools/bench record [-corpus .bench/corpus] [-light .bench/light] [page...]
 //	go run ./tools/bench run [-check] [-budgets tools/bench/budgets.json] ...
+//	go run ./tools/bench tabs [-against LIGHT]
 //	go run ./tools/bench budgets [-report .bench/report.json] [-out tools/bench/budgets.json]
 package main
 
@@ -45,6 +47,8 @@ func run(args []string) int {
 		err = runRecord(ctx, args[1:])
 	case "run":
 		err = runRun(ctx, args[1:])
+	case tabsScenario:
+		err = runTabs(ctx, args[1:])
 	case "budgets":
 		err = runBudgets(ctx, args[1:])
 	default:
@@ -71,6 +75,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "       bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
 	fmt.Fprintln(os.Stderr, "       bench run [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-out FILE]"+
 		" [-pages a,b] [-scenarios a,b] [-fps N] [-check] [-budgets FILE]")
+	fmt.Fprintln(os.Stderr, "       bench tabs [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-tabs N]"+
+		" [-wait DURATION] [-out FILE]")
 	fmt.Fprintln(os.Stderr, "       bench budgets [-report FILE] [-out FILE]")
 	fmt.Fprintln(os.Stderr, "pages:", strings.Join(pageNames(), ", "))
 	fmt.Fprintln(os.Stderr, "scenarios:", strings.Join(scenarioNames(), ", "))

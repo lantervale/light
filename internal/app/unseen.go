@@ -14,31 +14,38 @@ var drawnCaches = []string{"glyph atlases", "pictures"}
 
 // unseen is since when a tab is not shown.
 type unseen struct {
-	// since is the clock as it was last shown, or first met without being shown.
-	since float32
-	met   bool
+	// since is when the first frame came that did not show the tab, zero while it is shown. The last
+	// frame that did would not do: a window at rest draws none for as long as its page is read.
+	since time.Time
 	// putAway is set once what it drew is let go of.
 	putAway bool
 }
 
 // putAwayUnseen has each tab that was not shown for as long as the settings say let go of what it
-// drew. A window at rest asks for the frame in which the next one is due.
+// drew. A window at rest asks for the frame in which the next one is due. The time is the wall's, as
+// light's own clock hardly moves while the window sleeps.
 func (s *Screen) putAwayUnseen() {
+	now := s.opts.Now()
+	keeps := time.Duration(s.config.UnseenTab) * time.Second
 	shown := s.browser.Tab()
-	keeps := float32(s.config.UnseenTab)
 
 	let := false
 	for tab, session := range s.sessions {
 		u := &session.unseen
-		if tab == shown || !u.met {
-			*u = unseen{since: s.clock, met: true}
-		}
-		if tab == shown || u.putAway {
+		if tab == shown {
+			*u = unseen{}
 			continue
 		}
+		if u.putAway {
+			continue
+		}
+		if u.since.IsZero() {
+			u.since = now
+		}
 
-		if left := u.since + keeps - s.clock; left > 0 {
-			s.win.RequestFrameAt(time.Now().Add(time.Duration(left * float32(time.Second))))
+		due := u.since.Add(keeps)
+		if now.Before(due) {
+			s.win.RequestFrameAt(due)
 			continue
 		}
 		session.putAway()

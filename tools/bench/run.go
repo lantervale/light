@@ -53,16 +53,9 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 	if err = r.prepare(ctx); err != nil {
 		return nil, err
 	}
-	report := &Report{LoadRule: loadRule, Provenance: Provenance{
-		At: time.Now(), Machine: machine(ctx), OS: runtime.GOOS, Arch: runtime.GOARCH, Go: runtime.Version(),
-		LoadBegin: loadAverage(ctx), HiddenFPS: r.hiddenFPS, Runs: r.runs, Builds: map[string]Build{},
-	}}
-	for name, bin := range r.builds() {
-		build, buildErr := buildOf(ctx, bin)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		report.Provenance.Builds[name] = build
+	report, err := r.begin(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if report.Corpus, err = r.corpusState(); err != nil {
 		return nil, err
@@ -79,6 +72,23 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 	report.Results = aggregate(samples)
 	report.Failures = r.failures
 	report.Provenance.LoadEnd = loadAverage(ctx)
+
+	return report, nil
+}
+
+// begin is a report without results: where and when it runs, and the lights it measures.
+func (r *runner) begin(ctx context.Context) (*Report, error) {
+	report := &Report{LoadRule: loadRule, Provenance: Provenance{
+		At: time.Now(), Machine: machine(ctx), OS: runtime.GOOS, Arch: runtime.GOARCH, Go: runtime.Version(),
+		LoadBegin: loadAverage(ctx), HiddenFPS: r.hiddenFPS, Runs: r.runs, Builds: map[string]Build{},
+	}}
+	for name, bin := range r.builds() {
+		build, err := buildOf(ctx, bin)
+		if err != nil {
+			return nil, err
+		}
+		report.Provenance.Builds[name] = build
+	}
 
 	return report, nil
 }

@@ -288,3 +288,38 @@ func driverFailure(method, path string, value json.RawMessage) error {
 
 	return fmt.Errorf("webdriver: %s %s: %s: %s", method, path, failed.Error, failed.Message)
 }
+
+// Handle is the handle of the tab that is shown.
+func (s *Session) Handle(ctx context.Context) (string, error) {
+	raw, err := s.call(ctx, http.MethodGet, s.in("window"), nil)
+	if err != nil {
+		return "", err
+	}
+
+	var handle string
+	err = json.Unmarshal(raw, &handle)
+
+	return handle, err
+}
+
+// NewTab opens a tab beside the others and gives its handle. The one that is shown stays so.
+func (s *Session) NewTab(ctx context.Context) (string, error) {
+	raw, err := s.call(ctx, http.MethodPost, s.in("window/new"), map[string]any{"type": "tab"})
+	if err != nil {
+		return "", err
+	}
+
+	var made struct {
+		Handle string `json:"handle"`
+	}
+	err = json.Unmarshal(raw, &made)
+
+	return made.Handle, err
+}
+
+// Show has light show the tab of handle.
+func (s *Session) Show(ctx context.Context, handle string) error {
+	_, err := s.call(ctx, http.MethodPost, s.in("window"), map[string]any{"handle": handle})
+
+	return err
+}
