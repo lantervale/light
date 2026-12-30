@@ -25,7 +25,6 @@ type unseen struct {
 // drew. A window at rest asks for the frame in which the next one is due. The time is the wall's, as
 // light's own clock hardly moves while the window sleeps.
 func (s *Screen) putAwayUnseen() {
-	now := s.opts.Now()
 	keeps := time.Duration(s.config.UnseenTab) * time.Second
 	shown := s.browser.Tab()
 
@@ -39,6 +38,7 @@ func (s *Screen) putAwayUnseen() {
 		if u.putAway {
 			continue
 		}
+		now := s.opts.Now()
 		if u.since.IsZero() {
 			u.since = now
 		}
