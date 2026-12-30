@@ -38,10 +38,16 @@ func (c *leftCache) Stats() caches.Stats {
 }
 
 // Empty lets go of the pages left, but for those that fetching would not give back: what the reader
-// filled in, and the answers of the forms they sent, are no copy of anything.
+// filled in, and the answers of the forms they sent, are no copy of anything. The memory of those let
+// go of is handed back to the system, as that of a closed tab.
 func (c *leftCache) Empty() {
 	c.s.followLeft()
+	held := len(c.s.leftPages)
 	c.s.letGoOfLeft(0)
+	if len(c.s.leftPages) < held {
+		c.s.handing.soon()
+	}
+
 	c.hits, c.misses, c.drops = 0, 0, 0
 }
 

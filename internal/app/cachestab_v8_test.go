@@ -145,13 +145,22 @@ func TestTheCachesTabListsThePagesLeftAndItsBinLetsGoOfThem(t *testing.T) {
 func TestTheBinOfThePagesLeftSparesWhatTheReaderFilledIn(t *testing.T) {
 	srv, seen := heavySite(t)
 	s := show(t)
+	s.handing.give = func() {}
 	s.visit(srv.URL + "/form")
 	s.clickAt(s.inPage("field"))
 	s.types("cats")
 	s.visit(srv.URL + "/a")
-	s.visit(srv.URL + "/short")
 
 	s.emptyCache(cacheKey{name: leftKept, shared: true})
+	if s.handing.wait != nil {
+		t.Error("memory is handed back, and no page was let go of")
+	}
+
+	s.visit(srv.URL + "/short")
+	s.emptyCache(cacheKey{name: leftKept, shared: true})
+	if s.handing.wait == nil {
+		t.Error("the memory of the page let go of is not handed back")
+	}
 
 	if s.session().pages[srv.URL+"/a"] != nil {
 		t.Error("the page nobody filled in is still there")

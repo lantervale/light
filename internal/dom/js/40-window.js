@@ -693,20 +693,11 @@ class ShadowRoot extends DocumentFragment {
   get adoptedStyleSheets() { return shadowStates.get(this).adopted; }
   set adoptedStyleSheets(sheets) { shadowStates.get(this).adopted = Array.from(sheets); }
   get innerHTML() { return host("html", this[REF], false); }
-  set innerHTML(markup) { writeShadow(this, markup === null ? "" : String(markup)); }
+  set innerHTML(markup) { writeMarkup(this, markup === null ? "" : String(markup)); }
   getHTML() { return this.innerHTML; }
-  setHTMLUnsafe(markup) { writeShadow(this, String(markup), { declares: true }); }
+  setHTMLUnsafe(markup) { writeMarkup(this, String(markup), { declares: true }); }
 }
 withHandlers(ShadowRoot.prototype, ["slotchange"]);
-
-// writeShadow is writeMarkup for a shadow root.
-const writeShadow = (root, markup, { declares = false } = {}) => {
-  for (const child of kidsOf(root)) child.remove();
-  host("setHTML", root[REF], markup);
-  if (declares) declareShadows(root);
-  customWrittenIn(root);
-  childrenMoved(root);
-};
 
 // mayHost reports whether element is of a kind that may have a shadow root.
 const mayHost = (element) => element[NS] === "" && (shadowHosts.has(element[TAG]) || validCustomName(element[TAG]));

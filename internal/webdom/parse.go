@@ -42,12 +42,31 @@ func WithinOf(n *Node) Within {
 
 // parsersName is the name of what holds the markup, for HTML's parser. A head stands for a body, by
 // HTML's rule for a fragment: the parser would leave out what does not belong in a head.
+//
+// The parser goes by a name whatever its namespace, and would read what a template of SVG holds as
+// what one of HTML does. An element of another namespace gives its own name only where HTML has a
+// rule for it there, and the one of its namespace otherwise.
 func (w Within) parsersName() string {
-	if w.Name == Head {
+	namespace := parsersNamespace(w.Namespace)
+	switch {
+	case namespace != "" && !ruledAbroad(w.Name):
+		return namespace
+	case namespace == "" && w.Name == Head:
 		return Body
 	}
 
 	return w.Name
+}
+
+// ruledAbroad reports whether HTML has a rule for what an element of SVG or MathML of this name
+// holds: they are where markup is HTML's again.
+func ruledAbroad(name string) bool {
+	switch name {
+	case "foreignObject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml":
+		return true
+	}
+
+	return false
 }
 
 // parsersNamespace is the short name HTML's parser has for the namespace of an address, "" for one

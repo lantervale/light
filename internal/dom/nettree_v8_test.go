@@ -159,8 +159,6 @@ func TestAScriptReadsWhatATemplateHolds(t *testing.T) {
 			name:   "it is told as it is written again",
 			script: `const t = $("t"); return told(t.content, () => { t.innerHTML = "<b></b>" })`,
 			want:   "#document-fragment:+B:-I,#comment,#text:<>",
-			today:  "",
-			why:    "innerHTML of a template tells the observers of its content nothing",
 		},
 		{
 			name:   "what the page is told as it comes in",

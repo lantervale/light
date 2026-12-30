@@ -247,3 +247,76 @@ func TestWhatLeavesAWatchedSubtreeIsFollowedUntilItsObserverIsTold(t *testing.T)
 	}
 	s.quiet()
 }
+
+func TestMarkupWrittenIsToldOfWhereItIsHeld(t *testing.T) {
+	const tools = `const told = (node, run) => {
+			const o = new MutationObserver(() => {});
+			o.observe(node, { childList: true, subtree: true });
+			run();
+			return o.takeRecords().map((r) => (r.target === node ? "it" : r.target.nodeName) +
+				":+" + [...r.addedNodes].map((n) => n.nodeName) + ":-" + [...r.removedNodes].map((n) => n.nodeName)).join(" ");
+		};
+		const template = document.createElement("template");
+		const root = document.createElement("div").attachShadow({ mode: "open" });`
+	for _, c := range []struct{ name, script, want string }{
+		{"a template's content hears of it", `told(template.content, () => {
+			template.innerHTML = "<b></b>t";
+			template.innerHTML = "<i></i>";
+		})`, "it:+B,#text:- it:+I:-B,#text"},
+		{"the template itself does not", `told(template, () => { template.innerHTML = "<b></b>"; })`, ""},
+		{"a template keeps the children put in itself", `(() => {
+			template.append(document.createElement("u"));
+			template.innerHTML = "<b></b>";
+			return [template.childNodes.length, template.content.childNodes.length].join();
+		})()`, "1,1"},
+		{"a shadow root hears of it once", `told(root, () => {
+			root.innerHTML = "<b></b><i></i>";
+			root.innerHTML = "<u></u>";
+			root.setHTMLUnsafe("");
+		})`, "it:+B,I:- it:+U:-B,I it:+:-U"},
+		{"nothing in the place of nothing is no change", `told(document.body, () => {
+			document.body.innerHTML = "";
+		}) + told(root, () => { root.innerHTML = ""; })`, ""},
+	} {
+		s := run(t, "<!DOCTYPE html><body></body>")
+		if got := s.eval(tools + c.script); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+		s.quiet()
+	}
+}
+
+func TestAnElementWrittenOutIsToldAfterThoseWrittenIn(t *testing.T) {
+	const script = `(() => {
+		const heard = [];
+		let holder;
+		customElements.define("c-c", class extends HTMLElement {
+			connectedCallback() { heard.push("in " + this.id); }
+			disconnectedCallback() {
+				heard.push("out " + this.id);
+				if (this.id === "old") holder.append("late");
+			}
+		});
+		const names = (nodes) => [...nodes].map((n) => n.id || n.nodeName);
+		const o = new MutationObserver(() => {});
+
+		const host = document.createElement("div");
+		document.body.append(host);
+		return [host, host.attachShadow({ mode: "open" })].map((one) => {
+			holder = one;
+			holder.innerHTML = "<c-c id=old></c-c>";
+			heard.length = 0;
+			o.observe(holder, { childList: true });
+			holder.innerHTML = "<c-c id=new></c-c>";
+			const told = o.takeRecords().map((r) => "-" + names(r.removedNodes) + "+" + names(r.addedNodes));
+			return heard.join() + ":" + told.join(" ");
+		}).join("|");
+	})()`
+	s := run(t, "<!DOCTYPE html><body></body>")
+
+	const each = "in new,out old:-old+new -+#text"
+	if got := s.eval(script); got != each+"|"+each {
+		t.Errorf("got %s\nwant %s in an element and in a shadow root", got, each)
+	}
+	s.quiet()
+}
