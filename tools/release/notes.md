@@ -10,11 +10,13 @@ not a browser to live in.
 **In v0.2.19 and before, light could take more and more memory for as long as it was open.** On a Mac it could come to
 many gigabytes. If you keep light open for long, please update. Three faults are repaired:
 
-- **Pictures of a page waited in line** when the graphics chip was slower than light, and the line had no end. On a page
-  that had taken 14 GB on a Mac, light now stayed level at 485 MB for an hour and a half.
+- **Pictures of a page waited in line** when the graphics chip was slower than light, and the line had no end.
 - **A light behind other windows used a whole processor core** on a Mac when its page had something moving. It keeps
   the screen's pace now, as it does in front.
 - **What light handed to a page's scripts was kept** until the page was closed. It is let go of at once.
+
+With the three repaired, a light left open on a page where v0.2.19 had come to 14 GB stayed level at 485 MB for an hour
+and a half. That was a build made during the work, in a window on a Mac; the released code has the same three repairs.
 
 All these figures are from Macs. On Windows, light no longer queues frames without end where the graphics chip falls
 behind; its memory was not measured on a PC.
@@ -144,8 +146,8 @@ As before:
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - On macOS a page's scripts do not hear the keys of light's own menus, as Cmd+F, and hear nothing of a word while an
   input method composes it.
-- Before the release this code was tested on a Mac with Apple silicon, without a window: all its own tests, and many of the
-  web platform's beside v0.2.19. The archives themselves were built and not run.
+- Before the release this code was tested on a Mac with Apple silicon, without a window: all its own tests, and
+  many of the web platform's beside v0.2.19. The archives themselves were built and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
 
