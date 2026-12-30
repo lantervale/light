@@ -182,6 +182,7 @@ func (r *Runtime) windowOps() map[string]op {
 		"storage":      r.storage,
 		"atob":         atob,
 		"btoa":         btoa,
+		"base64":       inBase64,
 		"utf8":         utf8Into,
 		"text8":        decoded,
 		"body":         r.answered,
