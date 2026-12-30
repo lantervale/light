@@ -34,6 +34,17 @@ func (r *Runtime) unsent(err error) {
 	r.say("warn", "A form was not sent: "+err.Error()+".", "")
 }
 
+// closesDialogs reports whether a form of the page may close its dialog, and tells the page where its
+// frame allows it no forms.
+func (r *Runtime) closesDialogs(_ arguments) (any, error) {
+	if err := r.tree.ClosesDialogs(); err != nil {
+		r.unsent(err)
+		return false, nil
+	}
+
+	return true, nil
+}
+
 // row is an entry of a form as the page's scripts leave it: a text, or a
 // file whose bytes come beside.
 type row struct {

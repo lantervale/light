@@ -117,6 +117,7 @@ func (r *Runtime) elementOps() map[string]op {
 		submit:             r.on(r.submitForm),
 		"formCharset":      r.on(r.formCharset),
 		"sendHeld":         r.on(r.sendHeld),
+		"closesDialogs":    r.closesDialogs,
 		"box":              r.on(r.box),
 		"boxes":            r.on(r.boxes),
 		"textRects":        r.on(r.textRects),

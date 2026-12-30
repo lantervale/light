@@ -24,10 +24,13 @@ const (
 	typeImage                    = "image"
 )
 
+// methodDialog is the method of a form that closes the dialog it is in.
+const methodDialog = "dialog"
+
 // Why a form goes nowhere.
 var (
 	// ErrDialog is a form that closes the dialog it is in.
-	ErrDialog = errors.New("its method is dialog, and light closes no dialog with a form")
+	ErrDialog = errors.New("its method is dialog")
 	// ErrNoAddress is a form whose action is not of the web.
 	ErrNoAddress = errors.New("its action is no http or https address")
 )
@@ -153,7 +156,46 @@ func EnterSends(form *ui.Node) (*ui.Node, bool) {
 }
 
 func (b *builder) send(form, submitter *ui.Node) error {
+	if stated(form, submitter, "method") == methodDialog {
+		return b.closeDialogOf(form, submitter)
+	}
+
 	return b.sendEntries(form, submitter, b.entries(form, submitter))
+}
+
+// closeDialogOf closes the dialog that form is in, with what submitter says as its return value.
+func (b *builder) closeDialogOf(form, submitter *ui.Node) error {
+	if err := b.closesDialogs(); err != nil {
+		return err
+	}
+
+	value := ""
+	if submitter != nil {
+		value, _ = submitter.Attr("value")
+	}
+	for at := form.Parent(); at != nil; at = at.Parent() {
+		if htmlName(at) != "dialog" {
+			continue
+		}
+		if b.doc.Open(at) {
+			b.doc.Close(at, value)
+		}
+
+		return nil
+	}
+
+	return nil
+}
+
+// ClosesDialogs is why a form of the page may not close its dialog, nil where it may.
+func (t *Tree) ClosesDialogs() error { return t.b.closesDialogs() }
+
+func (b *builder) closesDialogs() error {
+	if f := b.framed(); f != nil && f.NoForms {
+		return &SandboxedError{}
+	}
+
+	return nil
 }
 
 func (b *builder) sendEntries(form, submitter *ui.Node, entries []Entry) error {
@@ -353,7 +395,7 @@ func (b *builder) submission(form, submitter *ui.Node) (Submission, error) {
 // submissionOf is submission with entries for what the form sends.
 func (b *builder) submissionOf(form, submitter *ui.Node, entries []Entry) (Submission, error) {
 	method, kind := stated(form, submitter, "method"), stated(form, submitter, "enctype")
-	if method == "dialog" {
+	if method == methodDialog {
 		return Submission{}, ErrDialog
 	}
 	action, _ := form.Attr("action")

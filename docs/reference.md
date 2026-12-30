@@ -1152,8 +1152,8 @@ over all of these.
   click sends it, or as the script did when the click is prevented. A form is sent in the encoding its `accept-charset` names, else its
   page's. On a page with scripts, its `formdata` listeners change what it sends, a script gives a file field its files
   through a `DataTransfer`, and `dirname`, a `_charset_` field and the place an `<input type="image">` was clicked at
-  are sent. No one can choose a file by hand yet. A form of a dialog (`method="dialog"`) is not sent, which is a
-  warning in the Console. The Network panel does not show what a POST carried: a HAR file saved from it does.
+  are sent. No one can choose a file by hand yet. A form of a dialog (`method="dialog"`, or a button with
+  `formmethod="dialog"`) is not sent: it closes the dialog it is in, whose `returnValue` is then the button's value. The Network panel does not show what a POST carried: a HAR file saved from it does.
 - It sends no credentials: a page that asks to sign in (401, 407) says so and stops.
 - Its cookies follow the rules of RFC 6265bis, with these limits: no partitioned cookies (CHIPS), no Cookie Store
   API, no `Set-Cookie` from a `<meta http-equiv>`, no cookie without a name. A cookie holds 4,096 bytes, a site

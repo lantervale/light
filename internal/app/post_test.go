@@ -86,10 +86,13 @@ func consenting(t *testing.T, redirect int) (*hosts, *saved) {
 		case "consent.site.test/form":
 			_, _ = io.WriteString(w, `<title>`+r.Method+` form</title><style>body { margin: 0 }</style>
 				<form method="post"><input name="a" value="1"><input type="submit" id="again" value="Again"></form>
-				<form method="dialog" action="/echo"><input name="a" value="1">
-				<input type="submit" id="closes" value="Close"></form>
+				<form method="post" action="mailto:a@site.test"><input name="a" value="1">
+				<input type="submit" id="mails" value="Mail"></form>
 				<form method="post" action="/echo"><input name="b" value="2"><input type="submit" id="echo"
 				value="Echo"></form>`)
+		case "consent.site.test/dialog":
+			_, _ = io.WriteString(w, `<title>Dialog</title><dialog id="d" open><form method="dialog" action="/echo">
+				<input name="a" value="1"><input type="submit" id="closes" value="Close"></form></dialog>`)
 		case "consent.site.test/scripted":
 			_, _ = io.WriteString(w, `<title>Scripted</title><style>body { margin: 0 } input, button { display: block;
 				height: 24px }</style><form id="f" method="post" action="/echo"><input name="a" value="1">
@@ -232,15 +235,41 @@ func TestAFormLightDoesNotSendIsSaidInTheConsole(t *testing.T) {
 	s := showWith(t, Options{Downloads: t.TempDir(), Transport: n.transport})
 	const form = "http://consent.site.test/form"
 	s.visit(form)
-	s.clickAt(s.inPage("closes"))
+	s.clickAt(s.inPage("mails"))
 	s.frame()
 	s.at(form)
 	lines := s.session().said.Lines()
 	if len(lines) != 1 || lines[0].Level != console.Warn ||
-		lines[0].Text != "A form was not sent: its method is dialog, and light closes no dialog with a form." {
+		lines[0].Text != "A form was not sent: its action is no http or https address." {
 		t.Errorf("the console says %v", lines)
 	}
 	if posts := got.lines(); len(posts) != 0 {
 		t.Errorf("the site was sent %q", posts)
+	}
+}
+
+func TestAFormOfADialogClosesItAndIsNotSent(t *testing.T) {
+	n, got := consenting(t, http.StatusSeeOther)
+	s := showWith(t, Options{Downloads: t.TempDir(), Transport: n.transport})
+	const page = "http://consent.site.test/dialog"
+	s.visit(page)
+	open := func() bool {
+		doc := s.session().pages[s.browser.Tab().Current()].Doc
+		return doc.Open(doc.ByID("d"))
+	}
+	if !open() {
+		t.Fatal("the dialog is not open")
+	}
+
+	s.clickAt(s.inPage("closes"))
+	s.frame()
+
+	s.until("the dialog is closed", func() bool { return !open() })
+	s.at(page)
+	if posts := got.lines(); len(posts) != 0 {
+		t.Errorf("the site was sent %q", posts)
+	}
+	if lines := s.session().said.Lines(); len(lines) != 0 {
+		t.Errorf("the console says %v", lines)
 	}
 }
