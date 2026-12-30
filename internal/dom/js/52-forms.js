@@ -251,10 +251,43 @@ const releaseSends = (held) => {
   host("sendHeld", held.form[REF]);
 };
 
-// sendForm sends form. The files go beside the rest: their bytes one
-// after the other, each entry with how many are its own.
+// methodOf is how form is sent when submitter was pressed for it, null for none, which may say
+// another method for it.
+const methodOf = (form, submitter) => {
+  const own = submitter ? ownAttr(submitter, "formmethod") : null;
+  const said = own === null ? ownAttr(form, "method") : own;
+  return said === null ? "" : asciiLower(said);
+};
+
+// dialogResult is the return value that submitter gives the dialog it closes: "" where no button was
+// pressed, null for one that says none, which leaves the dialog's as it is.
+const dialogResult = (submitter) => {
+  if (!submitter) return "";
+  if (submitter.type === "image") return (clickedAt.get(submitter) || [0, 0]).join();
+
+  return ownAttr(submitter, "value");
+};
+
+// closesItsDialog closes the dialog that form is in, unless it is closed already or the page may
+// send no forms.
+const closesItsDialog = (form, submitter) => {
+  const dialog = form.closest("dialog");
+  if (!dialog || !dialog.hasAttribute("open") || !host("closesDialogs")) return;
+
+  closeDialog(dialog, dialogResult(submitter));
+  if (submitter) clickedAt.delete(submitter);
+};
+
+// sendForm sends form, or closes its dialog where that is its method. The
+// files go beside the rest: their bytes one after the other, each entry
+// with how many are its own.
 const sendForm = (form, submitter, pressed) => {
   if (!form.isConnected) return;
+  if (methodOf(form, submitter) === "dialog") {
+    closesItsDialog(form, submitter);
+    return;
+  }
+
   const entries = entryList(form, submitter, () => host("formCharset", form[REF]));
   if (submitter) clickedAt.delete(submitter);
   if (!entries || !form.isConnected) return;

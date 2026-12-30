@@ -189,6 +189,21 @@ func TestAFormOfASandboxedFrameIsNotSentAndOneWithNoOriginSaysSo(t *testing.T) {
 	}
 }
 
+func TestAFormOfASandboxedFrameClosesItsDialogOnlyWhereItAllowsForms(t *testing.T) {
+	const markup = `<dialog id="d" open><form id="f" method="dialog"></form></dialog>`
+	for _, forbids := range []bool{true, false} {
+		doc, _ := built(t, markup, nil)
+		b := &builder{doc: doc, loader: &Loader{Frame: &Frame{NoForms: forbids}}}
+
+		err := b.send(doc.ByID("f"), nil)
+
+		var sandboxed *SandboxedError
+		if errors.As(err, &sandboxed) != forbids || doc.Open(doc.ByID("d")) != forbids {
+			t.Errorf("forms forbidden %v: %v, the dialog open %v", forbids, err, doc.Open(doc.ByID("d")))
+		}
+	}
+}
+
 func TestOnlyAFilePageReachesTheFilesBesideIt(t *testing.T) {
 	for _, c := range []struct {
 		page, want string
