@@ -209,6 +209,8 @@ type Screen struct {
 	// left is those pages among the caches light lists, and unlistLeft takes it off the list.
 	left       *leftCache
 	unlistLeft func()
+	// unlistLog takes the network logs of its tabs off that list.
+	unlistLog func()
 	// answersKept counts the answers of forms kept so far.
 	answersKept int
 	// resending is the question whether a form is sent again, its node nil while none is asked.
@@ -307,6 +309,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 		notebook: func() bool { return rand.IntN(6) == 0 }} //nolint:gosec // a chance of the start page's look, no secret
 	s.left = &leftCache{s: s}
 	s.unlistLeft = caches.Shared.Add(s.left)
+	s.unlistLog = caches.Shared.Add(&logCache{s: s})
 	s.browser = tabs.NewBrowser(address)
 	if p.waker.Load() == nil {
 		p.follow(win)
@@ -345,6 +348,7 @@ func (p *Profile) screen(win *platform.Window, address string) *Screen {
 // loads, their scripts and the frames of their pages.
 func (s *Screen) shut() {
 	s.unlistLeft()
+	s.unlistLog()
 	s.digest(s.read)
 	s.menu.Close()
 	s.doc.SetFrame(s.host, nil)
