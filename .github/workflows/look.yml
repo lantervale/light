@@ -43,12 +43,6 @@ jobs:
             light: dist/light
             library: libwgpu_native.so
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
-          # Its software adapter often never gives a picture back (lantervale/ember#1337): then this half
-          # fails, which the log says, and the run does not.
-          - os: windows-latest
-            light: dist/light.exe
-            library: wgpu_native.dll
-            mayFail: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     continue-on-error: ${{ matrix.mayFail || false }}
@@ -57,6 +51,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
@@ -87,24 +83,15 @@ jobs:
           EMBER_WGPU_FETCH_INTO="$RUNNER_TEMP/wgpu" sh "$ember/internal/wgpu/scripts/fetch.sh"
           cp "$RUNNER_TEMP"/wgpu/*/${{ matrix.library }} dist/
 
-      - name: Build
+      - name: Build, with this ember and with the one before
         run: |
-          go build -tags v8 -o ${{ matrix.light }} ./cmd/light
-          go build -o dist/look${{ runner.os == 'Windows' && '.exe' || '' }} ./tools/look
+          go build -tags v8 -o dist/light-after ./cmd/light
+          git show a843c8144802e66221ab5cf9936b8ee476d56aeb:go.mod > go.mod
+          git show a843c8144802e66221ab5cf9936b8ee476d56aeb:go.sum > go.sum
+          go build -tags v8 -o dist/light-before ./cmd/light
 
-      - name: Pictures
-        env:
-          PAGE: ${{ inputs.page }}
-          TAB: ${{ inputs.tab }}
-          CLICKS: ${{ inputs.clicks }}
-          REST: ${{ inputs.rest }}
-        run: |
-          ${{ matrix.under }} dist/look -light ${{ matrix.light }} -out pictures \
-            -page "$PAGE" -tab "$TAB" -clicks "$CLICKS" -rest "${REST:-1s}"
+      - name: Five lights, the ember before
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" python3 trial/five.py dist/light-before 240 9500
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pictures-${{ runner.os }}
-          path: pictures
-          if-no-files-found: error
-          retention-days: 7
+      - name: Five lights, this ember
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" python3 trial/five.py dist/light-after 240 9600

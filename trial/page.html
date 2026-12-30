@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>never rests</title>
+<style>
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @keyframes glow { to { background: #28c; } }
+  div { width: 120px; height: 120px; margin: 20px; float: left; background: #c52; border-radius: 30px; animation: turn 3s linear infinite, glow 2s alternate infinite; box-shadow: 0 0 30px #000; }
+</style>
+<script>
+  for (let i = 0; i < 40; i++) document.body?.append(document.createElement("div"));
+  addEventListener("load", () => { for (let i = 0; i < 40; i++) document.body.append(document.createElement("div")); });
+</script>
