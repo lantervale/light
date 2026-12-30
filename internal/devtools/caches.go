@@ -109,6 +109,12 @@ var knownCaches = map[cacheKey]known{
 		colour: "#b5cdb0",
 		fills:  true,
 	},
+	{"network log", true}: {
+		id:     "log",
+		name:   "Network log",
+		keeps:  "the answers the Network tab shows",
+		colour: "#c4c9e8",
+	},
 	{"glyph atlas", true}: {
 		id:     "own",
 		name:   "Letters of light",
