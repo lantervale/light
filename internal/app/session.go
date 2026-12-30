@@ -79,6 +79,8 @@ type session struct {
 	// in them.
 	refilling refilling
 	put       *web.Page
+	// unseen is since when the tab is not shown (unseen.go).
+	unseen unseen
 }
 
 // session is the shown tab's.

@@ -62,6 +62,9 @@ const (
 	MaxPageText  = 64
 	MinLeftPages = 0
 	MaxLeftPages = 4096
+	// Seconds.
+	MinUnseenTab = 0
+	MaxUnseenTab = 86_400
 )
 
 // The appearances light's own pages are drawn in.
@@ -165,6 +168,9 @@ type Config struct {
 	// LeftPages is how many megabytes the pages that a window's tabs left may
 	// hold together, 0 for none: memory against fetching a page gone back to.
 	LeftPages int `json:"left_pages_mb"`
+	// UnseenTab is how many seconds a tab that is no longer shown keeps its letters and its
+	// pictures drawn: a tab that shows at once against memory.
+	UnseenTab int `json:"unseen_tab_s"`
 	// Preset is how much quality and care light trades for speed, one of
 	// Presets: it sets the values below when it is chosen (WithPreset),
 	// each of which a person may then move, and rules those that are no
@@ -240,6 +246,7 @@ func Default() Config {
 		PageElements: 200_000,
 		PageText:     4,
 		LeftPages:    256,
+		UnseenTab:    60,
 		Preset:       PresetBalanced,
 		RenderScale:  FullScale,
 		ScriptMemory: NormalScriptMemory,
@@ -277,6 +284,7 @@ func (c Config) Valid() Config {
 	c.PageElements = within(c.PageElements, MinPageElements, MaxPageElements, d.PageElements)
 	c.PageText = within(c.PageText, MinPageText, MaxPageText, d.PageText)
 	c.LeftPages = within(c.LeftPages, MinLeftPages, MaxLeftPages, d.LeftPages)
+	c.UnseenTab = within(c.UnseenTab, MinUnseenTab, MaxUnseenTab, d.UnseenTab)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validPreset().validModel().validRecall().validTranslate()
 }

@@ -22,6 +22,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		PageElements: 200_000,
 		PageText:     4,
 		LeftPages:    256,
+		UnseenTab:    60,
 		Preset:       config.PresetBalanced,
 		RenderScale:  100,
 		ScriptMemory: 512,
@@ -305,6 +306,26 @@ func TestThePagesLeftHoldTwoHundredAndFiftySixMegabytesUnlessSetWithinTheirBound
 		c.LeftPages = set
 		if got := c.Valid().LeftPages; got != want {
 			t.Errorf("%d megabytes are kept as %d", set, got)
+		}
+	}
+}
+
+func TestATabNotShownKeepsWhatItDrewForAMinuteUnlessSetWithinItsBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.UnseenTab != 60 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.UnseenTab, err)
+	}
+	for set, want := range map[int]int{
+		config.MinUnseenTab:     config.MinUnseenTab,
+		900:                     900,
+		config.MaxUnseenTab:     config.MaxUnseenTab,
+		config.MinUnseenTab - 1: 60,
+		config.MaxUnseenTab + 1: 60,
+	} {
+		c := config.Default()
+		c.UnseenTab = set
+		if got := c.Valid().UnseenTab; got != want {
+			t.Errorf("%d seconds are kept as %d", set, got)
 		}
 	}
 }
