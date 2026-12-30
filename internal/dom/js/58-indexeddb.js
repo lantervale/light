@@ -510,11 +510,7 @@ const fired = (path, event) => {
   const call = (target, phase) => {
     state.currentTarget = target;
     state.phase = phase;
-    const lists = listenersOf(target);
-    const list = lists ? (lists.get(event.type) || []).slice() : [];
-    const inline = phase !== CAPTURING ? handlerOf(target, event.type) : null;
-    if (inline) list.unshift({ callback: inline, capture: false, inline: true });
-    for (const listener of list) {
+    for (const listener of heardBy(target, event.type, phase === CAPTURING)) {
       if (listener.removed) continue;
       if (phase === CAPTURING && !listener.capture) continue;
       if (phase === BUBBLING && listener.capture) continue;
