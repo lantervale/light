@@ -73,18 +73,23 @@ func TestAPageHearsThatAPressDismissedAPopover(t *testing.T) {
 		[popover], button, #out { position: absolute; inset: auto; left: 0; width: 100px; height: 30px; margin: 0;
 			padding: 0; border: 0 }
 		#out { top: 300px } #shows { top: 0 } #commands { top: 0; left: 200px } #own { top: 0; left: 400px }
+		#mine { top: 0; left: 600px } #given { top: 0; left: 800px }
 		#menu { top: 50px; height: 60px } #inner { top: 130px } #stays { top: 200px }
 		</style>
 		<p id="out">outside</p><button id="shows" popovertarget="menu" popovertargetaction="show">show</button>
 		<button id="commands" commandfor="menu" command="show-popover">show</button><button id="own">own</button>
+		<button id="mine" commandfor="menu" command="--mine">mine</button><button id="given">given</button>
 		<div id="menu" popover>menu<div id="inner" popover>inner</div></div><div id="stays" popover="manual">stays</div>
 		<script>
 			const said = [];
 			for (const type of ["pointerup", "beforetoggle", "click", "toggle"]) {
 				addEventListener(type, (e) => said.push(e.newState ? type + " " + e.target.id : type), true);
 			}
-			const open = () => [menu, inner, stays].filter((e) => e.matches(":popover-open")).map((e) => e.id).join(" ");
+			const seen = (e) => e.getBoundingClientRect().height > 0;
+			const open = () => [menu, inner, stays].filter((e) => e.matches(":popover-open") && seen(e)).map((e) => e.id).join(" ");
 			own.addEventListener("click", () => menu.showPopover());
+			given.popoverTargetElement = menu;
+			given.popoverTargetAction = "show";
 		</script>`
 	outside, inMenu, inInner := [2]int{50, 315}, [2]int{50, 60}, [2]int{50, 145}
 	const menu, both = `menu.showPopover()`, `menu.showPopover(); inner.showPopover()`
@@ -106,6 +111,8 @@ func TestAPageHearsThatAPressDismissedAPopover(t *testing.T) {
 		{"from outside into it", menu, outside, inMenu, "pointerup,click, still menu"},
 		{"on its button", menu, [2]int{50, 10}, [2]int{50, 10}, "pointerup,click, still menu"},
 		{"on a button with its command", menu, [2]int{250, 10}, [2]int{250, 10}, "pointerup,click, still menu"},
+		{"on a button with a command of the page's", menu, [2]int{650, 10}, [2]int{650, 10}, "pointerup,click, still menu"},
+		{"on a button that a script gave it", menu, [2]int{850, 10}, [2]int{850, 10}, "pointerup,click, still menu"},
 		{
 			"on a button whose script shows it again", menu, [2]int{450, 10}, [2]int{450, 10},
 			"pointerup,beforetoggle menu,click,beforetoggle menu,toggle menu, still menu",

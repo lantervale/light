@@ -13,12 +13,16 @@ const popoverEscaped = (dialog) => {
   return true;
 };
 
-// popoverNamedOn is the popover that a control shows or hides, by a command or by its popovertarget,
-// null for none. A button of a form gives a command only where its type says that it is a button.
+// popoverNamedOn is what a control names by its commandfor, whatever its command, or else by its
+// popovertarget, null for none: a press on it dismisses no popover of that name. A button of a form
+// that has a commandfor sends the form only where its type says so.
 const popoverNamedOn = (control) => {
-  if (!popoverCommands.includes(commandOf(control))) return popoverOf(control);
-  const gives = asciiLower(ownAttr(control, "type") || "") === "button" || !formOwner(control);
-  return gives && !control.matches(":disabled") ? commandedBy(control) : null;
+  const commands = control instanceof HTMLButtonElement && ownAttr(control, "commandfor") !== null;
+  if (!commands) return popoverOf(control);
+  if (control.matches(":disabled")) return null;
+  if (asciiLower(ownAttr(control, "type") || "") === "submit" && formOwner(control)) return null;
+
+  return namedBy(control, "commandfor", commandedSet) || popoverNamed(control);
 };
 
 // popoverPressed is the newest popover open that a press with this path is in, or on a button of,
