@@ -72,7 +72,7 @@ func run(light, against string, addresses []string) error {
 		rows[i] = compared(ctx, before, after, address)
 		fmt.Fprintf(os.Stderr, "pages: %s %s\n", address, rows[i].verdict())
 	}
-	fmt.Print(table(rows))
+	fmt.Fprint(os.Stdout, table(rows))
 
 	return failure(rows)
 }

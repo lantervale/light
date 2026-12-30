@@ -14,7 +14,10 @@ import (
 	"github.com/lantervale/light/tools/internal/driver"
 )
 
-var github = layout{Elements: 6176, Shown: 3000, Positioned: 62, Icon: 32, Height: 23_060}
+// github is the layout of a repository's page, as it should be.
+func github() layout {
+	return layout{Elements: 6176, Shown: 3000, Positioned: 62, Icon: 32, Height: 23_060}
+}
 
 // lightWith is a session on a driver whose page is of so many elements, an absolute one in ten, and is
 // walked 1,000 at a time. grows has it a hundred more at each look, until it has them all.
@@ -78,13 +81,13 @@ func TestAPageWithoutElementsWasNotReached(t *testing.T) {
 }
 
 func TestWhatALivePageChangesIsNoDifference(t *testing.T) {
-	later := github
+	later := github()
 	later.Elements += 40
 	later.Shown += 45
 	later.Positioned += 3
 	later.Height += 380
 
-	assert.Empty(t, row{before: github, after: later}.differences())
+	assert.Empty(t, row{before: github(), after: later}.differences())
 }
 
 func TestASmallPageThatLosesAPartDiffers(t *testing.T) {
@@ -97,7 +100,7 @@ func TestASmallPageThatLosesAPartDiffers(t *testing.T) {
 
 func TestAPageThatOnlyTheNewLightFailsToShowDiffers(t *testing.T) {
 	r := opening(t.Context(), lightWith(t, 1500, 0), lightWith(t, 0, 0), "https://a.test/", 0)
-	same := row{address: "https://b.test/", before: github, after: github}
+	same := row{address: "https://b.test/", before: github(), after: github()}
 
 	require.NoError(t, r.unreached)
 	assert.Contains(t, r.verdict(), "**differs: not shown: https://a.test/ has no elements**")
@@ -116,17 +119,17 @@ func TestAPageThatNeitherLightShowsWasNotReached(t *testing.T) {
 func TestAPageLaidOverItselfDiffers(t *testing.T) {
 	broken := layout{Elements: 6191, Shown: 6100, Positioned: 6159, Icon: 1024, Height: 1785}
 
-	names := row{before: github, after: broken}.differences()
+	names := row{before: github(), after: broken}.differences()
 
 	assert.Equal(t, []string{"height", "shown", "positioned", "widest icon"}, names)
 }
 
 func TestTheTableNamesWhatDiffersAndWhatWasNotReached(t *testing.T) {
-	wide := github
+	wide := github()
 	wide.Icon = 900
 	rows := []row{
-		{address: "https://a.test/", before: github, after: github},
-		{address: "https://b.test/", before: github, after: wide},
+		{address: "https://a.test/", before: github(), after: github()},
+		{address: "https://b.test/", before: github(), after: wide},
 		{address: "https://c.test/", unreached: errors.New("no\nanswer")},
 	}
 

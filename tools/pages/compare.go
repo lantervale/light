@@ -93,7 +93,8 @@ func inOneLine(err error) string { return strings.Join(strings.Fields(err.Error(
 // table is the rows for a pull request, each number as it was and as it is.
 func table(rows []row) string {
 	var b strings.Builder
-	b.WriteString("| Page | Elements | Height | Shown | Positioned | Widest icon | |\n|---|---:|---:|---:|---:|---:|---|\n")
+	b.WriteString("| Page | Elements | Height | Shown | Positioned | Widest icon | |\n")
+	b.WriteString("|---|---:|---:|---:|---:|---:|---|\n")
 	for _, r := range rows {
 		cell := func(before, after int) string {
 			switch {
