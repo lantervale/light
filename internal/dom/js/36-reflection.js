@@ -426,6 +426,9 @@ for (const [interfaceOf, properties] of [
   [HTMLParamElement, { name: "name", value: "value", type: "type", valueType: "valuetype" }],
   [HTMLMediaElement, media],
   [HTMLVideoElement, {
+    poster: located("poster"), width: natural("width"), height: natural("height"), playsInline: flag("playsinline"),
+  }],
+  [HTMLVideoElement, {
     width: natural("width"), height: natural("height"), poster: located("poster"), playsInline: flag("playsinline"),
   }],
   [HTMLSourceElement, {

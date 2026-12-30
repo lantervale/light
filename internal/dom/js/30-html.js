@@ -695,13 +695,8 @@ class HTMLIFrameElement extends HTMLElement {
   get contentWindow() { return windowOf(host("window", "of", this[REF])); }
   get contentDocument() { return kinDocument(host("window", "of", this[REF])); }
 }
-class HTMLMediaElement extends HTMLElement {
-  play() { return Promise.reject(new DOMException("light plays no media.", "NotSupportedError")); }
-  pause() {}
-  load() {}
-  canPlayType() { return ""; }
-  get paused() { return true; }
-}
+// Its methods and its state are in 48-media.js.
+class HTMLMediaElement extends HTMLElement {}
 class HTMLVideoElement extends HTMLMediaElement {}
 class HTMLAudioElement extends HTMLMediaElement {}
 class HTMLTableElement extends HTMLElement {

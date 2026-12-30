@@ -3,6 +3,7 @@ package webdom
 // The elements of HTML that light treats apart, by name.
 const (
 	A        = "a"
+	Audio    = "audio"
 	B        = "b"
 	Base     = "base"
 	Bdi      = "bdi"

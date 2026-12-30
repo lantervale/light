@@ -287,11 +287,12 @@ func (r *Runtime) watchNew(n *webdom.Node) {
 }
 
 // watchImagesIn watches the imgs of n and below, but those that told already: one that is moved
-// says nothing again.
+// says nothing again. It notes the audio and video there, too.
 func (r *Runtime) watchImagesIn(n *webdom.Node) {
 	if !about(n).pictured {
 		r.watchImage(n)
 	}
+	r.notePlayer(n)
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		r.watchImagesIn(c)
 	}
