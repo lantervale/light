@@ -398,12 +398,12 @@ const calls = {
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;
-    dispatch(document, new Event("readystatechange"));
-    if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
+    dispatch(document, trusted(new Event("readystatechange")));
+    if (state === "interactive") dispatch(document, trusted(new Event("DOMContentLoaded", { bubbles: true })));
     if (state === "complete") {
-      dispatch(window, new Event("load"));
+      dispatch(window, trusted(new Event("load")));
       host("refill");
-      dispatch(window, new PageTransitionEvent("pageshow"));
+      dispatch(window, trusted(new PageTransitionEvent("pageshow")));
     }
   },
   // failed tells the window of an exception light caught for a script.
@@ -411,7 +411,7 @@ const calls = {
     reporting = true;
     try {
       const event = new ErrorEvent("error", { cancelable: true, message, filename, lineno, colno, error: new Error(message) });
-      return !dispatch(window, event);
+      return !dispatch(window, trusted(event));
     } finally {
       reporting = false;
     }

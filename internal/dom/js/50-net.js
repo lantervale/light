@@ -320,7 +320,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
   }
   _state(state) {
     this.readyState = state;
-    dispatch(this, new Event("readystatechange"));
+    dispatch(this, trusted(new Event("readystatechange")));
   }
   _blank() {
     this.status = 0;
@@ -380,7 +380,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
       credentials: this.withCredentials ? "include" : "same-origin",
     });
     this._sent = true;
-    dispatch(this, new ProgressEvent("loadstart"));
+    dispatch(this, trusted(new ProgressEvent("loadstart")));
     if (!this._sent) return;
     if (this.timeout > 0) this._timer = setTimeout(() => this._end("timeout"), this.timeout);
     this._id = ask(request, "XMLHttpRequest", (failure, answer) => {
@@ -400,8 +400,8 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
       this._bytes = answer.bytes;
       this._state(4);
       const progress = { lengthComputable: true, loaded: answer.bytes.length, total: answer.bytes.length };
-      dispatch(this, new ProgressEvent("load", progress));
-      dispatch(this, new ProgressEvent("loadend", progress));
+      dispatch(this, trusted(new ProgressEvent("load", progress)));
+      dispatch(this, trusted(new ProgressEvent("loadend", progress)));
     });
   }
   // _drop forgets the request on its way, which light then stops.
@@ -419,8 +419,8 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this._drop();
     this._blank();
     this._state(4);
-    dispatch(this, new ProgressEvent(how));
-    dispatch(this, new ProgressEvent("loadend"));
+    dispatch(this, trusted(new ProgressEvent(how)));
+    dispatch(this, trusted(new ProgressEvent("loadend")));
   }
   abort() {
     if (this._sent) this._end("abort");

@@ -103,7 +103,7 @@ const report = (error) => {
       reporting = true;
       const [filename, lineno, colno] = host("where", stack);
       const event = new ErrorEvent("error", { cancelable: true, message: "Uncaught " + message, filename, lineno, colno, error });
-      if (!dispatch(window, event)) return;
+      if (!dispatch(window, trusted(event))) return;
     }
     host("uncaught", message, stack);
   } catch (_) { /* nothing more to tell */ } finally {
