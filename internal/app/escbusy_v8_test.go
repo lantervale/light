@@ -3,6 +3,8 @@
 package app //nolint:testpackage // the page is kept busy, and the window drawn meanwhile
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +24,11 @@ func TestEscClosesOneAtATimeOnABusyPage(t *testing.T) {
 		<script>
 			const open = () => [outer, inner, dialog, within, stays]
 				.filter((e) => e.open || e.matches(":popover-open")).map((e) => e.id).join();
-			const spin = (ms) => setTimeout(() => { for (const until = Date.now() + ms; Date.now() < until;); }, 0);
+			let spun = 0;
+			const spin = (ms) => setTimeout(() => {
+				for (const until = Date.now() + ms; Date.now() < until;);
+				spun++;
+			}, 0);
 		</script>`
 	const patience = 40 * time.Millisecond
 
@@ -45,16 +51,22 @@ func TestEscClosesOneAtATimeOnABusyPage(t *testing.T) {
 						s.frame()
 					}
 				}
+				spun := func(times int) bool {
+					ended, err := s.session().scripts.rt.Evaluate("String(spun)")
+
+					return err == nil && strings.Trim(ended, `"`) == strconv.Itoa(times)
+				}
 				s.visit("https://site.test/")
 				s.running("")
 				s.clickAt(s.inPage("end"))
 				s.does("", opens)
 				framesFor(patience)
 
-				for _, left := range want {
+				for nth, left := range want {
 					s.does("", `spin(`+busy+`)`)
 					framesFor(patience)
 					s.press(input.KeyEscape)
+					s.until("free again", func() bool { return spun(nth + 1) })
 					framesFor(300 * time.Millisecond)
 
 					assert.Equal(t, left, s.within("", `open()`))
