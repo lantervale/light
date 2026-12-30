@@ -134,6 +134,14 @@ tasks:
       - go run ./tools/bench build
       - go run ./tools/bench run -light .bench/light {{.CLI_ARGS}}
 
+  bench:tabs:
+    desc: Measure what tabs that are not shown hold and what coming back to one costs, on the corpus's long article - six tabs, three runs, the table on stdout and the report in .bench/tabs.json; task bench:tabs -- -against BIN compares two lights
+    env:
+      EMBER_HIDDEN: 1
+    cmds:
+      - go run ./tools/bench build
+      - go run ./tools/bench tabs -light .bench/light {{.CLI_ARGS}}
+
   bench:budgets:
     desc: Set the rendering bench's budgets (tools/bench/budgets.json) from the last report in .bench/report.json - the gate machine's, five runs; task bench:budgets -- -report FILE reads another
     cmds:

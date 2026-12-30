@@ -100,6 +100,18 @@ func tunables() []tunable {
 		low:    config.MinLeftPages,
 		high:   config.MaxLeftPages,
 		of:     func(c *config.Config) *int { return &c.LeftPages },
+	}, {
+		id:    "tune-unseen-tab",
+		label: "Tabs you do not see",
+		unit:  "s",
+		does: "How long a tab keeps its letters and pictures drawn once you look at another. Then it lets go of " +
+			"them, about 30 MB for a long article, and draws them again as you come back.",
+		higher: "Higher: more tabs show at once when you come back to them, for more memory.",
+		lower: "Lower: less memory; coming back to a long article takes a few hundredths of a second more. At 0 a " +
+			"tab lets go as soon as it is out of sight.",
+		low:  config.MinUnseenTab,
+		high: config.MaxUnseenTab,
+		of:   func(c *config.Config) *int { return &c.UnseenTab },
 	}}
 }
 

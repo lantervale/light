@@ -481,6 +481,7 @@ func (s *Screen) tick() {
 	s.sizePicture()
 	s.recordFrame()
 	s.tools.Update()
+	s.putAwayUnseen()
 	s.watchDownloads()
 	s.watchHistory()
 	s.watchShut()

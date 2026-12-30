@@ -126,6 +126,13 @@ Build a light to compare with `task bench:build`, not `go build`. In a workspace
 task writes the one it builds with into the binary. The report reads it there and calls the ember of any other
 workspace build "not stamped". `light --version` names it too.
 
+`task bench:tabs` measures tabs that are not shown. It opens the long article in six tabs and reads down each, goes to
+and fro between two of them, leaves the others alone for 65 seconds (`-wait`), and comes back to each. It prints
+light's memory with the tabs just read and after the wait (`memory.open.mb`, `memory.waited.mb`: on macOS the footprint
+Activity Monitor shows, elsewhere what is resident), and for the second after a tab is shown its longest frame and the
+work of all its frames, both for a tab left a moment ago (`switch.…`) and for one left for the wait (`return.…`).
+The work is that of style, layout and paint, without what a frame waits for. `-against` compares two lights here too.
+
 Numbers compare within one machine: the gate machine's are the budgets', a seat's own serve its before and after.
 Build nothing beside a run, and run one bench at a time.
 
