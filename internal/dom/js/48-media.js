@@ -36,14 +36,16 @@ class TimeRanges {
 // A media's state besides its attributes. turn counts the times it chose
 // its source: what an earlier one left to tell is told no more. idle is set
 // while preload="none" has it wait for play(), and asked are the promises
-// of play() not settled yet.
+// of play() not settled yet. far is set while loading="lazy" has it wait to
+// be near the view.
 const mediaStates = new WeakMap();
 const mediaState = (media) => {
   let state = mediaStates.get(media);
   if (state) return state;
 
   state = {
-    turn: 0, network: NETWORK_EMPTY, address: "", error: null, idle: false, wanted: false, paused: true, asked: [],
+    turn: 0, network: NETWORK_EMPTY, address: "", error: null, idle: false, far: false, wanted: false, paused: true,
+    asked: [],
     time: 0, volume: 1, muted: ownAttr(media, "muted") !== null, rate: 1, usualRate: 1, pitch: true, stream: null,
   };
   mediaStates.set(media, state);
@@ -85,32 +87,67 @@ const chooseMedia = (media, loads) => {
   state.network = NETWORK_NO_SOURCE;
   state.error = null;
   state.idle = false;
+  state.far = false;
   state.wanted = loads || ownAttr(media, "autoplay") !== null;
-  // What play() tells comes before it.
-  inTurn(media, () => inTurn(media, () => sourceChosen(media, state)));
+
+  // What is named by the end of the script counts: a src that it takes away again leaves no trace.
+  const { turn } = state;
+  queueMicrotask(() => {
+    if (state.turn === turn) sourceChosen(media, state);
+  });
 };
 const sourceChosen = (media, state) => {
   if (!namesMedia(media)) {
     state.network = NETWORK_EMPTY;
-    return;
-  }
-
-  state.network = NETWORK_LOADING;
-  mediaEvent(media, "loadstart");
-  const src = ownAttr(media, "src");
-  if (src === null) {
-    inTurn(media, () => sourcesFail(media, state));
-    return;
-  }
-
-  if (src !== "") state.address = resolved(media, src);
-  if (src !== "" && media.preload === "none" && !state.wanted) {
+  } else if (media.loading === "lazy") {
     state.network = NETWORK_IDLE;
-    state.idle = true;
-    mediaEvent(media, "suspend");
-    return;
+    state.far = true;
+    loadsWhenNear(media);
+  } else {
+    sourceLoads(media, state);
   }
-  inTurn(media, () => mediaFails(media, state));
+};
+const sourceLoads = (media, state) => {
+  state.network = NETWORK_LOADING;
+  inTurn(media, () => {
+    mediaEvent(media, "loadstart");
+    const src = ownAttr(media, "src");
+    if (src === null) {
+      inTurn(media, () => sourcesFail(media, state));
+      return;
+    }
+
+    if (src !== "") state.address = resolved(media, src);
+    if (src !== "" && media.preload === "none" && !state.wanted) {
+      state.network = NETWORK_IDLE;
+      state.idle = true;
+      mediaEvent(media, "suspend");
+      return;
+    }
+    inTurn(media, () => mediaFails(media, state));
+  });
+};
+
+// A media with loading="lazy" waits until it is shown, this near to the
+// view, or is lazy no more.
+const nearness = "1250px";
+let nearView = null;
+const loadsWhenNear = (media) => {
+  const near = (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (isIntersecting) mediaIsNear(target);
+    }
+  };
+  nearView = nearView || new IntersectionObserver(near, { rootMargin: nearness });
+  nearView.observe(media);
+};
+const mediaIsNear = (media) => {
+  const state = mediaState(media);
+  if (!state.far) return;
+
+  state.far = false;
+  nearView.unobserve(media);
+  sourceLoads(media, state);
 };
 const mediaFails = (media, state) => {
   state.error = new MediaError(token);

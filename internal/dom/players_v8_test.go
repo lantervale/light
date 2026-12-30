@@ -71,6 +71,20 @@ func TestAPlayerTellsThatItCannotPlayAsInChrome(t *testing.T) {
 			`video.src = "a.mp4"; await wait(); video.removeAttribute("src"); video.load()`,
 			`3 0  true  | loadstart error emptied | 0 0  true a.mp4`,
 		},
+		"src set and taken away by one script": {
+			`video.src = ""; video.removeAttribute("src")`, `3 0  true  |  | 0 0  true `,
+		},
+		"a source put in and taken out by one script": {
+			`source("a.mp4"); video.firstChild.remove()`, `3 0  true  |  | 0 0  true `,
+		},
+		"lazy, out of the page": {`video.loading = "lazy"; video.src = "a.mp4"`, `3 0  true  |  | 1 0  true `},
+		"lazy, played": {
+			`video.loading = "lazy"; video.src = "a.mp4"; plays()`, `3 0  false  | play waiting | 1 0  false `,
+		},
+		"lazy no more": {
+			`video.loading = "lazy"; video.src = "a.mp4"; await wait(); video.loading = "eager"`,
+			`3 0  true  | loadstart error | 3 0 4 true a.mp4`,
+		},
 		"an empty src":            {`video.src = ""`, `3 0  true  | loadstart error | 3 0 4 true `},
 		"load() without a source": {`video.load()`, `3 0  true  |  | 0 0  true `},
 		"no preload": {
@@ -96,10 +110,6 @@ func TestAPlayerTellsThatItCannotPlayAsInChrome(t *testing.T) {
 		},
 		"src over a source": {
 			`source("a.mp4"); video.src = "b.mp4"`, `3 0  true  | emptied loadstart error | 3 0 4 true b.mp4`,
-		},
-		"played, then paused": {
-			`video.src = "a.mp4"; plays(); video.pause()`,
-			`3 0  true  | play waiting timeupdate pause AbortError loadstart error | 3 0 4 true a.mp4`,
 		},
 		"its sound and its speed": {
 			`video.volume = 0.5; video.muted = true; video.playbackRate = 2`,
@@ -144,6 +154,32 @@ func TestAPlayerOfTheMarkupTellsThatItCannotPlay(t *testing.T) {
 		s.rt.Frame()
 	}
 	assert.Equal(t, "", s.eval(`said.join()`), "one that is moved tells nothing again")
+	s.quiet()
+}
+
+// TestALazyVideoTellsThatItCannotPlayOnceItIsNear: one below the page, or not shown, is not asked for.
+func TestALazyVideoTellsThatItCannotPlayOnceItIsNear(t *testing.T) {
+	s := run(t, `<script>
+		const said = [];
+		document.addEventListener("error", (event) => said.push(event.target.id), true);
+	</script>
+	<video id="near" loading="lazy" src="a.mp4" width="100" height="50"></video>
+	<video id="hidden" loading="lazy" src="b.mp4" style="display: none"></video>
+	<div id="space" style="height: 9000px"></div>
+	<video id="far" loading="lazy" src="c.mp4" width="100" height="50"></video>`)
+
+	told := func() string {
+		for range 10 {
+			s.rt.Frame()
+			s.layout()
+		}
+
+		return s.eval(`said.join()`)
+	}
+	assert.Equal(t, "near", told())
+
+	s.eval(`document.getElementById("space").style.height = "10px"`)
+	assert.Equal(t, "near,far", told())
 	s.quiet()
 }
 

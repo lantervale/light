@@ -1291,6 +1291,7 @@ class Element extends Node {
       popoverAttributeChanged(this);
     }
     if (name === "src" && this instanceof HTMLMediaElement) mediaNamed(this);
+    if (name === "loading" && this instanceof HTMLMediaElement && this.loading !== "lazy") mediaIsNear(this);
     openTurned(this, name, wasOpen);
     slotAttributeChanged(this, name);
   }
