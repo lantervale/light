@@ -609,6 +609,7 @@ const insert = (parent, child, before, replaced = null) => {
   const entered = found ? found.map(wrap) : [];
   if (leaves) ownerLeft(owner);
   nodeEntered(parent, child);
+  if (child instanceof HTMLSourceElement) sourceEntered(parent);
   customEntered([child]);
   if (watching && !hushed) {
     observed({
@@ -1289,6 +1290,8 @@ class Element extends Node {
     if (name === "popover") {
       popoverAttributeChanged(this);
     }
+    if (name === "src" && this instanceof HTMLMediaElement) mediaNamed(this);
+    if (name === "loading" && this instanceof HTMLMediaElement && this.loading !== "lazy") mediaIsNear(this);
     openTurned(this, name, wasOpen);
     slotAttributeChanged(this, name);
   }
