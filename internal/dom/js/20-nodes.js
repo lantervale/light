@@ -1228,12 +1228,16 @@ const writeMarkup = (node, markup, { declares = false } = {}) => {
   emptied(holder);
   host("setHTML", node[REF], markup);
   if (declares) declareShadows(holder);
-  customLeft(leaving);
   customWrittenIn(holder);
   childrenMoved(holder);
   if (mayOpen(markup)) cameOpen(kidsOf(holder));
-
-  if (!watching) return;
+  if (watching) tellWritten(holder, removed);
+  customLeft(leaving);
+};
+// tellWritten tells the observers of what was written in holder, in the place
+// of removed. It comes before the elements that left hear of it, for their
+// callbacks may write there too.
+const tellWritten = (holder, removed) => {
   const added = kidsOf(holder);
   if (removed.length === 0 && added.length === 0) return;
   observed({ type: "childList", target: holder, removedNodes: removed, addedNodes: added });

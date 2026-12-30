@@ -285,3 +285,38 @@ func TestMarkupWrittenIsToldOfWhereItIsHeld(t *testing.T) {
 		s.quiet()
 	}
 }
+
+func TestAnElementWrittenOutIsToldAfterThoseWrittenIn(t *testing.T) {
+	const script = `(() => {
+		const heard = [];
+		let holder;
+		customElements.define("c-c", class extends HTMLElement {
+			connectedCallback() { heard.push("in " + this.id); }
+			disconnectedCallback() {
+				heard.push("out " + this.id);
+				if (this.id === "old") holder.append("late");
+			}
+		});
+		const names = (nodes) => [...nodes].map((n) => n.id || n.nodeName);
+		const o = new MutationObserver(() => {});
+
+		const host = document.createElement("div");
+		document.body.append(host);
+		return [host, host.attachShadow({ mode: "open" })].map((one) => {
+			holder = one;
+			holder.innerHTML = "<c-c id=old></c-c>";
+			heard.length = 0;
+			o.observe(holder, { childList: true });
+			holder.innerHTML = "<c-c id=new></c-c>";
+			const told = o.takeRecords().map((r) => "-" + names(r.removedNodes) + "+" + names(r.addedNodes));
+			return heard.join() + ":" + told.join(" ");
+		}).join("|");
+	})()`
+	s := run(t, "<!DOCTYPE html><body></body>")
+
+	const each = "in new,out old:-old+new -+#text"
+	if got := s.eval(script); got != each+"|"+each {
+		t.Errorf("got %s\nwant %s in an element and in a shadow root", got, each)
+	}
+	s.quiet()
+}
