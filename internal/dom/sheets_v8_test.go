@@ -127,7 +127,7 @@ func TestRulesAreInsertedAndDeletedThroughASheet(t *testing.T) {
 		{"the list is live", `(list => { sheet.insertRule("@media (min-width: 1px) { .a { color: red } }", 3);
 			return list.length + " " + (list[3] instanceof CSSMediaRule) + " " + list[3].media.mediaText + " " +
 			list[3].cssRules[0].selectorText })(sheet.cssRules)`, "4 true (min-width: 1px) .a"},
-		{"a rule no browser reads throws", `try { sheet.insertRule("#box { width: 1px") } catch (e) { e.name + (e instanceof DOMException) }`,
+		{"a rule no browser reads throws", `try { sheet.insertRule("#box") } catch (e) { e.name + (e instanceof DOMException) }`,
 			"SyntaxErrortrue"},
 		{"two rules at once throw", `try { sheet.insertRule("a { } b { }") } catch (e) { e.name }`, "SyntaxError"},
 		{"an index past the end throws", `try { sheet.insertRule("a { }", 9) } catch (e) { e.name }`, "IndexSizeError"},

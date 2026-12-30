@@ -87,6 +87,48 @@ const nestedParts = (text) => {
   flushRun();
   return parts;
 };
+const closers = { "{": "}", "(": ")", "[": "]" };
+
+// cssClosed is a text with what it leaves open at its end closed, as CSS
+// reads it: a string, a comment, and each bracket.
+const cssClosed = (text) => {
+  const open = [];
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") {
+      i++;
+      if (quote && i === text.length) text = text.slice(0, -1);
+    } else if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      if (end < 0) text = text.slice(0, i);
+      else i = end + 1;
+    } else if (closers[c]) open.push(closers[c]);
+    else if (c === open.at(-1)) open.pop();
+  }
+
+  return text + quote + open.reverse().join("");
+};
+
+const cssComment = String.raw`\/\*(?:[^*]|\*(?!\/))*\*\/`;
+const leadingComments = new RegExp(String.raw`^(?:\s|${cssComment})+`);
+const onlyComments = new RegExp(String.raw`^\s*(?:${cssComment}\s*)+;$`);
+
+// givenParts are the parts of a text that a script gives as one rule,
+// closed, and without the comments around them.
+const givenParts = (text) => {
+  const begun = cssClosed(text).replace(leadingComments, "");
+
+  return nestedParts(begun).filter((part) => !onlyComments.test(part.text));
+};
+
+// endsUnblocked finds a rule that has no block, and that a script may
+// leave without its semicolon.
+const endsUnblocked = /^@(import|namespace|layer)(?![\w-])[^{]*$/i;
+
 // cssBlock is a rule's text as what stands before its block and what
 // the block holds, the whole text and null for a rule without one.
 const cssBlock = (text) => {
@@ -98,7 +140,10 @@ const cssBlock = (text) => {
       else if (c === quote) quote = "";
     } else if (c === "\\") i++;
     else if (c === '"' || c === "'") quote = c;
-    else if (c === "{") return [text.slice(0, i).trim(), text.slice(i + 1, text.lastIndexOf("}"))];
+    else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 1;
+    } else if (c === "{") return [text.slice(0, i).trim(), text.slice(i + 1, text.lastIndexOf("}"))];
   }
   return [text.trim(), null];
 };
@@ -242,13 +287,14 @@ class CSSGroupingRule extends CSSRule {
   insertRule(text, index = 0) {
     const rules = this.cssRules;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
-    const [part] = nestedParts(String(text));
+    const [part, ...rest] = givenParts(String(text));
     if (part && opensSheet.test(part.text)) {
       throw new DOMException("An @import or an @namespace stands in no other rule.", "HierarchyRequestError");
     }
-    const run = part && part.kind === "declarations";
+    const ended = part && !this._holdsRuns() && endsUnblocked.test(part.text);
+    const run = part && part.kind === "declarations" && !ended;
     const taken = run && this._takesRun(part.text);
-    if (!part || run && (!this._holdsRuns() || !taken)) {
+    if (!part || run && (!this._holdsRuns() || !taken) || this._refusesAfterARule(rest)) {
       throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     }
     const rule = this._ruleOf(part);
@@ -260,6 +306,14 @@ class CSSGroupingRule extends CSSRule {
     this._rewrite();
     if (this.cssRules.length !== held) throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     return index;
+  }
+  // _refusesAfterARule reports whether the parts that follow the rule a
+  // script gives have it refused: any at all, and in a style rule those
+  // alone that are rules or declarations themselves.
+  _refusesAfterARule(rest) {
+    if (!this._holdsRuns()) return rest.length > 0;
+
+    return rest.some((part) => part.kind === "rule" || this._takesRun(part.text));
   }
   deleteRule(index) {
     const rules = this.cssRules;
@@ -873,9 +927,22 @@ class CSSStyleSheet extends StyleSheet {
     index = Number(index) || 0;
     if (index < 0 || index > rules.length) throw new DOMException("The index is out of range.", "IndexSizeError");
     text = String(text);
-    const written = sheetHost("insertRule", this._id, text, index);
+    const written = this._inserted(text, index);
     rules.splice(index, 0, ruleOf(typeof written === "string" ? written : text.trim(), this, null));
     return index;
+  }
+  // _inserted puts a rule in the sheet, and answers how it is written.
+  // One that is refused is tried anew as CSS closes it.
+  _inserted(text, index) {
+    try {
+      return sheetHost("insertRule", this._id, text, index);
+    } catch (error) {
+      const [part, ...rest] = error.name === "SyntaxError" ? givenParts(text) : [];
+      const whole = part && rest.length === 0 && (part.kind === "rule" || endsUnblocked.test(part.text));
+      if (!whole || part.text === text) throw error;
+
+      return sheetHost("insertRule", this._id, part.text, index);
+    }
   }
   deleteRule(index) {
     const rules = this.cssRules;

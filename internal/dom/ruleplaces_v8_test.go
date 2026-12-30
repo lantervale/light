@@ -3,6 +3,7 @@
 package dom_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -163,4 +164,75 @@ func TestAScriptsSelectorMayNameAPartOfChromesControls(t *testing.T) {
 			assert.Equal(t, want, askedOfASheet(t, "@media all { p {} } u {}", script))
 		})
 	}
+}
+
+// TestAScriptsRuleMayEndTooSoonAndHaveCommentsAroundIt has the answers of Chrome 159, for a rule put
+// into a sheet, into a group and into a style rule.
+func TestAScriptsRuleMayEndTooSoonAndHaveCommentsAroundIt(t *testing.T) {
+	const (
+		red      = "a { color: red; }"
+		taken    = red + "|" + red + "|& " + red
+		refused  = "SyntaxError|SyntaxError|SyntaxError"
+		stopsOne = "SyntaxError|SyntaxError|& " + red
+	)
+	for rule, want := range map[string]string{
+		`a { color: red`:                   taken,
+		`a { color: red /* } */`:           taken,
+		`a { color: red } /* x`:            taken,
+		`/* { */ a { color: red`:           taken,
+		`/* x */ a { color: red } /* y */`: taken,
+		`a { content: "x\`:                 `a { content: "x"; }|a { content: "x"; }|& a { content: "x"; }`,
+		`a { width: calc(1px`:              "a { width: calc(1px); }|a { width: calc(1px); }|& a { width: calc(1px); }",
+		`a[b="c`:                           refused,
+		`a /* x`:                           refused,
+		`/* a`:                             refused,
+		`@media all`:                       refused,
+		`a { color: red } b {}`:            refused,
+		`a { color: red } /* x */ b {}`:    refused,
+		`a { color: red } color: blue`:     refused,
+		`a { color: red } b`:               stopsOne,
+		`a { color: red };`:                stopsOne,
+		`a { color: red } }`:               stopsOne,
+		`color: red; a {}`:                 refused,
+		`/* x */ color: red`:               "SyntaxError|SyntaxError|color: red;",
+	} {
+		t.Run(rule, func(t *testing.T) {
+			script := `
+				const put = (holder) => said(() => {
+					const at = holder.insertRule(` + strconv.Quote(rule) + `, 0);
+
+					return holder.cssRules[at].cssText;
+				});
+				const [group, holder] = rules;
+
+				return [put(sheet), put(group), put(holder)].join("|");`
+
+			assert.Equal(t, want, askedOfASheet(t, "@media all { p {} } u { i {} }", script))
+		})
+	}
+}
+
+func TestABraceInACommentOpensNoBlock(t *testing.T) {
+	const script = `
+		const [group] = rules;
+		group.insertRule("a /* { */ { color: red }", 0);
+
+		return group.cssRules[0].style.color;`
+
+	assert.Equal(t, "red", askedOfASheet(t, "@media all { p {} }", script))
+}
+
+// TestManyCommentsAroundARuleCostNothing puts in more than a pattern that tries every way to share
+// out the blanks between them ends with in the time that a page has.
+func TestManyCommentsAroundARuleCostNothing(t *testing.T) {
+	const script = `
+		const comments = " /* x */ ".repeat(40);
+		const [group] = rules;
+		group.insertRule(comments + "a { color: red }" + comments, 0);
+		sheet.insertRule(comments + "b { color: red }" + comments, 0);
+		sheet.insertRule(comments + "@layer c;" + comments, 0);
+
+		return [rules[0].cssText, rules[1].selectorText, rules[2].cssRules[0].selectorText].join(" ");`
+
+	assert.Equal(t, "@layer c; b a", askedOfASheet(t, "@media all { p {} }", script))
 }
