@@ -62,3 +62,23 @@ func TestClosingATabWithAPageHandsItsMemoryBack(t *testing.T) {
 		t.Error("not asked for a tab with a page")
 	}
 }
+
+// TestAClosedTabsNetworkLogIsEmptied is for the connections still being made for a closed tab's page: Go
+// keeps the context of their request, and with it the log, until they are made or given up.
+func TestAClosedTabsNetworkLogIsEmptied(t *testing.T) {
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", "<title>A page</title>")})
+	s := show(t)
+	s.visit(srv.URL + "/")
+	log := s.session().log
+	if rows, _ := log.Weight(); rows == 0 {
+		t.Fatal("the page's request is not in its log")
+	}
+
+	s.click("new-tab")
+	s.closeTab(0)
+	s.frame()
+
+	if rows, bytes := log.Weight(); rows != 0 || bytes != 0 {
+		t.Errorf("%d requests of %d bytes stay in the log of a closed tab", rows, bytes)
+	}
+}

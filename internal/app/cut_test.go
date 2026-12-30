@@ -1,8 +1,10 @@
 package app //nolint:testpackage // the bar is checked with the screen that shows it
 
 import (
+	"runtime"
 	"strings"
 	"testing"
+	"weak"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -59,6 +61,26 @@ func TestAPageThatIsCutSaysSo(t *testing.T) {
 	s.visit(at + "/short")
 	s.frame()
 	assert.Nil(t, s.doc.ByID("cut"), "the next page is whole")
+}
+
+// TestAPageThatWasCutIsHeldByNothingOnceItsTabIsClosed closes it while the bar says so.
+func TestAPageThatWasCutIsHeldByNothingOnceItsTabIsClosed(t *testing.T) {
+	s, at := longPages(t)
+	s.visit(at + "/cut")
+	s.frame()
+	require.NotNil(t, s.doc.ByID("cut"))
+	page := weak.Make(s.shownPage().Doc)
+
+	s.click("new-tab")
+	s.closeTab(0)
+	for range 5 {
+		s.frame()
+	}
+	runtime.GC()
+	runtime.GC()
+
+	assert.True(t, page.Value() == nil, "the page is still held")
+	runtime.KeepAlive(s)
 }
 
 func TestAPageWhoseTextIsTooLongNamesHowMuchIsRead(t *testing.T) {
