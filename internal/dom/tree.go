@@ -418,6 +418,7 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 		//nolint:revive,staticcheck // a DOMException's message, as Chrome words it
 		return nil, errors.New("HierarchyRequestError: The new child element contains the parent.")
 	}
+	cameApart := r.keeper(child) != r || r.elsewhere(child)
 	r.receive(child)
 	if to := r.home(parent); to != r.home(child) {
 		r.adopt(child, to)
@@ -430,6 +431,9 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 		return nothing()
 	}
 	r.settle(r.tree.Insert(parent, child, before))
+	if cameApart || r.tree.Connected(parent) {
+		r.watchNew(child)
+	}
 	r.prepare(parent)
 
 	found := r.emptyFrames(child)
@@ -483,6 +487,8 @@ func (r *Runtime) clone(n *webdom.Node, a arguments) (any, error) {
 	if r.templated(n) {
 		r.loosen(c)
 	}
+	r.watchNew(c)
+
 	return r.ref(c), nil
 }
 

@@ -144,9 +144,9 @@ const commandsPopover = (popover, command, button) => {
 const commandsDialog = (dialog, command, button) => {
   const open = dialog.hasAttribute("open");
   const result = ownAttr(button, "value");
-  if (command === "close" && open) closeDialog(dialog, result);
-  if (command === "request-close" && open) requestClosing(dialog, result);
-  if (command === "show-modal" && !open && !popoverOpen(dialog)) dialog.showModal();
+  if (command === "close" && open) closeDialog(dialog, result, button);
+  if (command === "request-close" && open) requestClosing(dialog, result, button);
+  if (command === "show-modal" && !open && !popoverOpen(dialog)) showingModal(dialog, button);
 };
 
 reflects(HTMLButtonElement.prototype, {

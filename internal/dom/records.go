@@ -33,6 +33,8 @@ type nodeRecord struct {
 	// undecided is whether a script said of the input it is that it shows neither state
 	// (undecided.go).
 	undecided bool
+	// pictured is whether an img told of its picture, or will once ui has it (images.go).
+	pictured bool
 }
 
 // blank reports whether a record says nothing: who keeps a node is known by

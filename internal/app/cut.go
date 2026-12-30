@@ -59,10 +59,7 @@ func (s *Screen) openCut(page *web.Page) {
 	dismiss := html.Button(
 		ui.ID("cut-close"),
 		ui.Text("Close"),
-		ui.OnClick(func() {
-			page.ToldOfCut()
-			s.closeCut()
-		}),
+		ui.OnClick(s.dismissCut),
 	)
 
 	bar.page = page
@@ -73,6 +70,15 @@ func (s *Screen) openCut(page *web.Page) {
 		dismiss,
 	)
 	s.status.Parent().Append(bar.node)
+}
+
+// dismissCut closes the bar for good, for the page it is of. The button asks for that page as it is
+// pressed: a bar taken off the window may be held for a while, and must not hold a page with it.
+func (s *Screen) dismissCut() {
+	if page := s.cut.page; page != nil {
+		page.ToldOfCut()
+	}
+	s.closeCut()
 }
 
 func (s *Screen) closeCut() {
