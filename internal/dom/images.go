@@ -304,6 +304,7 @@ func (r *Runtime) tellImages() {
 	for _, n := range r.images {
 		if !showsPicture(n) {
 			told = append(told, n)
+			r.note(n, func(k *nodeRecord) { k.pictured = false })
 			continue
 		}
 		if lazy(n) && !r.laidOut(n) {
