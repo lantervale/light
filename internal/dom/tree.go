@@ -423,11 +423,14 @@ func (r *Runtime) insert(parent *webdom.Node, a arguments) (any, error) {
 		r.adopt(child, to)
 	}
 	r.note(child, func(k *nodeRecord) { k.loose = false })
-	r.settle(r.tree.Insert(parent, child, before))
-	r.prepare(parent)
 	if moved := a.flag(3); moved {
+		r.settle(r.tree.Move(parent, child, before))
+		r.prepare(parent)
+
 		return nothing()
 	}
+	r.settle(r.tree.Insert(parent, child, before))
+	r.prepare(parent)
 
 	found := r.emptyFrames(child)
 	if grouped := a.flag(4); grouped {
