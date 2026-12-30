@@ -299,6 +299,7 @@ const sweep = () => {
 const calls = {
   ...kinCalls,
   tick,
+  nextDue,
   sweep,
   mediaChanged,
   sighted,
