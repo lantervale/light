@@ -383,6 +383,8 @@ type Runtime struct {
 	modals []*webdom.Node
 	// images are the imgs not yet told of their picture (images.go).
 	images []*webdom.Node
+	// players are the audio and video that entered the page and were not told so yet (js/48-media.js).
+	players []*webdom.Node
 	// loadedEmpty are the iframes told they loaded as they were put in
 	// the page (emptyframes.go).
 	loadedEmpty map[*ui.Node]bool
@@ -723,6 +725,7 @@ func (r *Runtime) frame() bool {
 	r.watchFocus()
 	r.watchTitle()
 	r.tellImages()
+	r.meetPlayers()
 	if r.state == interactive {
 		r.proceed()
 	}

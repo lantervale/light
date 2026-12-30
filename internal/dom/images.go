@@ -262,9 +262,10 @@ func (r *Runtime) watchImage(n *webdom.Node) {
 	r.images = append(r.images, n)
 }
 
-// watchImagesIn watches the imgs of n and below.
+// watchImagesIn watches the imgs of n and below, and notes the audio and video.
 func (r *Runtime) watchImagesIn(n *webdom.Node) {
 	r.watchImage(n)
+	r.notePlayer(n)
 	for c := webdom.FirstChild(n); c != nil; c = webdom.NextSibling(c) {
 		r.watchImagesIn(c)
 	}

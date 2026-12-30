@@ -1,0 +1,159 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// mediaPage has what a media tells kept in said, and still for its state.
+const mediaPage = `<script>
+	const said = [];
+	const kinds = ["loadstart", "error", "suspend", "emptied", "play", "waiting", "timeupdate", "pause", "volumechange",
+		"ratechange", "canplay", "loadedmetadata"];
+	const watched = (media) => {
+		for (const kind of kinds) media.addEventListener(kind, () => said.push(kind));
+		return media;
+	};
+	const video = watched(document.createElement("video"));
+	const plays = () => video.play().then(() => said.push("plays"), (error) => said.push(error.name));
+	const source = (src, type) => {
+		const one = document.createElement("source");
+		if (type) one.type = type;
+		if (src) one.src = src;
+		one.addEventListener("error", () => said.push("source"));
+		video.append(one);
+	};
+	const still = (media = video) => {
+		const { networkState, readyState, error, paused, currentSrc } = media;
+		return [networkState, readyState, error && error.code, paused, currentSrc.split("/").pop()].join(" ");
+	};
+	const wait = () => new Promise((ended) => setTimeout(ended, 60));
+	let ended = "";
+	const ask = async (script) => {
+		const first = script();
+		const soon = still();
+		await first;
+		await wait();
+		ended = soon + " | " + said.join(" ") + " | " + still();
+	};
+</script>`
+
+// TestAPlayerTellsThatItCannotPlayAsInChrome has the answers of Chrome 159 for an address that has no
+// media.
+func TestAPlayerTellsThatItCannotPlayAsInChrome(t *testing.T) {
+	for name, c := range map[string]struct{ script, want string }{
+		"without a source": {``, `0 0  true  |  | 0 0  true `},
+		"src":              {`video.src = "a.mp4"`, `3 0  true  | loadstart error | 3 0 4 true a.mp4`},
+		"the attribute":    {`video.setAttribute("src", "a.mp4")`, `3 0  true  | loadstart error | 3 0 4 true a.mp4`},
+		"played": {
+			`video.src = "a.mp4"; plays()`,
+			`3 0  false  | play waiting loadstart error NotSupportedError | 3 0 4 false a.mp4`,
+		},
+		"played, then src": {
+			`plays(); video.src = "a.mp4"`,
+			`3 0  true  | AbortError emptied loadstart error | 3 0 4 true a.mp4`,
+		},
+		"played once it failed": {
+			`video.src = "a.mp4"; await wait(); plays()`,
+			`3 0  true  | loadstart error NotSupportedError | 3 0 4 true a.mp4`,
+		},
+		"src twice": {
+			`video.src = "a.mp4"; video.src = "b.mp4"`, `3 0  true  | emptied loadstart error | 3 0 4 true b.mp4`,
+		},
+		"load() once it failed": {
+			`video.src = "a.mp4"; await wait(); video.load()`,
+			`3 0  true  | loadstart error emptied loadstart error | 3 0 4 true a.mp4`,
+		},
+		"src taken away": {
+			`video.src = "a.mp4"; await wait(); video.removeAttribute("src"); video.load()`,
+			`3 0  true  | loadstart error emptied | 0 0  true a.mp4`,
+		},
+		"an empty src":            {`video.src = ""`, `3 0  true  | loadstart error | 3 0 4 true `},
+		"load() without a source": {`video.load()`, `3 0  true  |  | 0 0  true `},
+		"no preload": {
+			`video.preload = "none"; video.src = "a.mp4"`, `3 0  true  | loadstart suspend | 1 0  true a.mp4`,
+		},
+		"no preload, played": {
+			`video.preload = "none"; video.src = "a.mp4"; plays()`,
+			`3 0  false  | play waiting loadstart error NotSupportedError | 3 0 4 false a.mp4`,
+		},
+		"no preload, load()": {
+			`video.preload = "none"; video.src = "a.mp4"; video.load()`,
+			`3 0  true  | emptied loadstart error | 3 0 4 true a.mp4`,
+		},
+		"a source": {`source("a.mp4")`, `3 0  true  | loadstart source | 3 0  true a.mp4`},
+		"two sources": {
+			`source("a.mp4"); source("b.webm", "video/webm")`,
+			`3 0  true  | loadstart source source | 3 0  true b.webm`,
+		},
+		"a source of no known type": {`source("a", "video/nope")`, `3 0  true  | loadstart source | 3 0  true `},
+		"a source of no address":    {`source()`, `3 0  true  | loadstart source | 3 0  true `},
+		"a source, played": {
+			`source("a.mp4"); plays()`, `3 0  false  | play waiting loadstart source | 3 0  false a.mp4`,
+		},
+		"src over a source": {
+			`source("a.mp4"); video.src = "b.mp4"`, `3 0  true  | emptied loadstart error | 3 0 4 true b.mp4`,
+		},
+		"played, then paused": {
+			`video.src = "a.mp4"; plays(); video.pause()`,
+			`3 0  true  | play waiting timeupdate pause AbortError loadstart error | 3 0 4 true a.mp4`,
+		},
+		"its sound and its speed": {
+			`video.volume = 0.5; video.muted = true; video.playbackRate = 2`,
+			`0 0  true  | volumechange volumechange ratechange | 0 0  true `,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, mediaPage)
+			s.eval(`ask(async () => { ` + c.script + ` }), ""`)
+			s.frames("the answer", func() bool { return s.eval(`ended`) != "" })
+			s.quiet()
+
+			assert.Equal(t, c.want, s.eval(`ended`))
+		})
+	}
+}
+
+// TestAPlayerOfTheMarkupTellsThatItCannotPlay: a page hears of the videos it came with, and of those that
+// a script writes as markup.
+func TestAPlayerOfTheMarkupTellsThatItCannotPlay(t *testing.T) {
+	const watches = `<script>
+		const said = [];
+		for (const kind of ["loadstart", "error", "suspend"]) {
+			document.addEventListener(kind, (event) => said.push(kind + " " + event.target.id), true);
+		}
+	</script>`
+	s := run(t, watches+`
+		<video id="a" src="a.mp4" onerror="said.push('its own')"></video>
+		<video id="b"><source id="c" src="b.mp4">No video here.</video>
+		<audio id="d" preload="none" src="c.mp3"></audio>
+		<video id="e"></video><div id="into"></div>`)
+
+	s.frames("all is told", func() bool { return s.eval(`said.length`) == "7" })
+	assert.Equal(t, "error a,error c,its own,loadstart a,loadstart b,loadstart d,suspend d", s.eval(`said.sort().join()`))
+
+	s.eval(`said.length = 0; document.getElementById("into").innerHTML = '<video id="f" src="f.mp4"></video>'`)
+	s.frames("the new one is told", func() bool { return s.eval(`said.length`) == "2" })
+	assert.Equal(t, "loadstart f,error f", s.eval(`said.join()`))
+	s.quiet()
+}
+
+func TestWhatAPlayerHasIsAsInChrome(t *testing.T) {
+	s := run(t, mediaPage)
+	for script, want := range map[string]string{
+		`String(new Audio()) + new Audio("a.mp3").getAttribute("src") + new Audio().preload`:                          "[object HTMLAudioElement]a.mp3auto",
+		`Audio.prototype === HTMLAudioElement.prototype && Audio.length === 0`:                                        "true",
+		`[video.duration, video.currentTime, video.volume, video.muted, video.ended].join()`:                          "NaN,0,1,false,false",
+		`[video.buffered.length, video.seekable.length, video.videoWidth].join()`:                                     "0,0,0",
+		`[video.NETWORK_NO_SOURCE, HTMLMediaElement.HAVE_ENOUGH_DATA, MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED].join()`: "3,4,4",
+		`try { video.volume = 2 } catch (error) { error.name }`:                                                       "IndexSizeError",
+		`try { video.buffered.start(0) } catch (error) { error.name }`:                                                "IndexSizeError",
+		`video.currentTime = 5; video.currentTime`:                                                                    "5",
+		`video.canPlayType("video/mp4")`:                                                                              "",
+	} {
+		assert.Equal(t, want, s.eval(script), script)
+	}
+}
