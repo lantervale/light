@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -119,29 +118,11 @@ func look(ctx context.Context, bin, out, appearance string, v view) error {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
-	listens, err := freeAddress(ctx)
+	s, stop, err := driver.Launch(ctx, bin, dir)
 	if err != nil {
 		return err
 	}
-	light := exec.CommandContext(ctx, bin, "drive", "--address", listens, "--dir", dir)
-	light.Env = append(os.Environ(), "EMBER_HIDDEN=1", "EMBER_CRASH_DIR="+dir)
-	light.Stdout, light.Stderr = os.Stderr, os.Stderr
-	if err = light.Start(); err != nil {
-		return fmt.Errorf("starting light: %w", err)
-	}
-	defer func() {
-		_ = light.Process.Kill()
-		_ = light.Wait()
-	}()
-
-	base := "http://" + listens
-	if err = driver.Wait(ctx, base); err != nil {
-		return err
-	}
-	s, err := driver.New(ctx, base)
-	if err != nil {
-		return err
-	}
+	defer stop()
 	picture, err := v.taken(ctx, s)
 	if err != nil {
 		return err
@@ -164,17 +145,6 @@ func profileOf(appearance string) (string, error) {
 	}
 
 	return dir, os.WriteFile(filepath.Join(dir, "config.json"), settings, 0o600)
-}
-
-// freeAddress is an address of this machine that nothing listens at.
-func freeAddress(ctx context.Context) (string, error) {
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", err
-	}
-	address := listener.Addr().String()
-
-	return address, listener.Close()
 }
 
 // served serves the pages of this folder until ctx ends, and is the address of the first.

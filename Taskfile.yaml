@@ -134,6 +134,14 @@ tasks:
       - go run ./tools/bench build
       - go run ./tools/bench run -light .bench/light {{.CLI_ARGS}}
 
+  pages:
+    desc: Compare how a dozen real pages are laid out in the last release and in this light - before each pin of ember; task pages -- -against BIN, and addresses for others than the usual
+    env:
+      EMBER_HIDDEN: 1
+    cmds:
+      - go run ./tools/bench build
+      - go run ./tools/pages -light .bench/light {{.CLI_ARGS}}
+
   bench:budgets:
     desc: Set the rendering bench's budgets (tools/bench/budgets.json) from the last report in .bench/report.json - the gate machine's, five runs; task bench:budgets -- -report FILE reads another
     cmds:

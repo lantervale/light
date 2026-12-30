@@ -138,6 +138,20 @@ over budget: twice that spread, five percent at least, so a noisy measure is hel
 change, the allowance and both spreads, then the measures without a budget, and exits 3 when one is over; the gate
 runs it on each rendering PR. A budget made tighter by hand, as a phase's target is met, fails until the work lands.
 
+### Real pages before a pin
+
+A pin of ember lands only once real pages were compared with the last release. `task pages` opens a dozen in both
+lights, some very long and some of large sites, and gives a table for the pull request:
+
+```sh
+task pages -- -against /path/to/the/last/release/light
+```
+
+It counts what a reader would see: the page's height, the elements that show, those taken out of the flow, and the
+widest icon. A number that differs by more than a tenth is a difference, and the task fails. The pages are live, so
+one that differs is opened twice, nothing of them is kept, and one that was not reached is named. It takes about four
+minutes and needs the Internet.
+
 ## Development
 
 The tests need no GPU and no network: pages are served by a local test server, and clicks and keys are simulated.
