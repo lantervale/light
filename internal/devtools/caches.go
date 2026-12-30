@@ -50,6 +50,8 @@ type known struct {
 	id, name, keeps, colour string
 	// fills is set for a cache that is to be full: what it lets go of is its use, and no fault.
 	fills bool
+	// stays is set for a cache that nothing lets go of yet: its Empty does nothing, so none is offered.
+	stays bool
 }
 
 // cacheKey is a cache by its name, and whether it is shared.
@@ -114,6 +116,48 @@ var knownCaches = map[cacheKey]known{
 		name:   "Letters of light",
 		keeps:  "the window itself",
 		colour: "#d8d4c8",
+	},
+	{"kept layout", false}: {
+		id:     "layout",
+		name:   "Layout",
+		keeps:  "where the parts of a page stand",
+		colour: "#c7dbe8",
+		stays:  true,
+	},
+	{"pictures", false}: {
+		id:     "images",
+		name:   "Pictures",
+		keeps:  "the pictures of a page",
+		colour: "#e6c3a5",
+		stays:  true,
+	},
+	{"fonts read", false}: {
+		id:     "read",
+		name:   "Fonts in use",
+		keeps:  "what was read of each font",
+		colour: "#dcb9dc",
+		stays:  true,
+	},
+	{"characters of the machine's fonts", true}: {
+		id:     "machine",
+		name:   "Installed fonts",
+		keeps:  "which letters each font has",
+		colour: "#cfd8a8",
+		stays:  true,
+	},
+	{"glyph atlases on the GPU", true}: {
+		id:     "gpu-letters",
+		name:   "Letters on the GPU",
+		keeps:  "the graphics card's copies",
+		colour: "#b3b0e0",
+		stays:  true,
+	},
+	{"pictures on the GPU", true}: {
+		id:     "gpu-images",
+		name:   "Pictures on the GPU",
+		keeps:  "the graphics card's copies",
+		colour: "#e0b39a",
+		stays:  true,
 	},
 }
 
@@ -478,6 +522,10 @@ func (c *cachesTool) list() {
 	c.bin.SetAttr("aria-label", says)
 
 	listed := c.listed()
+	c.bin.RemoveAttr("disabled")
+	if !slices.ContainsFunc(listed, mayBeEmptied) {
+		c.bin.SetAttr("disabled", "")
+	}
 	rows := make([]Row, len(listed))
 	for i, cache := range listed {
 		is := knownAs(cache)
@@ -536,9 +584,13 @@ func (c *cachesTool) inOrder(listed []Cache) []Cache {
 	return ordered
 }
 
+func mayBeEmptied(cache Cache) bool { return !knownAs(cache).stays }
+
 func (c *cachesTool) emptyListed() {
 	for _, cache := range c.listed() {
-		c.empty(cache)
+		if mayBeEmptied(cache) {
+			c.empty(cache)
+		}
 	}
 	c.look()
 }
@@ -609,10 +661,13 @@ func (c *cachesTool) line(cache Cache, is known) *cacheLine {
 	if !cache.Shared {
 		scope = pageScope
 	}
-	bin := c.glyph("dt-cache-"+is.id+"-empty", "clear", "Empty "+is.name, func() {
-		c.empty(cache)
-		c.look()
-	})
+	binned := html.Span(ui.Class("dt-binned"))
+	if mayBeEmptied(cache) {
+		binned.Append(c.glyph("dt-cache-"+is.id+"-empty", "clear", "Empty "+is.name, func() {
+			c.empty(cache)
+			c.look()
+		}))
+	}
 	l.row = html.Div(
 		ui.ID("dt-cache-"+is.id),
 		ui.Class("dt-trow"),
@@ -628,7 +683,7 @@ func (c *cachesTool) line(cache Cache, is known) *cacheLine {
 		html.Span(l.limit, l.meter),
 		html.Span(l.reused, html.Span(ui.Class("dt-share"), l.share)),
 		html.Span(l.dropped),
-		html.Span(ui.Class("dt-binned"), bin),
+		binned,
 	)
 
 	return l

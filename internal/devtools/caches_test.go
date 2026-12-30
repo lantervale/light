@@ -302,3 +302,51 @@ func TestACacheOfNoKnownNameHasALineInEachScope(t *testing.T) {
 	s.expect("the shared one", s.cacheRow("new-things-shared"), "New things | shared | 1 kB | – | – | 0 |")
 	s.clean()
 }
+
+// TestACacheThatNothingLetsGoOfHasNoBin: what Empty does nothing for yet offers none.
+func TestACacheThatNothingLetsGoOfHasNoBin(t *testing.T) {
+	stays := map[string]struct {
+		cache  string
+		shared bool
+		row    string
+	}{
+		"layout":      {"kept layout", false, "Layout | page | 1 kB | – | – | 0 |"},
+		"images":      {"pictures", false, "Pictures | page | 1 kB | – | – | 0 |"},
+		"read":        {"fonts read", false, "Fonts in use | page | 1 kB | – | – | 0 |"},
+		"machine":     {"characters of the machine's fonts", true, "Installed fonts | shared | 1 kB | – | – | 0 |"},
+		"gpu-letters": {"glyph atlases on the GPU", true, "Letters on the GPU | shared | 1 kB | – | – | 0 |"},
+		"gpu-images":  {"pictures on the GPU", true, "Pictures on the GPU | shared | 1 kB | – | – | 0 |"},
+	}
+	s := showCaches(t)
+	for _, c := range stays {
+		s.caches.List = append(s.caches.List, devtools.Cache{
+			Name:   c.cache,
+			Shared: c.shared,
+			Parts:  []devtools.CachePart{{Stats: caches.Stats{Entries: 1, Bytes: kilo}}},
+		})
+	}
+	s.panel.Refresh()
+	s.frame()
+
+	for id, c := range stays {
+		s.expect(id, s.cacheRow(id), c.row)
+		if s.doc.ByID("dt-cache-"+id+"-empty") != nil {
+			t.Errorf("%s has a bin", id)
+		}
+	}
+
+	s.click("dt-caches-scope-page")
+	s.click("dt-caches-empty")
+	s.expect("emptied by the bar", strings.Join(s.emptied, ", "), "shaped runs false")
+
+	s.click("dt-caches-filter")
+	for _, letter := range "layout" {
+		s.in.AddText(letter)
+	}
+	s.frame()
+	s.frame()
+	if _, off := s.node("dt-caches-empty").Attr("disabled"); !off {
+		t.Error("the bar offers to empty what nothing lets go of")
+	}
+	s.clean()
+}
