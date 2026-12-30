@@ -777,12 +777,18 @@ of different origins share no object: what one knows of the other goes through l
 
 - **What runs**: classic scripts and modules (a module map a document), timers and `requestAnimationFrame`,
   `fetch` and `XMLHttpRequest`, the events of clicks and keys (a click goes to the document under the pointer, the
-  keys to the document last clicked in, and no other hears of them; a page's `keydown` comes before light moves the
-  focus by Tab or the arrows, presses by Enter or Space, or closes a dialog by Esc, and one it prevents does none of
-  that), `load` and `error` on an `iframe` told to the
-  document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
+  keys to the document last clicked in, the page itself as it opens, and no other hears of them), `load` and `error`
+  on an `iframe` told to the document that holds it, at any depth. An `iframe`'s `load` is told once its document's own `load` was, so a
   frame loads before the document that holds it, and `DOMContentLoaded` waits for no frame. An `iframe` a script
   puts in the page with no address loads before the script goes on.
+- **The keys** are told as Chrome tells them, before light acts: `keydown`, then `keypress` for a key that types, then
+  `beforeinput` and `input` where it changes a field, and `keyup` as the key comes up, on what has the focus then.
+  Enter clicks a button or a link as it goes down, and Space clicks as it comes up, where the focus stayed. One
+  that a script prevents does nothing: no letter, no caret moved, no page scrolled, no focus gone, no dialog closed.
+  light's own keys go to the page first too, and it may prevent them, but not a new tab, a new window, closing a tab
+  and quitting: the page hears nothing of these. On macOS the menu bar takes its keys before any window does, so a
+  page does not hear those there yet. What Backspace takes with Option or Command held has its `inputType`; a paste
+  and a cut are an `input` with none.
 - **A field with `autofocus`** takes the focus as its page opens, one in a frame too, where that frame and those around
   it are of the page's own origin. It is given once, to the first that asks, and not where something has the focus by
   then, the page was opened at a place in it, or the reader pressed in it or types an address.

@@ -146,3 +146,22 @@ func TestEscClosesTheDialogInAPopoverAlone(t *testing.T) {
 
 	assert.Equal(t, `"false true"`, d.run(`return dialog.open + " " + menu.matches(":popover-open")`))
 }
+
+// TestEscInAFieldClosesItsPopover has the page told, as from anywhere else.
+func TestEscInAFieldClosesItsPopover(t *testing.T) {
+	d := drive(t)
+	d.begin("{}")
+	d.open(siteOfOne(t, `<p id="out">outside</p><div id="menu" popover><input id="search"></div><script>
+		const said = [];
+		menu.addEventListener("beforetoggle", (e) => said.push(e.newState));
+	</script>`))
+	d.ok("POST", "/{s}/element/"+d.find("#out")+"/click", "{}")
+	d.run(`menu.showPopover(); search.focus()`)
+	d.frame()
+
+	d.ok("POST", "/{s}/actions", keys("a", "\uE00C"))
+	d.frame()
+
+	const state = `return said + " " + search.value + " " + menu.matches(":popover-open")`
+	assert.Equal(t, `"open,closed a false"`, d.run(state))
+}

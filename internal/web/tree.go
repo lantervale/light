@@ -82,6 +82,9 @@ type Tree struct {
 	// ui acts on it, on the focused element, else the open modal dialog,
 	// else the body, and reports whether ui must not act on it.
 	Pressed func(e ui.Event) bool
+	// Released, when set, is told of each key let go of in the page, and
+	// reports whether ui must not click by it.
+	Released func(e ui.Event) bool
 	// Selected, when set, is told that the text selected in the page
 	// changed.
 	Selected func()
@@ -342,13 +345,19 @@ func (t *Tree) hearSelection(page *webdom.Node) {
 }
 
 // hearKeys has Pressed told of each key pressed in the page before ui
-// acts on it, and keeps ui from acting on the keys it says to.
+// acts on it, and keeps ui from acting on the keys it says to, and
+// Released of each let go of.
 func (t *Tree) hearKeys(page *webdom.Node) {
 	ui.OnKey(func(e ui.Event) {
 		if t.Pressed == nil {
 			return
 		}
 		if t.Pressed(e) {
+			e.PreventDefault()
+		}
+	}).Apply(page)
+	ui.OnKeyUp(func(e ui.Event) {
+		if t.Released != nil && t.Released(e) {
 			e.PreventDefault()
 		}
 	}).Apply(page)
@@ -505,8 +514,9 @@ func (t *Tree) RemoveAttr(n *webdom.Node, name string) {
 	t.rehold(n)
 }
 
-// Keys are the modifier keys held with a key or a click.
-type Keys struct{ Ctrl, Shift, Alt, Meta bool }
+// Keys are the modifier keys held with a key or a click, and whether the key is one held down
+// that the system repeats.
+type Keys struct{ Ctrl, Shift, Alt, Meta, Repeat bool }
 
 // heard has what ui tells field's handlers told to the page's scripts.
 // Enter in a one-line field, or with the shortcut modifier in a
@@ -519,7 +529,7 @@ func heard(field *ui.Node) {
 		if e.Key != input.KeyEnter && e.Key != input.KeyPadEnter || b.tree.Heard == nil {
 			return
 		}
-		held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super}
+		held := Keys{Ctrl: e.Control, Shift: e.Shift, Alt: e.Alt, Meta: e.Super, Repeat: e.Repeat}
 		textarea := field.TagName() == tagTextarea
 		switch {
 		case submitsImplicitly(field), textarea && e.Command:

@@ -1,60 +1,79 @@
-## light v0.2.19
+## light v0.2.20
 
 light is a small web browser written from scratch in Go on the [ember](https://github.com/lantervale/ember) engine.
 It fetches a page, builds it, lays it out and draws it with its own HTML and CSS code: there is no WebKit, Blink or
 Gecko in it. Scripts run in V8 on macOS, Linux and Windows. It is a demo of how far ember's UI goes on real pages,
 not a browser to live in.
 
-## Two faults of v0.2.18, repaired
+## Leave it open
 
-- **light could close by itself on some pages.** It no longer does. If you use v0.2.18 or an older version, please update.
-- **Buttons that did nothing.** On sites that prepare a dialog, a menu or a tab and show it some seconds later, its
-  buttons could be dead. They answer now, however long they waited.
+**In v0.2.19 and before, light could take more and more memory for as long as it was open.** On a Mac it could come to
+many gigabytes. If you keep light open for long, please update. Three faults are repaired:
+
+- **Pictures of a page waited in line** when the graphics chip was slower than light, and the line had no end.
+- **A light behind other windows used a whole processor core** on a Mac when its page had something moving. It keeps
+  the screen's pace now, as it does in front.
+- **What light handed to a page's scripts was kept** until the page was closed. It is let go of at once.
+
+With the three repaired, a light left open on a page where v0.2.19 had come to 14 GB stayed level at 485 MB for an hour
+and a half. That was a build made during the work, in a window on a Mac; the released code has the same three repairs.
+
+All these figures are from Macs. On Windows, light no longer queues frames without end where the graphics chip falls
+behind; its memory was not measured on a PC.
+
+**Closing tabs gives their memory back**, about a second later. With six long Wikipedia articles open and five of them
+closed, light went from about 1,370 MB to 540 on a Mac with an M4.
 
 ## What is new
 
-It is built on ember at commit [f794ff3f](https://github.com/lantervale/ember/commit/f794ff3f9d19).
+It is built on ember at commit [2de3944f](https://github.com/lantervale/ember/commit/2de3944f2186).
 
-**The page inside light is made anew.** light kept each page twice, once for its scripts and once for the screen, and
-held the two in step. There is one now. You see little of it: what a script changes is what shows, and there is less
-to go wrong.
+**The Caches tab, in the developer tools**
 
-**What you see on pages**
+- It shows what light keeps in memory so as to draw faster: how much each cache holds, its limit, how often it was of
+  use and what it dropped. The pages you left, kept for Back and Forward, are in it too.
+- The bin at the end of a line empties that cache. A click on a line tells more of it, and Record draws its last minute.
+- It takes the place of the list in `light://tuning`, where the limits stay.
 
-- A carousel no longer slides out of its own box.
-- Icons that a page keeps in one place and uses in many are drawn, and so are those a script makes. Icons sized by their box are whole.
-- Bootstrap's documentation, and other pages with a grid in a grid, fit the window.
-- Old pages, without today's doctype, are read as browsers read them.
-- Controls with a border or a background of the page's own, colours that fade, ligatures of the Mac's own fonts and
-  many smaller things are as in Chrome.
-- A press between the cells of a table lands on the table, as in Chrome.
-- A page shows the pictures, the frames and the downloads that its scripts made.
+**Forms**
+
+- A page can write in a field while you type in it, and puts an emoji or a bold mark where your caret is.
+- A "select all" box shows a dash when only some of its list is ticked.
+- A box you ticked stays ticked when a script sets its `checked` attribute again, as some frameworks do.
+- A page hears your click on a box or a button before it takes effect, and can refuse it.
+- In a list where you can choose several, a page knows and sets each choice.
+- "Show password" shows it.
+
+**Back and Forward**
+
+- Back gives you what you had typed in a page's fields, passwords left out.
+- Back to the answer of a form shows that answer again. light never sends a form a second time without asking you.
+- The pages your tabs left take about 256 MB together at most, and `light://tuning` sets it.
+
+**Menus and dialogs**
+
+- A page's button can open a dialog or a menu without a script.
+- Escape closes one menu or dialog at a time, the newest first, and the page is told. It closed the dialog
+  around a menu too.
 
 **The keyboard**
 
-- A page has the keyboard as it opens, without a click in it first, and so has a field that asks for it (`autofocus`).
-- The arrows and the space bar scroll the page. An arrow jumped to the next link before.
-- Tab leaves a text field, and selects what is in the next one.
-- Enter and Space click a page's buttons and links, and Escape, ranges, numbers and lists do what they do in Chrome.
+- A page hears every key before light acts on it, also in a text field, and can prevent it: the arrows can walk a
+  site's list of suggestions. A few keys stay light's own, as those for a new tab or to quit.
+- Space clicks a button as it comes up, as in Chrome, and not if you moved away while you held it.
+- On a Mac, Home, End and the page keys scroll the page from a text field.
+- Tab stops at a list that scrolls, and the arrows scroll it.
 
-**Long pages**
+**What you see on pages**
 
-- Long articles show whole: a page is read up to 200,000 elements, where v0.2.18 stopped at 8,000.
-- Where the end of a page is missing, a bar says so.
-
-**The Tuning page, `light://tuning`**
-
-- Three presets are new: Quality, Balanced and Speed, with the values they set. So is how long a page may be. Each value
-  says what a higher and a lower one does.
-- What each cache holds, with a button that empties it.
-
-**For pages with scripts**
-
-- A slider or a map follows the pointer until you let go, also outside of it.
-- Shadow trees take slots, events and custom elements, and markup can declare them. **What is in one is not drawn yet.**
-- A form with a wrong field is not sent. A field in a table is of the form it was written in.
-- A script that selects in a text field gets the selection a browser gives, with its direction.
-- `elementFromPoint` answers for the page as it is at that moment, which drag and drop relies on.
+- Icons and charts that a script writes as text into an `svg` are drawn. Their place was empty.
+- A `style` inside an `svg` counts for the page, though not yet for the shapes of another `svg`.
+- A very long paragraph is laid out in about half a second where it took sixteen (1.5 MB of text, on a Mac).
+- An `svg` keeps its proportions when the page fits it to a width, and so do pictures in a row.
+- Pages whose scripts freeze their elements, as some libraries that keep a page's state do, work. Their scripts stopped
+  with an error.
+- A page without a title is no longer named after its first icon.
+- How much of a very long page's text is read is a value of `light://tuning` now.
 
 ## What to download
 
@@ -106,6 +125,18 @@ runs them on your machine only.
 
 ## Known limits
 
+New in this version, or found while checking it:
+
+- When a script turns a text field into a search field, or back, the caret jumps to the end of the text (#686).
+- What a script writes into a `template` that stands inside an `svg` is lost (#687).
+- A press outside a page's menu closes it, but the page is not told: its menu button can still look open (#677).
+- A number or date field keeps a text that a script gives it and that is no number or date, where Chrome empties it. A
+  colour field reads `#ff0000` and not `red`, which it takes for black (#669).
+- 21 web platform checks that passed on v0.2.19 fail now. Most are the first two lines here, and fields that a script
+  turns into a colour field or a radio button.
+
+As before:
+
 - No notarization on macOS, no installer or package on Linux or Windows, no automatic update.
 - No cache but for fonts, no sign-in prompt (401, 407), no AVIF, and `window.open` opens nothing.
 - **What is inside a web component's shadow tree is not drawn** (#267). Sites built on them can look empty in places.
@@ -116,14 +147,10 @@ runs them on your machine only.
   close it (#590).
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
-- A few web platform checks that passed on v0.2.18 fail now, most of them on XML pages or on the look of a drop-down
-  list. The [table in the pull request](https://github.com/lantervale/light/pull/589) names each with its reason, and
-  [the known losses](https://github.com/lantervale/light/blob/main/tools/wpt/losses.md) say which stay.
-- A page's scripts hear the letters and Enter in a text field, and no other key: the arrows do not move through a site's
-  suggestions and Escape does not close them (#625).
-- The macOS app for Apple silicon was built from this code and run by hand before the release: pages, forms, the
-  keyboard, a dialog, Back and Forward, a very long page, Tuning and the settings. The archives themselves were built
-  and not run.
+- On macOS a page's scripts do not hear the keys of light's own menus, as Cmd+F, and hear nothing of a word while an
+  input method composes it.
+- Before the release this code was tested on a Mac with Apple silicon, without a window: all its own tests, and
+  many of the web platform's beside v0.2.19. The archives themselves were built and not run.
 
 The reference lists [what it does not do](https://github.com/lantervale/light/blob/main/docs/reference.md#what-it-does-not-do) in full.
 

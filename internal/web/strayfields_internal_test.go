@@ -70,11 +70,21 @@ func strayUnder(n *webdom.Node) []string {
 	return found
 }
 
+// The allocations counted are those of the whole process, a few hundred of them not the parse's:
+// the limit is far above these, and far below what a second parse adds.
 func TestAPageOfOneFormIsParsedOnce(t *testing.T) {
-	made := func(around string) float64 {
-		page := "<" + around + "><input name=q><button>Go</button></" + around + ">" + article()
-		return testing.AllocsPerRun(5, func() { _, _, _, _ = parseUpTo(page, true, PageElements) })
+	made := func(markup string) float64 {
+		page := markup + article()
+		parse := func() { _, _, _, _ = parseUpTo(page, true, PageElements) }
+
+		return testing.AllocsPerRun(5, parse)
 	}
 
-	assert.InDelta(t, made("div"), made("form"), 100)
+	noForm := made(`<div><input name=q><button>Go</button></div>`)
+	oneForm := made(`<form><input name=q><button>Go</button></form>`)
+	strayField := made(`<table><form><tr><td><input name=q></td></tr></form></table>`)
+
+	limit := 1.25 * noForm
+	assert.Less(t, oneForm, limit, "a page of one form is parsed once")
+	assert.Greater(t, strayField, limit, "a page with a stray field is parsed twice")
 }

@@ -16,12 +16,12 @@ const keyed = `<title>Keys</title><button id="button">Button</button>
 	<input type="checkbox" id="checkbox"><input type="radio" id="radio" name="r"><a id="link" href="#there">Link</a>
 	<details id="details"><summary id="summary">Summary</summary>More</details><p id="end">end</p>
 	<script>const heard = [];
-	let stop = "", away = false;
+	let stop = "", away = "";
 	for (const type of ["keydown", "keypress", "keyup", "click", "input", "change", "submit"]) {
 		addEventListener(type, (e) => {
 			heard.push(type + ":" + e.target.id + (type === "click" ? " " + e.detail + e.pointerType + e.isTrusted : ""));
 			if (type === "submit" || type === stop) e.preventDefault();
-			if (type === "keydown" && away) document.getElementById("link").focus();
+			if (type === "keydown" && away) document.getElementById(away).focus();
 		});
 	}
 	const ready = (id) => { document.getElementById(id).focus(); heard.length = 0; };
@@ -123,14 +123,22 @@ func TestAKeyPreventedClicksNothing(t *testing.T) {
 	}
 }
 
-func TestAKeyWhoseFocusMovesAwayClicksNothing(t *testing.T) {
-	s := keyedPage(t)
-	s.does("", `away = true`)
-	if got, want := s.typesOn("button", input.KeyEnter), "keydown:button, keypress:link, keyup:link"; got != want {
-		t.Errorf("got %s, want %s", got, want)
-	}
-	if got := s.within("", `location.hash`); got != "" {
-		t.Errorf("the link that took the focus was followed to %s", got)
+// Chrome 158 has a link follow the keydown it heard, and all else click by the keypress, which goes
+// to what has the focus by then.
+func TestEnterWhoseFocusMovesClicksWhatTookItButALink(t *testing.T) {
+	for _, c := range [][3]string{
+		{"button", "link", "keydown:button, keypress:link, keyup:link"},
+		{"link", "button", "keydown:link, keypress:button, click:button 0true, keyup:button"},
+		{"button", "inputbutton", "keydown:button, keypress:inputbutton, click:inputbutton 0true, keyup:inputbutton"},
+	} {
+		s := keyedPage(t)
+		s.does("", `away = "`+c[1]+`"`)
+		if got := s.typesOn(c[0], input.KeyEnter); got != c[2] {
+			t.Errorf("from the %s to the %s: %s, want %s", c[0], c[1], got, c[2])
+		}
+		if got := s.within("", `location.hash`); got != "" {
+			t.Errorf("from the %s to the %s, the link was followed to %s", c[0], c[1], got)
+		}
 	}
 }
 

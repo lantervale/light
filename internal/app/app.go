@@ -171,6 +171,8 @@ type Screen struct {
 	// completing is the list under the address field while it is typed
 	// in (complete.go).
 	completing completion
+	// wanted is what the keys pressed ask of light, until the page heard them (heeded).
+	wanted []doing
 	// inTools is whether the last press was in the developer tools, which
 	// then keep the keyboard (lendKeys).
 	inTools bool
@@ -500,6 +502,7 @@ func (s *Screen) tick() {
 	s.followPicked()
 	s.followFind()
 	s.followSendAgain()
+	s.heeded()
 	s.runScripts()
 	s.tellCut()
 	s.lendKeys()

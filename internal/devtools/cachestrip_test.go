@@ -1,6 +1,7 @@
 package devtools_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +35,31 @@ func TestTheMemoryRowHasABlockACacheAsWideAsWhatItHolds(t *testing.T) {
 		t.Errorf("4 MB beside 1.5 MB are %v by %v", shaped, sheets)
 	}
 	s.expect("the pointer on one", titleOf(s.node("dt-cache-shaped-block")), "Shaped text 4 MB")
+	s.clean()
+}
+
+func TestABlockKeepsItsStyleWhileItsCacheHoldsAboutAsMuch(t *testing.T) {
+	s := showCaches(t)
+	styleOf := func() string {
+		style, _ := s.node("dt-cache-shaped-block").Attr("style")
+
+		return style
+	}
+	before := styleOf()
+	at := slices.IndexFunc(s.caches.List, func(cache devtools.Cache) bool { return cache.Name == "shaped runs" })
+	shaped := &s.caches.List[at].Parts[0]
+
+	shaped.Bytes += 100
+	s.panel.Refresh()
+	s.frame()
+	s.expect("the style with 100 bytes more", styleOf(), before)
+
+	shaped.Bytes += 4 * mega
+	s.panel.Refresh()
+	s.frame()
+	if styleOf() == before {
+		t.Errorf("4 MB more leave the style %q", before)
+	}
 	s.clean()
 }
 

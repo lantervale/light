@@ -1,0 +1,12 @@
+<!DOCTYPE html><title>keys</title><style>body{height:3000px;margin:0}</style><body><div id=box></div>
+<script>let h=[],stop="";
+const say=e=>{const w=e.target.id||e.target.nodeName;let d="";
+if(e.type==="keydown"||e.type==="keyup"||e.type==="keypress")d=`(${e.key},${e.code},${e.keyCode}${e.charCode?",c"+e.charCode:""}${e.shiftKey?",shift":""}${e.metaKey?",meta":""}${e.ctrlKey?",ctrl":""}${e.altKey?",alt":""})`;
+if(e.type==="beforeinput"||e.type==="input")d=`(${e.inputType},${e.data})`;
+h.push(e.type+d+"@"+w);if(e.type===stop)e.preventDefault()};
+for(const t of["keydown","keypress","beforeinput","input","change","keyup","click","submit"])addEventListener(t,say,true);
+const el=id=>document.getElementById(id);
+const reset=(id,on)=>{stop=on;scrollTo(0,300);box.innerHTML='<form id=f onsubmit="return false"><input id=i value=abc></form><textarea id=t>one\ntwo</textarea><select id=s><option>1<option selected>2<option>3</select><input id=c type=checkbox><button id=b>b</button><a id=a href="#x">a</a><div id=d tabindex=0>d</div>';
+if(id){el(id).focus({preventScroll:true});if(id==="i"||id==="t")el(id).setSelectionRange(1,1)}h=[]};
+const tell=()=>{const a=document.activeElement;const r=h.join(" ")+" | "+(a.id||a.nodeName)+" i="+i.value+","+i.selectionStart+" t="+t.value.replace(/\n/g,"/")+","+t.selectionStart+" s="+s.selectedIndex+" c="+c.checked+" y="+(scrollY===300?"stays":scrollY<300?"up":"down");h=[];return r}
+</script>

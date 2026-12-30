@@ -12,6 +12,7 @@ import (
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/keyboard"
 	"github.com/lantervale/light/pkg/webdriver"
 )
 
@@ -65,16 +66,14 @@ func modifier(k input.Key) bool {
 }
 
 // keyOf is the key of the keyboard that types r, false for a
-// character no key of a US keyboard types alone.
+// character no key of a US keyboard types.
 func keyOf(r rune) (input.Key, bool) {
 	if k, named := special[r]; named {
 		return k, true
 	}
-	upper := unicode.ToUpper(r)
-	if upper == ' ' || (upper >= '0' && upper <= '9') || (upper >= 'A' && upper <= 'Z') {
-		return input.Key(upper), true
-	}
-	return 0, false
+	k, _, known := keyboard.Typing(r)
+
+	return k, known
 }
 
 func (d *Driver) hold(in *input.State, k input.Key, down bool) {
@@ -324,29 +323,16 @@ func (d *Driver) typing(f *flow, text string) {
 		}
 		held = nil
 	}
-	var plain []rune
-	flush := func() {
-		if len(plain) == 0 {
-			return
-		}
-		typed := plain
-		plain = nil
-		f.do(func() error {
-			for _, r := range typed {
-				in().AddText(r)
-			}
-			return nil
-		}).frames(1)
-	}
+	keys := typist{d: d, f: f, last: input.KeyUnknown}
 	for _, r := range text {
 		k, named := special[r]
 		switch {
 		case r == '':
-			flush()
+			keys.flush()
 			chord = false
 			f.do(func() error { lift(); return nil }).frames(1)
 		case named && modifier(k):
-			flush()
+			keys.flush()
 			chord = chord || (k != input.KeyLeftShift && k != input.KeyRightShift)
 			f.do(func() error {
 				d.hold(in(), k, true)
@@ -354,7 +340,7 @@ func (d *Driver) typing(f *flow, text string) {
 				return nil
 			}).frames(1)
 		case named:
-			flush()
+			keys.flush()
 			tap(k)
 		default:
 			if typed, known := typedBy[r]; known {
@@ -364,11 +350,44 @@ func (d *Driver) typing(f *flow, text string) {
 				tap(key)
 				continue
 			}
-			plain = append(plain, r)
+			keys.types(r)
 		}
 	}
-	flush()
+	keys.flush()
 	f.do(func() error { lift(); return nil }).frames(2)
+}
+
+// typist types characters by their keys: each goes down as the one before it comes up, unless both
+// are of one key.
+type typist struct {
+	d *Driver
+	f *flow
+	// last is the key that is down, input.KeyUnknown for none.
+	last input.Key
+}
+
+func (t *typist) types(r rune) {
+	k, known := keyOf(r)
+	if known && k == t.last {
+		t.flush()
+	}
+	up := t.last
+	t.f.do(func() error { return t.d.types(r, up) }).frames(1)
+
+	t.last = input.KeyUnknown
+	if known {
+		t.last = k
+	}
+}
+
+// flush lets go of the key that is down.
+func (t *typist) flush() {
+	if t.last == input.KeyUnknown {
+		return
+	}
+	up := t.last
+	t.last = input.KeyUnknown
+	t.f.do(func() error { return t.d.letsGo(up) }).frames(1)
 }
 
 // PerformActions plays the sources tick by tick through the window's
@@ -433,12 +452,50 @@ func (d *Driver) key(action webdriver.Action) error {
 		r = typed
 	}
 	if _, named := special[r]; down && !named && unicode.IsPrint(r) {
-		if live, failed := d.document(s); failed == nil {
-			d.listening(s, live)
-		}
-		in.AddText(r)
+		d.adds(s, r)
 	}
 	return nil
+}
+
+// types has the character r typed by its key, which goes down as up, the one before it, comes up.
+func (d *Driver) types(r rune, up input.Key) error {
+	s, err := d.window()
+	if err != nil {
+		return err
+	}
+	in := s.win.Input()
+	if up != input.KeyUnknown {
+		d.hold(in, up, false)
+	}
+	if k, known := keyOf(r); known {
+		d.hold(in, k, true)
+	}
+	d.adds(s, r)
+
+	return nil
+}
+
+func (d *Driver) letsGo(k input.Key) error {
+	s, err := d.window()
+	if err != nil {
+		return err
+	}
+	d.hold(s.win.Input(), k, false)
+
+	return nil
+}
+
+// adds is the character r coming to the window, which the scripts hear of from the driver where
+// no key of the keyboard types it.
+func (d *Driver) adds(s *Screen, r rune) {
+	live, failed := d.document(s)
+	if failed == nil {
+		d.listening(s, live)
+	}
+	s.win.Input().AddText(r)
+	if _, known := keyOf(r); !known && failed == nil {
+		live.rt.Key(string(r), "", s.held())
+	}
 }
 
 // pointing adds a pointer's move, or a wheel's scroll at a point.

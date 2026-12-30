@@ -17,6 +17,7 @@ import (
 
 	"github.com/lantervale/ember/clock"
 	"github.com/lantervale/ember/geom"
+	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
 	"github.com/lantervale/light/internal/web"
@@ -187,6 +188,9 @@ type Host struct {
 	// Held is where a frame's document is shown, for what comes in view
 	// of it; without it the page is its tab's.
 	Held func() *Holder
+	// Keeps, when set, reports whether a key pressed is the browser's alone: the page hears
+	// nothing of it.
+	Keeps func(e ui.Event) bool
 	// Hears, when set, reports whether the page hears the keys pressed
 	// in the window: the last press was in it and nothing is over it.
 	Hears func() bool
@@ -292,6 +296,11 @@ type Runtime struct {
 	// press is the pointer held down in the page, nil while it is up
 	// (press.go).
 	press *press
+	// keysDown are the keys the scripts heard go down and not come up, and editing what the last
+	// changes (keys.go). keysStopped are those the scripts prevented as they last went down.
+	keysDown    map[device.Key]stroke
+	keysStopped map[device.Key]bool
+	editing     edit
 	// carried is set as the page's script takes a click on itself (press.go).
 	carried bool
 	// capture is the element the pointer was given to (capture.go).
@@ -391,11 +400,13 @@ type Runtime struct {
 	// byKey is what a key clicked last, until ui acts on that key
 	// (keyclicks.go).
 	byKey *ui.Node
+	// spaced is what Space went down on, until it comes up (keyclicks.go).
+	spaced *ui.Node
+	// spaceLeft is what Space went down on where a script prevented it, until it comes up.
+	spaceLeft *ui.Node
 	// breaking is the textarea whose line ui breaks for an Enter scripts
-	// let be, until the input it makes is told to them, and broke the
-	// keys held with it (events.go).
+	// let be, until the input it makes is told to them.
 	breaking *ui.Node
-	broke    Keys
 	// bases is the page's use of its site's databases (indexeddb.go),
 	// and assisting what it asked of the model (translator.go).
 	bases     bases
@@ -422,6 +433,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		page: page, doc: page.Tree.Document(), tree: page.Tree, began: clock.Now(),
 		handles: newHandles(host.Kin.numbers()), selectors: map[string]selectors{}, stores: map[string]Storage{},
 		requests: map[int]func(){}, kept: map[int]bool{}, loaded: newModuleMap(),
+		keysDown: make(map[device.Key]stroke), keysStopped: make(map[device.Key]bool),
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
@@ -460,7 +472,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 		return nil, err
 	}
 	page.Tree.Activate, page.Tree.Heard, page.Tree.Submit, page.Tree.Break = r.activate, r.heard, r.submit, r.breakLine
-	page.Tree.Pressed, page.Tree.Selected, page.Tree.Written = r.pressed, r.selectionMoved, r.uiWrote
+	page.Tree.Pressed, page.Tree.Released = r.pressed, r.released
+	page.Tree.Selected, page.Tree.Written = r.selectionMoved, r.uiWrote
 	return r, nil
 }
 
@@ -693,17 +706,14 @@ func (r *Runtime) frame() bool {
 		return true
 	}
 	r.activation = activation{}
+	r.editing = edit{}
 	r.watches.told = false
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
 	began := r.sheets.changes
 	waiting := r.waiting
 	r.waiting = nil
-	if field := r.breaking; field != nil {
-		r.breaking = nil
-		held := r.broke
-		waiting = append(waiting, func() { r.Fire(field, "keyup", enter(held)) })
-	}
+	r.breaking = nil
 	for _, run := range waiting {
 		run()
 	}
@@ -864,7 +874,8 @@ func (r *Runtime) Close() {
 	if r.host.Objects != nil {
 		r.host.Objects.Forget()
 	}
-	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break, r.tree.Pressed = nil, nil, nil, nil, nil
+	r.tree.Activate, r.tree.Heard, r.tree.Submit, r.tree.Break = nil, nil, nil, nil
+	r.tree.Pressed, r.tree.Released = nil, nil
 	r.tree.Written = nil
 	r.entry.Release()
 	r.ctx.Close()
