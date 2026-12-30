@@ -115,14 +115,14 @@ const cssClosed = (text) => {
 
 const cssComment = String.raw`\/\*(?:[^*]|\*(?!\/))*\*\/`;
 const leadingComments = new RegExp(String.raw`^(?:\s|${cssComment})+`);
-const onlyComments = new RegExp(String.raw`^(?:\s*${cssComment}\s*)+;$`);
+const onlyComments = new RegExp(String.raw`^\s*(?:${cssComment}\s*)+;$`);
 
 // givenParts are the parts of a text that a script gives as one rule,
 // closed, and without the comments around them.
 const givenParts = (text) => {
-  const parts = nestedParts(cssClosed(text)).filter((part) => !onlyComments.test(part.text));
+  const begun = cssClosed(text).replace(leadingComments, "");
 
-  return parts.map(({ kind, text }) => ({ kind, text: text.replace(leadingComments, "") }));
+  return nestedParts(begun).filter((part) => !onlyComments.test(part.text));
 };
 
 // endsUnblocked finds a rule that has no block, and that a script may

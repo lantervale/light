@@ -221,3 +221,18 @@ func TestABraceInACommentOpensNoBlock(t *testing.T) {
 
 	assert.Equal(t, "red", askedOfASheet(t, "@media all { p {} }", script))
 }
+
+// TestManyCommentsAroundARuleCostNothing puts in more than a pattern that tries every way to share
+// out the blanks between them ends with in the time that a page has.
+func TestManyCommentsAroundARuleCostNothing(t *testing.T) {
+	const script = `
+		const comments = " /* x */ ".repeat(40);
+		const [group] = rules;
+		group.insertRule(comments + "a { color: red }" + comments, 0);
+		sheet.insertRule(comments + "b { color: red }" + comments, 0);
+		sheet.insertRule(comments + "@layer c;" + comments, 0);
+
+		return [rules[0].cssText, rules[1].selectorText, rules[2].cssRules[0].selectorText].join(" ");`
+
+	assert.Equal(t, "@layer c; b a", askedOfASheet(t, "@media all { p {} }", script))
+}
