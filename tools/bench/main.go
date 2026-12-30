@@ -43,6 +43,8 @@ func run(args []string) int {
 		err = runBuild(ctx, args[1:])
 	case "record":
 		err = runRecord(ctx, args[1:])
+	case "looks":
+		err = runLooks(ctx, args[1:])
 	case "run":
 		err = runRun(ctx, args[1:])
 	case "budgets":
@@ -69,6 +71,7 @@ var errOverBudget = errors.New("bench: over budget")
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: bench build [-out BIN]")
 	fmt.Fprintln(os.Stderr, "       bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
+	fmt.Fprintln(os.Stderr, "       bench looks [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
 	fmt.Fprintln(os.Stderr, "       bench run [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-out FILE]"+
 		" [-pages a,b] [-scenarios a,b] [-fps N] [-check] [-budgets FILE]")
 	fmt.Fprintln(os.Stderr, "       bench budgets [-report FILE] [-out FILE]")
@@ -88,23 +91,44 @@ func pageNames() []string {
 
 // runRecord parses the record command's flags and records.
 func runRecord(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("record", flag.ContinueOnError)
 	r := &recorder{}
+	names, err := r.asked(ctx, "record", args)
+	if err != nil {
+		return err
+	}
+
+	return r.record(ctx, names)
+}
+
+// runLooks parses the looks command's flags and keeps how the recorded pages look.
+func runLooks(ctx context.Context, args []string) error {
+	r := &recorder{}
+	names, err := r.asked(ctx, "looks", args)
+	if err != nil {
+		return err
+	}
+
+	return r.looks(ctx, names)
+}
+
+// asked sets r as the flags of a command say, and is the pages named after them.
+func (r *recorder) asked(ctx context.Context, command string, args []string) ([]string, error) {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.StringVar(&r.corpus, "corpus", ".bench/corpus", "the folder the recordings go in")
 	flags.StringVar(&r.light, "light", ".bench/light", "the light driven through the pages")
 	flags.IntVar(&r.replayPort, "replay-port", 8453, "the port the replay records on")
 	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
 	if err := flags.Parse(args); err != nil {
-		return err
+		return nil, err
 	}
 
 	root, err := moduleRoot(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	r.root = root
 
-	return r.record(ctx, flags.Args())
+	return flags.Args(), nil
 }
 
 // runRun parses the run command's flags, runs the bench and prints its
@@ -130,7 +154,7 @@ func runRun(ctx context.Context, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	r.pages, r.scenarios = splitList(pages), splitList(scenarios)
+	r.pages, r.scenarios, r.checked = splitList(pages), splitList(scenarios), checked
 
 	root, err := moduleRoot(ctx)
 	if err != nil {

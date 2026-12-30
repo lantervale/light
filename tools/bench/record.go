@@ -41,7 +41,7 @@ func recordingPauses() pauses {
 }
 
 // record records the pages named, every recording of the corpus with
-// none, then writes the corpus's sums.
+// none, with how it looks, then writes the corpus's sums.
 func (r *recorder) record(ctx context.Context, names []string) error {
 	pages := corpus()
 	chosen, err := chosenRecordings(pages, names)
@@ -55,6 +55,9 @@ func (r *recorder) record(ctx context.Context, names []string) error {
 	for _, p := range chosen {
 		log.Printf("bench: recording %s", p.Recording)
 		if err = r.recordPage(ctx, p); err != nil {
+			return err
+		}
+		if err = r.keep(ctx, p); err != nil {
 			return err
 		}
 	}
