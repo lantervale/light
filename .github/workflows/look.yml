@@ -29,8 +29,6 @@ env:
   CGO_ENABLED: '1'
   CGO_CXXFLAGS: -nostdinc++
   EMBER_WGPU_FALLBACK: '1'
-  # How long a picture is waited for: on Windows many never come, and look tries again.
-  EMBER_READ_TIMEOUT: 10s
 
 jobs:
   look:
@@ -43,15 +41,11 @@ jobs:
             light: dist/light
             library: libwgpu_native.so
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
-          # Its software adapter often never gives a picture back (lantervale/ember#1337): then this half
-          # fails, which the log says, and the run does not.
           - os: windows-latest
             light: dist/light.exe
             library: wgpu_native.dll
-            mayFail: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    continue-on-error: ${{ matrix.mayFail || false }}
     defaults:
       run:
         shell: bash

@@ -8,7 +8,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"time"
@@ -61,31 +60,6 @@ func run(light, out string, v view) error {
 	}
 
 	return nil
-}
-
-// windowsTries is how often a window is asked for its picture on Windows, where most first ones got
-// no answer.
-const windowsTries = 6
-
-// triesOn is how often a picture is tried on a system. On Windows a software adapter often never
-// answers for the picture it drew (lantervale/ember#1337).
-func triesOn(system string) int {
-	if system == "windows" {
-		return windowsTries
-	}
-
-	return 1
-}
-
-// tried runs take until it ends well, so many times at most, and says in log when it has to again.
-func tried(times int, log io.Writer, take func() error) error {
-	err := take()
-	for again := 1; err != nil && again < times; again++ {
-		_, _ = fmt.Fprintf(log, "look: no picture, trying again: %v\n", err)
-		err = take()
-	}
-
-	return err
 }
 
 // selectors are those of a list, a semicolon between two.
