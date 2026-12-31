@@ -12,11 +12,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lantervale/light/tools/internal/driver"
+	"github.com/lantervale/light/tools/internal/layout"
 )
 
 // github is the layout of a repository's page, as it should be.
-func github() layout {
-	return layout{Elements: 6176, Shown: 3000, Positioned: 62, Icon: 32, Height: 23_060}
+func github() layout.Layout {
+	return layout.Layout{Elements: 6176, Shown: 3000, Positioned: 62, Icon: 32, Height: 23_060}
 }
 
 // lightWith is a session on a driver whose page is of so many elements, an absolute one in ten, and is
@@ -61,10 +62,10 @@ func lightWith(t *testing.T, elements, grows int) *driver.Session {
 }
 
 func TestALongPageIsWalkedInParts(t *testing.T) {
-	got, err := measured(t.Context(), lightWith(t, 3500, 0))
+	got, err := layout.Of(t.Context(), lightWith(t, 3500, 0))
 
 	require.NoError(t, err)
-	assert.Equal(t, layout{Elements: 3500, Shown: 3500, Positioned: 350, Icon: 30, Height: 5000}, got)
+	assert.Equal(t, layout.Layout{Elements: 3500, Shown: 3500, Positioned: 350, Icon: 30, Height: 5000}, got)
 }
 
 func TestAPageIsMeasuredOnceItStaysAsItIs(t *testing.T) {
@@ -91,7 +92,7 @@ func TestWhatALivePageChangesIsNoDifference(t *testing.T) {
 }
 
 func TestASmallPageThatLosesAPartDiffers(t *testing.T) {
-	small := layout{Elements: 197, Shown: 175, Positioned: 2, Height: 3490}
+	small := layout.Layout{Elements: 197, Shown: 175, Positioned: 2, Height: 3490}
 	less := small
 	less.Shown -= 20
 
@@ -117,7 +118,7 @@ func TestAPageThatNeitherLightShowsWasNotReached(t *testing.T) {
 
 // TestAPageLaidOverItselfDiffers has the numbers of github.com while an empty :is() matched all of it.
 func TestAPageLaidOverItselfDiffers(t *testing.T) {
-	broken := layout{Elements: 6191, Shown: 6100, Positioned: 6159, Icon: 1024, Height: 1785}
+	broken := layout.Layout{Elements: 6191, Shown: 6100, Positioned: 6159, Icon: 1024, Height: 1785}
 
 	names := row{before: github(), after: broken}.differences()
 
