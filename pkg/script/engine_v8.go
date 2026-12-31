@@ -97,6 +97,10 @@ type context struct {
 	// rejected are the promises rejected with no handler since the
 	// outermost run began.
 	rejected []rejection
+	// tell is the script's function told of them in the place of
+	// Options.Rejected, and heeded those handled once it was.
+	tell   *function
+	heeded []*v8.Promise
 	// answered is what the last bound function gave back, the engine's
 	// own by the time of the next call.
 	answered *v8.Value
@@ -117,7 +121,16 @@ func (c *context) forget() {
 
 type rejection struct {
 	promise *v8.Promise
+	reason  *v8.Value
 	err     *Error
+}
+
+// release lets go of what the engine keeps for r.
+func (r rejection) release() {
+	r.promise.Release()
+	if r.reason != nil {
+		r.reason.Release()
+	}
 }
 
 // New makes a Context with nothing bound.
@@ -426,6 +439,21 @@ func (c *context) within(enter func() error) error {
 // noBudget is the budget of a run that has none.
 const noBudget = 24 * time.Hour
 
+func (c *context) Promises() {
+	if c.ctx == nil || c.depth != 1 {
+		return
+	}
+
+	c.ctx.PerformMicrotaskCheckpoint()
+	c.isolate.report()
+}
+
+func (c *context) Rejections(tell Function) {
+	if fn, is := tell.(*function); is {
+		c.tell = fn
+	}
+}
+
 func (c *context) Outside(bytes int64) {
 	if c.ctx == nil {
 		return
@@ -548,20 +576,19 @@ func located(location string) (string, int, int) {
 }
 
 // promiseRejected keeps a promise rejected with no handler until the
-// script returns, and forgets it when a handler came after all.
+// script returns, and forgets it when a handler came after all. One told
+// of already is kept to be told of again.
 func (c *context) promiseRejected(m v8.PromiseRejectMessage) {
 	switch m.Event {
 	case v8.PromiseRejectWithNoHandler:
-		c.rejected = append(c.rejected, rejection{m.Promise, c.thrown(m.Value)})
+		c.rejected = append(c.rejected, rejection{m.Promise, m.Value, c.thrown(m.Value)})
 	case v8.PromiseHandlerAddedAfterReject:
-		for i, r := range c.rejected {
-			if r.promise.SameValue(m.Promise.Value) {
-				r.promise.Release()
-				c.rejected = append(c.rejected[:i], c.rejected[i+1:]...)
-				break
-			}
+		if c.handled(m.Promise) || c.tell == nil {
+			m.Promise.Release()
+
+			return
 		}
-		m.Promise.Release()
+		c.heeded = append(c.heeded, m.Promise)
 	}
 }
 
@@ -570,7 +597,6 @@ func (c *context) thrown(value *v8.Value) *Error {
 	if value == nil {
 		return &Error{Message: "undefined"}
 	}
-	defer value.Release()
 	e := &Error{Message: value.DetailString()}
 	if object, err := value.AsObject(); err == nil && value.IsNativeError() {
 		if stack, failed := object.Get("stack"); failed == nil {
@@ -589,20 +615,70 @@ func (i *isolate) report() {
 	}
 }
 
-// report tells of the rejections of the context nobody handled.
+// report tells of the rejections of the context nobody handled, and of
+// those handled since they were told of.
 func (c *context) report() {
-	rejected := c.rejected
-	c.rejected = nil
+	rejected, heeded := c.rejected, c.heeded
+	c.rejected, c.heeded = nil, nil
+	for _, promise := range heeded {
+		c.tells("handled", promise)
+		promise.Release()
+	}
 	for _, r := range rejected {
-		r.promise.Release()
-		if c.opts.Rejected != nil {
-			if r.err.Message == unsupported {
-				r.err.Message = unreached
-			}
-			r.err.Message = "Uncaught (in promise) " + r.err.Message
+		if r.err.Message == unsupported {
+			r.err.Message = unreached
+		}
+		r.err.Message = "Uncaught (in promise) " + r.err.Message
+		if !c.tellsRejected(r) && c.opts.Rejected != nil {
 			c.opts.Rejected(r.err)
 		}
+		r.release()
 	}
+}
+
+// tellsRejected reports whether the script that asked to be told of
+// rejections heard of r.
+func (c *context) tellsRejected(r rejection) bool {
+	if c.tell == nil || c.ctx == nil {
+		return false
+	}
+
+	message, err := v8.NewValue(c.iso, r.err.Message)
+	if err != nil {
+		return false
+	}
+	defer message.Release()
+	stack, err := v8.NewValue(c.iso, r.err.Stack)
+	if err != nil {
+		return false
+	}
+	defer stack.Release()
+
+	var reason v8.Valuer = v8.Undefined(c.iso)
+	if r.reason != nil {
+		reason = r.reason
+	}
+
+	return c.tells("rejected", r.promise, reason, message, stack)
+}
+
+// tells calls the script that asked to be told of rejections, and reports
+// whether it ran.
+func (c *context) tells(what string, about ...v8.Valuer) bool {
+	if c.tell == nil || c.ctx == nil {
+		return false
+	}
+
+	name, err := v8.NewValue(c.iso, what)
+	if err != nil {
+		return false
+	}
+	defer name.Release()
+
+	args := append([]v8.Valuer{name}, about...)
+	_, err = c.guarded(func() (*v8.Value, error) { return c.tell.fn.Call(v8.Undefined(c.iso), args...) })
+
+	return err == nil
 }
 
 // plain is a value of a script as a Go one.

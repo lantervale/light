@@ -178,6 +178,34 @@ new Promise((_, no) => no("late")).then(() => {});`, "rejections.js")
 	}
 }
 
+func TestAScriptIsToldOfTheRejectionsNobodyHandles(t *testing.T) {
+	ctx := open(t, script.Options{Rejected: func(err *script.Error) { t.Errorf("Go was told of %v", err) }})
+	tell, err := ctx.Run(`const told = []; const promise = Promise.withResolvers();
+(what, of, reason, message) => { told.push([what, of === promise.promise, reason, message].join(" ")); }`, "told.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, is := tell.(script.Function)
+	if !is {
+		t.Fatalf("the script gave %v, no function", tell)
+	}
+	ctx.Rejections(fn)
+
+	for _, source := range []string{
+		`promise.reject(7); Promise.reject(8).catch(() => {})`,
+		`promise.promise.catch(() => {})`,
+	} {
+		if _, err = ctx.Run(source, "rejections.js"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := "rejected true 7 Uncaught (in promise) 7|handled true  "
+	if got, _ := ctx.Run(`told.join("|")`, "told.js"); got != want {
+		t.Errorf("the script was told %q, want %q", got, want)
+	}
+}
+
 func TestAScriptOverItsMemoryIsStopped(t *testing.T) {
 	ctx := open(t, script.Options{Memory: 32 << 20, Budget: 20 * time.Second})
 	_, err := ctx.Run(`const hoard = []; for (;;) { hoard.push("x".repeat(1024) + hoard.length) }`, "memory.js")

@@ -110,13 +110,46 @@ const report = (error) => {
     reporting = false;
   }
 };
-// guarded calls fn, and reports what it throws in place of throwing it.
-const guarded = (fn, self, args) => {
+// runPromises runs what promises left to do, unless a script of the page waits
+// below: turning is set while light called for a turn of its own, and
+// acting counts the callbacks that are running.
+const runPromises = () => {
+  if (bag.turning && bag.acting === 0) host("promises");
+};
+// kept calls fn, a task of light's own, and reports what it throws in
+// place of throwing it.
+const kept = (fn, self, args) => {
   try {
     return fn.apply(self, args);
   } catch (error) {
     report(error);
     return undefined;
+  } finally {
+    runPromises();
+  }
+};
+// guarded calls fn, a page's, in the same way. What its promises left runs
+// once it ends, before the next callback.
+const guarded = (fn, self, args) => {
+  bag.acting++;
+  try {
+    return fn.apply(self, args);
+  } catch (error) {
+    report(error);
+    return undefined;
+  } finally {
+    bag.acting--;
+    runPromises();
+  }
+};
+// turn runs act, of light's own, as a turn of the page.
+const turn = (act) => {
+  const outer = bag.turning;
+  bag.turning = true;
+  try {
+    return act();
+  } finally {
+    bag.turning = outer;
   }
 };
 
@@ -377,8 +410,11 @@ class ErrorEvent extends Event {
 }
 class PromiseRejectionEvent extends Event {
   constructor(type, init) {
-    super(type, init = eventInit(init, arguments));
-    this.promise = init.promise;
+    if (arguments.length < 2 || init === null || typeof init !== "object" || !("promise" in init)) {
+      throw new TypeError("A PromiseRejectionEvent needs a type and a promise.");
+    }
+    super(type, init);
+    this.promise = Promise.resolve(init.promise);
     this.reason = init.reason;
   }
 }
@@ -603,8 +639,8 @@ const handled = ["abort", "blur", "change", "click", "close", "command", "contex
   "mouseleave", "mousemove", "mouseout", "mouseover", "mouseup", "pointerdown", "pointerup", "pointermove",
   "pointerover", "pointerenter", "pointerout", "pointerleave", "gotpointercapture", "lostpointercapture", "reset", "resize", "scroll", "scrollend", "select", "selectionchange", "submit", "toggle", "touchstart", "touchend", "touchmove", "wheel",
   "transitionend", "animationend", "DOMContentLoaded", "readystatechange", "hashchange", "popstate", "message",
-  "beforeunload", "unload", "pageshow", "pagehide", "storage", "online", "offline", "unhandledrejection",
-  "visibilitychange", "loadstart", "progress", "loadend", "timeout", "animationstart", "animationiteration",
+  "beforeunload", "unload", "pageshow", "pagehide", "storage", "online", "offline", "rejectionhandled",
+  "unhandledrejection", "visibilitychange", "loadstart", "progress", "loadend", "timeout", "animationstart", "animationiteration",
   "animationcancel", "transitionrun", "transitionstart", "transitioncancel", "webkitAnimationEnd",
   "webkitAnimationIteration", "webkitAnimationStart", "webkitTransitionEnd"];
 const withHandlers = (prototype, types = handled) => {

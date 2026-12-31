@@ -11,7 +11,7 @@
 // number is under, the objects by number, the listeners and handlers
 // of every target, version, which counts the changes to their trees,
 // and mixed, whether one has reached into another yet. Until then
-// each is as alone.
+// each is as alone. acting and turning are guarded's (10-core.js).
 const bag = handed || (() => {
   const windows = new Map();
   const all = (what, id, of) => {
@@ -23,6 +23,6 @@ const bag = handed || (() => {
   };
   return Object.assign(all, {
     REF: Symbol("ref"), MATES: Symbol("mates"), frozenMates: new WeakMap(), wrappers: new Map(), listeners: new WeakMap(), handlers: new WeakMap(), version: 0, places: 0,
-    mixed: false,
+    mixed: false, acting: 0, turning: false,
   });
 })();

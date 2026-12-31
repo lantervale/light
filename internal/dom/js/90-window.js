@@ -307,6 +307,9 @@ const sweep = () => {
   return wrappers.size;
 };
 
+// unheeded are the promises whose rejection the page is still to hear
+// of, and heardRejected the reasons of those it heard of.
+const unheeded = new Set(), heardRejected = new WeakMap();
 const calls = {
   ...kinCalls,
   tick,
@@ -384,7 +387,7 @@ const calls = {
     if (!port) return;
     remotes.delete(end);
     portOf(port).remote = 0;
-    setTimeout(dispatch, 0, port, new Event("close"));
+    soon(dispatch, 0, port, new Event("close"));
   },
   // broadcast tells the channels of that name of what one of another
   // document of the page's origin posted.
@@ -429,6 +432,25 @@ const calls = {
       reporting = false;
     }
   },
+  // rejected is told by the engine of a promise rejected with nobody to
+  // handle it, and handled of one that is after all. The page hears of
+  // the first in a task to come, unless it is handled by then, and light
+  // in its place where no listener took it.
+  rejected(promise, reason, message, stack) {
+    unheeded.add(promise);
+    soon(() => {
+      if (!unheeded.delete(promise)) return;
+      const event = new PromiseRejectionEvent("unhandledrejection", { promise, reason, cancelable: true });
+      if (dispatch(window, trusted(event))) host("unhandled", message, stack);
+      heardRejected.set(promise, reason);
+    }, 0);
+  },
+  handled(promise) {
+    if (unheeded.delete(promise) || !heardRejected.has(promise)) return;
+    const reason = heardRejected.get(promise);
+    heardRejected.delete(promise);
+    soon(() => dispatch(window, trusted(new PromiseRejectionEvent("rejectionhandled", { promise, reason }))), 0);
+  },
   // evaluate is what the console's line gives: its value as the console
   // prints it, kept as $_. A let or a const the line begins with is a
   // var, so the next line still has it.
@@ -442,4 +464,13 @@ const calls = {
   inspect(ref) { define(window, { $0: wrap(ref) }); },
 };
 finishInterfaces();
-return entered(function light(call, ...args) { return calls[call](...args); });
+// turns are the calls by which light tells the page something, or has it go
+// on: each is a turn of its own.
+const turns = new Set([
+  "tick", "event", "answered", "arrived", "assisted", "broadcast", "failed", "fonts", "idb", "mediaChanged", "message",
+  "noteClicked", "permission", "port", "portClosed", "ready", "resized", "resizedAgain", "scrolled", "selectionMoved",
+  "sendForm", "sighted", "viewResized",
+]);
+return entered(function light(call, ...args) {
+  return turns.has(call) ? turn(() => calls[call](...args)) : calls[call](...args);
+});

@@ -293,15 +293,19 @@ func (m *module) Run(done func(error)) {
 	}
 }
 
-// handled forgets a rejected promise whose rejection is told otherwise.
-func (c *context) handled(promise *v8.Promise) {
+// handled forgets a rejected promise that is handled after all, or whose
+// rejection is told otherwise, and reports whether it was still to be told of.
+func (c *context) handled(promise *v8.Promise) bool {
 	for i, r := range c.rejected {
 		if r.promise.SameValue(promise.Value) {
-			r.promise.Release()
-			c.rejected = append(c.rejected[:i], c.rejected[i+1:]...)
-			return
+			r.release()
+			c.rejected = slices.Delete(c.rejected, i, i+1)
+
+			return true
 		}
 	}
+
+	return false
 }
 
 // thrownError is the Error of a value a module threw, kept with the

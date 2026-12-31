@@ -382,7 +382,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this._sent = true;
     dispatch(this, trusted(new ProgressEvent("loadstart")));
     if (!this._sent) return;
-    if (this.timeout > 0) this._timer = setTimeout(() => this._end("timeout"), this.timeout);
+    if (this.timeout > 0) this._timer = soon(() => this._end("timeout"), this.timeout);
     this._id = ask(request, "XMLHttpRequest", (failure, answer) => {
       this._id = 0;
       if (failure) {

@@ -13,6 +13,7 @@ import (
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/cookies"
+	"github.com/lantervale/light/pkg/script"
 )
 
 // viewport is the size of the page's view: its width and height.
@@ -171,6 +172,13 @@ func (r *Runtime) timerStopped(a arguments) (any, error) {
 func (r *Runtime) uncaught(a arguments) (any, error) {
 	source, line, _ := where(a.text(1))
 	r.fault("Uncaught "+a.text(0), source, line, a.text(1))
+	return nothing()
+}
+
+// unhandled is of a rejection that no listener of the page took.
+func (r *Runtime) unhandled(a arguments) (any, error) {
+	r.rejected(&script.Error{Message: a.text(0), Stack: a.text(1)})
+
 	return nothing()
 }
 
