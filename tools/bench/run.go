@@ -27,8 +27,11 @@ type runner struct {
 	hiddenFPS                         string
 	pages, scenarios                  []string
 	replay, logs                      string
-	// failures are the scenarios that did not run to their end so far.
-	failures []string
+	// checked is set for a run held to the budgets: a page that looks wrong is not timed.
+	checked bool
+	// failures are the scenarios that did not run to their end so far, and wrong the pages that do not
+	// look as they were recorded, skipped those of them that were not timed.
+	failures, wrong, skipped []string
 }
 
 // runTimeout is the longest one run of one page may take, and
@@ -77,7 +80,7 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 		samples = append(samples, got...)
 	}
 	report.Results = aggregate(samples)
-	report.Failures = r.failures
+	report.Failures, report.Wrong, report.Skipped = r.failures, r.wrong, r.skipped
 	report.Provenance.LoadEnd = loadAverage(ctx)
 
 	return report, nil
@@ -184,6 +187,16 @@ func (r *runner) runPage(ctx context.Context, p Page) ([]sample, error) {
 		return nil, err
 	}
 	defer stop(replay)
+
+	wrong, err := r.checkLooks(ctx, p, replayAddress)
+	if err != nil {
+		return nil, err
+	}
+	r.wrong = append(r.wrong, wrong...)
+	if r.checked && len(wrong) > 0 {
+		r.skipped = append(r.skipped, p.Name)
+		return nil, nil
+	}
 
 	var samples []sample
 	for i := range r.runs {

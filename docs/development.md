@@ -88,6 +88,13 @@ recording, with the replay tool above: each site is loaded once in a driven ligh
 it fetches as it scrolls is kept; the kit pages are exported from the ember light builds with (`EMBER_UI_EXPORT`) and
 served as `kit.ember.test`. `task bench:record -- wikipedia-home` records one page again.
 
+Beside each recording lies `looks.json`: how many elements its pages have, and how many of them are out of the flow
+(`absolute` or `fixed`), as the light that recorded them laid them out. Before a page is timed it is loaded once in
+each light and counted again. One that is off by more than a tenth is named as looking wrong, at the top of the report:
+its times are of a broken page. With `-check` it is not timed: the check names it
+last and exits 4, whatever the budgets say of the other pages. `task bench:looks -- -light BIN` keeps the counts of
+recordings made before, or by a light that showed a page wrongly; use one that shows them right, as a release does.
+
 The recordings are third-party content and stay out of the repository (`.bench/` is ignored). Each machine records
 its own; `.bench/corpus/corpus.sum` lists the SHA-256 of each recording, and `tools/bench/corpus.sum` is the list of
 the machine whose numbers the budgets are, so a run says when it measures another corpus than the budgets were set on.

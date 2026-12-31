@@ -27,6 +27,11 @@ type Report struct {
 	// Failures are the scenarios that did not run to their end, each
 	// "target, scenario, build, run: why"; their results lack that run.
 	Failures []string `json:"failures,omitempty"`
+	// Wrong are the pages that a light did not lay out as they were recorded, each "target, build: what
+	// it has, and what the recording has".
+	Wrong []string `json:"wrong,omitempty"`
+	// Skipped are the pages that a run held to the budgets did not time, as they look wrong.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // loadRule numbers how a load is recorded, its row and the reload's; it
@@ -156,6 +161,12 @@ func markdown(r *Report) string {
 		r.LoadRule)
 	b.WriteString("\nSpread is the median absolute deviation over the median, across runs." +
 		" A budget tighter than it is noise.\n")
+	if len(r.Wrong) > 0 {
+		b.WriteString("\n**Looks wrong** (its times are of a broken page; with -check it is not timed):\n")
+		for _, w := range r.Wrong {
+			b.WriteString("- " + w + "\n")
+		}
+	}
 	if len(r.Failures) > 0 {
 		b.WriteString("\n**Failed** (their results lack that run):\n")
 		for _, f := range r.Failures {

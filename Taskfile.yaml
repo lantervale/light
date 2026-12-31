@@ -134,6 +134,13 @@ tasks:
       - go run ./tools/bench build
       - go run ./tools/bench run -light .bench/light {{.CLI_ARGS}}
 
+  bench:looks:
+    desc: Keep beside each recording of the rendering bench how its pages look, without recording them again - with a light that shows them right; task bench:looks -- -light BIN github-repo looks at one page
+    env:
+      EMBER_HIDDEN: 1
+    cmds:
+      - go run ./tools/bench looks {{.CLI_ARGS}}
+
   pages:
     desc: Compare how a dozen real pages are laid out in the last release and in this light - before each pin of ember; task pages -- -against BIN, and addresses for others than the usual
     env:

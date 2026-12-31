@@ -116,6 +116,8 @@ type Finding struct {
 	// better; Over says it is past what the budget allows.
 	Worse float64
 	Over  bool
+	// Small says it is past that by too little for the bench to tell, and so not over.
+	Small bool
 }
 
 // check holds every measure of the light build in r to its budget: the
@@ -142,13 +144,16 @@ func check(r *Report, b *Budgets) ([]Finding, []string) {
 				continue
 			}
 			worse := value/budget.Value - 1
+			past := worse > budget.Allow
+			small := negligible(name, value-budget.Value)
 			findings = append(findings, Finding{
 				Key:    key,
 				Value:  value,
 				Budget: budget,
 				Spread: res.Spread[name],
 				Worse:  worse,
-				Over:   worse > budget.Allow && !negligible(name, value-budget.Value),
+				Over:   past && !small,
+				Small:  past && small,
 			})
 		}
 	}
@@ -207,9 +212,13 @@ func printCheck(w io.Writer, findings []Finding, unbudgeted []string) bool {
 			verdict = "OVER"
 			over++
 		}
-		fmt.Fprintf(w, "%s %-50s %10s  budget %10s  %+6.1f%%  allowed %4.1f%%  spread %4.1f%% (budget's %4.1f%%)\n",
+		why := ""
+		if f.Small {
+			why = "  too small a change to tell"
+		}
+		fmt.Fprintf(w, "%s %-50s %10s  budget %10s  %+6.1f%%  allowed %4.1f%%  spread %4.1f%% (budget's %4.1f%%)%s\n",
 			verdict, f.Key, number(f.Value), number(f.Budget.Value), f.Worse*100, f.Budget.Allow*100,
-			f.Spread*100, f.Budget.Spread*100)
+			f.Spread*100, f.Budget.Spread*100, why)
 	}
 	if len(unbudgeted) > 0 {
 		fmt.Fprintf(w, "\nno budget for %d measures: %s\n", len(unbudgeted), strings.Join(unbudgeted, ", "))

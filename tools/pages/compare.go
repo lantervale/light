@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/lantervale/light/tools/internal/driver"
+	"github.com/lantervale/light/tools/internal/layout"
 )
 
 // row is a page in both lights.
 type row struct {
 	address       string
-	before, after layout
+	before, after layout.Layout
 	// unreached is why the light compared with did not show it, so that nothing can be said of the
 	// other one, and broken why that other one alone did not. Both are nil for a page in both.
 	unreached, broken error
@@ -43,16 +44,16 @@ func opening(ctx context.Context, before, after *driver.Session, address string,
 // seen is a number of a layout that is compared: two are the same within slack, or a fiftieth.
 type seen struct {
 	name  string
-	of    func(layout) int
+	of    func(layout.Layout) int
 	slack int
 }
 
 func compares() []seen {
 	return []seen{
-		{name: "height", of: func(l layout) int { return l.Height }, slack: 100},
-		{name: "shown", of: func(l layout) int { return l.Shown }, slack: 10},
-		{name: "positioned", of: func(l layout) int { return l.Positioned }, slack: 3},
-		{name: "widest icon", of: func(l layout) int { return l.Icon }, slack: 2},
+		{name: "height", of: func(l layout.Layout) int { return l.Height }, slack: 100},
+		{name: "shown", of: func(l layout.Layout) int { return l.Shown }, slack: 10},
+		{name: "positioned", of: func(l layout.Layout) int { return l.Positioned }, slack: 3},
+		{name: "widest icon", of: func(l layout.Layout) int { return l.Icon }, slack: 2},
 	}
 }
 
