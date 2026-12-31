@@ -319,6 +319,8 @@ const calls = {
   watchersGone,
   fonts: fontsMoved,
   answered,
+  sending: (id, sent) => movesOf(id, "sentUp", sent),
+  reading: (id, status, statusText, url, headers, size) => movesOf(id, "came", { status, statusText, url, headers }, landed(size)),
   arrived,
   assisted,
   permission: permissionAnswered,

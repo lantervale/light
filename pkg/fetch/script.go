@@ -47,6 +47,14 @@ type Call struct {
 	Mode        Mode
 	Credentials Credentials
 	Redirect    Redirect
+	// Sending, when it is set, is told how many bytes of Body have gone, as they go. Another origin is
+	// then always asked first whether it takes the request, as a browser does for a page that listens
+	// to its upload.
+	Sending func(sent int64)
+	// Reading, when it is set, is told of an answer the script may see before it is whole: once as
+	// its headers are there, with nothing read, then each time more of its body is. Both are called
+	// from other goroutines, Sending even after Script has returned.
+	Reading func(head *Result, read []byte)
 }
 
 // Result is what a script sees of the answer to its Call: of an Opaque
@@ -97,6 +105,8 @@ type sending struct {
 	crossed, tainted bool
 	hops             int
 	last             *http.Response
+	sending          func(int64)
+	reading          func(*Result, []byte)
 }
 
 // Script makes the request of a page's script as a browser does: what
@@ -129,8 +139,11 @@ func (c *Client) Script(ctx context.Context, call Call) (*Result, error) {
 // calling is a Call ready to be sent, or why it is not: a *BlockedError.
 func (c *Client) calling(call Call) (*sending, error) {
 	s := &sending{c: c, page: call.Page, top: call.Top, redirect: call.Redirect, first: call.Address,
-		header: http.Header{},
+		header: http.Header{}, reading: call.Reading,
 		policy: Policy{Origin: OriginOf(call.Page), Mode: call.Mode, Credentials: call.Credentials}}
+	if call.Sending != nil {
+		s.sending = (&furthest{told: call.Sending}).reached
+	}
 	if call.Opaque {
 		s.policy.Origin = nullOrigin
 	}
@@ -228,7 +241,7 @@ func (s *sending) hop(ctx context.Context) (*Result, *url.URL, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if s.crossed && p.Preflighted(s.method, s.header) {
+	if s.crossed && (s.watched(p) || p.Preflighted(s.method, s.header)) {
 		if err = s.preflight(ctx, p); err != nil {
 			return nil, nil, s.kept(err)
 		}
@@ -262,6 +275,9 @@ func (s *sending) hop(ctx context.Context) (*Result, *url.URL, error) {
 	result, err := s.read(p, kind, resp)
 	return result, nil, err
 }
+
+// watched reports whether the page listens to how the request is sent.
+func (s *sending) watched(p Policy) bool { return s.sending != nil && p.Mode == ModeCORS }
 
 func redirects(status int) bool {
 	switch status {
@@ -307,6 +323,9 @@ func (s *sending) send(ctx context.Context, p Policy, method string, header http
 	req, err := http.NewRequestWithContext(ctx, method, s.to.String(), bytes.NewReader(body))
 	if err != nil {
 		return nil, plain(err)
+	}
+	if s.sending != nil && len(body) > 0 {
+		counted(req, body, s.sending)
 	}
 	req.Header = header.Clone()
 	if req.Header.Get("Accept") == "" {
@@ -432,10 +451,17 @@ func (s *sending) read(p Policy, kind Kind, resp *http.Response) (*Result, error
 		Length: resp.ContentLength, Hops: s.hops,
 		body: resp.Body, read: bufio.NewReaderSize(resp.Body, peeked), limit: s.c.limit,
 	}
+	seen := p.Visible(kind, resp.Header)
+	if s.reading != nil {
+		head := &Result{Answer: *stream.head(nil), Kind: kind, Redirected: redirected}
+		head.Header = seen
+		s.reading(head, nil)
+		stream.came = func(read []byte) { s.reading(head, read) }
+	}
 	answer, err := stream.Answer()
 	if err != nil {
 		return nil, err
 	}
-	answer.Header = p.Visible(kind, answer.Header)
+	answer.Header = seen
 	return &Result{Answer: *answer, Kind: kind, Redirected: redirected}, nil
 }

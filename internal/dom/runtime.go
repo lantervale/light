@@ -74,6 +74,11 @@ type Request struct {
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
 	Line   int
+	// Sending is told how much of Body has gone, and Reading an answer before it is whole, its
+	// headers first: from any goroutine, nil when nothing listens. What Reading is given is not
+	// written to again.
+	Sending func(sent int64)
+	Reading func(head Response, read []byte)
 }
 
 // Response is what came of a Request: Err is why nothing did.

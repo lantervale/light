@@ -526,3 +526,49 @@ func TestABeaconOutlivesItsPageAndARequestStoppedDoesNot(t *testing.T) {
 		}
 	}
 }
+
+// TestAPageFollowsARequestAsItGoes has a server give the rest of its answer only once the page said that
+// it heard of the first part.
+func TestAPageFollowsARequestAsItGoes(t *testing.T) {
+	heard := make(chan struct{})
+	const page = `<title>Following</title><p id="out"></p><script>
+		const said = [];
+		const x = new XMLHttpRequest();
+		x.upload.onload = (event) => said.push("sent " + event.loaded);
+		x.onprogress = (event) => {
+			said.push(event.loaded + "/" + event.total + " " + x.responseText);
+			if (event.loaded === 3) fetch("/heard");
+		};
+		x.onload = () => { document.getElementById("out").textContent = said.join(", "); };
+		x.open("POST", "/parts");
+		x.send("body");
+	</script>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/heard":
+			close(heard)
+		case "/parts":
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.Header().Set("Content-Length", "6")
+			_, _ = io.WriteString(w, "abc")
+			_ = http.NewResponseController(w).Flush()
+			select {
+			case <-heard:
+				_, _ = io.WriteString(w, "def")
+			case <-r.Context().Done():
+			}
+		default:
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, page)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s := show(t)
+
+	s.visit(srv.URL + "/")
+
+	s.until("the answer was whole", func() bool { return s.pageText("out") != "" })
+	if got, want := s.pageText("out"), "sent 4, 3/6 abc, 6/6 abcdef"; got != want {
+		t.Errorf("the page followed %q, want %q", got, want)
+	}
+}

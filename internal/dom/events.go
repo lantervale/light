@@ -502,7 +502,7 @@ const maxKept = 64 << 10
 // the script may see of its answer.
 func (r *Runtime) fetch(a arguments) (any, error) {
 	id := int(a.number(0))
-	q, api := asked(a)
+	q, api, watched := asked(a)
 	fail := func(why string) {
 		r.waiting = append(r.waiting, func() { r.enter("answered", id, why, 0, "", "", map[string]string{}, 0, "", false) })
 	}
@@ -518,7 +518,18 @@ func (r *Runtime) fetch(a arguments) (any, error) {
 		fail("a request that outlives its page carries no more than 64 KiB")
 		return nothing()
 	}
+	going := &moves{r: r, id: id}
+	if api == byRequest {
+		q.Reading = going.reading
+	}
+	if watched {
+		q.Sending = going.sending
+	}
 	r.requests[id] = r.request(q, func(answer Response) {
+		going.tellSent(going.now().sent)
+		if _, asked := r.requests[id]; !asked {
+			return
+		}
 		delete(r.requests, id)
 		delete(r.kept, id)
 		r.answer(id, api, to, answer)
@@ -532,9 +543,12 @@ func (r *Runtime) fetch(a arguments) (any, error) {
 // onWeb reports whether u is an http or an https address.
 func onWeb(u *url.URL) bool { return u.Scheme == "http" || u.Scheme == "https" }
 
-// asked is the request a script described, and what of the page's API
-// it asked through: "fetch" or "XMLHttpRequest".
-func asked(a arguments) (Request, string) {
+// byRequest is the API of a request that tells the page of its progress.
+const byRequest = "XMLHttpRequest"
+
+// asked is the request a script described, what of the page's API it asked through, "fetch" or
+// byRequest, and whether the page listens to how its body is sent.
+func asked(a arguments) (Request, string, bool) {
 	said, _ := a[1].(map[string]any)
 	text := func(name string) string {
 		value, _ := said[name].(string)
@@ -543,18 +557,19 @@ func asked(a arguments) (Request, string) {
 	q := Request{Method: text("method"), Address: text("url"), Header: map[string]string{}, Mode: text("mode"),
 		Credentials: text("credentials"), Redirect: text("redirect")}
 	q.Keepalive, _ = said["keepalive"].(bool)
+	watched, _ := said["watched"].(bool)
 	q.Source, q.Line, _ = where(a.text(2))
 	header, _ := said["headers"].(map[string]any)
 	for name, value := range header {
 		q.Header[name], _ = value.(string)
 	}
 	if len(a) < 4 {
-		return q, text("api")
+		return q, text("api"), watched
 	}
 	if carried, has := a[3].([]byte); has {
 		q.Body = append([]byte{}, carried...)
 	}
-	return q, text("api")
+	return q, text("api"), watched
 }
 
 // answer gives a script what its request came to.
@@ -576,10 +591,6 @@ func (r *Runtime) answer(id int, api string, asked *url.URL, answer Response) {
 	if kind := fetch.Kind(answer.Kind); kind == fetch.Opaque || kind == fetch.OpaqueRedirect {
 		answer = Response{Kind: answer.Kind}
 	}
-	header := map[string]string{}
-	for name, value := range answer.Header {
-		header[strings.ToLower(name)] = value
-	}
 	if answer.Status >= http.StatusBadRequest {
 		r.say("error", "Failed to load "+asked.String()+": "+failure(answer), "")
 	}
@@ -587,8 +598,8 @@ func (r *Runtime) answer(id int, api string, asked *url.URL, answer Response) {
 	if r.answering == nil {
 		r.answering = []byte(answer.Text)
 	}
-	r.enter("answered", id, "", answer.Status, answer.StatusText, answer.Address, header, len(r.answering), answer.Kind,
-		answer.Redirected)
+	r.enter("answered", id, "", answer.Status, answer.StatusText, answer.Address, lowered(answer.Header),
+		len(r.answering), answer.Kind, answer.Redirected)
 	r.answering = nil
 }
 

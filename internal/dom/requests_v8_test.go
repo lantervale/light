@@ -334,16 +334,16 @@ func TestTheEventsOfAnXMLHttpRequest(t *testing.T) {
 		</script>`, dom.Host{})
 	s.frames("the requests' ends", func() bool { return s.eval(`left`) == "0" })
 	for name, want := range map[string]string{
-		"ok": "readystatechange 1|loadstart 1 0|readystatechange 2|readystatechange 3|readystatechange 4|load 4 200|" +
-			`loadend 4 200 "fine"`,
-		"missing": "readystatechange 1|loadstart 1 0|readystatechange 2|readystatechange 3|readystatechange 4|" +
-			`load 4 404|loadend 4 404 "none"`,
+		"ok": "readystatechange 1|loadstart 1 0|readystatechange 2|readystatechange 3|progress 3 200|" +
+			`readystatechange 4|load 4 200|loadend 4 200 "fine"`,
+		"missing": "readystatechange 1|loadstart 1 0|readystatechange 2|readystatechange 3|progress 3 404|" +
+			`readystatechange 4|load 4 404|loadend 4 404 "none"`,
 		"down":   `readystatechange 1|loadstart 1 0|readystatechange 4|error 4 0|loadend 4 0 ""`,
 		"closed": `readystatechange 1|loadstart 1 0|readystatechange 4|error 4 0|loadend 4 0 ""`,
 		"slow":   `readystatechange 1|loadstart 1 0|readystatechange 4|abort 4 0|loadend 4 0 ""|after 0`,
 		"slower": `readystatechange 1|loadstart 1 0|readystatechange 4|timeout 4 0|loadend 4 0 ""`,
 		"again": "readystatechange 1|loadstart 1 0|readystatechange 1|loadstart 1 0|readystatechange 2|readystatechange 3|" +
-			`readystatechange 4|load 4 200|loadend 4 200 "fine"`,
+			`progress 3 200|readystatechange 4|load 4 200|loadend 4 200 "fine"`,
 	} {
 		if got := s.eval(`logs.` + name + `.join("|")`); got != want {
 			t.Errorf("%s:\n%s\nwant\n%s", name, got, want)

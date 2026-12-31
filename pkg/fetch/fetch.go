@@ -233,6 +233,8 @@ type Stream struct {
 	body  io.Closer
 	read  *bufio.Reader
 	limit int64
+	// came is told what Answer has read, as it reads it, nil for nobody.
+	came func([]byte)
 }
 
 // OK reports whether the status is a success.
@@ -262,15 +264,29 @@ func (s *Stream) Answer() (*Answer, error) {
 	if s.Length > s.limit {
 		return nil, &TooBigError{s.limit}
 	}
-	body, err := io.ReadAll(io.LimitReader(s, s.limit+1))
+	body, err := s.whole()
 	if err != nil {
 		return nil, plain(err)
 	}
 	if int64(len(body)) > s.limit {
 		return nil, &TooBigError{s.limit}
 	}
+	return s.head(body), nil
+}
+
+// whole is what is left of the stream, up to a byte past the limit.
+func (s *Stream) whole() ([]byte, error) {
+	from := io.LimitReader(s, s.limit+1)
+	if s.came == nil {
+		return io.ReadAll(from)
+	}
+	return readInParts(from, s.came)
+}
+
+// head is the answer of the stream with that body.
+func (s *Stream) head(body []byte) *Answer {
 	return &Answer{Address: s.Address, URL: s.URL, Status: s.Status, Header: s.Header, Body: body, Hops: s.Hops,
-		Posted: s.Posted, Space: s.Space, TLS: s.TLS}, nil
+		Posted: s.Posted, Space: s.Space, TLS: s.TLS}
 }
 
 // peeked is how much of a stream Peek can show.
