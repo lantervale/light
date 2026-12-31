@@ -53,7 +53,7 @@ func (l *Loader) Imported(ctx context.Context, address, sheet string) ([]byte, e
 		return nil, fmt.Errorf("the server answered %d %s", answer.Status, http.StatusText(answer.Status))
 	}
 	if kind := answer.Header.Get("Content-Type"); kind != "" {
-		if media, _, _ := mime.ParseMediaType(kind); media != "text/css" {
+		if media, _, _ := mime.ParseMediaType(kind); media != cssType {
 			return nil, fmt.Errorf("it is served as %s, not text/css", media)
 		}
 	}

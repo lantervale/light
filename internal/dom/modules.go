@@ -421,7 +421,8 @@ type moduleAnswer struct {
 // It is the one place a module script is fetched and judged.
 func (r *Runtime) fetchModule(key moduleKey, credentials string, done func(moduleAnswer)) {
 	asked, err := url.Parse(key.address)
-	if err != nil || (!web.Fetched(key.address) && originOf(asked) != r.origin()) {
+	_, embedded := web.Embedded(key.address)
+	if !embedded && (err != nil || !web.Fetched(key.address) && originOf(asked) != r.origin()) {
 		done(moduleAnswer{address: key.address,
 			why: "Failed to load module script " + key.address + ": light fetches http:// and https:// addresses only."})
 		return

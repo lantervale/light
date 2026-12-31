@@ -1313,7 +1313,9 @@ What does not:
   the only one), no `priority`. A page of no origin (`light://`, a file) may read only what is shared with all
   (`Access-Control-Allow-Origin: *`), not what names the origin `null`. A `Blob` or a `FormData` is sent whole from
   memory, and a `FormData` made from a form has no file of a file field. A `no-cors` answer is not checked against `Cross-Origin-Resource-Policy`, and the
-  redirect a `manual` request stopped at cannot be followed by a navigation. A `FileReader` reads a
+  redirect a `manual` request stopped at cannot be followed by a navigation. A `data:` address is
+  read by `fetch` and `XMLHttpRequest`, as by a script's `src`, an `import` and a stylesheet's link; the Network tab
+  does not list it. A `FileReader` reads a
   `Blob` or a `File`, with one `progress` as it ends. No Service Worker, WebSocket or EventSource.
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of

@@ -146,7 +146,8 @@ func TestAnAttachmentIsSavedUnderASafeName(t *testing.T) {
 func TestADataAddressHoldsItsTypeAndItsData(t *testing.T) {
 	for address, want := range map[string]struct{ media, data string }{
 		"data:text/plain;base64,dGV4dA==":  {"text/plain", "text"},
-		"DATA:,a%20b#place":                {"text/plain", "a b"},
+		"DATA:,a%20b#place":                {"text/plain;charset=US-ASCII", "a b"},
+		"data:text/css,50%25 100% %zz %4":  {"text/css", "50% 100% %zz %4"},
 		"data:;charset=utf-8,é":            {"text/plain;charset=utf-8", "é"},
 		"data:text/csv;base64,YSxi%0A Cg=": {"text/csv", "a,b\n"},
 	} {
@@ -155,7 +156,7 @@ func TestADataAddressHoldsItsTypeAndItsData(t *testing.T) {
 		assert.Equal(t, want.media, media, address)
 		assert.Equal(t, want.data, string(data), address)
 	}
-	for _, address := range []string{"https://s.test/data:,a", "data:text/plain", "data:;base64,*", "data:,%zz"} {
+	for _, address := range []string{"https://s.test/data:,a", "data:text/plain", "data:;base64,*"} {
 		_, _, held := content.Data(address)
 		assert.False(t, held, address)
 	}
