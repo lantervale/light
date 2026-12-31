@@ -496,13 +496,23 @@ let activation = () => null;
 const heardBy = (target, type, capture) => {
   const lists = listenersOf(target);
   const list = lists ? (lists.get(type) || []).slice() : [];
-  const inline = !capture && !handsToWindow(target, type) ? handlerOf(target, type) : null;
-  if (!inline) return list;
+  if (capture || handsToWindow(target, type) || !handlerOf(target, type)) return list;
 
   const place = placesOf(target)[type] || 0;
   const later = list.findIndex((listener) => listener.place > place);
-  list.splice(later < 0 ? list.length : later, 0, { callback: inline, capture: false, inline: true });
+  list.splice(later < 0 ? list.length : later, 0, inlineOf(target, type));
   return list;
+};
+// inlineOf is the on… handler of a target as one of its listeners: what it is when its turn comes, as
+// one before may change it, and removed once it lost the place it has now.
+const inlineOf = (target, type) => {
+  const place = placesOf(target)[type];
+  return {
+    capture: false,
+    inline: true,
+    get callback() { return handlerOf(target, type); },
+    get removed() { return placesOf(target)[type] !== place || !handlerOf(target, type); },
+  };
 };
 
 // invoke runs the listeners of one target for one phase.
@@ -609,6 +619,24 @@ const placeHandler = (target, type, written) => {
   const places = placesOf(target);
   if (places[type] === null || places[type] === undefined && !written) places[type] = ++bag.listened;
 };
+// placeBodys puts the handler that the body may still be written with after listener, which the window
+// has before it.
+const placeBodys = (type, listener) => {
+  const places = placesOf(window), set = handlers.get(window);
+  if (places[type] === null || set && set[type]) return;
+
+  const body = writesHandler(window, type);
+  const written = body !== null && body.getAttribute("on" + type) !== null;
+  if (!written || runsBefore(body)) places[type] = listener.place;
+};
+// runsBefore says whether the script that runs stands before element in the page: a browser has not
+// read element yet, where light has the whole page.
+const runsBefore = (element) => {
+  const script = document.currentScript;
+  if (!script || document.readyState !== "loading") return false;
+
+  return Boolean(script.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+};
 
 const setHandler = (target, type, fn) => {
   if (handsToWindow(target, type)) target = window;
@@ -688,6 +716,7 @@ class EventTarget {
     heedView(target, type, capture);
     const listener = { callback, capture, once, passive, place: ++bag.listened };
     lists.set(type, list.concat(listener));
+    if (target === window && windowHandled.has(type)) placeBodys(type, listener);
     if (signal) onAbort(signal, () => target.removeEventListener(type, callback, capture));
   }
   removeEventListener(type, callback, options) {

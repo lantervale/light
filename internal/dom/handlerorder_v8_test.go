@@ -61,6 +61,30 @@ func TestAHandlerRunsWhereItWasFirstSet(t *testing.T) {
 			`p.addEventListener("click", () => { ran.push("A"); p.onclick = say("H"); }); return click(p) + "," + click(p)`,
 			"A,A H",
 		},
+		"taken away by one before": {
+			`p.addEventListener("click", () => { ran.push("A"); p.onclick = null; }); p.onclick = say("H"); return click(p)`,
+			"A",
+		},
+		"changed by one before": {
+			`p.addEventListener("click", () => { ran.push("A"); p.onclick = say("H2"); }); p.onclick = say("H");
+				return click(p)`,
+			"A H2",
+		},
+		"its attribute taken off by one before": {
+			`p.addEventListener("click", () => { ran.push("A"); p.removeAttribute("onclick"); });
+				p.setAttribute("onclick", "ran.push('H')"); return click(p)`,
+			"A",
+		},
+		"its attribute changed by one before": {
+			`p.addEventListener("click", () => { ran.push("A"); p.setAttribute("onclick", "ran.push('H2')"); });
+				p.setAttribute("onclick", "ran.push('H')"); return click(p)`,
+			"A H2",
+		},
+		"taken away and set again by one before": {
+			`p.addEventListener("click", () => { ran.push("A"); p.onclick = null; p.onclick = say("H2"); });
+				p.onclick = say("H"); return click(p) + "," + click(p)`,
+			"A,A",
+		},
 		"an image's": {
 			`const i = new Image(); listen(i, "A", "error"); listen(i, "B", "error"); i.onerror = say("O");
 				return send(i, "error")`,
@@ -91,6 +115,55 @@ func TestAHandlerRunsWhereItWasFirstSet(t *testing.T) {
 	}
 }
 
+// TestABodysHandlerRunsWhereTheBodyWasWritten has the listeners of a script in the head come before
+// what the body is written with, as in Chrome 159.
+func TestABodysHandlerRunsWhereTheBodyWasWritten(t *testing.T) {
+	const head = `<head><script>
+		const ran = [];
+		const say = (name) => () => { ran.push(name); };
+		const listen = (name) => window.addEventListener("hashchange", say(name));
+		const told = () => { window.dispatchEvent(new Event("hashchange")); return ran.splice(0).join(" "); };
+		listen("A");
+		listen("A2");
+	</script></head>`
+	const written = `<body onhashchange="ran.push('H')">`
+	for name, c := range map[string]struct{ body, script, want string }{
+		"written":                         {written, ``, "A A2 H B"},
+		"written, then set":               {written, `window.onhashchange = say("H2");`, "A A2 H2 B"},
+		"not written":                     {`<body>`, ``, "A A2 B"},
+		"not written, then set":           {`<body>`, `listen("C"); window.onhashchange = say("H");`, "A A2 C H B"},
+		"written, another listener after": {written, `listen("C");`, "A A2 H C B"},
+		"taken off, then set": {
+			written,
+			`document.body.removeAttribute("onhashchange"); listen("C"); window.onhashchange = say("H2");`,
+			"A A2 C H2 B",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := run(t, head+c.body)
+
+			assert.Equal(t, c.want, s.eval(`(() => { `+c.script+` listen("B"); return told(); })()`))
+			s.quiet()
+		})
+	}
+}
+
+// A script put in the head later runs once the body is there.
+func TestABodysHandlerRunsBeforeTheListenersOfAScriptAddedLater(t *testing.T) {
+	s := run(t, `<head></head><body onhashchange="ran.push('H')"><script>const ran = [];</script>`)
+
+	order := s.eval(`(() => {
+		const script = document.createElement("script");
+		script.textContent = "window.addEventListener('hashchange', () => ran.push('A'))";
+		document.head.append(script);
+		window.dispatchEvent(new Event("hashchange"));
+		return ran.join(" ");
+	})()`)
+
+	assert.Equal(t, "H A", order)
+	s.quiet()
+}
+
 func TestADatabasesHandlerRunsWhereItWasFirstSet(t *testing.T) {
 	s := run(t, `<script>
 		const ran = [];
@@ -102,4 +175,17 @@ func TestADatabasesHandlerRunsWhereItWasFirstSet(t *testing.T) {
 
 	s.frames("the database", func() bool { return s.eval(`ran.length`) == "3" })
 	assert.Equal(t, "A H B", s.eval(`ran.join(" ")`))
+}
+
+func TestADatabasesHandlerIsTakenAwayByAListenerBefore(t *testing.T) {
+	s := run(t, `<script>
+		const ran = [];
+		const asked = indexedDB.open("taken");
+		asked.addEventListener("success", () => { ran.push("A"); asked.onsuccess = null; });
+		asked.onsuccess = () => ran.push("H");
+		asked.addEventListener("success", () => ran.push("B"));
+	</script>`)
+
+	s.frames("the database", func() bool { return s.eval(`ran.includes("B")`) == "true" })
+	assert.Equal(t, "A B", s.eval(`ran.join(" ")`))
 }
