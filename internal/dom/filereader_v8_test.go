@@ -102,8 +102,8 @@ func TestAFileReaderTellsWhatItDoesAsInChrome(t *testing.T) {
 			`loadstart 1 null 0/3, progress 1 null 3/3, load 2 "hé" 3/3, ` + again,
 		},
 		"another in loadend": {
-			`once("loadend", () => r.readAsText(new Blob([2]))); r.readAsText(hello)`, read + `,
-			` + again,
+			`once("loadend", () => r.readAsText(new Blob([2]))); r.readAsText(hello)`,
+			read + `, ` + again,
 		},
 		"another in abort": {
 			`once("abort", () => r.readAsText(new Blob([2]))); r.readAsText(hello); r.abort()`,
