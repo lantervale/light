@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -159,7 +161,8 @@ func markdown(r *Report) string {
 		" A budget tighter than it is noise.\n")
 	if _, compared := p.Builds[BuildAgainst]; compared {
 		b.WriteString("\n**-against is the base and -light the change.** A difference is of -light from -against:" +
-			" \"less with -light\" says that the change takes less.\n")
+			" \"less with -light\" says that the change takes less," +
+			" and that no run of the one overlaps a run of the other.\n")
 	}
 	if len(r.Failures) > 0 {
 		b.WriteString("\n**Failed** (their results lack that run):\n")
@@ -237,41 +240,63 @@ func differenceRow(scenario string, light, against *Result) string {
 	var b strings.Builder
 	b.WriteString("| " + scenario + ", difference |")
 	for _, name := range measureNames() {
-		to, has := light.Median[name]
-		from, had := against.Median[name]
+		_, has := light.Median[name]
+		_, had := against.Median[name]
 		if !has || !had {
 			b.WriteString(" |")
 			continue
 		}
-		spread := math.Max(light.Spread[name], against.Spread[name])
-		b.WriteString(" " + difference(name, from, to, spread) + " |")
+		b.WriteString(" " + difference(name, light, against) + " |")
 	}
 	b.WriteString("\n")
 
 	return b.String()
 }
 
-// difference says how far to, the change's, is from from, the base's. They are apart by the rule of the
-// budgets: past what the spread allows, and by more than the bench can tell.
-func difference(name string, from, to, spread float64) string {
-	by := change(from, to)
-	apart := math.Abs(to-from) > allowance(spread)*from && !negligible(name, math.Abs(to-from))
-	switch {
-	case !apart:
-		return "not apart (" + by + ")"
-	case to < from:
-		return "**less with -light** (" + by + ")"
-	default:
-		return "**more with -light** (" + by + ")"
+// runsToTell is how many runs a side needs before they can stand apart: of three beside three, one pair
+// in ten does by chance.
+const runsToTell = 3
+
+// difference says how far the change's median is from the base's, and which takes less where the two are
+// apart: every run of one beyond every run of the other. The budgets allow more, so that a check seldom
+// fails by chance; here that would hide a change of a few percent.
+func difference(name string, light, against *Result) string {
+	from, to := against.Median[name], light.Median[name]
+	if from == to {
+		return "the same"
 	}
+
+	by := " (" + change(from, to) + ")"
+	before, after := valuesOf(against, name), valuesOf(light, name)
+	switch {
+	case negligible(name, math.Abs(to-from)):
+		return "too small to tell" + by
+	case min(len(before), len(after)) < runsToTell:
+		return "too few runs" + by
+	case slices.Max(after) < slices.Min(before):
+		return "**less with -light**" + by
+	case slices.Min(after) > slices.Max(before):
+		return "**more with -light**" + by
+	default:
+		return "runs overlap" + by
+	}
+}
+
+// valuesOf is one measure in each run that has it.
+func valuesOf(result *Result, name string) []float64 {
+	var values []float64
+	for _, run := range result.Runs {
+		if value, ok := run[name]; ok {
+			values = append(values, value)
+		}
+	}
+
+	return values
 }
 
 // change is how far to is from from, in percent with its sign; "new"
 // from 0.
 func change(from, to float64) string {
-	if from == to {
-		return "+0.0%"
-	}
 	if from == 0 {
 		return "new"
 	}
@@ -295,9 +320,12 @@ func short(commit string) string {
 		return "?"
 	}
 	if strings.HasPrefix(commit, "v") {
-		last := strings.LastIndex(commit, "-")
+		end := commit[strings.LastIndex(commit, "-")+1:]
+		if _, err := hex.DecodeString(end); err == nil && len(end) == 12 {
+			return end
+		}
 
-		return commit[last+1:]
+		return commit
 	}
 	if len(commit) > 12 {
 		return commit[:12]

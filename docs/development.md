@@ -123,7 +123,9 @@ task bench -- -against /path/to/other/light           # the other is the base, s
 ```
 
 With `-against` the two lights alternate run by run, and a scenario has three rows: `-against`, `-light` and the
-difference, which says in words which way it goes: "less with -light" is the change taking less.
+difference, which says in words which way it goes: "less with -light" is the change taking less, with every run of it
+below every run of the base. It wants three runs a side at least, and of three beside three one pair in ten stands
+apart by chance: take `-runs 5` to decide something. The budgets allow more than this, 5 % or twice the spread.
 
 Build a light to compare with `task bench:build`, not `go build`. In a workspace Go names no commit for ember, so the
 task writes the one it builds with into the binary. The report reads it there and calls the ember of any other
