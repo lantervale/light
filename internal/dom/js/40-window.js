@@ -305,7 +305,7 @@ const moved = (to, state, how, hashed) => {
   here = to;
   historyState = state;
   if (how) host("history", how, to.href, Boolean(hashed));
-  if (hashed) dispatch(window, new HashChangeEvent("hashchange", { oldURL: old, newURL: to.href }));
+  if (hashed) dispatch(window, trusted(new HashChangeEvent("hashchange", { oldURL: old, newURL: to.href })));
 };
 const location = {
   assign(address) { go(address, false); },
@@ -362,8 +362,8 @@ const arrived = (address) => {
   const old = here.href;
   here = to;
   historyState = states.has(to.href) ? states.get(to.href) : null;
-  dispatch(window, new PopStateEvent("popstate", { state: historyState }));
-  if (hashed) dispatch(window, new HashChangeEvent("hashchange", { oldURL: old, newURL: to.href }));
+  dispatch(window, trusted(new PopStateEvent("popstate", { state: historyState })));
+  if (hashed) dispatch(window, trusted(new HashChangeEvent("hashchange", { oldURL: old, newURL: to.href })));
 };
 
 // ---- what else a window has
