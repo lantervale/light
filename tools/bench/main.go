@@ -43,6 +43,8 @@ func run(args []string) int {
 		err = runBuild(ctx, args[1:])
 	case "record":
 		err = runRecord(ctx, args[1:])
+	case "looks":
+		err = runLooks(ctx, args[1:])
 	case "run":
 		err = runRun(ctx, args[1:])
 	case "budgets":
@@ -51,7 +53,10 @@ func run(args []string) int {
 		usage()
 		return 2
 	}
-	if errors.Is(err, errOverBudget) {
+	switch {
+	case errors.Is(err, errLooksWrong):
+		return 4
+	case errors.Is(err, errOverBudget):
 		return 3
 	}
 	if err != nil {
@@ -66,9 +71,14 @@ func run(args []string) int {
 // findings are printed already, the exit code says it.
 var errOverBudget = errors.New("bench: over budget")
 
+// errLooksWrong is its answer to a page that looks wrong, whatever the budgets say of the others: a
+// gate has to tell a broken page from a slow one.
+var errLooksWrong = errors.New("bench: a page looks wrong")
+
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: bench build [-out BIN]")
 	fmt.Fprintln(os.Stderr, "       bench record [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
+	fmt.Fprintln(os.Stderr, "       bench looks [-corpus DIR] [-light BIN] [-replay-port N] [-driver-port N] [page...]")
 	fmt.Fprintln(os.Stderr, "       bench run [-corpus DIR] [-light BIN] [-against BIN] [-runs N] [-out FILE]"+
 		" [-pages a,b] [-scenarios a,b] [-fps N] [-check] [-budgets FILE]")
 	fmt.Fprintln(os.Stderr, "       bench budgets [-report FILE] [-out FILE]")
@@ -88,23 +98,44 @@ func pageNames() []string {
 
 // runRecord parses the record command's flags and records.
 func runRecord(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("record", flag.ContinueOnError)
 	r := &recorder{}
+	names, err := r.asked(ctx, "record", args)
+	if err != nil {
+		return err
+	}
+
+	return r.record(ctx, names)
+}
+
+// runLooks parses the looks command's flags and keeps how the recorded pages look.
+func runLooks(ctx context.Context, args []string) error {
+	r := &recorder{}
+	names, err := r.asked(ctx, "looks", args)
+	if err != nil {
+		return err
+	}
+
+	return r.looks(ctx, names)
+}
+
+// asked sets r as the flags of a command say, and is the pages named after them.
+func (r *recorder) asked(ctx context.Context, command string, args []string) ([]string, error) {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.StringVar(&r.corpus, "corpus", ".bench/corpus", "the folder the recordings go in")
 	flags.StringVar(&r.light, "light", ".bench/light", "the light driven through the pages")
 	flags.IntVar(&r.replayPort, "replay-port", 8453, "the port the replay records on")
 	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
 	if err := flags.Parse(args); err != nil {
-		return err
+		return nil, err
 	}
 
 	root, err := moduleRoot(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	r.root = root
 
-	return r.record(ctx, flags.Args())
+	return flags.Args(), nil
 }
 
 // runRun parses the run command's flags, runs the bench and prints its
@@ -114,8 +145,9 @@ func runRun(ctx context.Context, args []string) error {
 	r := &runner{}
 	var pages, scenarios string
 	flags.StringVar(&r.corpus, "corpus", ".bench/corpus", "the folder the recordings are in")
-	flags.StringVar(&r.light, "light", ".bench/light", "the light measured")
-	flags.StringVar(&r.against, "against", "", "a second light, measured alternately with the first and compared")
+	flags.StringVar(&r.light, "light", ".bench/light", "the light measured: with -against, the one with the change")
+	flags.StringVar(&r.against, "against", "",
+		"the base that -light is compared with, such as main or the last release; the two alternate")
 	flags.IntVar(&r.runs, "runs", 3, "how many times each scenario runs")
 	flags.StringVar(&r.out, "out", ".bench/report.json", "where the report goes")
 	flags.StringVar(&pages, "pages", "", "the pages run, a comma between; every one by default")
@@ -125,12 +157,12 @@ func runRun(ctx context.Context, args []string) error {
 	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
 	var checked bool
 	var budgetsPath string
-	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one")
+	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one, 4 where a page looks wrong")
 	flags.StringVar(&budgetsPath, "budgets", "", "the budgets checked against; "+budgetsFile+" by default")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	r.pages, r.scenarios = splitList(pages), splitList(scenarios)
+	r.pages, r.scenarios, r.checked = splitList(pages), splitList(scenarios), checked
 
 	root, err := moduleRoot(ctx)
 	if err != nil {
@@ -171,7 +203,11 @@ func checkReport(report *Report, budgets *Budgets) error {
 	if _, err := os.Stdout.WriteString("\n" + ruleNote(report, budgets)); err != nil {
 		return err
 	}
-	if printCheck(os.Stdout, findings, unbudgeted) {
+	over := printCheck(os.Stdout, findings, unbudgeted)
+	if err := sayUnchecked(os.Stdout, report); err != nil {
+		return err
+	}
+	if over {
 		return errOverBudget
 	}
 
