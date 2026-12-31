@@ -163,7 +163,7 @@ const popoversBeforeDialog = (dialog) => {
 // oldState to newState, cancelable as it opens.
 const beforeToggleOf = (oldState, newState, source) => {
   const cancelable = newState === "open";
-  return new ToggleEvent("beforetoggle", { cancelable, oldState, newState, source });
+  return trusted(new ToggleEvent("beforetoggle", { cancelable, oldState, newState, source }));
 };
 
 // showingPopover is HTML's show popover: source is its invoker; throws

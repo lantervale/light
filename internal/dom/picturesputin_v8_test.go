@@ -50,6 +50,16 @@ func TestAPictureTellsOfItsLoadHoweverItWasPutIn(t *testing.T) {
 			`const c = template("<p><b>" + m + "</b></p>").cloneNode(true); heard(c.querySelector("img")); h.append(c)`,
 			"load",
 		},
+		"an image button in a template's clone": {
+			`const c = template(m.replace("<img", "<input type=image")).cloneNode(true);
+				heard(c.firstChild); h.append(c)`,
+			"load",
+		},
+		"an image button moved once told": {
+			`h.innerHTML = m.replace("<img", "<input type=image") + "<p></p>"; const i = heard(h.firstChild);
+				await rest(); h.append(i)`,
+			"load",
+		},
 		"a clone in a box out of the page": {
 			`const c = template(m).cloneNode(true); heard(c.firstChild); document.createElement("div").append(c)`,
 			"load",

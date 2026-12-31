@@ -152,7 +152,7 @@ for (const part of ["protocol", "host", "hostname", "port", "pathname", "search"
 }
 accessors(HTMLAnchorElement.prototype, { text: { get() { return this.textContent; }, set(v) { this.textContent = v; } } });
 
-// imageSide is a side of an img in px: as it is laid out, else as its
+// imageSide is a side of an img or an image button in px: as it is laid out, else as its
 // attribute says, else its picture's own.
 const imageSide = (img, name, at) => {
   const sizes = host("imageSizes", img[REF]);
@@ -352,6 +352,8 @@ class HTMLInputElement extends HTMLElement {
   set indeterminate(on) { host("setIndeterminate", this[REF], Boolean(on)); }
   stepUp(n = 1) { this.value = String(Number(this.value || 0) + n * (Number(this.step) || 1)); }
   stepDown(n = 1) { this.stepUp(-n); }
+  get width() { return this.type === "image" ? imageSide(this, "width", 0) : 0; }
+  get height() { return this.type === "image" ? imageSide(this, "height", 1) : 0; }
 }
 accessors(HTMLInputElement.prototype, valued);
 define(HTMLInputElement.prototype, valuedMethods);

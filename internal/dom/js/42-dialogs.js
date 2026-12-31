@@ -148,7 +148,7 @@ const closeDialog = (dialog, result, source = null) => {
   state.before = null;
   giveFocusBack(dialog, before);
 
-  setTimeout(() => dispatch(dialog, new Event("close")), 0);
+  setTimeout(() => dispatch(dialog, trusted(new Event("close"))), 0);
 };
 
 // requestClosing asks the dialog's scripts by cancel, which they may
@@ -156,7 +156,7 @@ const closeDialog = (dialog, result, source = null) => {
 // null for none.
 const requestClosing = (dialog, result, source = null) => {
   const cancel = new Event("cancel", { cancelable: true });
-  const stands = dispatch(dialog, cancel);
+  const stands = dispatch(dialog, trusted(cancel));
   if (stands) closeDialog(dialog, result, source);
 };
 
