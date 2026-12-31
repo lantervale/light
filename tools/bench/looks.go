@@ -165,25 +165,19 @@ func (r *runner) checkLooks(ctx context.Context, p Page, address string) ([]stri
 	return wrong, nil
 }
 
-// sayUnchecked names the pages that a check left out, last, where it is read. A check of nothing fails.
+// sayUnchecked names the pages that a check left out, last, where it is read, and fails for them.
 func sayUnchecked(w io.Writer, report *Report) error {
 	if len(report.Skipped) == 0 {
 		return nil
 	}
 
-	says := "\n**NOT CHECKED, as they look wrong: " + strings.Join(report.Skipped, ", ") + "**\n"
-	nothing := len(report.Results) == 0
-	if nothing {
-		says += "No page was timed: the check fails.\n"
-	}
+	says := fmt.Sprintf("\n**%d not timed, as they look wrong: %s**\nThe check fails.\n",
+		len(report.Skipped), strings.Join(report.Skipped, ", "))
 	if _, err := io.WriteString(w, says); err != nil {
 		return err
 	}
-	if nothing {
-		return errNothingChecked
-	}
 
-	return nil
+	return errLooksWrong
 }
 
 // keep looks at the pages of p's recording as it is served again, and keeps how they look beside it.

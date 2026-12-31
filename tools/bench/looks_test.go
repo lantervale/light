@@ -111,27 +111,26 @@ func TestAPageIsLookedAtOnceItIsComplete(t *testing.T) {
 	}
 }
 
-func TestACheckSaysAtItsEndWhatItDidNotTimeAndFailsOnNothing(t *testing.T) {
+func TestACheckFailsForAPageThatLooksWrongAndNamesItLast(t *testing.T) {
 	timed := []Result{{Target: "kit/kit-09-button", Scenario: ScenarioRest, Build: BuildLight}}
 	for name, c := range map[string]struct {
 		report Report
 		says   string
-		fails  bool
 	}{
-		"every page timed": {Report{Results: timed}, "", false},
+		"every page timed": {Report{Results: timed}, ""},
 		"one of them not": {
 			Report{Results: timed, Skipped: []string{"github-repo"}},
-			"\n**NOT CHECKED, as they look wrong: github-repo**\n", false,
+			"\n**1 not timed, as they look wrong: github-repo**\nThe check fails.\n",
 		},
 		"none of them": {
 			Report{Skipped: []string{"github-repo", "kit"}},
-			"\n**NOT CHECKED, as they look wrong: github-repo, kit**\nNo page was timed: the check fails.\n", true,
+			"\n**2 not timed, as they look wrong: github-repo, kit**\nThe check fails.\n",
 		},
 	} {
 		var said strings.Builder
 		err := sayUnchecked(&said, &c.report)
 
-		if said.String() != c.says || errors.Is(err, errNothingChecked) != c.fails {
+		if said.String() != c.says || errors.Is(err, errLooksWrong) != (c.says != "") {
 			t.Errorf("%s: %q, %v", name, said.String(), err)
 		}
 	}

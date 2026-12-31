@@ -75,6 +75,12 @@ func TestACheckFailsOnAMeasurePastItsAllowanceAndNamesTheUnbudgeted(t *testing.T
 		t.Errorf("unbudgeted %v", unbudgeted)
 	}
 	text := out.String()
+	for line := range strings.Lines(text) {
+		small := strings.HasPrefix(line, "ok   home/scroll/")
+		if strings.Contains(line, "too small a change to tell") != small {
+			t.Errorf("only a change past its allowance and too small to tell says so: %s", line)
+		}
+	}
 	if !failed || !strings.HasPrefix(text, "OVER home/rest/cpu.ms_per_s") || !strings.Contains(text, "+9.0%") ||
 		!strings.Contains(text, "allowed  8.0%") || !strings.Contains(text, "1 over budget") {
 		t.Errorf("printed:\n%s", text)

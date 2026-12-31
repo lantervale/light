@@ -54,10 +54,10 @@ func run(args []string) int {
 		return 2
 	}
 	switch {
+	case errors.Is(err, errLooksWrong):
+		return 4
 	case errors.Is(err, errOverBudget):
 		return 3
-	case errors.Is(err, errNothingChecked):
-		return 4
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -71,8 +71,9 @@ func run(args []string) int {
 // findings are printed already, the exit code says it.
 var errOverBudget = errors.New("bench: over budget")
 
-// errNothingChecked is its answer where every page looks wrong, so that none was timed.
-var errNothingChecked = errors.New("bench: nothing was checked")
+// errLooksWrong is its answer to a page that looks wrong, whatever the budgets say of the others: a
+// gate has to tell a broken page from a slow one.
+var errLooksWrong = errors.New("bench: a page looks wrong")
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: bench build [-out BIN]")
@@ -155,7 +156,7 @@ func runRun(ctx context.Context, args []string) error {
 	flags.IntVar(&r.driverPort, "driver-port", 4493, "the port light is driven on")
 	var checked bool
 	var budgetsPath string
-	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one, 4 where no page could be timed")
+	flags.BoolVar(&checked, "check", false, "hold the run to the budgets: exit 3 past one, 4 where a page looks wrong")
 	flags.StringVar(&budgetsPath, "budgets", "", "the budgets checked against; "+budgetsFile+" by default")
 	if err := flags.Parse(args); err != nil {
 		return err
