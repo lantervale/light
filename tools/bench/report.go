@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -135,8 +136,8 @@ func writeJSON(path string, r *Report) error {
 }
 
 // markdown lays the report out as tables, one a target, a row a
-// scenario, a column a measure: the median with its spread, and with a
-// second build both medians and how far the second is from the first.
+// scenario, a column a measure: the median with its spread. With a
+// second build a scenario has a row a build and one of the difference.
 func markdown(r *Report) string {
 	var b strings.Builder
 	p := r.Provenance
@@ -156,6 +157,10 @@ func markdown(r *Report) string {
 		r.LoadRule)
 	b.WriteString("\nSpread is the median absolute deviation over the median, across runs." +
 		" A budget tighter than it is noise.\n")
+	if _, compared := p.Builds[BuildAgainst]; compared {
+		b.WriteString("\n**-against is the base and -light the change.** A difference is of -light from -against:" +
+			" \"less with -light\" says that the change takes less.\n")
+	}
 	if len(r.Failures) > 0 {
 		b.WriteString("\n**Failed** (their results lack that run):\n")
 		for _, f := range r.Failures {
@@ -172,7 +177,13 @@ func markdown(r *Report) string {
 				continue
 			}
 			against := find(r.Results, target, scenario, BuildAgainst)
-			b.WriteString(row(scenario, light, against))
+			if against == nil {
+				b.WriteString(row(scenario, light))
+				continue
+			}
+			b.WriteString(row(scenario+", "+sideName(BuildAgainst, p.Builds), against))
+			b.WriteString(row(scenario+", "+sideName(BuildLight, p.Builds), light))
+			b.WriteString(differenceRow(scenario, light, against))
 		}
 	}
 
@@ -195,33 +206,72 @@ func tableHead() string {
 	return b.String()
 }
 
-// row is one scenario's cells: median ±spread, and against a second
-// build, "a → b (+x%)".
-func row(scenario string, light, against *Result) string {
+// sideName is a build as the flag that named it, with its commits: two
+// builds of one light may differ in their ember alone.
+func sideName(name string, builds map[string]Build) string {
+	build := builds[name]
+
+	return fmt.Sprintf("-%s (light %s%s, ember %s%s)", name, short(build.Light), modified(build.LightModified),
+		short(build.Ember), modified(build.EmberModified))
+}
+
+// row is the cells of one result: median ±spread.
+func row(title string, result *Result) string {
 	var b strings.Builder
-	b.WriteString("| " + scenario + " |")
+	b.WriteString("| " + title + " |")
 	for _, name := range measureNames() {
-		v, ok := light.Median[name]
+		v, ok := result.Median[name]
 		if !ok {
 			b.WriteString(" |")
 			continue
 		}
-		cell := fmt.Sprintf("%s ±%.0f%%", number(v), light.Spread[name]*100)
-		if against != nil {
-			if w, has := against.Median[name]; has {
-				cell = fmt.Sprintf("%s → %s (%s)", number(v), number(w), change(v, w))
-			}
-		}
-		b.WriteString(" " + cell + " |")
+		fmt.Fprintf(&b, " %s ±%.0f%% |", number(v), result.Spread[name]*100)
 	}
 	b.WriteString("\n")
 
 	return b.String()
 }
 
+// differenceRow is how far light is from against, in words where they are apart.
+func differenceRow(scenario string, light, against *Result) string {
+	var b strings.Builder
+	b.WriteString("| " + scenario + ", difference |")
+	for _, name := range measureNames() {
+		to, has := light.Median[name]
+		from, had := against.Median[name]
+		if !has || !had {
+			b.WriteString(" |")
+			continue
+		}
+		spread := math.Max(light.Spread[name], against.Spread[name])
+		b.WriteString(" " + difference(name, from, to, spread) + " |")
+	}
+	b.WriteString("\n")
+
+	return b.String()
+}
+
+// difference says how far to, the change's, is from from, the base's. They are apart by the rule of the
+// budgets: past what the spread allows, and by more than the bench can tell.
+func difference(name string, from, to, spread float64) string {
+	by := change(from, to)
+	apart := math.Abs(to-from) > allowance(spread)*from && !negligible(name, math.Abs(to-from))
+	switch {
+	case !apart:
+		return "not apart (" + by + ")"
+	case to < from:
+		return "**less with -light** (" + by + ")"
+	default:
+		return "**more with -light** (" + by + ")"
+	}
+}
+
 // change is how far to is from from, in percent with its sign; "new"
 // from 0.
 func change(from, to float64) string {
+	if from == to {
+		return "+0.0%"
+	}
 	if from == 0 {
 		return "new"
 	}
@@ -238,9 +288,16 @@ func number(v float64) string {
 	return fmt.Sprintf("%.2f", v)
 }
 
+// short names a build by the start of its commit, which the version of a module between two releases ends
+// with, or by its release.
 func short(commit string) string {
 	if commit == "" {
 		return "?"
+	}
+	if strings.HasPrefix(commit, "v") {
+		last := strings.LastIndex(commit, "-")
+
+		return commit[last+1:]
 	}
 	if len(commit) > 12 {
 		return commit[:12]

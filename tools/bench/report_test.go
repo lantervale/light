@@ -51,7 +51,11 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 	text := markdown(r)
 
 	for _, want := range []string{
-		"### home", "| rest |", "100 → 80 (-20.0%)", "300 → 300 (+0.0%)", "| load |", "250.50 ±0%",
+		"### home", "| load |", "250.50 ±0%",
+		"| rest, -against (light 8b56369+changes, ember v0.2.3) |",
+		"| rest, -light (light 41a5380f0d3a, ember 16d05ada) |",
+		"| rest, difference |", " **more with -light** (+25.0%) |", " not apart (+0.0%) |",
+		"**-against is the base and -light the change.**",
 		"light 41a5380f0d3a, ember 16d05ada (stamp)", "light 8b56369+changes, ember v0.2.3 (binary)",
 		"corpus differs from tools/bench/corpus.sum: github-repo", "**Failed**",
 		"- home, typing, light, run 2: the driver hung", "loads recorded by rule 2",
@@ -60,13 +64,45 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 			t.Errorf("the markdown lacks %q:\n%s", want, text)
 		}
 	}
-	if strings.Index(text, "| load |") > strings.Index(text, "| rest |") {
+	if strings.Index(text, "| load |") > strings.Index(text, "| rest, ") {
 		t.Error("the scenarios come in their running order, load first")
+	}
+}
+
+func TestADifferenceSaysWhichWayTheChangeGoes(t *testing.T) {
+	for want, c := range map[string]struct {
+		name             string
+		from, to, spread float64
+	}{
+		"**less with -light** (-20.0%)": {MeasureCPU, 100, 80, 0},
+		"**more with -light** (+25.0%)": {MeasureCPU, 80, 100, 0},
+		"**more with -light** (new)":    {MeasureRestyled, 0, 12, 0},
+		"not apart (+20.0%)":            {MeasureCPU, 100, 120, 0.2},
+		"not apart (-80.0%)":            {MeasureStyle, 0.05, 0.01, 0},
+		"not apart (+0.0%)":             {MeasureRestyled, 0, 0, 0},
+	} {
+		if got := difference(c.name, c.from, c.to, c.spread); got != want {
+			t.Errorf("%s from %v to %v: %q, want %q", c.name, c.from, c.to, got, want)
+		}
 	}
 }
 
 func TestAChangeFromNothingIsNew(t *testing.T) {
 	if change(0, 5) != "new" || change(100, 105) != "+5.0%" || number(3) != "3" || number(2.5) != "2.50" {
 		t.Error("changes and numbers print as the table shows them")
+	}
+}
+
+func TestABuildIsNamedByItsCommitOrItsRelease(t *testing.T) {
+	for given, want := range map[string]string{
+		"":                                      "?",
+		"16d05ada":                              "16d05ada",
+		"41a5380f0d3a99990000":                  "41a5380f0d3a",
+		"v0.2.3":                                "v0.2.3",
+		"v0.2.11-0.20261230164327-1004cdb74a9a": "1004cdb74a9a",
+	} {
+		if got := short(given); got != want {
+			t.Errorf("%q is %q, want %q", given, got, want)
+		}
 	}
 }
