@@ -54,6 +54,10 @@ The two pages of `word-break` in Thai were won against Chrome, as light knew no 
 both pages' texts, Chrome 159 and light on ember de4d5482 give the same: Chrome breaks between the words under
 `keep-all` too, and knows no `word-break: manual` (30 December 2026).
 
+`word-break-break-all-004` cuts an Arabic word before its last letter. The page wants the letter before the cut, ي, still
+joined to what follows, and Chrome 159 draws the form that ends a word, as light does since ember reads more of the
+Mac's Arabic fonts. Both fail at that letter alone (31 December 2026).
+
 `parse-class-prefix` lost its check of `:is(.foo-*)`: `CSS.supports()` says no to it, as Chrome 159 does, which does not
 know `.foo-*`.
 
@@ -83,6 +87,7 @@ know `.foo-*`.
 | `css/css-ruby/ruby-justification-002.html` | between ember d8afbd35 and 0669974e | 471, by 255 | 496, by 255 |
 | `css/css-text/text-spacing-trim/text-spacing-trim-fallback-002.html?class=chws,htb` | lantervale/ember#1780 | 374, by 71 | 390, by 64 |
 | `css/css-text/text-spacing-trim/text-spacing-trim-fallback-002.html?class=halt,htb` | lantervale/ember#1780 | 374, by 71 | 390, by 64 |
+| `css/css-text/word-break/word-break-break-all-004.html` | between ember 2de3944f and 1004cdb7 | 350, by 255 | 310, by 255 |
 | `css/css-text/word-break/word-break-keep-all-003.html` | lantervale/light#696 | not counted: 10 lines, as light, where the page wants 7 | 14,494, by 255 |
 | `css/css-text/word-break/word-break-manual-001.html` | lantervale/light#696 | not counted: 3 lines, as light, where the page wants 1 | 17,353, by 255 |
 | `css/css-writing-modes/bidi-plaintext-001.html` | lantervale/ember#1780 | 115, by 73 | 121, by 64 |

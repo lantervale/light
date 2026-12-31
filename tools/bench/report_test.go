@@ -51,7 +51,11 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 	text := markdown(r)
 
 	for _, want := range []string{
-		"### home", "| rest |", "100 → 80 (-20.0%)", "300 → 300 (+0.0%)", "| load |", "250.50 ±0%",
+		"### home", "| load |", "250.50 ±0%",
+		"| rest, -against (light 8b56369+changes, ember v0.2.3) |",
+		"| rest, -light (light 41a5380f0d3a, ember 16d05ada) |",
+		"| rest, difference |", " too few runs (+25.0%) |", " the same |",
+		"**-against is the base and -light the change.**",
 		"light 41a5380f0d3a, ember 16d05ada (stamp)", "light 8b56369+changes, ember v0.2.3 (binary)",
 		"corpus differs from tools/bench/corpus.sum: github-repo", "**Failed**",
 		"- home, typing, light, run 2: the driver hung", "loads recorded by rule 2",
@@ -60,13 +64,61 @@ func TestTheMarkdownHasATableATargetAndCompairsBuilds(t *testing.T) {
 			t.Errorf("the markdown lacks %q:\n%s", want, text)
 		}
 	}
-	if strings.Index(text, "| load |") > strings.Index(text, "| rest |") {
+	if strings.Index(text, "| load |") > strings.Index(text, "| rest, ") {
 		t.Error("the scenarios come in their running order, load first")
 	}
+}
+
+func TestADifferenceSaysWhichWayTheChangeGoes(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		against, with []float64
+		want          string
+	}{
+		{MeasureCPU, []float64{100, 101, 102}, []float64{80, 81, 82}, "**less with -light** (-19.8%)"},
+		{MeasureLayout, []float64{49.7, 49.9, 50.2}, []float64{51.4, 51.6, 51.9}, "**more with -light** (+3.4%)"},
+		{MeasureRestyled, []float64{0, 0, 0}, []float64{12, 12, 12}, "**more with -light** (new)"},
+		{MeasureCPU, []float64{100, 110, 130}, []float64{120, 125, 140}, "runs overlap (+13.6%)"},
+		{MeasureCPU, []float64{100, 100}, []float64{200, 200}, "too few runs (+100.0%)"},
+		{MeasureStyle, []float64{0.05, 0.05, 0.05}, []float64{0.01, 0.01, 0.01}, "too small to tell (-80.0%)"},
+		{MeasureRestyled, []float64{0, 0, 0}, []float64{0, 0, 0}, "the same"},
+	} {
+		light := resultOf(BuildLight, c.name, c.with)
+		against := resultOf(BuildAgainst, c.name, c.against)
+
+		if got := difference(c.name, light, against); got != c.want {
+			t.Errorf("%s from %v to %v: %q, want %q", c.name, c.against, c.with, got, c.want)
+		}
+	}
+}
+
+// resultOf is what a build's runs of one measure come to.
+func resultOf(build, name string, values []float64) *Result {
+	var samples []sample
+	for _, value := range values {
+		samples = append(samples, sample{"home", ScenarioRest, build, measures{name: value}})
+	}
+
+	return &aggregate(samples)[0]
 }
 
 func TestAChangeFromNothingIsNew(t *testing.T) {
 	if change(0, 5) != "new" || change(100, 105) != "+5.0%" || number(3) != "3" || number(2.5) != "2.50" {
 		t.Error("changes and numbers print as the table shows them")
+	}
+}
+
+func TestABuildIsNamedByItsCommitOrItsRelease(t *testing.T) {
+	for given, want := range map[string]string{
+		"":                                      "?",
+		"16d05ada":                              "16d05ada",
+		"41a5380f0d3a99990000":                  "41a5380f0d3a",
+		"v0.2.3":                                "v0.2.3",
+		"v0.3.0-rc.1":                           "v0.3.0-rc.1",
+		"v0.2.11-0.20261230164327-1004cdb74a9a": "1004cdb74a9a",
+	} {
+		if got := short(given); got != want {
+			t.Errorf("%q is %q, want %q", given, got, want)
+		}
 	}
 }

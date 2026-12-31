@@ -145,8 +145,9 @@ func runRun(ctx context.Context, args []string) error {
 	r := &runner{}
 	var pages, scenarios string
 	flags.StringVar(&r.corpus, "corpus", ".bench/corpus", "the folder the recordings are in")
-	flags.StringVar(&r.light, "light", ".bench/light", "the light measured")
-	flags.StringVar(&r.against, "against", "", "a second light, measured alternately with the first and compared")
+	flags.StringVar(&r.light, "light", ".bench/light", "the light measured: with -against, the one with the change")
+	flags.StringVar(&r.against, "against", "",
+		"the base that -light is compared with, such as main or the last release; the two alternate")
 	flags.IntVar(&r.runs, "runs", 3, "how many times each scenario runs")
 	flags.StringVar(&r.out, "out", ".bench/report.json", "where the report goes")
 	flags.StringVar(&pages, "pages", "", "the pages run, a comma between; every one by default")
