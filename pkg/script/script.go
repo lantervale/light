@@ -73,12 +73,13 @@ type Context interface {
 	// only as that run ends. Asked from further in, where a script waits below, it does
 	// nothing.
 	Promises()
-	// Rejections has tell, a function of a script's, told of the promises rejected with
+	// Tells has tell, a function of a script's, called with "stopped" once a run was stopped,
+	// as no finally of that run is run then, and told of the promises rejected with
 	// nobody to handle them, in the place of Rejected: once the script that left one so has
 	// returned, or at Promises, it is called with "rejected", the promise, its reason, and the
 	// message and the stack that Rejected would have, and with "handled" and the promise where one it
 	// was told of is handled after all.
-	Rejections(tell Function)
+	Tells(tell Function)
 	// Outside tells the engine how many bytes of the host's memory stay for the objects of
 	// its scripts, all in all: it collects them in time for that, too.
 	Outside(bytes int64)

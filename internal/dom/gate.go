@@ -143,12 +143,12 @@ func (g *gate) Promises() {
 	g.r.through(func() { g.r.inEngine(g.ctx.Promises) })
 }
 
-func (g *gate) Rejections(tell script.Function) {
+func (g *gate) Tells(tell script.Function) {
 	if gated, is := tell.(*gatedFunction); is {
 		tell = gated.fn
 	}
 
-	g.r.through(func() { g.r.inEngine(func() { g.ctx.Rejections(tell) }) })
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Tells(tell) }) })
 }
 
 func (g *gate) Pause() func() {

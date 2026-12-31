@@ -4,7 +4,6 @@ package dom_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -98,11 +97,7 @@ func TestAPageHearsOfItsRejectionsAsInChrome(t *testing.T) {
 // until gives the page its frames until the expression is true.
 func (s *scripted) until(expression string) {
 	s.t.Helper()
-	for s.eval(expression) != "true" {
-		s.rt.Frame()
-		s.layout()
-		time.Sleep(time.Millisecond)
-	}
+	s.frames(expression, func() bool { return s.eval(expression) == "true" })
 }
 
 func TestTheConsoleHearsOfARejectionUnlessThePageTakesIt(t *testing.T) {

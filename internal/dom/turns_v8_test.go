@@ -3,8 +3,8 @@
 package dom_test
 
 import (
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -120,11 +120,7 @@ func TestPromisesRunAfterEachCallbackAsInChrome(t *testing.T) {
 			</script>`)
 
 			s.eval(`(() => { ` + c.script + ` })(); 0`)
-			for s.eval(`over`) != "true" {
-				s.rt.Frame()
-				s.layout()
-				time.Sleep(time.Millisecond)
-			}
+			s.until(`over`)
 
 			assert.Equal(t, c.want, s.eval(`log.join(" ")`))
 		})
@@ -205,6 +201,47 @@ func TestPromisesRunBetweenTheListenersOfThePagesOwnEvents(t *testing.T) {
 			</script><script>throw new Error("of the page")</script>`)
 
 			assert.Equal(t, "A a B b", s.eval(`log.join(" ")`))
+		})
+	}
+}
+
+// TestAStoppedScriptLeavesTheNextAsTheyWere: the engine stops a script that never ends without running what
+// it has in a finally, light's own with it.
+func TestAStoppedScriptLeavesTheNextAsTheyWere(t *testing.T) {
+	for name, stopped := range map[string]string{
+		"a timer":           `setTimeout(() => { for (;;) {} }, 0)`,
+		"a script":          `</script><script>for (;;) {}</script><script>`,
+		"an error listener": `onerror = () => { onerror = null; for (;;) {} }; setTimeout(() => { throw 1; }, 0)`,
+		"a promise":         `setTimeout(() => { Promise.resolve().then(() => { for (;;) {} }); }, 0)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &scripted{t: t}
+			s.start(`<script>const log = [];</script><script>`+stopped+`</script>`, dom.Host{Budget: shortBudget})
+			s.frames("it is stopped", func() bool { return strings.Contains(s.said(), "stopped") })
+
+			s.eval(`(() => {
+				addEventListener("error", (event) => { event.preventDefault(); log.push("error"); });
+				for (const name of ["A", "B"]) {
+					setTimeout(async () => {
+						log.push(name);
+						await 0;
+						log.push(name.toLowerCase());
+					}, 0);
+				}
+				setTimeout(() => { throw 2; }, 0);
+				const target = new EventTarget();
+				for (const name of ["C", "D"]) {
+					target.addEventListener("x", async () => {
+						log.push(name);
+						await 0;
+						log.push(name.toLowerCase());
+					});
+				}
+				target.dispatchEvent(new Event("x"));
+			})(); 0`)
+			s.until(`log.includes("error")`)
+
+			assert.Equal(t, "C D c d A a B b error", s.eval(`log.join(" ")`))
 		})
 	}
 }

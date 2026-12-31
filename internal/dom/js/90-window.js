@@ -432,6 +432,14 @@ const calls = {
       reporting = false;
     }
   },
+  // stopped is told by the engine of a run that it stopped, which left out
+  // every finally: what they would have put back is put back here.
+  stopped() {
+    bag.acting = 0;
+    bag.turning = false;
+    reporting = false;
+    carrying = false;
+  },
   // rejected is told by the engine of a promise rejected with nobody to
   // handle it, and handled of one that is after all. The page hears of
   // the first in a task to come, unless it is handled by then, and light

@@ -189,7 +189,7 @@ func TestAScriptIsToldOfTheRejectionsNobodyHandles(t *testing.T) {
 	if !is {
 		t.Fatalf("the script gave %v, no function", tell)
 	}
-	ctx.Rejections(fn)
+	ctx.Tells(fn)
 
 	for _, source := range []string{
 		`promise.reject(7); Promise.reject(8).catch(() => {})`,

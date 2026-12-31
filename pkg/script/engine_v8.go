@@ -97,7 +97,7 @@ type context struct {
 	// rejected are the promises rejected with no handler since the
 	// outermost run began.
 	rejected []rejection
-	// tell is the script's function told of them in the place of
+	// tell is the script's function told of them (Tells) in the place of
 	// Options.Rejected, and heeded those handled once it was.
 	tell   *function
 	heeded []*v8.Promise
@@ -428,12 +428,23 @@ func (c *context) within(enter func() error) error {
 		defer c.isolate.report()
 	}
 	if err != nil {
-		return c.failure(err, outermost)
+		err = c.failure(err, outermost)
+	} else if outermost && c.settle() {
+		err = ErrInterrupted
 	}
-	if outermost && c.settle() {
-		return ErrInterrupted
+	if outermost && (errors.Is(err, ErrInterrupted) || errors.Is(err, ErrOutOfMemory)) {
+		c.tellStopped()
 	}
-	return nil
+
+	return err
+}
+
+// tellStopped tells the scripts of each context that a run was stopped: the
+// engine leaves out what such a run has in its finally blocks.
+func (i *isolate) tellStopped() {
+	for _, of := range i.contexts {
+		of.tells("stopped")
+	}
 }
 
 // noBudget is the budget of a run that has none.
@@ -448,7 +459,7 @@ func (c *context) Promises() {
 	c.isolate.report()
 }
 
-func (c *context) Rejections(tell Function) {
+func (c *context) Tells(tell Function) {
 	if fn, is := tell.(*function); is {
 		c.tell = fn
 	}
@@ -636,8 +647,7 @@ func (c *context) report() {
 	}
 }
 
-// tellsRejected reports whether the script that asked to be told of
-// rejections heard of r.
+// tellsRejected reports whether the script that asked by Tells heard of r.
 func (c *context) tellsRejected(r rejection) bool {
 	if c.tell == nil || c.ctx == nil {
 		return false
@@ -662,10 +672,9 @@ func (c *context) tellsRejected(r rejection) bool {
 	return c.tells("rejected", r.promise, reason, message, stack)
 }
 
-// tells calls the script that asked to be told of rejections, and reports
-// whether it ran.
+// tells calls the script that asked by Tells, and reports whether it ran.
 func (c *context) tells(what string, about ...v8.Valuer) bool {
-	if c.tell == nil || c.ctx == nil {
+	if c.tell == nil || c.ctx == nil || c.stopped.Load() {
 		return false
 	}
 
