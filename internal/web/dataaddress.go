@@ -18,13 +18,16 @@ const (
 	typeHeader = "Content-Type"
 )
 
+// breaks writes the line breaks and the tabs of a data: address as Chrome does, which keeps them.
+var breaks = strings.NewReplacer("\n", "%0A", "\r", "%0D", "\t", "%09") //nolint:gochecknoglobals // a table
+
 // Embedded is ref as the data: address it is, false for another reference.
 func Embedded(ref string) (string, bool) {
 	ref = strings.TrimSpace(ref)
 	if len(ref) < len(dataScheme) || !strings.EqualFold(ref[:len(dataScheme)], dataScheme) {
 		return "", false
 	}
-	return dataScheme + ref[len(dataScheme):], true
+	return dataScheme + breaks.Replace(ref[len(dataScheme):]), true
 }
 
 // Held is the answer a data: address holds, false for one that is not well written.

@@ -135,6 +135,32 @@ func TestASheetOfADataAddressReadsItsOwnFromThePage(t *testing.T) {
 	}
 }
 
+// TestALineBreakInADataAddressIsKept has it escaped, as Chrome 159 writes it, where the URL standard takes
+// it out of an address.
+func TestALineBreakInADataAddressIsKept(t *testing.T) {
+	const written = `"data:text/plain,a%0Ab%09c%0Dd e"`
+	s := run(t, heardPage+`<script>
+		const at = "data:text/plain,a\nb\tc\rd e";
+		const script = document.createElement("script");
+		script.src = at;
+		fetch(at).then(async (r) => say(JSON.stringify([new URL(at).href, script.src, r.url, await r.text()])));
+	</script>`)
+
+	s.frames("the answer", func() bool { return s.eval(`said.length`) == "1" })
+
+	assert.Equal(t, `[`+written+`,`+written+`,`+written+`,"a\nb\tc\rd e"]`, s.eval(`said[0]`))
+}
+
+func TestAModuleOfALineBreakIsImported(t *testing.T) {
+	s := run(t, heardPage+`<script>
+		import("data:text/javascript,export default 1\n+ 1").then((m) => say(m.default), (e) => say(e.message));
+	</script>`)
+
+	s.frames("the module", func() bool { return s.eval(`said.length`) == "1" })
+
+	assert.Equal(t, "2", s.eval(`told()`))
+}
+
 // TestADataAddressIsFetched has what Chrome 159 answers a request for one.
 func TestADataAddressIsFetched(t *testing.T) {
 	const shown = `(async (r) => {
