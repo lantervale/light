@@ -449,8 +449,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     const { _loaded: loaded, _total: total } = this;
     dispatch(this, trusted(new ProgressEvent(type, { lengthComputable: total > 0 && loaded <= total, loaded, total })));
   }
-  _tellUpload(type) {
-    const { loaded, total } = this._sending;
+  _tellUpload(type, { loaded, total }) {
     dispatch(this.upload, trusted(new ProgressEvent(type, { lengthComputable: total > 0, loaded, total })));
   }
   // _sentUp is told how much of the body has gone.
@@ -459,7 +458,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     if (!sending.heard || sending.ended || loaded <= sending.loaded) return;
 
     Object.assign(sending, { loaded, total: sending.size });
-    this._tellUpload("progress");
+    this._tellUpload("progress", sending);
     if (this._turn !== turn || loaded < sending.size) return;
 
     sending.ended = true;
@@ -535,19 +534,16 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this._id = 0;
   }
   // _end ends a request that got no whole answer: how is error, timeout
-  // or abort.
+  // or abort. All of it is told, also when a listener opens the next one meanwhile.
   _end(how) {
     const sending = this._sending;
     this._drop();
     this._blank();
-    const turn = this._turn;
     this._state(4);
-    if (this._turn !== turn) return;
-
     if (sending.told && !sending.ended) {
       sending.ended = true;
-      this._tellUpload(how);
-      this._tellUpload("loadend");
+      this._tellUpload(how, sending);
+      this._tellUpload("loadend", sending);
     }
     this._tell(how);
     this._tell("loadend");

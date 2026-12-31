@@ -201,6 +201,39 @@ func TestAListenerCallsOffTheRequestItHearsOf(t *testing.T) {
 	}
 }
 
+// TestARequestOpenedAgainStillTellsOfTheEndOfTheOneBefore has a page that asks anew as soon as it hears
+// of an end, as in Chrome 159.
+func TestARequestOpenedAgainStillTellsOfTheEndOfTheOneBefore(t *testing.T) {
+	const again, sent = `x.open("GET", "/y"); x.send();`, "1, loadstart 0/0?"
+	for name, c := range map[string]struct{ on, act, want string }{
+		"in load": {`once(x, "load", again)`, `return`, "2, 3, progress 3/3, 4, load 3/3, " + sent + ", loadend 0/0?"},
+		"in abort": {
+			`once(x, "abort", again)`, `x.abort()`,
+			"4, ^abort 0/0?, ^loadend 0/0?, abort 0/0?, " + sent + ", loadend 0/0?",
+		},
+		"in the upload's abort": {
+			`hear(); once(x.upload, "abort", again)`, `x.abort()`,
+			"4, ^abort 0/0?, " + sent + ", ^loadend 0/0?, abort 0/0?, loadend 0/0?",
+		},
+		"in state 4 of an abort": {
+			`at(4, again)`, `x.abort()`,
+			"4, " + sent + ", ^abort 0/0?, ^loadend 0/0?, abort 0/0?, loadend 0/0?",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := dial(t, `const again = () => { `+again+` }; `+c.on+`; get(); told()`)
+			if c.act == `return` {
+				l.size, l.read = "3", "abc"
+				l.ends()
+			} else {
+				l.eval(`(() => { ` + c.act + ` })()`)
+			}
+
+			assert.Equal(t, c.want, l.told())
+		})
+	}
+}
+
 func TestOnlyTextIsReadBeforeTheAnswerIsWhole(t *testing.T) {
 	for _, kind := range []string{"arraybuffer", "blob", "json", "document"} {
 		t.Run(kind, func(t *testing.T) {
