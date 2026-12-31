@@ -423,7 +423,7 @@ class Animation extends EventTarget {
     const event = new AnimationPlaybackEvent(type, { currentTime: current, timelineTime: this._timeline.currentTime });
     const handler = this["on" + type];
     queueMicrotask(() => {
-      this.dispatchEvent(event);
+      dispatch(this, trusted(event));
       if (typeof handler === "function") handler.call(this, event);
     });
   }

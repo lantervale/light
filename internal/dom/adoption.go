@@ -65,7 +65,7 @@ func (r *Runtime) receive(n *webdom.Node) {
 func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
 	r.tree.Take(from.tree, n)
 	r.each(n, func(c *webdom.Node) {
-		r.note(c, func(k *nodeRecord) { k.keeper, k.owner, k.loose = r, nil, false })
+		r.note(c, func(k *nodeRecord) { k.keeper, k.owner, k.loose, k.pictured = r, nil, false, false })
 	})
 }
 

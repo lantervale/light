@@ -129,6 +129,9 @@ const attrChanged = (element, space, local, oldValue) => {
   if (!space && local === "popover") {
     popoverAttributeChanged(element);
   }
+  if (!space && local === "src" && element instanceof HTMLMediaElement && ownAttr(element, "src") !== null) {
+    mediaNamed(element);
+  }
   if (watching) {
     observed({ type: "attributes", target: element, attributeName: local, attributeNamespace: space || null, oldValue });
   }

@@ -6,7 +6,7 @@
 // form, a link is followed, a label clicks its control, and a summary opens
 // its details or closes it. Of a person's click
 // the page acts on a checkbox, a radio, their label, a reset button and one
-// that shows a popover here too (carries), so that its scripts find them set
+// that shows a popover or closes a dialog here too (carries), so that its scripts find them set
 // as they hear of it. The
 // rest is ember's to act on, once they let the click stand.
 const checkable = (node) => node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio");
@@ -28,8 +28,12 @@ const actorIn = (path) => {
   }
   return undefined;
 };
+// closesDialogs is whether node is a button of formmethod="dialog", which ember has close its dialog
+// whatever the page's scripts say of it.
+const closesDialogs = (node) => (node instanceof HTMLInputElement || node instanceof HTMLButtonElement) &&
+  asciiLower(ownAttr(node, "formmethod") || "") === "dialog";
 // carries is whether a person's click on node is acted on here, and not by ember.
-const carries = (node) => checkable(node) || popoverOf(node) !== null ||
+const carries = (node) => checkable(node) || popoverOf(node) !== null || closesDialogs(node) ||
   (commandedBy(node) !== null && !sendsForm(node)) ||
   (node instanceof HTMLLabelElement && checkable(node.control)) ||
   ((node instanceof HTMLInputElement || node instanceof HTMLButtonElement) && node.type === "reset");

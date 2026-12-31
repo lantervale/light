@@ -119,6 +119,9 @@ func (s *Screen) forget() {
 		for _, set := range session.frames {
 			set.release()
 		}
+		// A connection still being made goes on without the request it is for, and keeps the request's
+		// context, which leads to this log.
+		session.log.Clear()
 		delete(s.sessions, tab)
 	}
 }

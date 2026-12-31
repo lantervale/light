@@ -90,6 +90,16 @@ class Image extends HTMLImageElement {
     if (height !== undefined) this.height = height;
   }
 }
+// Audio makes an audio element, whose own class it shares its prototype with.
+const Audio = function Audio() {
+  if (!new.target) throw new TypeError("Please use the 'new' operator, this DOM object constructor cannot be called as a function.");
+  const [src] = arguments;
+  const audio = document.createElement("audio");
+  audio.preload = "auto";
+  if (src !== undefined) audio.src = src;
+  return audio;
+};
+Object.defineProperty(Audio, "prototype", { value: HTMLAudioElement.prototype, writable: false });
 class Option extends HTMLOptionElement {
   constructor(text = "", value, marked, selected) {
     const made = host("create", "option");
@@ -161,7 +171,8 @@ define(window, {
   CSSMathMin, CSSMathMax, CSSMathClamp, CSSMathNegate, CSSMathInvert, CSSNumericArray, CSSUnparsedValue,
   CSSVariableReferenceValue, CSSTransformValue, CSSTransformComponent, CSSTranslate, CSSRotate, CSSScale, CSSSkew,
   CSSSkewX, CSSSkewY, CSSPerspective, CSSMatrixComponent, CSSImageValue, StylePropertyMapReadOnly, StylePropertyMap,
-  Range, AbstractRange, NodeRange, StaticRange, Selection, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio: undefined,
+  Range, AbstractRange, NodeRange, StaticRange, Selection, MutationRecord, NodeFilter, TreeWalker, NodeIterator, Image, Option, Audio,
+  MediaError, TimeRanges,
   HTMLAnchorElement, HTMLImageElement, HTMLInputElement, HTMLTextAreaElement, HTMLButtonElement, HTMLSelectElement,
   HTMLOptionElement, HTMLFormElement, HTMLLabelElement, HTMLTemplateElement, HTMLScriptElement, HTMLStyleElement,
   HTMLLinkElement, HTMLMetaElement, HTMLTitleElement, HTMLBaseElement, HTMLDetailsElement, HTMLDialogElement,
@@ -174,7 +185,7 @@ define(window, {
   HTMLOptGroupElement, HTMLOutputElement, HTMLMenuElement, HTMLFontElement,
 });
 if (secureContext) define(window, { Translator, LanguageDetector, CreateMonitor });
-for (const name of ["setImmediate", "event", "Audio"]) delete window[name];
+for (const name of ["setImmediate", "event"]) delete window[name];
 Object.defineProperty(window, "event", {
   get() { return currentEvent; },
   set(value) { Object.defineProperty(window, "event", { value, writable: true, enumerable: true, configurable: true }); },
@@ -299,6 +310,7 @@ const sweep = () => {
 const calls = {
   ...kinCalls,
   tick,
+  nextDue,
   sweep,
   mediaChanged,
   sighted,
@@ -311,6 +323,8 @@ const calls = {
   assisted,
   permission: permissionAnswered,
   noteClicked,
+  // mediaMet has a media that came with the page's markup choose its source.
+  mediaMet(ref) { mediaMet(wrap(ref)); },
   // event fires an event at a node, the window or the document, and
   // says whether ember must leave its default: it was prevented, or
   // acted on here (carries).
@@ -397,12 +411,12 @@ const calls = {
   // ready moves the document on in its load.
   ready(state) {
     document.readyState = state;
-    dispatch(document, new Event("readystatechange"));
-    if (state === "interactive") dispatch(document, new Event("DOMContentLoaded", { bubbles: true }));
+    dispatch(document, trusted(new Event("readystatechange")));
+    if (state === "interactive") dispatch(document, trusted(new Event("DOMContentLoaded", { bubbles: true })));
     if (state === "complete") {
-      dispatch(window, new Event("load"));
+      dispatch(window, trusted(new Event("load")));
       host("refill");
-      dispatch(window, new PageTransitionEvent("pageshow"));
+      dispatch(window, trusted(new PageTransitionEvent("pageshow")));
     }
   },
   // failed tells the window of an exception light caught for a script.
@@ -410,7 +424,7 @@ const calls = {
     reporting = true;
     try {
       const event = new ErrorEvent("error", { cancelable: true, message, filename, lineno, colno, error: new Error(message) });
-      return !dispatch(window, event);
+      return !dispatch(window, trusted(event));
     } finally {
       reporting = false;
     }

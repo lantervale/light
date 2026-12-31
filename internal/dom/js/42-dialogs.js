@@ -1,13 +1,13 @@
 // ---- dialogs
 
 // A dialog's state besides its open attribute: whether it is shown
-// modal, the element that had the focus before it opened, and its return
-// value.
+// modal, the element that had the focus before it opened, its return
+// value, and whether it is in the middle of its beforetoggle as it closes.
 const dialogStates = new WeakMap();
 const dialogState = (dialog) => {
   let state = dialogStates.get(dialog);
   if (!state) {
-    state = { modal: false, before: null, value: "" };
+    state = { modal: false, before: null, value: "", closing: false };
     dialogStates.set(dialog, state);
   }
   return state;
@@ -72,12 +72,31 @@ const focusIn = (dialog) => {
   if (control) control.focus();
 };
 
-// opened notes the dialog shown, and gives the focus to what it holds.
-const opened = (dialog) => {
+// dialogToggles are the toggle events of dialogs not told yet, by dialog: one that is a popover too
+// is told of both.
+const dialogToggles = new WeakMap();
+
+// dialogMayOpen tells the dialog that it is about to open, and is whether it still may. source is the
+// button that opens it, null for none.
+const dialogMayOpen = (dialog, source) => {
+  const stands = dispatch(dialog, beforeToggleOf("closed", "open", source));
+  return stands && !dialog.hasAttribute("open");
+};
+
+// openDialog opens the dialog, modal or not, closes the popovers it is in none of, and gives the
+// focus to what it holds, unless one of those closed it again.
+const openDialog = (dialog, modal, source) => {
   const state = dialogState(dialog);
+  toggled(dialog, "closed", "open", dialogToggles, source);
+  dialog.setAttribute("open", "");
+  state.modal = modal;
+  if (modal) host("setModal", dialog[REF], true);
+
   state.before = document.activeElement;
   shownDialogs = shownDialogs.filter((shown) => shown !== dialog).concat([dialog]);
-  focusIn(dialog);
+
+  popoversBeforeDialog(dialog);
+  if (dialog.hasAttribute("open")) focusIn(dialog);
 };
 
 // dialogsLeaving runs HTML's removing steps for the modal dialogs at or
@@ -107,10 +126,18 @@ const giveFocusBack = (dialog, before) => {
 
 // closeDialog closes the dialog with result as its return value, null
 // keeping the one it has; the focus goes back where it was before it
-// opened, and a task tells of it by close.
-const closeDialog = (dialog, result) => {
-  if (!dialog.hasAttribute("open")) return;
+// opened. beforetoggle tells of it first, and a task by toggle and close.
+// source is the button that closes it, null for none.
+const closeDialog = (dialog, result, source = null) => {
   const state = dialogState(dialog);
+  if (!dialog.hasAttribute("open") || state.closing) return;
+
+  state.closing = true;
+  dispatch(dialog, beforeToggleOf("open", "closed", source));
+  state.closing = false;
+  if (!dialog.hasAttribute("open")) return;
+
+  toggled(dialog, "open", "closed", dialogToggles, source);
   dialog.removeAttribute("open");
   if (state.modal) host("setModal", dialog[REF], false);
   state.modal = false;
@@ -121,15 +148,29 @@ const closeDialog = (dialog, result) => {
   state.before = null;
   giveFocusBack(dialog, before);
 
-  setTimeout(() => dispatch(dialog, new Event("close")), 0);
+  setTimeout(() => dispatch(dialog, trusted(new Event("close"))), 0);
 };
 
 // requestClosing asks the dialog's scripts by cancel, which they may
-// prevent, then closes it with result.
-const requestClosing = (dialog, result) => {
+// prevent, then closes it with result. source is the button that asks,
+// null for none.
+const requestClosing = (dialog, result, source = null) => {
   const cancel = new Event("cancel", { cancelable: true });
-  const stands = dispatch(dialog, cancel);
-  if (stands) closeDialog(dialog, result);
+  const stands = dispatch(dialog, trusted(cancel));
+  if (stands) closeDialog(dialog, result, source);
+};
+
+// showingModal shows the dialog modal. source is the button that shows it, null for none.
+const showingModal = (dialog, source) => {
+  if (dialog.hasAttribute("open")) {
+    if (dialogState(dialog).modal) return;
+    throw dialogInvalid("The dialog is open, not modal.");
+  }
+  if (!inPage(dialog)) throw dialogInvalid("The dialog is not in a document.");
+  if (popoverOpen(dialog)) throw dialogInvalid("The dialog is an open popover.");
+
+  const opens = dialogMayOpen(dialog, source) && inPage(dialog) && !popoverOpen(dialog);
+  if (opens) openDialog(dialog, true, source);
 };
 
 // returnValueOf is what close() and requestClose() were given: null for
@@ -142,22 +183,10 @@ define(HTMLDialogElement.prototype, {
       if (dialogState(this).modal) throw dialogInvalid("The dialog is open modal.");
       return;
     }
-    this.setAttribute("open", "");
-    opened(this);
+    if (dialogMayOpen(this, null)) openDialog(this, false, null);
   },
   showModal() {
-    const state = dialogState(this);
-    if (this.hasAttribute("open")) {
-      if (state.modal) return;
-      throw dialogInvalid("The dialog is open, not modal.");
-    }
-    if (!inPage(this)) throw dialogInvalid("The dialog is not in a document.");
-    if (this.matches(":popover-open")) throw dialogInvalid("The dialog is an open popover.");
-    popoversBeforeModal(this);
-    this.setAttribute("open", "");
-    state.modal = true;
-    host("setModal", this[REF], true);
-    opened(this);
+    showingModal(this, null);
   },
   close(value) {
     closeDialog(this, returnValueOf(value));

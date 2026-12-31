@@ -426,6 +426,9 @@ for (const [interfaceOf, properties] of [
   [HTMLParamElement, { name: "name", value: "value", type: "type", valueType: "valuetype" }],
   [HTMLMediaElement, media],
   [HTMLVideoElement, {
+    poster: located("poster"), width: natural("width"), height: natural("height"), playsInline: flag("playsinline"),
+  }],
+  [HTMLVideoElement, {
     width: natural("width"), height: natural("height"), poster: located("poster"), playsInline: flag("playsinline"),
   }],
   [HTMLSourceElement, {
@@ -452,8 +455,8 @@ for (const [interfaceOf, properties] of [
     ...control, ...submitter, ...typed, accept: "accept", alt: "alt", max: "max", min: "min", step: "step",
     formMethod: keyword("formmethod", ["get", "post", "dialog"], { invalid: "get" }), multiple: flag("multiple"),
     pattern: "pattern", size: positive("size", 20), src: located("src"), switch: flag("switch"), align: "align",
-    useMap: "usemap", width: natural("width"), height: natural("height"), defaultChecked: flag("checked"),
-    defaultValue: "value",
+    useMap: "usemap", width: setter(natural("width")), height: setter(natural("height")),
+    defaultChecked: flag("checked"), defaultValue: "value",
     type: keyword("type", ["hidden", "text", "search", "tel", "url", "email", "password", "date", "month", "week", "time",
       "datetime-local", "number", "range", "color", "checkbox", "radio", "file", "submit", "image", "reset", "button"],
     { missing: "text" }),

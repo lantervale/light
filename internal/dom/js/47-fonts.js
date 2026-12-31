@@ -51,7 +51,7 @@ const settleFonts = () => {
 const fontsMoved = (loading, was) => {
   if (loading > 0 && was === 0) {
     if (fontsReady && fontsReady.settled) fontsReady = null;
-    dispatch(fontSet, new Event("loading"));
+    dispatch(fontSet, trusted(new Event("loading")));
   }
   fontLoads = fontLoads.filter((asked) => {
     if (loading > 0 && !host("fontsCheck", asked.font, asked.text)) return true;
@@ -60,7 +60,7 @@ const fontsMoved = (loading, was) => {
   });
   if (loading === 0) {
     settleFonts();
-    if (was > 0) dispatch(fontSet, new Event("loadingdone"));
+    if (was > 0) dispatch(fontSet, trusted(new Event("loadingdone")));
   }
   return fontLoads.length;
 };

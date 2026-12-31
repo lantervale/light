@@ -76,8 +76,8 @@ const checkPopover = (element, showing, throws, home = null) => {
     problem = "The popover is not in a document.";
   } else if (home !== null && element.ownerDocument !== home) {
     problem = "The popover moved to another document.";
-  } else if (element instanceof HTMLDialogElement && element.hasAttribute("open")) {
-    problem = "The popover is a dialog already open.";
+  } else if (element instanceof HTMLDialogElement && dialogState(element).modal) {
+    problem = "The popover is a dialog open modal.";
   }
   if (problem === null) {
     return true;
@@ -151,10 +151,10 @@ const hideUntil = (endpoint, fireEvents, hintsOnly) => {
   }
 };
 
-// popoversBeforeModal hides the auto and hint popovers a modal dialog
+// popoversBeforeDialog hides the auto and hint popovers a dialog
 // opening closes: all of them but the one it is in and those that one
 // opened inside of.
-const popoversBeforeModal = (dialog) => {
+const popoversBeforeDialog = (dialog) => {
   const ancestor = popoverAncestor(dialog, null);
   hideUntil(ancestor, true, false);
 };
@@ -163,7 +163,7 @@ const popoversBeforeModal = (dialog) => {
 // oldState to newState, cancelable as it opens.
 const beforeToggleOf = (oldState, newState, source) => {
   const cancelable = newState === "open";
-  return new ToggleEvent("beforetoggle", { cancelable, oldState, newState, source });
+  return trusted(new ToggleEvent("beforetoggle", { cancelable, oldState, newState, source }));
 };
 
 // showingPopover is HTML's show popover: source is its invoker; throws
