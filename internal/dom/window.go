@@ -462,6 +462,13 @@ func btoa(a arguments) (any, error) {
 	return base64.StdEncoding.EncodeToString(bytes), nil
 }
 
+// inBase64 is the bytes a script shares, written in base64.
+func inBase64(a arguments) (any, error) {
+	raw, _ := a[0].([]byte)
+
+	return base64.StdEncoding.EncodeToString(raw), nil
+}
+
 // maxRandom is how many random bytes a script may ask for at once.
 const maxRandom = 65536
 

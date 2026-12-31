@@ -1281,10 +1281,12 @@ class Element extends Node {
     const watched = observes(this, name);
     const oldValue = watching || watched ? this.getAttribute(name) : null;
     const wasOpen = isOpen(this);
+    const handles = name.startsWith("on");
+    const handled = handles && this.hasAttribute(name);
     host("setAttr", this[REF], name, String(value));
     if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
-    if (name.startsWith("on")) forgetHandler(this, name.slice(2));
+    if (handles) forgetHandler(this, name.slice(2), handled);
     if (name === "nonce") nonces.delete(this);
     if (watching) observed({ type: "attributes", target: this, attributeName: name, oldValue });
     if (name === "popover") {

@@ -187,7 +187,7 @@ class MessagePort extends EventTarget {
     const other = state.other;
     if (other === null) return;
     state.other = portOf(other).other = null;
-    soon(dispatch, 0, other, new Event("close"));
+    soon(dispatch, 0, other, trusted(new Event("close")));
   }
 }
 withHandlers(MessagePort.prototype, ["messageerror", "close"]);

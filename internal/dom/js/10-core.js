@@ -527,16 +527,36 @@ const passiveByDefault = (target, type) => scrollTypes.has(type) && (target === 
 // activation is what a click does besides its listeners (41-activation.js).
 let activation = () => null;
 
+// heardBy are the listeners of a target for a type in the order they came, its on… handler among
+// them where it was first set. That hears nothing by capturing.
+const heardBy = (target, type, capture) => {
+  const lists = listenersOf(target);
+  const list = lists ? (lists.get(type) || []).slice() : [];
+  if (capture || handsToWindow(target, type) || !handlerOf(target, type)) return list;
+
+  const place = placesOf(target)[type] || 0;
+  const later = list.findIndex((listener) => listener.place > place);
+  list.splice(later < 0 ? list.length : later, 0, inlineOf(target, type));
+  return list;
+};
+// inlineOf is the on… handler of a target as one of its listeners: what it is when its turn comes, as
+// one before may change it, and removed once it lost the place it has now.
+const inlineOf = (target, type) => {
+  const place = placesOf(target)[type];
+  return {
+    capture: false,
+    inline: true,
+    get callback() { return handlerOf(target, type); },
+    get removed() { return placesOf(target)[type] !== place || !handlerOf(target, type); },
+  };
+};
+
 // invoke runs the listeners of one target for one phase.
 const invoke = (target, event, phase, capture = phase === CAPTURING) => {
   const state = eventStates.get(event);
   state.currentTarget = target;
   state.phase = phase;
-  const lists = listenersOf(target);
-  const list = lists ? (lists.get(event.type) || []).slice() : [];
-  const inline = !capture && !handsToWindow(target, event.type) ? handlerOf(target, event.type) : null;
-  if (inline) list.unshift({ callback: inline, capture: false, inline: true });
-  for (const listener of list) {
+  for (const listener of heardBy(target, event.type, capture)) {
     if (listener.removed) continue;
     if (Boolean(listener.capture) !== capture) continue;
     if (listener.once) target.removeEventListener(event.type, listener.callback, listener.capture);
@@ -603,18 +623,68 @@ const handlerOf = (target, type) => {
   if (handsToWindow(target, type)) target = window;
   const set = handlers.get(target);
   if (set && type in set) return set[type];
-  const written = target === window && windowHandled.has(type) ? document.body : target;
-  if (!(written instanceof Element)) return null;
+  const written = writesHandler(target, type);
+  if (!written) return null;
   const code = written.getAttribute("on" + type);
   if (code === null) return null;
   // No script of a document a script made runs: it has no window.
   if (strangers && written.ownerDocument !== document) return null;
   const compiled = compiledHandler(code);
-  setHandler(target, type, compiled);
+  keepHandler(target, type, compiled);
   return compiled;
 };
+// writesHandler is the element whose attribute is the handler of a target, null for none.
+const writesHandler = (target, type) => {
+  const written = target === window && windowHandled.has(type) ? document.body : target;
+  return written instanceof Element ? written : null;
+};
+
+// placesOf is where the handlers of a target stand among its listeners, by type: the count of
+// listeners when it was first set, null for one taken away, and nothing for one that came with the
+// markup, before all of them.
+const placesOf = (target) => {
+  let places = bag.handlerPlaces.get(target);
+  if (!places) {
+    places = {};
+    bag.handlerPlaces.set(target, places);
+  }
+  return places;
+};
+// placeHandler gives a handler its place unless it has one: written says that it came with the markup.
+const placeHandler = (target, type, written) => {
+  const places = placesOf(target);
+  if (places[type] === null || places[type] === undefined && !written) places[type] = ++bag.listened;
+};
+// placeBodys puts the handler that the body may still be written with after listener, which the window
+// has before it.
+const placeBodys = (type, listener) => {
+  const places = placesOf(window), set = handlers.get(window);
+  if (places[type] === null || set && set[type]) return;
+
+  const body = writesHandler(window, type);
+  const written = body !== null && body.getAttribute("on" + type) !== null;
+  if (!written || runsBefore(body)) places[type] = listener.place;
+};
+// runsBefore says whether the script that runs stands before element in the page: a browser has not
+// read element yet, where light has the whole page.
+const runsBefore = (element) => {
+  const script = document.currentScript;
+  if (!script || document.readyState !== "loading") return false;
+
+  return Boolean(script.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+};
+
 const setHandler = (target, type, fn) => {
   if (handsToWindow(target, type)) target = window;
+  if (typeof fn === "function") {
+    const written = writesHandler(target, type);
+    placeHandler(target, type, written !== null && written.getAttribute("on" + type) !== null);
+  } else {
+    placesOf(target)[type] = null;
+  }
+  keepHandler(target, type, fn);
+};
+const keepHandler = (target, type, fn) => {
   heedView(target, type);
   let set = handlers.get(target);
   if (!set) {
@@ -623,15 +693,19 @@ const setHandler = (target, type, fn) => {
   }
   set[type] = typeof fn === "function" ? fn : null;
 };
-// forgetHandler drops what was compiled of an attribute that changed.
-const forgetHandler = (target, type) => {
-  if (handsToWindow(target, type)) {
-    const code = target.getAttribute("on" + type);
-    if (code !== null && !(strangers && target.ownerDocument !== document)) setHandler(window, type, compiledHandler(code));
-    else if (handlers.has(window)) delete handlers.get(window)[type];
+// forgetHandler drops what was compiled of an attribute that changed. had says that the attribute was
+// there before.
+const forgetHandler = (target, type, had) => {
+  const code = target.getAttribute("on" + type);
+  const heard = handsToWindow(target, type) ? window : target;
+  if (code === null) placesOf(heard)[type] = null;
+  else placeHandler(heard, type, had);
+
+  if (heard === window && code !== null && !(strangers && target.ownerDocument !== document)) {
+    keepHandler(window, type, compiledHandler(code));
     return;
   }
-  const set = handlers.get(target);
+  const set = handlers.get(heard);
   if (set) delete set[type];
 };
 const handled = ["abort", "blur", "change", "click", "close", "command", "contextmenu", "dblclick", "error", "focus",
@@ -676,8 +750,9 @@ class EventTarget {
     const list = lists.get(type) || [];
     if (list.some((l) => l.callback === callback && l.capture === capture)) return;
     heedView(target, type, capture);
-    const listener = { callback, capture, once, passive };
+    const listener = { callback, capture, once, passive, place: ++bag.listened };
     lists.set(type, list.concat(listener));
+    if (target === window && windowHandled.has(type)) placeBodys(type, listener);
     if (signal) onAbort(signal, () => target.removeEventListener(type, callback, capture));
   }
   removeEventListener(type, callback, options) {

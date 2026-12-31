@@ -153,7 +153,7 @@ define(window, {
     return host("btoa", text);
   },
   reportError: (error) => report(error),
-  fetch, Headers, Request, Response, XMLHttpRequest, XMLHttpRequestUpload, XMLHttpRequestEventTarget, FormData, Blob,
+  fetch, Headers, Request, Response, XMLHttpRequest, XMLHttpRequestUpload, XMLHttpRequestEventTarget, FormData, Blob, FileReader,
   File, URL, URLSearchParams, TextEncoder, TextDecoder, AbortController, AbortSignal, DOMException, DOMParser,
   XMLSerializer, ShadowRoot, CustomElementRegistry, XPathEvaluator, MutationObserver, IntersectionObserver,
   IntersectionObserverEntry, ResizeObserver, ResizeObserverEntry, ResizeObserverSize, PerformanceObserver, MediaQueryList, MediaQueryListEvent,
@@ -387,7 +387,7 @@ const calls = {
     if (!port) return;
     remotes.delete(end);
     portOf(port).remote = 0;
-    soon(dispatch, 0, port, new Event("close"));
+    soon(dispatch, 0, port, trusted(new Event("close")));
   },
   // broadcast tells the channels of that name of what one of another
   // document of the page's origin posted.
