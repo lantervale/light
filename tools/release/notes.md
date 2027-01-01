@@ -22,7 +22,7 @@ It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/comm
 **Safety**
 
 - **A page's `Content-Security-Policy` holds its scripts.** One that the policy forbids does not run, and is not
-  fetched; the Console says why. `eval` is not held yet (see the known limits).
+  fetched; the Console says why. `eval`, and the other ways to run a text as code, are refused as in Chrome.
 - **A script or a stylesheet that is not what its `integrity` says is refused**, as when a file at another site was
   changed.
 
@@ -58,6 +58,7 @@ It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/comm
 **Scripts**
 
 - A slide show or a clock that waits by `await` goes on while you touch nothing. It stood still.
+- `getAnimations()` lists a transition that has just begun.
 - A script can load a font (`FontFace`), and a page can tell by `document.fonts` which of its fonts have come.
 - A page hears that its picture, its stylesheet or its script came, however it was put in.
 - A page is told that light plays no video or sound, and can say so, where some showed a wheel that turned for good.
@@ -121,8 +122,8 @@ runs them on your machine only.
 
 New in this version, or found while checking it:
 
-- **A page can still run a text as code where its policy forbids it**, by `eval` and its like (#734). Of a page's
-  security policy light holds the scripts, and who may show the page in a frame; the rest is not read.
+- Of a page's security policy light holds the scripts, and who may show the page in a frame; the rest is not read. Nor
+  is a policy that a script adds to the page later.
 - LOST web platform checks that passed on v0.2.20 fail now, and WON that failed pass. CHROME-ON-THE-LOST.
 
 As before:
