@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>wait</title>
+<script>
+const told = {};
+const ids = () => [...document.querySelectorAll("[id]")].map((e) => e.id).join(" ");
+const look = (name) => {
+  told[name] = {
+    ids: ids(),
+    body: !!document.body,
+    scripts: document.scripts.length,
+    forms: document.forms.length,
+    sheets: document.styleSheets.length,
+    last: document.documentElement.lastElementChild.tagName,
+    state: document.readyState,
+    current: document.currentScript ? document.currentScript.dataset.name ?? "" : null,
+  };
+};
+const heard = [];
+const order = [];
+new MutationObserver((records) => {
+  for (const r of records) {
+    const added = [...r.addedNodes].map((n) => n.id || n.nodeName).join(" ");
+    heard.push(`${r.target.id || r.target.nodeName}: ${added}`);
+  }
+}).observe(document, { childList: true, subtree: true });
+customElements.define("x-early", class extends HTMLElement {
+  constructor() { super(); order.push("early made, children " + this.childNodes.length); }
+  connectedCallback() { order.push("early connected, children " + this.childNodes.length + ", next " + !!this.nextSibling); }
+});
+document.addEventListener("readystatechange", () => order.push("state " + document.readyState));
+document.addEventListener("DOMContentLoaded", () => { order.push("DOMContentLoaded"); look("content"); });
+window.addEventListener("load", () => order.push("load"));
+Promise.resolve().then(() => look("microtask"));
+look("head");
+</script>
+<script data-name="deferred" defer src="data:text/javascript,look('deferred');order.push('deferred')"></script>
+<script data-name="module" type="module">look("module"); order.push("module");</script>
+<style id="style">
+p {
+  color: red;
+}
+</style>
+</head>
+<body>
+<p id="one">one</p>
+<div id="open">
+text before
+<script data-name="inside">
+look("inside");
+told.parent = document.currentScript.parentNode.id + " " + document.currentScript.parentNode.childNodes.length;
+told.nextSibling = String(document.currentScript.nextSibling);
+document.getElementById("open").append(Object.assign(document.createElement("b"), { id: "put" }));
+order.push("inside");
+</script>
+text after
+<i id="tail">tail</i>
+</div>
+<x-early id="early"><span id="child">child</span></x-early>
+<x-late id="late"><span id="latechild">child</span></x-late>
+<script data-name="middle">
+look("middle");
+customElements.define("x-late", class extends HTMLElement {
+  connectedCallback() { order.push("late connected, children " + this.childNodes.length); }
+});
+document.getElementById("one").remove();
+document.getElementById("open").id = "moved";
+order.push("middle");
+</script>
+<form id="form"><input id="field" name="field"></form>
+<div id="gone"><script data-name="leaves">
+document.getElementById("gone").remove();
+look("leaves");
+order.push("leaves");
+</script><u id="orphan">orphan</u></div>
+<p id="two">two</p>
+<script data-name="last">look("last"); order.push("last");</script>
+<p id="end">end</p>
+<pre id="out"></pre>
+<script>
+window.addEventListener("load", () => setTimeout(() => {
+  told.children = [...document.getElementById("moved").childNodes].map((n) => n.id || n.nodeName).join(" ");
+  told.orphan = !!document.getElementById("orphan");
+  told.heard = heard.filter((h) => !h.endsWith(": #text"));
+  told.order = order;
+  document.getElementById("out").textContent = JSON.stringify(told, null, 1);
+  document.title = "done";
+}, 50));
+</script>
+</body>
+</html>
