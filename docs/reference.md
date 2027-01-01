@@ -613,7 +613,7 @@ bounds, or a file that does not read, falls back to the default, setting by sett
 | Keep the cookies sites set, and send them back | On | |
 | Those of other sites than the page's too (third-party cookies) | Off | |
 | Let pages reach this machine and the local network | Off | |
-| Request timeout (1 to 300 s) | 30 s | |
+| Request timeout (1 to 300 s): how long a page may take. One whose document came by then opens without the sheets, the scripts and the icon that did not | 30 s | |
 | Redirects followed (0 to 20) | 10 | |
 | User-Agent | light's own (see [What light tells a site](#what-light-tells-a-site)) | |
 | Languages (as `fr-FR, en`) | The system's, and as they change | |

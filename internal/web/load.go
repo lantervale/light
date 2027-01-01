@@ -435,7 +435,8 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 }
 
 // build reads an HTML answer and builds its Document, its sheets and its
-// icon fetched meanwhile: a frame's document has no icon.
+// icon fetched meanwhile: a frame's document has no icon. What did not come
+// in the time ctx gives is left out; only a page stopped meanwhile fails.
 func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, links Links) {
 	root, err := l.parse(page, answer)
 	if err != nil {
@@ -487,7 +488,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
 	page.pictures, page.references = b.watch, b.references
-	if err = ctx.Err(); err != nil {
+	if err = ctx.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		page.Err = err
 	}
 }
