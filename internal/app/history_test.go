@@ -49,6 +49,7 @@ func TestTheHistoryListsEveryPageVisitedNewestFirstByDay(t *testing.T) {
 	s.Open("light://guide")
 	s.visit(srv.URL + "/")
 	s.visit(srv.URL + "/old")
+	s.iconKept(srv.URL + "/vaults")
 	s.Open(tabs.Home)
 	s.Open(historyPage)
 	s.frame()

@@ -271,7 +271,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   tab, at the address that failed. Stop, or Escape, gives the move up: the tab stays on the page it shows, at
   its address, and nothing is added to its history. A second move while the first is waited for takes its place,
   and the first's requests are cancelled. An answer with nothing to show (204) and a download leave the tab
-  where it is.
+  where it is. The site's icon is not waited for: the tab takes it when it comes.
 - **The address field while a page is waited for.** A move *you* asked for (the address field, a page of
   light's, Back, Forward, Reload) is named there at once, in italics, with the neutral mark in place of the
   shield: the address is where the tab is going, and the page under it is not that address's page. A move *the
@@ -613,7 +613,7 @@ bounds, or a file that does not read, falls back to the default, setting by sett
 | Keep the cookies sites set, and send them back | On | |
 | Those of other sites than the page's too (third-party cookies) | Off | |
 | Let pages reach this machine and the local network | Off | |
-| Request timeout (1 to 300 s): how long a page may take. One whose document came by then opens without the sheets, the scripts and the icon that did not | 30 s | |
+| Request timeout (1 to 300 s): how long a page may take. One whose document came by then opens without the sheets and the scripts that did not | 30 s | |
 | Redirects followed (0 to 20) | 10 | |
 | User-Agent | light's own (see [What light tells a site](#what-light-tells-a-site)) | |
 | Languages (as `fr-FR, en`) | The system's, and as they change | |
