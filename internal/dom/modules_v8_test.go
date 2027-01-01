@@ -103,6 +103,9 @@ func visit(t *testing.T, s *site) *scripted {
 		Fetch: func(q dom.Request, done func(dom.Response)) func() {
 			p.fetched = append(p.fetched, q)
 			ctx, cancel := context.WithCancel(context.Background())
+			if q.Allow != nil {
+				ctx = fetch.Checked(ctx, q.Allow)
+			}
 			live.Add(1)
 			go func() {
 				defer live.Done()
@@ -113,7 +116,10 @@ func visit(t *testing.T, s *site) *scripted {
 					return
 				}
 				answer := got(&result.Answer, nil)
-				answer.Text, answer.Body = "", result.Body
+				answer.Body = result.Body
+				if q.Mode != "" {
+					answer.Text = ""
+				}
 				done(answer)
 			}()
 			return cancel

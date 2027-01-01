@@ -1287,7 +1287,7 @@ class Element extends Node {
     if (name === "style") styleWritten(this, String(value));
     if (watched) attributeChanged(this, name, oldValue, String(value));
     if (handles) forgetHandler(this, name.slice(2), handled);
-    if (name === "nonce") nonces.delete(this);
+    if (name === "nonce") forgetNonce(this);
     if (watching) observed({ type: "attributes", target: this, attributeName: name, oldValue });
     if (name === "popover") {
       popoverAttributeChanged(this);

@@ -89,7 +89,7 @@ Plenty. Many pages show well, many do not.
 - No canvas, audio or video; no workers, WebSockets or service workers.
 - Shadow trees are kept for a page's scripts but not drawn; custom elements are built, but neither
   `attachInternals` nor customized built-ins; CSS is a [subset](https://github.com/lantervale/ember/blob/main/docs/05-ui/10-missing.md).
-- No HTTP cache, no file upload, no HTTP sign-in, no Content Security Policy.
+- No HTTP cache, no file upload, no HTTP sign-in, Content Security Policy for scripts alone.
 - No extensions, sync, private window, password manager or printing.
 - One process: V8 isolates are the only wall between sites.
 

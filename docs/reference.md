@@ -152,8 +152,9 @@ What does not, in short:
   leaves the page and of the attributes it observes.
 - **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
-- **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
-  `X-Frame-Options` are honoured.
+- **Content Security Policy for scripts alone**: a page's policies hold its scripts, but for `eval` and its like, and
+  who may frame it (`frame-ancestors`, with `X-Frame-Options`). What they say of styles, pictures, requests and the
+  rest is not honoured.
 - **No `window.open`**, no `beforeunload`, no `document.write`.
 - **No PDF viewer, no AVIF**: they are downloaded. An animated WebP is not drawn.
 - **No extensions, no sync, no private window, no password manager, no autofill, no printing.**
@@ -1322,6 +1323,15 @@ What does not:
   the modules it names. What another origin has must be asked for with `crossorigin`, and shared by it. An element
   refused says so in the Console. `crossorigin` alone, with no hash, changes nothing of how a classic script or a
   sheet is asked for.
+- **Content-Security-Policy**: a script that the page's policies forbid does not run, and one with an address is not
+  asked for: `script-src-elem`, `script-src-attr`, `script-src` and `default-src`, sent in the header or written in a
+  `<meta>` of the page's head, which holds what comes after it. Addresses, nonces, hashes, `'unsafe-inline'`,
+  `'unsafe-hashes'` and `'strict-dynamic'` are read as in Chrome, for scripts, modules and what they import, import maps,
+  `on…` attributes and `javascript:` links. A frame of no address of its own (`srcdoc`, `about:blank`, `blob:`) is under
+  the policies of the page that holds it. The Console says what was refused, and by which directive. **Not held**:
+  `eval`, `new Function` and a timer given a text run without `'unsafe-eval'`; a `<meta>` that a script adds is not
+  read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
+  nothing; a nonce can be read from its attribute; and of the other directives `frame-ancestors` alone is followed.
 - **A stylesheet's link** hears `load` or `error` once its sheet came or was lost: one written in the page after the
   next script, one a script adds as it comes. The page's own `load` waits for the sheets on their way. A `style`
   element, a `preload`, an alternate sheet and a lost `@import` tell nothing.
@@ -1522,7 +1532,7 @@ What does not:
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
-- Content security policies are not read: a page's scripts run whatever its policy says.
+- A content security policy holds scripts alone, and not yet `eval` and its like.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
 

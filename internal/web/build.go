@@ -15,6 +15,7 @@ import (
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
@@ -226,6 +227,8 @@ type builder struct {
 	charset string
 	// frames are the iframe elements built.
 	frames *Frames
+	// policy is the page's as far as its HTML is read: a meta holds what comes after it.
+	policy policy.List
 	// pressed is the submitter last clicked, until ui submits its form.
 	pressed *ui.Node
 	// watch is what became of the pictures ui asked the page for.
@@ -317,6 +320,8 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 			case isAlsoSVG(n, webdom.Style) && webdom.FirstChild(n) != nil:
 				b.sheets = append(b.sheets, stylesheet{text: webdom.Text(webdom.FirstChild(n)), from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
+			case holdsPolicy(n) && webdom.IsHTML(webdom.Parent(n), webdom.Head):
+				b.policy = b.policy.And(attr(n, "content"), b.base)
 			case isAlsoSVG(n, webdom.Script) && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
@@ -352,7 +357,13 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	if _, fallback := lookup(n, "nomodule"); kind == "" || kind == ClassicScript && fallback {
 		return
 	}
-	s := &Script{Address: b.base.String(), Node: n, Module: kind == ModuleScript, ImportMap: kind == ImportMap}
+	s := &Script{
+		Address:   b.base.String(),
+		Node:      n,
+		Module:    kind == ModuleScript,
+		ImportMap: kind == ImportMap,
+		Policy:    b.policy,
+	}
 	_, deferred := lookup(n, "defer")
 	_, async := lookup(n, "async")
 	src, external := lookup(n, "src")
@@ -361,8 +372,11 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		s.Source = cut(webdom.Text(webdom.FirstChild(n)))
 	}
 	b.scripts = append(b.scripts, s)
+	by := LetBy(n)
+	by.Parsed = true
 	switch {
 	case !external:
+		s.Refused = b.policy.Text(s.Source, by)
 		return
 	case s.ImportMap:
 		s.Skipped = "it is an import map with a src, and one is read only from the page itself"
@@ -381,16 +395,23 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	if s.Module {
 		return
 	}
+	held := s.Policy
+	if s.Refused = refusedBy(held, by, address); s.Refused != nil {
+		return
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		limit <- struct{}{}
 		defer func() { <-limit }()
-		if got := b.preloads.script(aheadOf(address, n)); got != nil {
-			s.Source, s.Address, s.Skipped = got.source, got.address, got.skipped
-			return
+		var got gotScript
+		if ahead := b.preloads.script(aheadOf(address, n)); ahead != nil && ahead.refused == nil {
+			got = ahead.gotScript
+		} else {
+			recorded := netlog.As(ctx, b.loader.by(), netlog.Script)
+			got = b.loader.letScript(recorded, held, by, address, AskingOf(n))
 		}
-		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address, AskingOf(n))
+		s.Source, s.Address, s.Skipped, s.Refused = got.source, got.address, got.skipped, got.refused
 	}()
 }
 

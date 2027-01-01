@@ -125,7 +125,7 @@ const attrChanged = (element, space, local, oldValue) => {
     attributeChanged(element, local, oldValue, row ? row[1] : null, space || null);
   }
   if (!space && local.startsWith("on")) forgetHandler(element, local.slice(2), oldValue !== null);
-  if (!space && local === "nonce") nonces.delete(element);
+  if (!space && local === "nonce") forgetNonce(element);
   if (!space && local === "popover") {
     popoverAttributeChanged(element);
   }
