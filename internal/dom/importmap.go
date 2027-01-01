@@ -42,6 +42,9 @@ func located(specifier string, base *url.URL) *url.URL {
 		}
 		return to
 	}
+	if address, embedded := web.Embedded(specifier); embedded {
+		specifier = address
+	}
 	to, err := url.Parse(specifier)
 	if err != nil || to.Scheme == "" {
 		return nil

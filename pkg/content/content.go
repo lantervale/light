@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -239,13 +240,13 @@ func Data(address string) (string, []byte, bool) {
 	if !held {
 		return "", nil, false
 	}
-	text, err := url.PathUnescape(written)
-	if err != nil {
-		return "", nil, false
-	}
+	text := unescaped(written)
 
 	media, encoded := strings.CutSuffix(strings.TrimSpace(media), ";base64")
-	if media == "" || strings.HasPrefix(media, ";") {
+	switch {
+	case media == "":
+		media = plainText + ";charset=US-ASCII"
+	case strings.HasPrefix(media, ";"):
 		media = plainText + media
 	}
 	if !encoded {
@@ -255,6 +256,27 @@ func Data(address string) (string, []byte, bool) {
 	data, err := base64.RawStdEncoding.DecodeString(text)
 
 	return media, data, err == nil
+}
+
+// unescaped is written with its escapes read, a percent sign that starts none left as it is.
+func unescaped(written string) string {
+	var out strings.Builder
+	for len(written) > 0 {
+		before, after, escape := strings.Cut(written, "%")
+		out.WriteString(before)
+		if !escape {
+			break
+		}
+
+		written = after
+		if code, err := strconv.ParseUint(after[:min(2, len(after))], 16, 8); err == nil && len(after) >= 2 {
+			out.WriteByte(byte(code))
+			written = after[2:]
+			continue
+		}
+		out.WriteByte('%')
+	}
+	return out.String()
 }
 
 // unnamed is the file name of an answer nothing names.

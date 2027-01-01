@@ -128,7 +128,7 @@ func (l *Loader) Object(ctx context.Context, holder *Page, address, media string
 		Address: address,
 		URL:     holder.Base,
 		Status:  http.StatusOK,
-		Header:  http.Header{"Content-Type": {media}},
+		Header:  http.Header{typeHeader: {media}},
 		Body:    data,
 		Space:   holder.Space,
 	}
