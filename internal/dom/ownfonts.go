@@ -8,6 +8,14 @@ import (
 	"github.com/lantervale/light/internal/web"
 )
 
+// The statuses of a FontFace.
+const (
+	fontUnloaded = "unloaded"
+	fontLoading  = "loading"
+	fontLoaded   = "loaded"
+	fontFailed   = errorEvent
+)
+
 // ownFontOps are the operations by which document.fonts knows the faces of the page's own @font-face rules.
 func (r *Runtime) ownFontOps() {
 	r.ops["fontRulesAt"] = func(arguments) (any, error) {
@@ -18,7 +26,7 @@ func (r *Runtime) ownFontOps() {
 	r.ops["fontRules"] = r.fontRules
 	r.ops["ownFontState"] = func(a arguments) (any, error) {
 		state := r.ownFontState(a)
-		r.fonts.waited = r.fonts.waited || state != "unloaded"
+		r.fonts.waited = r.fonts.waited || state != fontUnloaded
 
 		return state, nil
 	}
@@ -76,12 +84,12 @@ func (r *Runtime) ownFontState(a arguments) string {
 	over := r.doc.FontsReady([]string{a.text(0)}, int(a.number(1)), a.flag(2), a.text(3))
 	switch {
 	case over && len(files) > 0 && lost == len(files):
-		return "error"
+		return fontFailed
 	case over:
-		return "loaded"
+		return fontLoaded
 	case moving || lost > 0:
-		return "loading"
+		return fontLoading
 	}
 
-	return "unloaded"
+	return fontUnloaded
 }

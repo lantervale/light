@@ -42,6 +42,7 @@ const ownFace = (body, base) => {
   const face = new FontFace(family.replace(/^(["'])(.*)\1$/s, "$2"), src, descriptors);
   const state = fontState(face);
   state.own = true;
+  state.shown = state.family;
   state.sources = state.sources.map(({ local, address }) => (local ? { local } : { address: addressFrom(address, base) }));
   return face;
 };

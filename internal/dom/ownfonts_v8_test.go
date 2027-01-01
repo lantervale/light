@@ -79,13 +79,14 @@ func TestDocumentFontsListsThePagesOwnFaces(t *testing.T) {
 func TestAFaceOfThePageSaysItsRulesDescriptors(t *testing.T) {
 	style := ownFace("Full", `unicode-range: U+4??; font-style: oblique 10deg; font-weight: bold; font-display: swap;
 		font-feature-settings: "smcp" off; ascent-override: 50%; font-stretch: ultra-expanded;`) +
-		ownFace("Wide", "font-width: 75%; font-weight: nonsense;")
+		ownFace("Wide", "font-width: 75%; font-weight: nonsense;") +
+		`@font-face { font-family: "Two Words"; src: url(HERE/two.ttf); }`
 	told := ownTold(t, style, `
 		const full = find("Full"), wide = find("Wide");
 		log.push(full.unicodeRange, full.style, full.weight, full.display, full.featureSettings, full.ascentOverride);
-		log.push(full.stretch, wide.stretch, wide.width, wide.weight);`)
+		log.push(full.stretch, wide.stretch, wide.width, wide.weight, find("Two Words") !== undefined);`)
 
-	assert.Equal(t, `U+400-4FF|oblique 10deg|bold|swap|"smcp" 0|50%|ultra-expanded|75%|75%|normal`, told)
+	assert.Equal(t, `U+400-4FF|oblique 10deg|bold|swap|"smcp" 0|50%|ultra-expanded|75%|75%|normal|true`, told)
 }
 
 func TestAFaceOfThePageTellsHowItLoads(t *testing.T) {
