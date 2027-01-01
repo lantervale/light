@@ -433,11 +433,9 @@ const calls = {
       reporting = false;
     }
   },
-  // evaluate is what the console's line gives: its value as the console
-  // prints it, kept as $_. A let or a const the line begins with is a
-  // var, so the next line still has it.
-  evaluate(source) {
-    const value = (0, eval)(String(source).replace(/^\s*(?:let|const)\s/, "var "));
+  // typed is what the console's line gives: its value as the console prints
+  // it, kept as $_.
+  typed(value) {
     define(window, { $_: value });
     return quoted(value);
   },

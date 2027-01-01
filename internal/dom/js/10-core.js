@@ -5,6 +5,8 @@
 const light = globalThis.__light;
 delete globalThis.__light;
 const window = globalThis;
+// The engine's own, for a timer given a text: a page may put another in its place.
+const ownEval = eval;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
@@ -15,7 +17,7 @@ const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children",
   "checked", "selection", "active", "validity", "box", "laid", "at", "allAt", "caretAt", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges",
-  "keepObject", "revokeObject"]);
+  "keepObject", "revokeObject", "handlerMade", "timerRuns"]);
 // placeless are the operations that change the tree and leave every node
 // where it is: what is above a node, its parent, the parts of a document
 // stand after them.
@@ -581,9 +583,8 @@ const heedView = (target, type, capture = false) => {
 const handsToWindow = (target, type) => windowHandled.has(type) && target instanceof HTMLElement &&
   (target[TAG] === "body" || target[TAG] === "frameset");
 const compiledHandler = (code) => {
-  if (!host("handlerRuns", code)) return null;
   try {
-    return new Function("event", `with (document) { with (this) {\n${code}\n} }`);
+    return host("handlerMade", code);
   } catch (error) {
     report(error);
     return null;

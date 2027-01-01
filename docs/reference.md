@@ -1328,9 +1328,11 @@ What does not:
   `<meta>` of the page's head, which holds what comes after it. Addresses, nonces, hashes, `'unsafe-inline'`,
   `'unsafe-hashes'` and `'strict-dynamic'` are read as in Chrome, for scripts, modules and what they import, import maps,
   `on…` attributes and `javascript:` links. A frame of no address of its own (`srcdoc`, `about:blank`, `blob:`) is under
-  the policies of the page that holds it. The Console says what was refused, and by which directive. **Not held**:
-  `eval`, `new Function` and a timer given a text run without `'unsafe-eval'`; a `<meta>` that a script adds is not
-  read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
+  the policies of the page that holds it. Without
+  `'unsafe-eval'` a script turns no text into code: `eval` and `new Function` throw an `EvalError`, a timer given a text is
+  not set, and WebAssembly is not compiled, but for `'wasm-unsafe-eval'`. The Console's own line runs all the same, and an
+  `eval` in it does not. The Console says what was refused, and by which directive, but for an `eval` whose error the page
+  catches. **Not held**: a `<meta>` that a script adds is not read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
   nothing; a nonce can be read from its attribute; and of the other directives `frame-ancestors` alone is followed.
 - **A stylesheet's link** hears `load` or `error` once its sheet came or was lost: one written in the page after the
   next script, one a script adds as it comes. The page's own `load` waits for the sheets on their way. A `style`
@@ -1532,7 +1534,7 @@ What does not:
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
-- A content security policy holds scripts alone, and not yet `eval` and its like.
+- A content security policy holds scripts alone.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
 

@@ -4,6 +4,7 @@ package app //nolint:testpackage // the driver is checked against the screens it
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -164,6 +165,33 @@ func TestAScriptsFailureIsAJavaScriptError(t *testing.T) {
 	}
 	if got := d.run(`return 1`); got != `1` {
 		t.Fatalf("after its failures a script returns %s", got)
+	}
+}
+
+// A driver's scripts run under any policy of the page, as in Chrome, and open no way for the page's own.
+func TestAScriptRunsInAPageWhosePolicyTurnsNoTextIntoCode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Security-Policy", "script-src 'nonce-N'")
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!DOCTYPE html><title>Held</title><script nonce="N">
+			window.tries = () => { try { return eval("'got in'"); } catch (e) { return e.name; } };
+		</script>`))
+	}))
+	t.Cleanup(server.Close)
+	d := drive(t)
+	d.begin(`{}`)
+	d.open(server.URL)
+
+	for _, c := range []struct{ script, want string }{
+		{`return document.title + arguments.length`, `"Held0"`},
+		{`return 1 // and no more`, `1`},
+		{`"use strict"; return this === window`, `true`},
+		{`return new Promise((done) => setTimeout(() => done("later"), 20))`, `"later"`},
+		{`return tries()`, `"EvalError"`},
+	} {
+		if got := d.run(c.script); got != c.want {
+			t.Errorf("%q returned %s, want %s", c.script, got, c.want)
+		}
 	}
 }
 

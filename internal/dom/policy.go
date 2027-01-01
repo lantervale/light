@@ -111,12 +111,41 @@ func (q Request) allowed(answer Response) Response {
 	return answer
 }
 
-// handlerRuns reports whether the code of an on… attribute may run, and says why not.
-func (r *Runtime) handlerRuns(a arguments) (any, error) {
-	why := r.page.Policy.Handler(a.text(0))
-	if why != nil {
+// handlerMade is the code of an on… attribute as a function, null where the policy does not let it run, which
+// it says.
+func (r *Runtime) handlerMade(a arguments) (any, error) {
+	if why := r.page.Policy.Handler(a.text(0)); why != nil {
 		r.refused(why, r.page.Address)
+		return nothing()
 	}
 
-	return why == nil, nil
+	return r.ctx.Compile("event", "with (document) { with (this) {\n"+a.text(0)+"\n} }")
+}
+
+// holdText has the page's scripts turn no text into code, nor compile WebAssembly, where held forbids it: the
+// page's policies as they stand where its next script is.
+func (r *Runtime) holdText(held policy.List) {
+	text, wasm := held.Evaluated(), held.Compiled()
+	r.timersHeld = text
+
+	said := func(why error) string {
+		if why == nil {
+			return ""
+		}
+
+		return why.Error()
+	}
+	if said(text) != r.textSaid || said(wasm) != r.wasmSaid {
+		r.textSaid, r.wasmSaid = said(text), said(wasm)
+		r.ctx.Forbid(r.textSaid, r.wasmSaid)
+	}
+}
+
+// timerRuns reports whether a timer given a text may be set, and says why not.
+func (r *Runtime) timerRuns(arguments) (any, error) {
+	if r.timersHeld != nil {
+		r.refused(r.timersHeld, r.page.Address)
+	}
+
+	return r.timersHeld == nil, nil
 }

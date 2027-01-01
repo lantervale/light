@@ -17,6 +17,8 @@ type sources struct {
 	addresses []string
 	// inline, hashed and added are 'unsafe-inline', 'unsafe-hashes' and 'strict-dynamic'.
 	inline, hashed, added bool
+	// evaluated and compiled are 'unsafe-eval' and 'wasm-unsafe-eval'.
+	evaluated, compiled bool
 }
 
 var (
@@ -47,6 +49,10 @@ func sourcesOf(written []string) sources {
 			s.hashed = true
 		case lowered == "'strict-dynamic'":
 			s.added = true
+		case lowered == "'unsafe-eval'":
+			s.evaluated = true
+		case lowered == "'wasm-unsafe-eval'":
+			s.compiled = true
 		case lowered == self:
 			s.addresses = append(s.addresses, self)
 		case !strings.HasPrefix(source, "'"):

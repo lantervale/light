@@ -1,7 +1,7 @@
 // What light's WebDriver asks of a page, in the page's own context: the
 // elements it refers to, what it reads of them, and the scripts it runs
 // with their arguments and results as the standard copies them. light
-// evaluates `__lightwd.call(json)` and reads the JSON it answers.
+// evaluates `__lightwd.call(json, code)` and reads the JSON it answers.
 (function () {
   "use strict";
   if (window.__lightwd) return 1;
@@ -96,7 +96,7 @@
   // value or a failure.
   const jobs = new Map();
   let lastJob = 0;
-  const start = (source, args, async) => {
+  const start = (run, args, async) => {
     const id = ++lastJob;
     const job = { done: false };
     jobs.set(id, job);
@@ -115,7 +115,6 @@
       job.done = true;
     };
     try {
-      const run = new Function(source);
       const given = revive(args);
       if (async) {
         const result = run.apply(window, given.concat([settle]));
@@ -222,7 +221,7 @@
 
   const commands = {
     handle(name) { handle = name; return null; },
-    start(source, args, async) { return start(source, args, async); },
+    start(args, async) { return start(this.code, args, async); },
     poll(id) { return poll(id); },
     drop(id) { jobs.delete(id); return null; },
     ready() { return document.readyState; },
@@ -300,10 +299,11 @@
     },
   };
 
-  const call = (json) => {
+  // code is the function a command is given beside its JSON, for start.
+  const call = (json, code) => {
     try {
       const asked = JSON.parse(json);
-      const value = commands[asked.command].apply(null, asked.args || []);
+      const value = commands[asked.command].apply({ code }, asked.args || []);
       return JSON.stringify({ value: value === undefined ? null : value });
     } catch (error) {
       const failure = thrown(error);
