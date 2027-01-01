@@ -219,6 +219,7 @@ func lightRoutes() []route {
 		{get, inLight + "recording", func(s *Server, c *call) (any, error) { return s.browser.Recording(c.ctx) }},
 		{post, inLight + "devtools", (*Server).setDevtools},
 		{get, inLight + "devtools", func(s *Server, c *call) (any, error) { return s.browser.Devtools(c.ctx) }},
+		{post, inLight + "wheel", null((*Server).turnWheel)},
 	}
 }
 
@@ -239,6 +240,23 @@ func (s *Server) setDevtools(c *call) (any, error) {
 		}
 	}
 	return s.browser.SetDevtools(c.ctx, to)
+}
+
+// turnWheel reads a turn of the wheel: where the pointer is, and how many
+// notches, below zero for up.
+func (s *Server) turnWheel(c *call) error {
+	var by Turn
+	var okX, okY bool
+	by.X, okX = number(c.body["x"])
+	by.Y, okY = number(c.body["y"])
+	if !okX || !okY {
+		return Errorf(InvalidArgument, "the x and y of a turn of the wheel must be numbers")
+	}
+	if err := json.Unmarshal(c.body["notches"], &by.Notches); err != nil || by.Notches == 0 {
+		return Errorf(InvalidArgument, "notches must be a whole number, below zero for up, and not 0")
+	}
+
+	return s.browser.TurnWheel(c.ctx, by)
 }
 
 // shot is a file as a command answers it, in base64: a screenshot's

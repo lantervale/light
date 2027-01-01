@@ -222,6 +222,10 @@ func (f *fake) Recording(context.Context) (webdriver.Recording, error) {
 func (f *fake) SetDevtools(_ context.Context, to webdriver.Devtools) (webdriver.Devtools, error) {
 	return to, f.note(fmt.Sprintf("SetDevtools %v %d", to.Open, to.Height))
 }
+func (f *fake) TurnWheel(_ context.Context, by webdriver.Turn) error {
+	return f.note(fmt.Sprintf("TurnWheel %v %v %d", by.X, by.Y, by.Notches))
+}
+
 func (f *fake) Devtools(context.Context) (webdriver.Devtools, error) {
 	return webdriver.Devtools{Open: true, Height: 300}, f.note("Devtools")
 }

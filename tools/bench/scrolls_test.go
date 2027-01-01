@@ -68,12 +68,13 @@ func TestTheScrollByProgramGoesAsFarAsTheTrackpadsInAsManyFrames(t *testing.T) {
 
 func TestTheScrollsAreToldApart(t *testing.T) {
 	for name, want := range map[string]struct {
-		actions int
-		script  string
+		actions, turns int
+		script         string
 	}{
-		ScenarioScroll:         {1, ""},
-		ScenarioScrollTrackpad: {swipes, ""},
-		ScenarioScrollProgram:  {1, "requestAnimationFrame"},
+		ScenarioScroll:         {1, 0, ""},
+		ScenarioScrollNotches:  {0, spins * spinNotches, ""},
+		ScenarioScrollTrackpad: {swipes, 0, ""},
+		ScenarioScrollProgram:  {1, 0, "requestAnimationFrame"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeDriver{}
@@ -90,12 +91,44 @@ func TestTheScrollsAreToldApart(t *testing.T) {
 			}
 
 			scripts := strings.Join(fake.scripts, "\n")
-			if len(fake.performed) != want.actions || !strings.Contains(scripts, want.script) {
-				t.Errorf("%d sets of actions and the scripts %q", len(fake.performed), scripts)
+			if len(fake.performed) != want.actions || len(fake.turned) != want.turns ||
+				!strings.Contains(scripts, want.script) {
+				t.Errorf("%d sets of actions, %d turns and the scripts %q", len(fake.performed), len(fake.turned), scripts)
+			}
+			for _, turn := range fake.turned {
+				if turn["x"] != 1250.0 || turn["y"] != 500.0 || turn["notches"] != 1.0 {
+					t.Errorf("turned %v, want a notch at the middle", turn)
+				}
 			}
 			if last := fake.scripts[len(fake.scripts)-1]; last != toTopScript {
 				t.Errorf("the next scenario begins where %q left the page, not at its top", last)
 			}
 		})
+	}
+}
+
+func TestALightWithoutTheWheelsCommandLeavesItsScenarioOut(t *testing.T) {
+	fake := &fakeDriver{wheelless: true}
+	server := httptest.NewServer(fake.handler())
+	defer server.Close()
+	ctx := context.Background()
+	s, err := driver.New(ctx, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = runScenario(ctx, s, ScenarioScrollNotches)
+
+	if !lacksCommand(err) {
+		t.Fatalf("%v is not told as a command that the light lacks", err)
+	}
+	r := &runner{}
+	r.leaveOut("home", ScenarioScrollNotches, BuildAgainst)
+	r.leaveOut("home", ScenarioScrollNotches, BuildAgainst)
+	if len(r.leftOut) != 1 {
+		t.Errorf("left out %v, want it said once for all its runs", r.leftOut)
+	}
+	if told := markdown(&Report{LeftOut: r.leftOut}); !strings.Contains(told, "home, scroll-notches, against") {
+		t.Errorf("the report does not say what was left out: %s", told)
 	}
 }

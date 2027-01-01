@@ -35,6 +35,9 @@ type Report struct {
 	Wrong []string `json:"wrong,omitempty"`
 	// Skipped are the pages that a run held to the budgets did not time, as they look wrong.
 	Skipped []string `json:"skipped,omitempty"`
+	// LeftOut are the scenarios that a light has no command for, as it is older than they are, each
+	// "target, scenario, build".
+	LeftOut []string `json:"leftOut,omitempty"`
 }
 
 // loadRule numbers how a load is recorded, its row and the reload's; it
@@ -179,6 +182,13 @@ func markdown(r *Report) string {
 		b.WriteString("\n**Failed** (their results lack that run):\n")
 		for _, f := range r.Failures {
 			b.WriteString("- " + f + "\n")
+		}
+	}
+
+	if len(r.LeftOut) > 0 {
+		b.WriteString("\n**Left out** (that light has no command for them):\n")
+		for _, left := range r.LeftOut {
+			b.WriteString("- " + left + "\n")
 		}
 	}
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/lantervale/light/tools/internal/driver"
@@ -19,6 +20,15 @@ const (
 	swipes      = 5
 	// swipeRest is how long the fingers are off between two swipes.
 	swipeRest = 150 * time.Millisecond
+)
+
+// A hand turns a mouse's wheel in spins of a few notches, and rests between
+// them until the page stands still.
+const (
+	spins       = 5
+	spinNotches = 6
+	notchEvery  = 80 * time.Millisecond
+	spinRest    = 400 * time.Millisecond
 )
 
 // toTopScript takes the page back to its top, for the next scenario.
@@ -103,6 +113,37 @@ func scrollByTrackpad(ctx context.Context, s *driver.Session) error {
 	}
 
 	return toTop(ctx, s)
+}
+
+// scrollByNotches spins a mouse's wheel down the page, the pointer over its
+// middle.
+func scrollByNotches(ctx context.Context, s *driver.Session) error {
+	width, height, err := viewSize(ctx, s)
+	if err != nil {
+		return err
+	}
+
+	for range spins {
+		for range spinNotches {
+			if err = s.TurnWheel(ctx, width/2, height/2, 1); err != nil {
+				return err
+			}
+			if err = pause(ctx, notchEvery); err != nil {
+				return err
+			}
+		}
+		if err = pause(ctx, spinRest); err != nil {
+			return err
+		}
+	}
+
+	return toTop(ctx, s)
+}
+
+// lacksCommand reports whether err is a light saying that it has no such
+// command, as one older than the scenario.
+func lacksCommand(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "unknown command")
 }
 
 // scrollByProgram has a script of the page's scroll it as far as the trackpad

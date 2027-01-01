@@ -184,6 +184,14 @@ func (s *Session) SetDevtools(ctx context.Context, open bool, height int) error 
 	return err
 }
 
+// TurnWheel turns a mouse's wheel by a number of notches, below zero for up,
+// at x, y of the page's view.
+func (s *Session) TurnWheel(ctx context.Context, x, y, notches int) error {
+	_, err := s.call(ctx, http.MethodPost, s.in("light/wheel"), map[string]any{"x": x, "y": y, "notches": notches})
+
+	return err
+}
+
 // SetContext has the driver find elements in the page or in light's own
 // window.
 func (s *Session) SetContext(ctx context.Context, name string) error {

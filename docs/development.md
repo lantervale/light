@@ -102,7 +102,7 @@ the machine whose numbers the budgets are, so a run says when it measures anothe
 `task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
 second, its load (recorded until three and a half seconds after the page is complete, on every page and build, so that
 what counts does not depend on when a late burst lands), its reload (the page loaded a second time in the same light,
-what the light kept of the first showing in its time to shown), then five seconds at rest, three scrolls down the page (below), a pointer sweep, a hover on its first link, a
+what the light kept of the first showing in its time to shown), then five seconds at rest, four scrolls down the page (below), a pointer sweep, a hover on its first link, a
 resize sweep of the window, typing in its first field, a key every 60 ms (`typing`) and every 600 (`slow-typing`: a
 page that has the time to end what each key began, so what is measured is the work and not how much of it is done
 before the next key), and on the devtools page a drag of the tools' split, then the
@@ -129,12 +129,14 @@ task bench:build -- -out /path/to/other/light         # in the other checkout: t
 task bench -- -against /path/to/other/light           # the other is the base, such as main; .bench/light, or -light BIN, has the change
 ```
 
-The three scrolls are told apart, as light does not do the same work for each:
+The four scrolls are told apart, as light does not do the same work for each:
 
 - `scroll-trackpad` is a hand's: five swipes of small steps, one a frame, each with the glide that the system sends
   after the fingers, and the pointer over the middle of the page.
 - `scroll-program` goes the same way in as many frames, by a script of the page, with the pointer at the same place.
   What the first costs beside it is the input's.
+- `scroll-notches` is a mouse's: five spins of six notches, 80 ms apart, the page gliding from one to the next. A light
+  older than its command (`light/wheel`) has it left out, and the report says so.
 - `scroll` is the older one, kept as the budgets are set on it: the wheel by 120 pixels at a time, the pointer in the
   page's corner.
 

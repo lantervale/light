@@ -1601,6 +1601,7 @@ actions and screenshots work.
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
 | Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
 | Developer tools (light's own, below) | `POST` and `GET /session/{id}/light/devtools`. |
+| Turn the wheel (light's own, below) | `POST /session/{id}/light/wheel`. |
 
 With a window on screen, your own mouse and keys reach the page too.
 
@@ -1632,7 +1633,15 @@ since WebDriver's pointer reaches the page alone: `POST /session/{id}/light/devt
 "height": 300}` opens the panel, as F12 does, and gives it a height in pixels as a drag of its split would (`0`, or
 no height, leaves it its own); `{"open": false}` closes it. It answers the state, `{"open": …, "height": …}`, as
 `GET /session/{id}/light/devtools` does; `open` missing or not a boolean, or a height below zero, is `invalid
-argument`. The height set this way is not kept in the settings, as a drag's is. From Python, with nothing but the standard library:
+argument`. The height set this way is not kept in the settings, as a drag's is.
+
+A fourth turns the wheel of a mouse, whose notches have the page glide, where the standard's `wheel` scrolls at once as
+a trackpad does: `POST /session/{id}/light/wheel` with `{"x": 640, "y": 400, "notches": 1}`, the point in the view and
+the notches, down the page, or up it below zero. It answers null a frame later, the page still gliding. An `x` or a `y`
+that is no number, and `notches` that are no whole number or 0, are `invalid argument`; a point out of the view is
+`move target out of bounds`.
+
+From Python, with nothing but the standard library:
 
 ```python
 import base64, json, urllib.request
