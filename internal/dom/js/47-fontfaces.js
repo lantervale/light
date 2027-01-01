@@ -24,11 +24,23 @@ const fontStyle = (text) => {
 const fontRange = (text) => {
   const part = /^u\+([0-9a-f]{1,6}(-[0-9a-f]{1,6})?|[0-9a-f]{0,5}\?{1,6})$/i;
   const parts = text.split(",").map((range) => range.trim());
-  return parts.every((range) => part.test(range)) ? parts.map((range) => range.toUpperCase()).join(", ") : null;
+  if (!parts.every((range) => part.test(range))) return null;
+
+  const spans = parts.map((range) => {
+    const [first, last = first] = range.slice(2).split("-");
+    return [parseInt(first.replaceAll("?", "0"), 16), parseInt(last.replaceAll("?", "f"), 16)];
+  });
+  if (!spans.every(([first, last]) => first <= last && last <= 0x10ffff)) return null;
+  const hex = (point) => point.toString(16).toUpperCase();
+  return spans.map(([first, last]) => `U+${hex(first)}${last > first ? `-${hex(last)}` : ""}`).join(", ");
 };
 const fontTags = (property) => (text) => {
   const taken = /^normal$/i.test(text) || /["']/.test(text) && CSS.supports(property, text);
-  return taken ? text.replaceAll("'", '"') : null;
+  return taken ? text.replaceAll("'", '"').replace(/\s+/g, " ") : null;
+};
+const fontFeatures = (text) => {
+  const read = fontTags("font-feature-settings")(text);
+  return read && read.replace(/" (1|on)\b/gi, '"').replace(/" off\b/gi, '" 0');
 };
 const autoOr = (reads) => (text) => (/^auto$/i.test(text) ? "auto" : reads(text));
 
@@ -40,7 +52,7 @@ const fontDescriptors = {
   stretch: ["font-stretch", "normal", autoOr(fontPair(fontStretch))],
   unicodeRange: ["unicode-range", "U+0-10FFFF", fontRange],
   variant: ["", "normal", (text) => (CSS.supports("font-variant", text) ? text : null)],
-  featureSettings: ["font-feature-settings", "normal", fontTags("font-feature-settings")],
+  featureSettings: ["font-feature-settings", "normal", fontFeatures],
   variationSettings: ["font-variation-settings", "normal", fontTags("font-variation-settings")],
   display: ["font-display", "auto", fontOneOf("auto", "block", "swap", "fallback", "optional")],
   ascentOverride: ["ascent-override", "normal", fontOverride],
@@ -171,8 +183,10 @@ class FontFace {
     const wrong = (why) => {
       if (state.status !== "error") fontEnds(this, "error", new DOMException(why, "SyntaxError"));
     };
+    const asked = { ...descriptors };
+    asked.stretch = asked.width ?? asked.stretch;
     for (const [key, [, plain, reads]] of Object.entries(fontDescriptors)) {
-      const given = (descriptors || {})[key];
+      const given = asked[key];
       const read = given === undefined ? plain : reads(String(given).trim());
       state.said[key] = read ?? plain;
       if (read === null) wrong(notTaken(given));

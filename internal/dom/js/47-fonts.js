@@ -43,12 +43,13 @@ const fontsFor = (font) => {
 class FontFaceSet extends EventTarget {
   get status() { return host("fontsLoading") > 0 ? "loading" : "loaded"; }
   get ready() {
-    if (fontsReady && fontsReady.settled && host("fontsLoading") > 0) fontsReady = null;
+    const pending = host("fontsLoading") > 0 || fontsEnded.length > 0;
+    if (fontsReady && fontsReady.settled && pending) fontsReady = null;
     if (!fontsReady) {
       let done;
       const promise = new Promise((resolve) => { done = resolve; });
       fontsReady = { promise, done, settled: false };
-      if (host("fontsLoading") === 0) settleFonts();
+      if (!pending) settleFonts();
     }
     return fontsReady.promise;
   }
@@ -128,7 +129,6 @@ const fontsMoved = (loading, was) => {
     return false;
   });
   if (loading === 0) {
-    settleFonts();
     const ended = fontsEnded;
     fontsEnded = [];
     if (was === 0 && ended.length > 0) fontsSay("loading", []);
@@ -137,6 +137,7 @@ const fontsMoved = (loading, was) => {
       fontsSay("loadingdone", ended.filter((face) => face.status === "loaded"));
       if (lost.length > 0) fontsSay("loadingerror", lost);
     }
+    settleFonts();
   }
   return fontLoads.length;
 };

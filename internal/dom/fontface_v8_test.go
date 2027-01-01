@@ -110,6 +110,34 @@ func TestAFontFaceIsLoadedAndDrawsTheTextOnceAdded(t *testing.T) {
 	assert.Equal(t, 1, asked, "the file is asked for once")
 }
 
+func TestAFontFaceSaysItsDescriptorsAsChrome(t *testing.T) {
+	told, _ := fontTold(t, `
+		const said = (key, name, ...values) => {
+			for (const value of values) {
+				const face = new FontFace("Made", url, { [key]: value });
+				log.push(face.status === "error" ? "error" : face[name]);
+			}
+		};
+		said("width", "stretch", "expanded", "nonsense");
+		log.push(new FontFace("Made", url, { stretch: "nonsense", width: "expanded" }).stretch);
+		said("unicodeRange", "unicodeRange", "U+0020-007F", "u+4??", "U+??", "U+41-41", "U+50-40", "U+110000");
+		said("featureSettings", "featureSettings", "'liga' 1", "'liga' off", "'liga' on, 'smcp'  2");`)
+
+	assert.Equal(t, `expanded|error|expanded|U+20-7F|U+400-4FF|U+0-FF|U+41|error|error|"liga"|"liga" 0|"liga", "smcp" 2`, told)
+}
+
+func TestDocumentFontsIsReadyOnceItHasToldWhatCame(t *testing.T) {
+	told, _ := fontTold(t, `
+		const face = new FontFace("Made", url), fonts = document.fonts;
+		for (const type of ["loading", "loadingdone"]) fonts.addEventListener(type, () => log.push(type));
+		fonts.add(face);
+		await face.load();
+		await fonts.ready;
+		log.push("ready");`)
+
+	assert.Equal(t, "loading|loadingdone|ready", told)
+}
+
 func TestDocumentFontsChecksALoadedFaceThatNoTextUses(t *testing.T) {
 	told, _ := fontTold(t, `
 		const face = new FontFace("Made", url), other = new FontFace("Other", url), fonts = document.fonts;
