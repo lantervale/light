@@ -341,6 +341,7 @@ const calls = {
       return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
       carrying = outer;
+      if (type === "transitionend" || type === "transitioncancel") transitionOver(target, init, type);
     }
   },
   // sendForm sends a form as its reader asked.
