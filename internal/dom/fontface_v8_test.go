@@ -1,0 +1,177 @@
+//go:build v8 && cgo && (((darwin || linux) && (amd64 || arm64)) || (windows && amd64))
+
+package dom_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"golang.org/x/image/font/gofont/gobold"
+
+	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/pkg/fetch"
+)
+
+// fontFile is where the one font of these tests is, and everything else is not.
+const fontFile = "https://fonts.test/bold.ttf"
+
+// fontTold is what a page tells once body, which may await, has pushed it to log, and how often it asked for the
+// font.
+func fontTold(t *testing.T, body string) (string, int) {
+	t.Helper()
+
+	asked := 0
+	s := &scripted{t: t}
+	s.start(`<p><span id="text">text</span></p><script>
+		window.log = [];
+		window.over = false;
+		const file = "`+fontFile+`", url = "url(" + file + ")";
+		const fails = async (promise) => { try { await promise; return "came"; } catch (e) { return e.name; } };
+		const later = () => new Promise((done) => setTimeout(done, 50));
+		(async () => { `+body+` })().catch((e) => log.push("broke " + e)).then(() => { over = true; });
+	</script>`, dom.Host{Fetch: func(q dom.Request, done func(dom.Response)) func() {
+		answer := dom.Response{Status: http.StatusNotFound, Address: q.Address, Kind: string(fetch.Shared)}
+		if q.Address == fontFile {
+			asked++
+			answer.Status, answer.Body = http.StatusOK, gobold.TTF
+		}
+		go done(answer)
+
+		return func() {}
+	}})
+	s.frames("the page is done", func() bool { return s.eval(`String(over)`) == "true" })
+
+	return s.eval(`log.join("|")`), asked
+}
+
+// What each says is Chrome 159's.
+func TestAFontFaceReadsItsFamilyItsSourceAndItsDescriptors(t *testing.T) {
+	for _, c := range []struct{ name, asked, want string }{
+		{"a family", `new FontFace("A", url).family`, "A"},
+		{"a family of two words", `new FontFace("A B", url).family`, `"A B"`},
+		{"a family in quotes", `new FontFace("'A B'", url).family`, `"'A B'"`},
+		{"two families", `new FontFace("A, B", url).family`, `"A, B"`},
+		{"a family of CSS's own", `new FontFace("serif", url).family`, `"serif"`},
+		{"no family", `new FontFace("", url).family`, `""`},
+		{"a family set", `const f = new FontFace("A", url); f.family = "C D"; return f.family`, "C D"},
+		{"nothing said", `const f = new FontFace("A", url);
+			return [f.style, f.weight, f.stretch, f.width, f.unicodeRange, f.variant, f.featureSettings,
+				f.variationSettings, f.display, f.ascentOverride, f.descentOverride, f.lineGapOverride, f.sizeAdjust,
+				f.status].join()`,
+			"normal,normal,normal,normal,U+0-10FFFF,normal,normal,normal,auto,normal,normal,normal,100%,unloaded"},
+		{"two weights", `new FontFace("A", url, { weight: "100 900" }).weight`, "100 900"},
+		{"a wrong weight", `const f = new FontFace("A", url, { weight: "1001" }); return f.status + f.weight`, "errornormal"},
+		{"a wrong weight set", `new FontFace("A", url).weight = "bolder"`, "SyntaxError"},
+		{"an angle", `new FontFace("A", url, { style: "oblique 10deg" }).style`, "oblique 10deg"},
+		{"a wrong style", `new FontFace("A", url, { style: "nonsense" }).status`, "error"},
+		{"two widths", `new FontFace("A", url, { stretch: "50% 200%" }).stretch`, "50% 200%"},
+		{"a range", `new FontFace("A", url, { unicodeRange: "U+0-7F, U+100" }).unicodeRange`, "U+0-7F, U+100"},
+		{"a wrong range", `new FontFace("A", url, { unicodeRange: "nonsense" }).status`, "error"},
+		{"a display", `new FontFace("A", url, { display: "swap" }).display`, "swap"},
+		{"a wrong display", `new FontFace("A", url, { display: "nonsense" }).status`, "error"},
+		{"features", `new FontFace("A", url, { featureSettings: "'liga' 0" }).featureSettings`, `"liga" 0`},
+		{"axes", `new FontFace("A", url, { variationSettings: "'wght' 400" }).variationSettings`, `"wght" 400`},
+		{"an ascent", `new FontFace("A", url, { ascentOverride: "90%" }).ascentOverride`, "90%"},
+		{"a wrong ascent", `new FontFace("A", url, { ascentOverride: "-1%" }).status`, "error"},
+		{"a wrong size", `new FontFace("A", url).sizeAdjust = "nonsense"`, "SyntaxError"},
+		{"a source with a format", `new FontFace("A", "url(a.ttf) format('truetype')").status`, "unloaded"},
+		{"a source of the machine's", `new FontFace("A", "local(Arial), " + url).status`, "unloaded"},
+		{"a wrong source", `new FontFace("A", "nonsense").status`, "error"},
+		{"one argument", `new FontFace("A")`, "TypeError"},
+		{"its name", `Object.prototype.toString.call(new FontFace("A", url))`, "[object FontFace]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := run(t, `<script>const url = "url(/a.ttf)";
+				const ask = (f) => { try { return String(f()); } catch (e) { return e.name; } };</script>`)
+			asked := `() => (` + c.asked + `)`
+			if len(c.asked) > 6 && c.asked[:6] == "const " {
+				asked = `() => { ` + c.asked + ` }`
+			}
+
+			assert.Equal(t, c.want, s.eval(`ask(`+asked+`)`))
+		})
+	}
+}
+
+func TestAFontFaceIsLoadedAndDrawsTheTextOnceAdded(t *testing.T) {
+	told, asked := fontTold(t, `
+		const text = document.getElementById("text"), face = new FontFace("Made", url);
+		text.style.fontFamily = "Made, sans-serif";
+		const plain = text.offsetWidth, loading = face.load();
+		log.push(face.status, loading === face.loaded, document.fonts.status);
+		log.push((await loading) === face, face.status, text.offsetWidth === plain, document.fonts.check("16px Made"));
+		log.push(document.fonts.add(face) === document.fonts, document.fonts.size, text.offsetWidth > plain);
+		log.push(document.fonts.check("16px Made"), (await document.fonts.load("16px Made"))[0] === face);
+		log.push(document.fonts.delete(face), document.fonts.delete(face), text.offsetWidth === plain);`)
+
+	assert.Equal(t, "loading|true|loaded|true|loaded|true|true|true|1|true|true|true|true|false|true", told)
+	assert.Equal(t, 1, asked, "the file is asked for once")
+}
+
+func TestAFontFaceAddedBeforeItIsLoadedComesWhenTextNeedsIt(t *testing.T) {
+	told, asked := fontTold(t, `
+		const text = document.getElementById("text"), face = new FontFace("Made", url);
+		text.style.fontFamily = "sans-serif";
+		const plain = text.offsetWidth;
+		for (const type of ["loading", "loadingdone", "loadingerror"])
+			document.fonts.addEventListener(type, (e) => log.push(type + " " + e.fontfaces.map((f) => f.family)));
+		document.fonts.add(face);
+		log.push(face.status, document.fonts.check("16px Made"));
+		text.style.fontFamily = "Made, sans-serif";
+		await document.fonts.ready;
+		await face.loaded;
+		await later();
+		log.push(face.status, text.offsetWidth > plain);`)
+
+	assert.Equal(t, "unloaded|false|loading |loadingdone Made|loaded|true", told)
+	assert.Equal(t, 1, asked)
+}
+
+func TestAFontFaceThatDoesNotComeSaysSo(t *testing.T) {
+	told, _ := fontTold(t, `
+		const face = new FontFace("Lost", "url(https://fonts.test/gone.ttf)");
+		document.fonts.onloadingerror = (e) => log.push("heard " + e.fontfaces[0].family);
+		document.fonts.add(face);
+		log.push(await fails(face.load()), face.status, document.fonts.check("16px Lost"), await fails(face.load()));
+		await later();`)
+
+	assert.Equal(t, "NetworkError|error|false|NetworkError|heard Lost", told)
+}
+
+func TestAFontFaceTriesItsSourcesInTurn(t *testing.T) {
+	told, _ := fontTold(t, `
+		const face = new FontFace("Made", "url(https://fonts.test/gone.ttf), url(x.svg) format('svg'), " + url);
+		await face.load();
+		log.push(face.status);`)
+
+	assert.Equal(t, "loaded", told)
+}
+
+func TestAFontFaceTakesBytes(t *testing.T) {
+	told, _ := fontTold(t, `
+		const bytes = await (await fetch(file)).arrayBuffer(), text = document.getElementById("text");
+		text.style.fontFamily = "sans-serif";
+		const plain = text.offsetWidth, whole = new FontFace("Made", bytes), bad = new FontFace("Bad", new ArrayBuffer(8));
+		log.push(whole.status, new FontFace("Seen", new Uint8Array(bytes)).status, bad.status, await fails(bad.loaded));
+		document.fonts.add(whole);
+		text.style.fontFamily = "Made, sans-serif";
+		log.push(text.offsetWidth > plain);`)
+
+	assert.Equal(t, "loaded|loaded|error|SyntaxError|true", told)
+}
+
+func TestDocumentFontsListsTheFacesAdded(t *testing.T) {
+	told, _ := fontTold(t, `
+		const one = new FontFace("One", url), two = new FontFace("Two", url), set = document.fonts;
+		set.add(one).add(two).add(one);
+		log.push([...set].map((f) => f.family), [...set.keys()].length, [...set.entries()][1][0] === two, set.has(two));
+		set.forEach((a, b, c) => log.push(a === b && c === set));
+		try { set.add({}); } catch (e) { log.push(e.name); }
+		set.clear();
+		log.push(set.size, set.has(two));
+		const e = new FontFaceSetLoadEvent("x", { fontfaces: [one] });
+		log.push(e.type, e.fontfaces[0] === one, Object.isFrozen(e.fontfaces));`)
+
+	assert.Equal(t, "One,Two|2|true|true|true|true|TypeError|0|false|x|true|true", told)
+}

@@ -70,6 +70,8 @@ type Request struct {
 	// that says its Mode: asked for as a fetch is, and listed as a script.
 	Script bool
 	Sheet  bool
+	// Font is the file of a font that a script made.
+	Font bool
 	// Source is the address of the script that asked through fetch or
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
@@ -372,6 +374,8 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// faces are the fonts scripts made (fontfaces.go).
+	faces madeFonts
 	// showing is whether the page's load waits only for a picture or a
 	// font to show (proceed).
 	showing bool
@@ -447,6 +451,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.sheets = newSheets()
 	r.sheetOps()
 	r.fontOps()
+	r.faceOps()
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
