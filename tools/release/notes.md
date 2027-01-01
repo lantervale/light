@@ -17,7 +17,7 @@ A tab always shows its own page again, emoji and the weight of text are as in Ch
 security policy forbids no longer runs. Image buttons work, pages open without waiting for a late stylesheet or icon,
 and round borders take a quarter of the memory.
 
-It is built on ember at commit [47ea4ced](https://github.com/lantervale/ember/commit/47ea4cedff5b).
+It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/commit/EMBER12).
 
 **Safety**
 
@@ -31,6 +31,9 @@ It is built on ember at commit [47ea4ced](https://github.com/lantervale/ember/co
 - A page whose stylesheet or script never answers opens without it, once the time that the settings give is over. It
   failed as a whole.
 - A page no longer waits for its site's icon: the tab takes it when it comes.
+- A page finishes loading when it holds a frame that is hidden or further down, such as a video player with a font of
+  its own. In v0.2.20 it could wait for ever, and slack.com did.
+- A page with extreme values in its style no longer stalls light.
 
 **What you see on pages**
 
@@ -39,7 +42,8 @@ It is built on ember at commit [47ea4ced](https://github.com/lantervale/ember/co
 - On Windows, a letter that a page's font lacks is drawn in the font that Chrome takes.
 - On a Mac, Thai has no dotted circles any more, and Arabic, Lao, Tibetan and others are drawn right in more fonts.
 - Lines of Thai, Lao, Khmer and Burmese break between words.
-- Drop caps, pictures that text flows around, and vertical text stand as in Chrome in more cases.
+- Columns, flexible boxes, drop caps, pictures that text flows around, and vertical text stand as in Chrome in more
+  cases.
 - Icons of an `svg` follow the page's colours and change under the pointer.
 
 **Forms, menus and dialogs**
@@ -54,6 +58,7 @@ It is built on ember at commit [47ea4ced](https://github.com/lantervale/ember/co
 **Scripts**
 
 - A slide show or a clock that waits by `await` goes on while you touch nothing. It stood still.
+- A script can load a font (`FontFace`), and a page can tell by `document.fonts` which of its fonts have come.
 - A page hears that its picture, its stylesheet or its script came, however it was put in.
 - A page is told that light plays no video or sound, and can say so, where some showed a wheel that turned for good.
 - Scripts, stylesheets and requests read `data:` addresses.
@@ -118,10 +123,7 @@ New in this version, or found while checking it:
 
 - **A page can still run a text as code where its policy forbids it**, by `eval` and its like (#734). Of a page's
   security policy light holds the scripts, and who may show the page in a frame; the rest is not read.
-- **Some pages never finish loading** (#741), slack.com for one. It happens where a page holds a frame, such as a video
-  player, that is hidden or further down the page, runs scripts and uses a web font that light does not have yet. The
-  page shows and answers, but what it keeps for the end of its loading never comes. v0.2.20 does the same.
-- 9 web platform checks that passed on v0.2.20 fail now, and 541 that failed pass. Chrome fails the nine on a Mac too.
+- LOST web platform checks that passed on v0.2.20 fail now, and WON that failed pass. CHROME-ON-THE-LOST.
 
 As before:
 
