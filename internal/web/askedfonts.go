@@ -37,7 +37,9 @@ func (a *askedFonts) state(address string) FontState {
 }
 
 // watched is the font at address as its fetcher gives it, its state kept as it comes.
-func (a *askedFonts) watched(address string, held []byte, wait func() ([]byte, error)) ([]byte, func() ([]byte, error)) {
+func (a *askedFonts) watched(
+	address string, held []byte, wait func() ([]byte, error),
+) ([]byte, func() ([]byte, error)) {
 	if held != nil {
 		a.set(address, FontHere)
 		return held, wait

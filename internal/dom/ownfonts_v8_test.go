@@ -39,8 +39,9 @@ func ownTold(t *testing.T, style, body string) string {
 		const later = () => new Promise((done) => setTimeout(done, 50));
 		(async () => { ` + body + ` })().catch((e) => log.push("broke " + e)).then(() => { over = true; });
 	</script>`
+	page = strings.ReplaceAll(page, "HERE", srv.URL)
 	s := &scripted{t: t}
-	s.start(strings.ReplaceAll(page, "HERE", srv.URL), dom.Host{Fetch: func(q dom.Request, done func(dom.Response)) func() {
+	s.start(page, dom.Host{Fetch: func(q dom.Request, done func(dom.Response)) func() {
 		answer := dom.Response{Status: http.StatusOK, Address: q.Address, Kind: string(fetch.Shared), Body: gobold.TTF}
 		go done(answer)
 
