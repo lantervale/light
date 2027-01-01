@@ -347,6 +347,7 @@ func (r *Runtime) fresh() {
 	if r.sheets.stale {
 		r.syncSheets()
 	}
+	r.writeFonts()
 }
 
 // mutates are the operations that can change which sheets the page
@@ -742,6 +743,7 @@ func (r *Runtime) layOutAround() {
 // page as it shows; a sheet an @import names is taken once it came, since
 // a browser runs no script before it.
 func (r *Runtime) layout() {
+	r.writeFonts()
 	r.layOutAround()
 
 	var size geom.Vec2

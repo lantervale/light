@@ -318,6 +318,8 @@ const calls = {
   resizedAgain,
   watchersGone,
   fonts: fontsMoved,
+  faceCame,
+  faceWanted,
   answered,
   arrived,
   assisted,

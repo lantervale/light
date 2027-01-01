@@ -105,6 +105,8 @@ type Tree struct {
 	// scriptPictures gives the pictures the page's scripts made, by their blob:
 	// address (ShowMade).
 	scriptPictures atomic.Pointer[func(address string) ([]byte, bool)]
+	// scriptFonts gives the fonts they made (ShowFonts), nil for none.
+	scriptFonts MadeFonts
 	// linksCode is whether a link of the page was ever given a
 	// javascript: address.
 	linksCode bool

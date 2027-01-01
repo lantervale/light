@@ -596,6 +596,8 @@ func called(ctx context.Context, client *fetch.Client, log *netlog.Log, by fetch
 		kind = netlog.Script
 	case q.Sheet:
 		kind = netlog.Stylesheet
+	case q.Font:
+		kind = netlog.Font
 	}
 	ctx, trail := netlog.Trailed(netlog.With(ctx, log, asker(q), kind))
 	header := http.Header{}

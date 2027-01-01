@@ -33,6 +33,10 @@ const (
 func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 	detached := context.WithoutCancel(ctx)
 	return func(ref, sheet string, modifiers ui.RequestModifiers) ([]byte, func() ([]byte, error)) {
+		if held, wait, made := b.fontMade(ref); made {
+			return held, wait
+		}
+
 		address := b.resolve(ref)
 		if address == "" {
 			return nil, func() ([]byte, error) {
