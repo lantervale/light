@@ -546,9 +546,9 @@ func (s *Screen) startFrame(f *frame) {
 	rt.Start()
 }
 
-// unseen reports whether f has no box in its document.
+// unseen reports whether f has no box in its document, or is in a frame that has none.
 func (f *frame) unseen() bool {
-	if f.gone || f.in.Doc == nil {
+	if f.gone || f.in.Doc == nil || f.parent != nil && f.parent.unseen() {
 		return true
 	}
 	_, laid := f.in.Doc.BoxOf(f.node)
