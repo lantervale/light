@@ -48,8 +48,8 @@ func TestTheCachesTabListsEveryCacheLightHolds(t *testing.T) {
 	d := cachesTab(t)
 
 	listed := strings.Join(d.rowsOf(devtools.CachesTab), " ")
-	for _, id := range []string{"letters", "sheets", "measured", "shaped", "ramps", "fonts", "pictures", "left",
-		"own", "layout", "images", "read", "machine"} {
+	for _, id := range []string{"letters", "sheets", "measured", "shaped", "ramps", "fonts", "pictures", "masks",
+		"left", "own", "layout", "images", "read", "machine"} {
 		if !strings.Contains(" "+listed+" ", " dt-cache-"+id+" ") {
 			t.Errorf("no line for %s: %s", id, listed)
 		}
