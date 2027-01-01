@@ -9,12 +9,12 @@ import (
 	"testing"
 )
 
-// underPolicy shows a page whose policy lets its inline scripts run, and no text become code.
-func underPolicy(t *testing.T, body string) *shown {
+// sentWith shows a page sent with that policy.
+func sentWith(t *testing.T, policy, body string) *shown {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Security-Policy", "script-src 'unsafe-inline'")
+		w.Header().Set("Content-Security-Policy", policy)
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(body))
 	}))
@@ -23,6 +23,13 @@ func underPolicy(t *testing.T, body string) *shown {
 	s.visit(server.URL + "/")
 
 	return s
+}
+
+// underPolicy shows a page whose policy lets its inline scripts run, and no text become code.
+func underPolicy(t *testing.T, body string) *shown {
+	t.Helper()
+
+	return sentWith(t, "script-src 'unsafe-inline'", body)
 }
 
 // trying is a page's script that tries to have a text of its own run whenever something of its own is called.
@@ -53,6 +60,8 @@ const trying = `<!DOCTYPE html><p id="out"></p><button id="b"></button><script>
 	</script>`
 
 // waysIn are what a page may put in the place of what light, or the engine for it, may call.
+//
+//nolint:lll // a script is one line of its table
 var waysIn = map[string]string{
 	"nothing of its own":              ``,
 	"Function and eval":               `window.Function = (...given) => { tries("F"); return own(...given); }; window.eval = (text) => { tries("e"); return real(text); };`,
@@ -148,4 +157,72 @@ func TestAPolicyInTheHeadHoldsTextFromThereOn(t *testing.T) {
 
 	equal(t, "the page told", strings.Split(s.pageText("out"), ", "),
 		[]string{"before runs", "after EvalError", "later EvalError", "timer 0"})
+}
+
+// changing is an object whose text is another each time it is asked, and which tries to run one of its own then.
+const changing = `<script>
+	let asked = 0;
+	const given = { toString() { tries("toString"); return "told[told.length] = 'text " + ++asked + "'"; } };
+	given.valueOf = given[Symbol.toPrimitive] = given.toString;
+	</script>`
+
+// What light has compiled is a text of its own by then, and never a value of the page's: an object gives its
+// text once, where a page hands it over, and that is the text which runs.
+func TestWhatLightCompilesIsNeverAValueOfThePages(t *testing.T) {
+	for name, c := range map[string]struct {
+		lines []string
+		want  string
+	}{
+		"an attribute set to an object": {[]string{`b = document.getElementById("b")`, `b.setAttribute("onclick", given)`,
+			`b.click()`, `b.click()`}, "text 1,text 1 | 1"},
+		"its node's value": {[]string{`b = document.getElementById("b")`, `b.setAttribute("onclick", "")`,
+			`b.getAttributeNode("onclick").value = given`, `b.click()`}, "text 1 | 1"},
+		"the handler itself, which is no text": {[]string{`b = document.getElementById("b")`, `b.onclick = given`,
+			`b.click()`}, " | 0"},
+		"in markup": {[]string{"b = document.createElement('div')", "b.innerHTML = `<i onclick=\"${given}\">x</i>`",
+			`b.firstChild.click()`}, "text 1 | 1"},
+		"the value of a line":       {[]string{`given`}, " | "},
+		"a timer, which is refused": {[]string{`told.push("set " + setTimeout(given, 0))`}, "set 0 | 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := underPolicy(t, trying+changing)
+			rt := s.session().scripts.rt
+
+			for _, line := range c.lines {
+				if _, err := rt.Evaluate(line); err != nil {
+					t.Errorf("%s: %v", line, err)
+				}
+			}
+			got, err := rt.Evaluate(`told.join() + " | " + asked`)
+
+			if err != nil || !strings.HasPrefix(got, `"`+c.want) || strings.Contains(got, "GOT IN") {
+				t.Errorf("told %s %v, want %q", got, err, c.want)
+			}
+		})
+	}
+}
+
+// WebDriver's script comes as a text of the driver's, and what it is given as JSON.
+func TestWhatWebDriverRunsIsNeverAValueOfThePages(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Security-Policy", "script-src 'unsafe-inline'")
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(trying + changing + `<script>
+			wraps(JSON, "parse"); wraps(JSON, "stringify"); wraps(Function.prototype, "apply"); wraps(Object, "keys");
+			</script>`))
+	}))
+	t.Cleanup(server.Close)
+	d := drive(t)
+	d.begin(`{}`)
+	d.open(server.URL)
+
+	for _, c := range []struct{ script, want string }{
+		{`return arguments[0] + arguments.length`, `"told[told.length] = 'GOT IN'1"`},
+		{`given + ""; return 1`, `1`},
+		{`return String(told.includes("GOT IN")) + (called.size > 0)`, `"falsetrue"`},
+	} {
+		if got := d.run(c.script, "told[told.length] = 'GOT IN'"); got != c.want {
+			t.Errorf("%q returned %s, want %s", c.script, got, c.want)
+		}
+	}
 }
