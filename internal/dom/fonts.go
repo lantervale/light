@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -41,9 +42,11 @@ func (r *Runtime) fontOps() {
 		if err != nil {
 			return nil, err
 		}
+		there := a.text(2)
+		asked := slices.DeleteFunc(f.families, func(family string) bool { return family == there })
 		r.fresh()
 
-		return r.doc.FontsReady(f.families, f.weight, f.italic, a.text(1)), nil
+		return r.doc.FontsReady(asked, f.weight, f.italic, a.text(1)), nil
 	}
 	r.ops["fontsLoad"] = func(a arguments) (any, error) {
 		f, err := fontOf(a.text(0))

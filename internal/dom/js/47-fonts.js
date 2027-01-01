@@ -17,12 +17,13 @@ const fontSettled = (face) => {
   fontsTold();
 };
 
+const facesNamed = (family) => [...fontsAdded].filter((face) => fontState(face).family === family);
+
 // fontsFor are the faces added that a font is drawn with: of its first family that has any, those of its style
 // whose weight is nearest.
 const fontsFor = (font) => {
   const { families, weight, italic } = host("fontRead", font);
-  const named = families.map((family) => [...fontsAdded].filter((face) => fontState(face).family === family));
-  const faces = named.find((some) => some.length > 0) || [];
+  const faces = families.map(facesNamed).find((some) => some.length > 0) || [];
   const styled = faces.filter((face) => /^(italic|oblique)/.test(face.style) === italic);
   const away = (face) => {
     const ends = face.weight.split(" ").map((word) => ({ normal: 400, auto: 400, bold: 700 }[word.toLowerCase()] || Number(word)));
@@ -71,7 +72,15 @@ class FontFaceSet extends EventTarget {
     fontsTold();
   }
   check(font, text = " ") {
-    return host("fontsCheck", String(font), String(text)) && fontsFor(String(font)).every((face) => face.status !== "error");
+    font = String(font);
+    text = String(text);
+    const faces = fontsFor(font);
+    if (faces.some((face) => face.status === "error")) return false;
+    if (host("fontsCheck", font, text, "")) return true;
+
+    // A face that is loaded is there, though no text has asked for it yet.
+    const loaded = faces.length > 0 && faces.every((face) => face.status === "loaded");
+    return loaded && host("fontsCheck", font, text, fontState(faces[0]).family);
   }
   load(font, text = " ") {
     font = String(font);
@@ -113,7 +122,7 @@ const fontsMoved = (loading, was) => {
     fontsSay("loading", []);
   }
   fontLoads = fontLoads.filter((asked) => {
-    if (loading > 0 && !host("fontsCheck", asked.font, asked.text)) return true;
+    if (loading > 0 && !host("fontsCheck", asked.font, asked.text, "")) return true;
     asked.resolve(fontsLoaded(asked.font));
     return false;
   });

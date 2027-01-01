@@ -13,9 +13,6 @@ import (
 // is ever asked for there.
 const madeFont = "light-font:"
 
-// MadeFontAddress is the address of the font a script made that is called id.
-func MadeFontAddress(id int) string { return madeFont + strconv.Itoa(id) }
-
 // MadeFonts gives the font a script made, by its number: what it holds, or what waits for it off the frame. It
 // is called on the frame, and does not wait.
 type MadeFonts func(id int) (held []byte, wait func() ([]byte, error))

@@ -179,7 +179,11 @@ class FontFace {
     state.family = state.shown = String(value);
     fontsChanged(this);
   }
-  get status() { return fontState(this).status; }
+  get status() {
+    const state = fontState(this);
+    if (state.status === "unloaded" && host("faceNeeded", state.id)) fontStarts(this);
+    return state.status;
+  }
   get loaded() { return fontState(this).loaded; }
   load() {
     fontStarts(this);

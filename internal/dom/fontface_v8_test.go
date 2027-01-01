@@ -109,6 +109,21 @@ func TestAFontFaceIsLoadedAndDrawsTheTextOnceAdded(t *testing.T) {
 	assert.Equal(t, 1, asked, "the file is asked for once")
 }
 
+func TestDocumentFontsChecksALoadedFaceThatNoTextUses(t *testing.T) {
+	told, _ := fontTold(t, `
+		const face = new FontFace("Made", url), other = new FontFace("Other", url), fonts = document.fonts;
+		const sheet = document.createElement("style");
+		sheet.textContent = "@font-face { font-family: Written; src: " + url + "; }";
+		document.head.append(sheet);
+		await face.load();
+		fonts.add(face);
+		fonts.add(other);
+		log.push(fonts.check("16px Made"), fonts.check("16px Made, sans-serif"), fonts.check("16px Made", "\u4e00"));
+		log.push(fonts.check("16px Other"), fonts.check("16px Made, Written"), fonts.check("16px Made, Other"));`)
+
+	assert.Equal(t, "true|true|true|false|false|false", told)
+}
+
 func TestAFontFaceAddedBeforeItIsLoadedComesWhenTextNeedsIt(t *testing.T) {
 	told, asked := fontTold(t, `
 		const text = document.getElementById("text"), face = new FontFace("Made", url);
@@ -119,12 +134,14 @@ func TestAFontFaceAddedBeforeItIsLoadedComesWhenTextNeedsIt(t *testing.T) {
 		document.fonts.add(face);
 		log.push(face.status, document.fonts.check("16px Made"));
 		text.style.fontFamily = "Made, sans-serif";
+		text.offsetWidth;
+		log.push(face.status);
 		await document.fonts.ready;
 		await face.loaded;
 		await later();
 		log.push(face.status, text.offsetWidth > plain);`)
 
-	assert.Equal(t, "unloaded|false|loading |loadingdone Made|loaded|true", told)
+	assert.Equal(t, "unloaded|false|loading|loading |loadingdone Made|loaded|true", told)
 	assert.Equal(t, 1, asked)
 }
 

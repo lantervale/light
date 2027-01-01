@@ -29,11 +29,13 @@ type madeFonts struct {
 	loading int
 }
 
-// madeFont is one of them: over is closed once it has its bytes, or why it has none.
+// madeFont is one of them: over is closed once it has its bytes, or why it has none, and wanted says that a
+// text needs it.
 type madeFont struct {
-	over chan struct{}
-	data []byte
-	err  error
+	over   chan struct{}
+	wanted bool
+	data   []byte
+	err    error
 }
 
 // fontWait is how long a text waits for a font that a script made and that is still on its way.
@@ -69,6 +71,12 @@ func (r *Runtime) faceOps() {
 		r.askFont(int(a.number(0)), a.text(1))
 
 		return nothing()
+	}
+	r.ops["faceNeeded"] = func(a arguments) (any, error) {
+		r.faces.Lock()
+		defer r.faces.Unlock()
+
+		return r.faces.made[int(a.number(0))].wanted, nil
 	}
 	r.ops["facesAdded"] = func(a arguments) (any, error) {
 		r.addFonts(a.text(0))
@@ -147,6 +155,7 @@ func (r *Runtime) fontMade(id int) ([]byte, func() ([]byte, error)) {
 	}
 
 	made := r.faces.made[id]
+	made.wanted = true
 	select {
 	case <-made.over:
 		if made.err == nil {
