@@ -62,16 +62,22 @@ const fontDescriptors = {
 };
 const notTaken = (value) => `Failed to set '${value}' as a property value.`;
 
-// fontSources are the files a src names, in their order: each the address of one, or the local() it is. It is
-// null for what is no src.
+// fontSources are the files a src names, in their order: each the address of one, or the local() it is, written
+// again so that it holds nothing but a name. It is null for what is no src. The end of src closes what is open.
 const fontSources = (src) => {
-  const one = /^\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')]*))\s*(?:\)|$)|(local\([^)]*\)))((?:\s*(?:format|tech)\([^)]*\))*)\s*(,|$)/i;
+  const url = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')]*))\s*(?:\)|$)/.source;
+  const quoted = /"((?:[^"\\\n]|\\.)*)(?:"\s*(?:\)|$)|$)|'((?:[^'\\\n]|\\.)*)(?:'\s*(?:\)|$)|$)/.source;
+  const named = /([\w\u0080-\uffff-]+(?:\s+[\w\u0080-\uffff-]+)*)\s*(?:\)|$)/.source;
+  const hints = /((?:\s*(?:format|tech)\([^)]*\))*)\s*(,|$)/.source;
+  const one = new RegExp(`^\\s*(?:${url}|local\\(\\s*(?:${quoted}|${named}))${hints}`, "i");
   const sources = [];
   for (let left = src; ;) {
     const read = one.exec(left);
     if (!read) return null;
-    const [whole, double, single, bare, local, hints, more] = read;
-    const unread = /format\(\s*["']?(svg|embedded-opentype)/i.test(hints);
+    const [whole, double, single, bare, inDouble, inSingle, words, hinted, more] = read;
+    const unread = /format\(\s*["']?(svg|embedded-opentype)/i.test(hinted);
+    const name = inDouble ?? inSingle?.replace(/\\.|"/g, (part) => (part === '"' ? '\\"' : part)) ?? words;
+    const local = name === undefined ? undefined : `local("${name}")`;
     if (!unread) sources.push(local ? { local } : { address: double ?? single ?? bare.trim() });
     if (!more) return sources;
     left = left.slice(whole.length);
@@ -98,7 +104,6 @@ const fontEnds = (face, status, why) => {
   const state = fontState(face);
   state.status = status;
   fontsById.delete(state.id);
-  fontsSought.delete(face);
   if (status === "loaded") {
     state.settled.done(face);
   } else {
@@ -117,11 +122,7 @@ const fontTries = (face) => {
   else fontEnds(face, "error", new DOMException("A network error occurred.", "NetworkError"));
 };
 // fontSeeks looks for the fonts of the machine's that face names before its files.
-const fontSeeks = (face) => {
-  fontsSought.add(face);
-  fontsTold();
-  host("faceSought", fontState(face).id);
-};
+const fontSeeks = (face) => host("faceSought", fontState(face).id, fontSoughtRule(face));
 const fontStarts = (face) => {
   const state = fontState(face);
   if (state.status !== "unloaded") return;
@@ -137,7 +138,6 @@ const fontStarts = (face) => {
 const faceCame = (id, came) => {
   const face = fontsById.get(id);
   if (!face || fontState(face).status !== "loading") return;
-  if (fontsSought.delete(face)) fontsTold();
   if (came) fontEnds(face, "loaded");
   else fontTries(face);
 };
@@ -157,7 +157,8 @@ const fontSrc = (state) => {
 const fontSoughtRule = (face) => {
   const state = fontState(face);
   const { weight, style } = state.said;
-  return `@font-face { font-family: "light-font:${state.id}"; src: ${fontSrc(state)}; font-weight: ${weight}; font-style: ${style}; }`;
+  const said = `font-weight: ${weight}; font-style: ${style};`;
+  return `@font-face { font-family: "light-font:${state.id}"; src: ${fontSrc(state)}; ${said} }`;
 };
 // fontRule is the @font-face that has the page draw with face.
 const fontRule = (face) => {

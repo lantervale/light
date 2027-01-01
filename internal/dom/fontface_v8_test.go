@@ -31,7 +31,7 @@ func fontTold(t *testing.T, body string) (string, int) {
 		const fails = async (promise) => { try { await promise; return "came"; } catch (e) { return e.name; } };
 		const later = () => new Promise((done) => setTimeout(done, 50));
 		(async () => { `+body+` })().catch((e) => log.push("broke " + e)).then(() => { over = true; });
-	</script>`, dom.Host{Fetch: func(q dom.Request, done func(dom.Response)) func() {
+	</script>`, dom.Host{Objects: &blobs{objects: objects{func(string) {}}}, Fetch: func(q dom.Request, done func(dom.Response)) func() {
 		answer := dom.Response{Status: http.StatusNotFound, Address: q.Address, Kind: string(fetch.Shared)}
 		if q.Address == fontFile {
 			asked++
@@ -45,6 +45,22 @@ func fontTold(t *testing.T, body string) (string, int) {
 
 	return s.eval(`log.join("|")`), asked
 }
+
+// blobs keeps the one thing a page gave an address.
+type blobs struct {
+	objects
+	data []byte
+}
+
+func (b *blobs) Keep(_ string, data []byte) string {
+	b.data = data
+
+	return "blob:https://page.test/made"
+}
+
+func (b *blobs) Read(string) (string, []byte, bool) { return "", b.data, b.data != nil }
+
+func (b *blobs) Revoke(string, []any, bool) { b.data = nil }
 
 // What each says is Chrome 159's.
 func TestAFontFaceReadsItsFamilyItsSourceAndItsDescriptors(t *testing.T) {
@@ -270,4 +286,90 @@ func TestDocumentFontsListsTheFacesAdded(t *testing.T) {
 		log.push(e.type, e.fontfaces[0] === one, Object.isFrozen(e.fontfaces));`)
 
 	assert.Equal(t, "One,Two|2|true|true|true|true|TypeError|0|false|x|true|true", told)
+}
+
+func TestDocumentFontsTakesTheFacesThatChromeTakes(t *testing.T) {
+	const ranges = `fonts.add(new FontFace("Made", url, { unicodeRange: "U+0-7F" }));
+		fonts.add(new FontFace("Made", url, { unicodeRange: "U+400-4FF" }));`
+	weights := func(one, other string) string {
+		return `fonts.add(new FontFace("Made", url, { weight: "` + one + `" }));
+			fonts.add(new FontFace("Made", url, { weight: "` + other + `" }));`
+	}
+
+	for _, c := range []struct{ name, page, want string }{
+		{"of two ranges", ranges + `await takes("16px Made", "a");`, "1: loaded unloaded"},
+		{"lighter than 400", weights("300", "500") + `await takes("16px Made");`, "1: unloaded loaded"},
+		{"300 has no heavier", weights("100", "400") + `await takes("300 16px Made");`, "1: loaded unloaded"},
+		{"heavier than 500", weights("500", "900") + `await takes("600 16px Made");`, "1: unloaded loaded"},
+		{"bold", weights("400", "700") + `await takes("bold 16px Made");`, "1: unloaded loaded"},
+		{"of each family", `fonts.add(new FontFace("Made", url)); fonts.add(new FontFace("Other", url));
+			await takes("16px Made, Other");`, "2: loaded loaded"},
+		{"lost, in another case", `fonts.add(new FontFace("Made", "url(https://fonts.test/gone.ttf)"));
+			log.push(await fails(fonts.load("16px made")));`, "NetworkError"},
+		{"ready by its range", `const a = new FontFace("Made", url, { unicodeRange: "U+0-7F" });
+			const b = new FontFace("Made", "url(https://fonts.test/gone.ttf)", { unicodeRange: "U+400-4FF" });
+			await a.load();
+			fonts.add(a).add(b);
+			log.push(fonts.check("16px made", "a"), fonts.check("16px Made", "\u0410"));
+			await fails(b.load());
+			log.push(fonts.check("16px Made", "a"));`, "true|false|true"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			told, _ := fontTold(t, `const fonts = document.fonts;
+				const takes = async (font, text) => {
+					const faces = await fonts.load(font, text);
+					log.push(faces.length + ": " + [...fonts].map((face) => face.status).join(" "));
+				};
+				`+c.page)
+
+			assert.Equal(t, c.want, told)
+		})
+	}
+}
+
+func TestABrokenLocalLeavesTheOtherFacesAlone(t *testing.T) {
+	for source, status := range map[string]string{
+		`local("abc), `:         "unloaded",
+		`local(a{b), `:          "error",
+		`local("Foo (Bold)"), `: "unloaded",
+		`local('say "hi"'), `:   "unloaded",
+		`local("a\\\\"), `:      "unloaded",
+	} {
+		t.Run(source, func(t *testing.T) {
+			told, _ := fontTold(t, `
+				const text = document.getElementById("text"), good = new FontFace("Made", url);
+				text.style.fontFamily = "sans-serif";
+				const plain = text.offsetWidth, other = new FontFace("Other", `+"`"+source+"`"+` + url);
+				document.fonts.add(other);
+				await good.load();
+				document.fonts.add(good);
+				text.style.fontFamily = "Made, sans-serif";
+				log.push(other.status, text.offsetWidth > plain);`)
+
+			assert.Equal(t, status+"|true", told)
+		})
+	}
+}
+
+func TestAFontFaceTakesTheAddressOfABlob(t *testing.T) {
+	told, asked := fontTold(t, `
+		const address = URL.createObjectURL(new Blob([await (await fetch(file)).arrayBuffer()]));
+		const face = new FontFace("Made", "url(" + address + ")");
+		log.push(await fails(face.load()), face.status);
+		URL.revokeObjectURL(address);
+		log.push(await fails(new FontFace("Gone", "url(" + address + ")").load()));`)
+
+	assert.Equal(t, "came|loaded|NetworkError", told)
+	assert.Equal(t, 1, asked, "only the fetch of the page asks for the file")
+}
+
+func TestDocumentFontsIsSilentOfAFaceThatIsNotAdded(t *testing.T) {
+	told, _ := fontTold(t, `
+		for (const type of ["loading", "loadingdone"]) document.fonts.addEventListener(type, () => log.push(type));
+		await fails(new FontFace("Lone", '`+nowhere+`').load());
+		await fails(new FontFace("Made", '`+nowhere+`, ' + url).load());
+		await later();
+		log.push("end");`)
+
+	assert.Equal(t, "end", told)
 }

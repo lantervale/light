@@ -2,7 +2,9 @@ package dom
 
 import (
 	"errors"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,13 +25,17 @@ type madeFonts struct {
 	sync.Mutex
 
 	made []*madeFont
-	// sheet is the sheet of those added, nil before the first, and says what it was last given.
-	sheet *ui.Sheet
-	says  string
+	// rules are the @font-face rules of the sheet, by the family or the font each is for, in the order of
+	// places. sheet is nil before the first, and behind says that it does not say them yet.
+	rules  map[string]string
+	places []string
+	sheet  *ui.Sheet
+	behind bool
 	// loading is how many of those added are on their way.
 	loading int
-	// sought are those whose local() fonts are being looked for.
-	sought []int
+	// sought are those whose local() fonts are being looked for, and answered those of them that the machine
+	// lacks, which ember has not let go of yet.
+	sought, answered []int
 }
 
 // madeFont is one of them: over is closed once it has its bytes, or why it has none, wanted says that a text
@@ -86,14 +92,15 @@ func (r *Runtime) faceOps() {
 		id := int(a.number(0))
 		r.faces.sought = append(r.faces.sought, id)
 		r.fonts.waited = true
+		r.ruleFont(soughtAs(id), a.text(1))
 		r.fresh()
-		r.doc.LoadFonts(soughtAs(id), plainWeight, false, soughtText)
+		r.doc.LoadFonts([]string{soughtAs(id)}, plainWeight, false, soughtText)
 
 		return nothing()
 	}
-	r.ops["facesAdded"] = func(a arguments) (any, error) {
-		r.addFonts(a.text(0))
-		r.faces.loading = int(a.number(1))
+	r.ops["faceShown"] = func(a arguments) (any, error) {
+		r.ruleFont(strconv.Itoa(int(a.number(0))), a.text(1))
+		r.faces.loading = int(a.number(2))
 		r.fonts.waited = true
 
 		return nothing()
@@ -136,26 +143,63 @@ func (r *Runtime) askFont(id int, address string) {
 		Font:        true,
 	}
 
-	r.requests[request] = r.request(asking, func(answer Response) {
+	came := func(answer Response) {
 		delete(r.requests, request)
-		came := answer.Err == nil && answer.Status >= 200 && answer.Status <= 299 && r.fontCame(id, answer.Body)
-		r.enter("faceCame", id, came)
-	})
+		is := answer.Err == nil && answer.Status >= 200 && answer.Status <= 299 && r.fontCame(id, answer.Body)
+		r.enter("faceCame", id, is)
+	}
+
+	if strings.HasPrefix(asking.Address, objectScheme+":") {
+		answer := r.objectAnswer(asking)
+		r.waiting = append(r.waiting, func() { came(answer) })
+		return
+	}
+	r.requests[request] = r.request(asking, came)
 }
 
-// addFonts has the page draw with the fonts of rules, the @font-face rules of those added.
-func (r *Runtime) addFonts(rules string) {
-	if rules == r.faces.says {
+// ruleFont has the page draw with rule, the @font-face called name, and no longer with it where it is "".
+func (r *Runtime) ruleFont(name, rule string) {
+	f := &r.faces
+	said, had := f.rules[name]
+	if said == rule {
 		return
 	}
-	r.faces.says = rules
-	r.sheets.changes++
 
-	if r.faces.sheet == nil {
-		r.faces.sheet = css.InsertSheet(r.doc, nil, rules)
+	switch {
+	case rule == "":
+		delete(f.rules, name)
+		f.places = slices.DeleteFunc(f.places, func(place string) bool { return place == name })
+	case !had:
+		f.places = append(f.places, name)
+	}
+	if rule != "" {
+		if f.rules == nil {
+			f.rules = map[string]string{}
+		}
+		f.rules[name] = rule
+	}
+	f.behind = true
+	r.sheets.changes++
+}
+
+// writeFonts has the sheet of the fonts say their rules, once for all that changed since it last did.
+func (r *Runtime) writeFonts() {
+	f := &r.faces
+	if !f.behind {
 		return
 	}
-	css.Replace(r.faces.sheet, rules)
+	f.behind = false
+
+	rules := make([]string, len(f.places))
+	for i, name := range f.places {
+		rules[i] = f.rules[name]
+	}
+	text := strings.Join(rules, "\n")
+	if f.sheet == nil {
+		f.sheet = css.InsertSheet(r.doc, nil, text)
+		return
+	}
+	css.Replace(f.sheet, text)
 }
 
 // soughtText is a text that needs a font, and plainWeight the weight it is asked in.
@@ -165,21 +209,36 @@ const (
 )
 
 // soughtAs is the family that the font id has while its local() fonts are looked for.
-func soughtAs(id int) []string { return []string{"light-font:" + strconv.Itoa(id)} }
+func soughtAs(id int) string { return "light-font:" + strconv.Itoa(id) }
 
 // lookForFonts tells scripts which of the faces sought are fonts of the machine's. ember tries a face's local()
 // fonts before it waits for its file, so a file waited for says that the machine has none of them.
 func (r *Runtime) lookForFonts() {
+	r.faces.answered = slices.DeleteFunc(r.faces.answered, r.soughtOver)
+
 	sought := r.faces.sought
 	r.faces.sought = nil
 	for _, id := range sought {
-		lacked := r.lacksLocal(id)
-		if !lacked && !r.doc.FontsReady(soughtAs(id), plainWeight, false, soughtText) {
+		switch {
+		case r.lacksLocal(id):
+			r.faces.answered = append(r.faces.answered, id)
+			r.enter("faceCame", id, false)
+		case r.soughtOver(id):
+			r.enter("faceCame", id, true)
+		default:
 			r.faces.sought = append(r.faces.sought, id)
-			continue
 		}
-		r.enter("faceCame", id, !lacked)
 	}
+}
+
+// soughtOver reports whether ember is done with the font id as it is looked for, whose rule then goes.
+func (r *Runtime) soughtOver(id int) bool {
+	if !r.doc.FontsReady([]string{soughtAs(id)}, plainWeight, false, soughtText) {
+		return false
+	}
+	r.ruleFont(soughtAs(id), "")
+
+	return true
 }
 
 func (r *Runtime) lacksLocal(id int) bool {

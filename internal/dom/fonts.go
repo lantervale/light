@@ -42,11 +42,9 @@ func (r *Runtime) fontOps() {
 		if err != nil {
 			return nil, err
 		}
-		there := a.text(2)
-		asked := slices.DeleteFunc(f.families, func(family string) bool { return family == there })
 		r.fresh()
 
-		return r.doc.FontsReady(asked, f.weight, f.italic, a.text(1)), nil
+		return r.doc.FontsReady(f.without(a.text(2)), f.weight, f.italic, a.text(1)), nil
 	}
 	r.ops["fontsLoad"] = func(a arguments) (any, error) {
 		f, err := fontOf(a.text(0))
@@ -54,7 +52,7 @@ func (r *Runtime) fontOps() {
 			return nil, err
 		}
 		r.fresh()
-		loaded := r.doc.LoadFonts(f.families, f.weight, f.italic, a.text(1))
+		loaded := r.doc.LoadFonts(f.without(a.text(2)), f.weight, f.italic, a.text(1))
 		r.fonts.waited = r.fonts.waited || !loaded
 
 		return loaded, nil
@@ -66,7 +64,7 @@ func (r *Runtime) fontOps() {
 // may ask for more, as a browser's fonts.ready waits for its pending
 // sheets.
 func (r *Runtime) fontsOnTheirWay() int {
-	page := max(r.doc.FontsLoading()-len(r.faces.sought), 0)
+	page := max(r.doc.FontsLoading()-len(r.faces.sought)-len(r.faces.answered), 0)
 
 	return page + r.doc.SheetsLoading() + r.sheets.loading + r.faces.loading
 }
@@ -74,6 +72,8 @@ func (r *Runtime) fontsOnTheirWay() int {
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {
+	r.writeFonts()
+	defer r.writeFonts()
 	r.lookForFonts()
 	loading := r.fontsOnTheirWay()
 	if loading == 0 && r.fonts.loading == 0 && !r.fonts.waited {
@@ -88,6 +88,15 @@ type font struct {
 	families []string
 	weight   int
 	italic   bool
+}
+
+// without are the families of f but those of there, one a line: of them scripts know by themselves.
+func (f font) without(there string) []string {
+	known := strings.Split(strings.ToLower(there), "\n")
+
+	return slices.DeleteFunc(slices.Clone(f.families), func(family string) bool {
+		return slices.Contains(known, strings.ToLower(family))
+	})
 }
 
 var errFont = errors.New("SyntaxError: the font is not a value of the font property")

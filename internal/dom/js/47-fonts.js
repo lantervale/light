@@ -1,39 +1,65 @@
 // ---- document.fonts: the fonts the page's text waits for
 
-// fontsAdded are the faces scripts gave document.fonts, and fontsEnded those of them that came, or did not,
-// since it last said so. fontsSought are the faces whose local() fonts are looked for.
-const fontsAdded = new Set(), fontsSought = new Set();
+// fontsAdded are the faces scripts gave document.fonts, fontsComing those of them on their way, and fontsEnded
+// those that came, or did not, since it last said so.
+const fontsAdded = new Set(), fontsComing = new Set();
 let fontsEnded = [];
 
-// fontsTold has the page draw with the faces added as they now are.
-const fontsTold = () => {
-  const loading = [...fontsAdded].filter((face) => face.status === "loading").length;
-  const rules = [...Array.from(fontsAdded, fontRule), ...Array.from(fontsSought, fontSoughtRule)];
-  host("facesAdded", rules.join("\n"), loading);
+// fontsChanged has the page draw with face as it now is, where it is added.
+const fontsChanged = (face) => {
+  const state = fontState(face);
+  const added = fontsAdded.has(face);
+  if (added && state.status === "loading") fontsComing.add(face);
+  else fontsComing.delete(face);
+  host("faceShown", state.id, added ? fontRule(face) : "", fontsComing.size);
 };
-const fontsChanged = (face) => { if (fontsAdded.has(face)) fontsTold(); };
 const fontSettled = (face) => {
   if (!fontsAdded.has(face)) return;
   fontsEnded.push(face);
-  fontsTold();
+  fontsChanged(face);
 };
 
-const facesNamed = (family) => [...fontsAdded].filter((face) => fontState(face).family === family);
+const facesNamed = (family) => {
+  const name = family.toLowerCase();
+  return [...fontsAdded].filter((face) => fontState(face).family.toLowerCase() === name);
+};
+// fontAway is how far the weight of face is from the one asked for, as CSS has it: the side it looks at first is
+// nearer than the whole of the other.
+const fontAway = (face, weight) => {
+  const number = (word) => ({ normal: 400, auto: 400, bold: 700 }[word.toLowerCase()] || Number(word));
+  const [least, most = least] = fontState(face).said.weight.split(" ").map(number);
+  const lighter = weight - most, heavier = least - weight, far = 1000;
+  if (lighter <= 0 && heavier <= 0) return 0;
+  if (weight < 400) return lighter > 0 ? lighter : far + heavier;
+  if (weight > 500) return heavier > 0 ? heavier : far + lighter;
+  if (lighter > 0) return far + lighter;
+  return least <= 500 ? heavier : 2 * far + heavier;
+};
+// fontCovers reports whether a letter of text is in the unicode-range of face.
+const fontCovers = (face, text) => {
+  const spans = fontState(face).said.unicodeRange.split(", ").map((range) => {
+    const [first, last = first] = range.slice(2).split("-").map((point) => parseInt(point, 16));
+    return [first, last];
+  });
+  const points = Array.from(text, (letter) => letter.codePointAt(0));
+  return points.some((point) => spans.some(([first, last]) => point >= first && point <= last));
+};
 
-// fontsFor are the faces added that a font is drawn with: of its first family that has any, those of its style
-// whose weight is nearest.
-const fontsFor = (font) => {
+// fontsFor are the faces added that text is drawn with in a font: of each of its families, those of its style
+// whose weight is nearest and which have a letter of it. families are those of its families that have any face.
+const fontsFor = (font, text) => {
   const { families, weight, italic } = host("fontRead", font);
-  const faces = families.map(facesNamed).find((some) => some.length > 0) || [];
-  const styled = faces.filter((face) => /^(italic|oblique)/.test(face.style) === italic);
-  const away = (face) => {
-    const ends = face.weight.split(" ").map((word) => ({ normal: 400, auto: 400, bold: 700 }[word.toLowerCase()] || Number(word)));
-    const [least, most = least] = ends;
-    return Math.max(least - weight, weight - most, 0);
-  };
-  const some = styled.length > 0 ? styled : faces;
-  const nearest = Math.min(...some.map(away));
-  return some.filter((face) => away(face) === nearest);
+  const faces = [], known = [];
+  for (const family of families) {
+    const named = facesNamed(family);
+    if (named.length === 0) continue;
+    known.push(family);
+    const styled = named.filter((face) => /^(italic|oblique)/.test(fontState(face).said.style) === italic);
+    const some = styled.length > 0 ? styled : named;
+    const nearest = Math.min(...some.map((face) => fontAway(face, weight)));
+    faces.push(...some.filter((face) => fontAway(face, weight) === nearest && fontCovers(face, text)));
+  }
+  return { faces, families: known };
 };
 
 // FontFaceSet is document.fonts as far as light has it: the faces scripts
@@ -60,39 +86,38 @@ class FontFaceSet extends EventTarget {
     }
     if (!fontsAdded.has(face)) {
       fontsAdded.add(face);
-      fontsTold();
+      fontsChanged(face);
     }
     return this;
   }
   delete(face) {
     const had = fontsAdded.delete(face);
-    if (had) fontsTold();
+    if (had) fontsChanged(face);
     return had;
   }
   clear() {
-    fontsAdded.clear();
-    fontsTold();
+    for (const face of [...fontsAdded]) this.delete(face);
   }
   check(font, text = " ") {
     font = String(font);
     text = String(text);
-    const faces = fontsFor(font);
-    if (faces.some((face) => face.status === "error")) return false;
-    if (host("fontsCheck", font, text, "")) return true;
-
-    // A face that is loaded is there, though no text has asked for it yet.
-    const loaded = faces.length > 0 && faces.every((face) => face.status === "loaded");
-    return loaded && host("fontsCheck", font, text, fontState(faces[0]).family);
+    const { faces, families } = fontsFor(font, text);
+    return faces.every((face) => face.status === "loaded") && host("fontsCheck", font, text, families.join("\n"));
   }
   load(font, text = " ") {
     font = String(font);
     text = String(text);
     try {
-      if (host("fontsLoad", font, text)) return fontsLoaded(font);
+      const { faces, families } = fontsFor(font, text);
+      const loaded = Promise.all(faces.map((face) => face.load()));
+      const there = families.join("\n");
+      if (host("fontsLoad", font, text, there)) return loaded;
+      return new Promise((resolve) => {
+        fontLoads.push({ font, text, there, resolve: () => resolve(loaded) });
+      });
     } catch (error) {
       return Promise.reject(error);
     }
-    return new Promise((resolve) => { fontLoads.push({ font, text, resolve }); });
   }
   forEach(act, self) { for (const face of fontsAdded) act.call(self, face, face, this); }
   has(face) { return fontsAdded.has(face); }
@@ -105,8 +130,6 @@ withHandlers(FontFaceSet.prototype, ["loading", "loadingdone", "loadingerror"]);
 
 const fontSet = new FontFaceSet();
 let fontsReady = null, fontLoads = [];
-// fontsLoaded is what a load() of font comes to: its faces, or why one of them has no font.
-const fontsLoaded = (font) => Promise.all(fontsFor(font).map((face) => face.loaded));
 const fontsSay = (type, fontfaces) => dispatch(fontSet, trusted(new FontFaceSetLoadEvent(type, { fontfaces })));
 const settleFonts = () => {
   if (fontsReady && !fontsReady.settled) {
@@ -124,8 +147,8 @@ const fontsMoved = (loading, was) => {
     fontsSay("loading", []);
   }
   fontLoads = fontLoads.filter((asked) => {
-    if (loading > 0 && !host("fontsCheck", asked.font, asked.text, "")) return true;
-    asked.resolve(fontsLoaded(asked.font));
+    if (loading > 0 && !host("fontsCheck", asked.font, asked.text, asked.there)) return true;
+    asked.resolve();
     return false;
   });
   if (loading === 0) {
