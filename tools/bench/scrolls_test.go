@@ -70,7 +70,8 @@ func TestTheScrollByProgramGoesAsFarAsTheTrackpadsInAsManyFrames(t *testing.T) {
 func sourcesOf(read []map[string]any) []map[string]any {
 	for _, source := range read {
 		var actions []map[string]any
-		for _, each := range source["actions"].([]any) {
+		listed, _ := source["actions"].([]any)
+		for _, each := range listed {
 			action, _ := each.(map[string]any)
 			actions = append(actions, action)
 		}
