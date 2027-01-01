@@ -198,7 +198,8 @@ func (s *stylesheet) prepare() {
 // builder makes a page's Document: its sheets fetched first, then the
 // HTML tree as ui elements.
 type builder struct {
-	loader *Loader
+	loader     *Loader
+	askedFonts askedFonts
 	// base is the address the page is at, and references where what it
 	// links to is read from.
 	base       *url.URL
