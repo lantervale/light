@@ -459,6 +459,7 @@ func TestATabShowsItsSitesIconElseLightsLogo(t *testing.T) {
 	}
 	for _, path := range []string{"/linked", "/plain"} {
 		s.visit(srv.URL + path)
+		s.iconKept(srv.URL + path)
 		if got := src(picture()); got != "favicon:"+srv.URL+path {
 			t.Fatalf("%s: the tab shows %q, want the site's icon", path, got)
 		}

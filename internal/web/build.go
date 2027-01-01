@@ -62,12 +62,24 @@ func (b *builder) icons(root *webdom.Node, from *url.URL) []string {
 	return at
 }
 
+// iconComing asks for the site's icon, and gives it when it comes. ctx
+// outlives the page's load, and done lets go of it.
+func (b *builder) iconComing(ctx context.Context, done func(), at []string) <-chan []byte {
+	coming := make(chan []byte, 1)
+	go func() {
+		defer done()
+		coming <- b.icon(ctx, at)
+	}()
+
+	return coming
+}
+
 // icon is the site's icon: the first of the addresses that answers
 // with a picture light can draw.
 func (b *builder) icon(ctx context.Context, at []string) []byte {
+	ctx = asking(netlog.As(ctx, b.loader.by(), netlog.Image), identity.Image)
 	for _, address := range at {
-		answer, err := b.loader.Client.Get(asking(netlog.As(ctx, b.loader.by(), netlog.Image), identity.Image), address,
-			identity.Accept(identity.Image))
+		answer, err := b.iconAt(ctx, address)
 		if err != nil || !answer.OK() {
 			continue
 		}
@@ -76,6 +88,13 @@ func (b *builder) icon(ctx context.Context, at []string) []byte {
 		}
 	}
 	return nil
+}
+
+func (b *builder) iconAt(ctx context.Context, address string) (*fetch.Answer, error) {
+	timed, cancel := context.WithTimeout(ctx, pictureTimeout)
+	defer cancel()
+
+	return b.loader.Client.Get(timed, address, identity.Accept(identity.Image))
 }
 
 // favicon is a site's icon as a picture ui draws, nil for what is none:
