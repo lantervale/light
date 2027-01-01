@@ -185,9 +185,11 @@ class AnimationEffect {
     if (key !== token) illegal();
   }
   getTiming() {
+    if (this._animation) this._animation._follow();
     return { ...this._timing };
   }
   getComputedTiming() {
+    if (this._animation) this._animation._follow();
     const { duration, active, end } = lengthsOf(this._timing);
     const local = this._animation ? this._animation.currentTime : null;
     const fill = this._timing.fill === "auto" ? "none" : this._timing.fill;
@@ -413,6 +415,8 @@ class Animation extends EventTarget {
     liveAnimations.delete(this);
     this._tell("cancel", null);
   }
+  // _follow has the effect say what the animation's style now does.
+  _follow() {}
   _end() {
     return this._effect ? lengthsOf(this._effect._timing).end : 0;
   }
@@ -481,6 +485,7 @@ const stepAnimations = (time) => {
   timelineTime = time;
   for (const animation of liveAnimations) {
     if (animation.playState === "idle") {
+      if (animation instanceof CSSAnimation && !animation._running()) animation._leave();
       liveAnimations.delete(animation);
       continue;
     }
@@ -542,14 +547,133 @@ const transitionsOf = (element) => {
   });
 };
 
-// animationsOf are the transitions and the script animations showing on
-// element, or on every element of the document for null.
+// CSSAnimation is an animation of @keyframes that an element's style gives it,
+// the nth of that name. ui runs it until a script moves it: from then on its
+// time is kept here, as that of any Animation.
+class CSSAnimation extends Animation {
+  constructor(target, name, nth) {
+    super(null, documentTimeline);
+    this._target = target;
+    this._name = name;
+    this._nth = nth;
+    this.effect = new KeyframeEffect(target, null);
+    liveAnimations.add(this);
+  }
+  get animationName() { return this._name; }
+  get currentTime() {
+    const running = this._running();
+    if (!running) return null;
+    return this._taken ? super.currentTime : running.elapsed;
+  }
+  set currentTime(time) {
+    this._take();
+    super.currentTime = time;
+  }
+  get startTime() {
+    if (this._taken) return super.startTime;
+    const current = this.currentTime;
+    return current === null || this._paused ? null : this._timeline.currentTime - current;
+  }
+  set startTime(time) {
+    this._take();
+    super.startTime = time;
+  }
+  get playbackRate() { return super.playbackRate; }
+  set playbackRate(rate) {
+    this._take();
+    super.playbackRate = rate;
+  }
+  play() {
+    this._take();
+    super.play();
+  }
+  pause() {
+    this._take();
+    super.pause();
+  }
+  finish() {
+    this._take();
+    super.finish();
+  }
+  cancel() {
+    this._take();
+    super.cancel();
+  }
+  // _running is the animation as ui has it, its place among its element's with
+  // it; undefined once its name has left the style.
+  _running() {
+    if (!this._target) return undefined;
+    host("restyled", this._target[REF]);
+    const named = keyframesOn(this._target).filter(({ name }) => name === this._name);
+    const running = named[this._nth];
+    if (!running) return undefined;
+
+    if (!this._taken) this._paused = running.paused;
+    if (this._effect) this._effect._timing = { ...this._effect._timing, ...running.timing };
+    return running;
+  }
+  _follow() { this._running(); }
+  // _take has ui leave the animation's time to this object, at where it is.
+  _take() {
+    const running = this._taken ? undefined : this._running();
+    if (!running) return;
+    this._sent = host("takeAnimation", this._target[REF], running.at);
+    this._taken = true;
+    if (running.paused) this._hold = running.elapsed;
+    else this._start = this._timeline.currentTime - running.elapsed;
+  }
+  _show(current) { if (this._taken) host("seekAnimation", this._sent, current); }
+  _withdraw() { this._show(null); }
+  _resend() {}
+  // _leave tells that the name has left the style.
+  _leave() {
+    this._target = null;
+    if (!this._wasFinished) this._finished.reject(new DOMException("The animation was cancelled.", "AbortError"));
+    liveAnimations.delete(this);
+    this._tell("cancel", null);
+  }
+}
+
+// keyframesOn are the animations of @keyframes ui runs on element, in their
+// order.
+const keyframesOn = (element) => host("animationsOf", element[REF])
+  .map(([name, elapsed, delay, duration, iterations, direction, fill, paused], at) => ({
+    name, elapsed, paused, at,
+    timing: { delay, duration, iterations: iterations < 0 ? Infinity : iterations, direction, fill },
+  }));
+
+// cssAnimations are the objects of each element's, by name, in the order of
+// those of one name, so a script lists the same object each time.
+const cssAnimations = new WeakMap();
+const cssAnimationsOf = (element) => {
+  const running = keyframesOn(element);
+  const known = cssAnimations.get(element);
+  if (running.length === 0 && !known) return [];
+
+  const before = known || new Map(), now = new Map();
+  const listed = running.map(({ name }) => {
+    const nth = (now.get(name) || []).length;
+    const held = (before.get(name) || [])[nth];
+    const animation = held && held._target ? held : new CSSAnimation(element, name, nth);
+    now.set(name, [...(now.get(name) || []), animation]);
+    return animation;
+  });
+  for (const [name, all] of before) {
+    for (const animation of all.slice((now.get(name) || []).length)) if (animation._target) animation._leave();
+  }
+  cssAnimations.set(element, now);
+  return listed.filter((animation) => animation._shows());
+};
+
+// animationsOf are the transitions, the animations of @keyframes and the script
+// animations showing on element, or on every element of the document for null.
 const animationsOf = (element) => {
   const elements = element === null ? Array.from(document.querySelectorAll("*")) : [element];
   if (elements.length > 0) host("restyled", elements[0][REF]);
   const transitions = elements.flatMap((each) => transitionsOf(each));
-  const scripted = Array.from(liveAnimations).filter((animation) => animation._shows()
+  const styled = elements.flatMap((each) => cssAnimationsOf(each));
+  const scripted = Array.from(liveAnimations).filter((animation) => !(animation instanceof CSSAnimation) && animation._shows()
     && (element === null || animation._effect._target === element));
 
-  return transitions.concat(scripted);
+  return transitions.concat(styled, scripted);
 };
