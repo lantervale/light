@@ -23,7 +23,7 @@ func (s *Screen) place(address string) bool {
 	from := tab.At()
 	tab.Push(address)
 	session.carryAnswer(tab, from)
-	session.pages[address] = page
+	s.rename(session, page, address)
 	web.Reveal(page.Doc, address)
 	s.showTabs()
 	s.showNavigation()

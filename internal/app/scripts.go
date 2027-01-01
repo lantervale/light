@@ -505,7 +505,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			if !place {
 				session.nameAnswer(tab)
 			}
-			session.pages[address], live.at = live.page, address
+			s.rename(session, live.page, address)
+			live.at = address
 			later(s.showNavigation)
 		},
 		Travel:  func(delta int) { later(func() { s.travel(nil, live.acting, delta) }) },
