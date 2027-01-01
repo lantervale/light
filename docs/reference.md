@@ -152,8 +152,9 @@ What does not, in short:
   leaves the page and of the attributes it observes.
 - **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
-- **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
-  `X-Frame-Options` are honoured.
+- **Content Security Policy for scripts alone**: a page's policies hold its scripts, but for `eval` and its like, and
+  who may frame it (`frame-ancestors`, with `X-Frame-Options`). What they say of styles, pictures, requests and the
+  rest is not honoured.
 - **No `window.open`**, no `beforeunload`, no `document.write`.
 - **No PDF viewer, no AVIF**: they are downloaded. An animated WebP is not drawn.
 - **No extensions, no sync, no private window, no password manager, no autofill, no printing.**
@@ -1531,7 +1532,7 @@ What does not:
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
-- Content security policies are not read: a page's scripts run whatever its policy says.
+- A content security policy holds scripts alone, and not yet `eval` and its like.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
 
