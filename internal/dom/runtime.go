@@ -735,6 +735,7 @@ func (r *Runtime) frame() bool {
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
 	began := r.sheets.changes
+	r.takeFonts()
 	waiting := r.waiting
 	r.waiting = nil
 	r.breaking = nil
