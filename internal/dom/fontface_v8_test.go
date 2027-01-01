@@ -23,6 +23,7 @@ func fontTold(t *testing.T, body string) (string, int) {
 	t.Helper()
 
 	asked := 0
+	kept := &blobs{objects: objects{func(string) {}}}
 	s := &scripted{t: t}
 	s.start(`<p><span id="text">text</span></p><script>
 		window.log = [];
@@ -31,7 +32,7 @@ func fontTold(t *testing.T, body string) (string, int) {
 		const fails = async (promise) => { try { await promise; return "came"; } catch (e) { return e.name; } };
 		const later = () => new Promise((done) => setTimeout(done, 50));
 		(async () => { `+body+` })().catch((e) => log.push("broke " + e)).then(() => { over = true; });
-	</script>`, dom.Host{Objects: &blobs{objects: objects{func(string) {}}}, Fetch: func(q dom.Request, done func(dom.Response)) func() {
+	</script>`, dom.Host{Objects: kept, Fetch: func(q dom.Request, done func(dom.Response)) func() {
 		answer := dom.Response{Status: http.StatusNotFound, Address: q.Address, Kind: string(fetch.Shared)}
 		if q.Address == fontFile {
 			asked++
