@@ -118,7 +118,9 @@ New in this version, or found while checking it:
 
 - **A page can still run a text as code where its policy forbids it**, by `eval` and its like (#734). Of a page's
   security policy light holds the scripts, and who may show the page in a frame; the rest is not read.
-- slack.com does not finish opening (#741). It did not in v0.2.20 either.
+- **Some pages never finish loading** (#741), slack.com for one. It happens where a page holds a frame, such as a video
+  player, that is hidden or further down the page, runs scripts and uses a web font that light does not have yet. The
+  page shows and answers, but what it keeps for the end of its loading never comes. v0.2.20 does the same.
 - 9 web platform checks that passed on v0.2.20 fail now, and 541 that failed pass. Chrome fails the nine on a Mac too.
 
 As before:
