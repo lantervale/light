@@ -98,3 +98,23 @@ func TestATransitionJustBegunIsListed(t *testing.T) {
 	}
 	s.quiet()
 }
+
+func TestASoughtTransitionStaysTheOneItWas(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><style>#d { transition: width 50s linear; width: 10px } #d.on { width: 20px }</style>
+		<body><div id="d"></div>`)
+	got := s.eval(`(() => {
+		const d = document.getElementById("d");
+		d.offsetWidth;
+		d.className = "on";
+		const [a] = d.getAnimations(), lost = [];
+		for (let time = 100; time < 10000; time += 100) {
+			a.currentTime = time;
+			if (a.playState !== "running" || a !== d.getAnimations()[0]) lost.push(time);
+		}
+		return lost.join() || "none lost";
+	})()`)
+
+	if got != "none lost" {
+		t.Errorf("sought to these it was another: %s", got)
+	}
+}

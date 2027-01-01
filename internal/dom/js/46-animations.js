@@ -517,6 +517,7 @@ class CSSTransition extends Animation {
     this._cssEffect = new KeyframeEffect(target, null, { duration: 0, fill: "backwards" });
     this._cssEffect._animation = this;
     this._running();
+    liveAnimations.add(this);
   }
   get transitionProperty() { return this._property; }
   get effect() { return this._cssEffect; }
@@ -537,7 +538,7 @@ class CSSTransition extends Animation {
   finish() {
     if (this._over || !this._running()) return;
     this.currentTime = this._till;
-    this._ended("finished");
+    this._ended("finished")();
   }
   // _running is the transition as ui has it, undefined once it has it no more
   // or has begun another of the same longhand.
@@ -547,7 +548,8 @@ class CSSTransition extends Animation {
     if (!running) return undefined;
 
     const [, elapsed, delay, duration] = running;
-    if (elapsed < this._at || this._till !== null && delay + duration !== this._till) return undefined;
+    // ui holds a time a little less finely than a script gives it.
+    if (elapsed < this._at - 1 || this._till !== null && delay + duration !== this._till) return undefined;
     this._at = elapsed;
     this._till = delay + duration;
     this._cssEffect._timing = { ...this._cssEffect._timing, delay, duration };
@@ -556,18 +558,25 @@ class CSSTransition extends Animation {
   // _ends is how a transition ended that ui has no more, before the page is told.
   _ends() { return this._at >= this._till ? "finished" : "idle"; }
   _follow() { if (!this._over) this._running(); }
+  // _ended notes how the transition ended, and gives what then tells it.
   _ended(how) {
-    if (this._over) return;
+    if (this._over) return () => {};
     this._over = how;
-    if (how === "finished") {
-      this._at = Math.max(this._at, this._till);
-      this._finished.resolve(this);
-      this._tell("finish", this._at);
-    } else {
-      this._finished.reject(new DOMException("The transition was cancelled.", "AbortError"));
-      this._tell("cancel", null);
-    }
+    if (how === "finished") this._at = Math.max(this._at, this._till);
+
+    return () => {
+      if (how === "finished") {
+        this._finished.resolve(this);
+        this._tell("finish", this._at);
+      } else {
+        this._finished.reject(new DOMException("The transition was cancelled.", "AbortError"));
+        this._tell("cancel", null);
+      }
+    };
   }
+  // _update follows ui each frame, so that one that took this one's place shows by
+  // its time.
+  _update() { this._running(); }
   _resend() {}
 }
 
@@ -585,23 +594,24 @@ const transitionsOf = (element) => {
     const held = known.get(property);
     if (held && !held._over && held._running()) return held;
 
-    if (held) held._ended("idle");
+    if (held) held._ended("idle")();
     known.set(property, new CSSTransition(element, property));
     return known.get(property);
   }).filter((transition) => transition.playState === "running");
 };
 
-// transitionOver settles the transition of property that element lists, if a
-// script ever asked for it, as the page is told that one ended or was cancelled:
-// one of another length is not it, but what took its place.
+// transitionOver notes that the transition element lists is over, if a script ever
+// asked for it, before the page is told of it: a handler may begin the next one.
+// It gives what settles it once the page was told. One that ui still runs is not
+// the one told of, which is that of a pseudo-element, and one of another length
+// took its place.
 const transitionOver = (element, { propertyName, elapsedTime }, type) => {
   const known = cssTransitions.get(element);
   const held = known && known.get(propertyName);
-  if (!held || held._over) return;
+  if (!held || held._over || held._running()) return () => {};
 
   const same = Math.abs(elapsedTime * 1000 - held._cssEffect._timing.duration) < 1;
-  if (type === "transitionend") held._ended(same ? "finished" : "idle");
-  else if (!held._running()) held._ended("idle");
+  return held._ended(type === "transitionend" && same ? "finished" : "idle");
 };
 
 // animationsOf are the transitions and the script animations showing on
@@ -610,7 +620,8 @@ const animationsOf = (element) => {
   const elements = element === null ? Array.from(document.querySelectorAll("*")) : [element];
   if (elements.length > 0) host("restyled", elements[0][REF]);
   const transitions = elements.flatMap((each) => transitionsOf(each));
-  const scripted = Array.from(liveAnimations).filter((animation) => animation._shows()
+  const scripted = Array.from(liveAnimations).filter((animation) => !(animation instanceof CSSTransition)
+    && animation._shows()
     && (element === null || animation._effect._target === element));
 
   return transitions.concat(scripted);

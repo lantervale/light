@@ -48,3 +48,73 @@ func TestATransitionAScriptListedSettles(t *testing.T) {
 		})
 	}
 }
+
+// The handler is there before the wait, as a page chains its steps.
+func TestTheTransitionBegunAsOneEndsIsAnother(t *testing.T) {
+	for name, c := range map[string]struct{ began, next string }{
+		"of the same length":    {`0`, "600ms"},
+		"its time looked at":    {`a.currentTime`, "600ms"},
+		"of another length":     {`0`, "50s"},
+		"sought, a finer time":  {`a.currentTime = 500.7`, "50s"},
+		"looked at, and longer": {`a.currentTime`, "50s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := show(t)
+			srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+				#e { width: 10px; transition: width 600ms linear; }
+				#e.on { width: 20px; }
+				#e.far { width: 90px; }
+				</style><p id="e"></p><p id="out"></p><script>
+				const e = document.getElementById("e"), heard = [];
+				const watch = (each, name) => each.finished.then(
+					() => heard.push(name + " came"),
+					(why) => heard.push(name + " " + why.name),
+				);
+				let b;
+				e.ontransitionend = () => {
+					if (b) return;
+					e.style.transitionDuration = "`+c.next+`";
+					e.className = "far";
+					[b] = e.getAnimations();
+					watch(b, "b");
+					const told = [b === a, b.playState];
+					setTimeout(() => {
+						document.getElementById("out").textContent = [...told, heard.join(" "), a.playState].join();
+					}, 20);
+				};
+				e.offsetWidth;
+				e.className = "on";
+				const [a] = e.getAnimations();
+				watch(a, "a");
+				requestAnimationFrame(() => { `+c.began+`; });
+				</script>`)})
+
+			s.visit(srv.URL + "/")
+			s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+			equal(t, "the page told", []string{s.pageText("out")}, []string{"false,running,a came,finished"})
+		})
+	}
+}
+
+func TestATransitionOfAPseudoElementEndsAlone(t *testing.T) {
+	s := show(t)
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+		#e { width: 10px; transition: width 100ms 50s linear; }
+		#e::before { content: "x"; display: block; width: 1px; transition: width 100ms linear; }
+		#e.on, #e.on::before { width: 20px; }
+		</style><p id="e"></p><p id="out"></p><script>
+		const e = document.getElementById("e");
+		e.addEventListener("transitionend", () => setTimeout(() => {
+			document.getElementById("out").textContent = a.playState + " " + (a === e.getAnimations()[0]);
+		}));
+		e.offsetWidth;
+		e.className = "on";
+		const [a] = e.getAnimations();
+		</script>`)})
+
+	s.visit(srv.URL + "/")
+	s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+	equal(t, "the page told", []string{s.pageText("out")}, []string{"running true"})
+}
