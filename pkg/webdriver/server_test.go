@@ -275,6 +275,11 @@ func TestRoutingAnswersTheErrorsOfTheStandard(t *testing.T) {
 		{"POST", "/session/{s}/light/devtools", `{}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/devtools", `{"open":"yes"}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/devtools", `{"open":true,"height":-1}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/wheel", `{"notches":1}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/wheel", `{"x":1,"y":"2","notches":1}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/wheel", `{"x":1,"y":2}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/wheel", `{"x":1,"y":2,"notches":0}`, 400, "invalid argument"},
+		{"POST", "/session/{s}/light/wheel", `{"x":1,"y":2,"notches":0.5}`, 400, "invalid argument"},
 		{"POST", "/session/{s}/light/other", `{}`, 404, "unknown command"},
 		{"DELETE", "/session/other/light/recording", "", 404, "invalid session id"},
 	} {
@@ -361,6 +366,8 @@ func TestCommandsReachTheBrowserAndAnswerItsValues(t *testing.T) {
 		{"POST", "light/devtools", `{"open":true,"height":240}`, "SetDevtools true 240", `{"open":true,"height":240}`},
 		{"POST", "light/devtools", `{"open":false}`, "SetDevtools false 0", `{"open":false,"height":0}`},
 		{"GET", "light/devtools", "", "Devtools", `{"open":true,"height":300}`},
+		{"POST", "light/wheel", `{"x":10,"y":20.5,"notches":3}`, "TurnWheel 10 20.5 3", `null`},
+		{"POST", "light/wheel", `{"x":0,"y":0,"notches":-1}`, "TurnWheel 0 0 -1", `null`},
 	} {
 		d.browser.calls = nil
 		a := d.ask(c.method, "/session/{s}/"+c.path, c.body)

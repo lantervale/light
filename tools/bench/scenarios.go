@@ -18,6 +18,9 @@ const (
 	// ScenarioScroll turns the wheel by 120 pixels at a time, the pointer in
 	// the page's corner: fewer and longer steps than a hand's.
 	ScenarioScroll = "scroll"
+	// ScenarioScrollNotches turns a mouse's wheel, a notch at a time, and the
+	// page glides from one to the next.
+	ScenarioScrollNotches = "scroll-notches"
 	// ScenarioScrollProgram and ScenarioScrollTrackpad go the same way in as
 	// many frames, by the page's own script and by a trackpad's steps.
 	ScenarioScrollProgram  = "scroll-program"
@@ -42,7 +45,7 @@ const (
 func scenarioNames() []string {
 	return []string{
 		ScenarioLoad, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioScrollProgram, ScenarioScrollTrackpad,
-		ScenarioPointer, ScenarioHover,
+		ScenarioScrollNotches, ScenarioPointer, ScenarioHover,
 		ScenarioResize, ScenarioDevtools, ScenarioTyping, ScenarioSlowTyping, ScenarioInspector,
 	}
 }
@@ -105,6 +108,8 @@ func runScenario(ctx context.Context, s *driver.Session, name string) error {
 		return scrollByProgram(ctx, s)
 	case ScenarioScrollTrackpad:
 		return scrollByTrackpad(ctx, s)
+	case ScenarioScrollNotches:
+		return scrollByNotches(ctx, s)
 	case ScenarioPointer:
 		return sweep(ctx, s)
 	case ScenarioHover:
