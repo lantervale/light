@@ -106,6 +106,8 @@ type context struct {
 	answered *v8.Value
 	// errors makes an Error of a message, of the kind named.
 	errors *v8.Function
+	// own are the engine's own Function and eval (takeOwn).
+	own [owns]*v8.Function
 	// yes and no are true and false, made once.
 	yes, no *v8.Value
 	modules
@@ -153,6 +155,9 @@ func New(opts Options) (Context, error) {
 	}
 	if err == nil {
 		err = c.importing()
+	}
+	if err == nil {
+		err = c.takeOwn()
 	}
 	if err != nil {
 		c.Close()
@@ -333,6 +338,117 @@ func (c *context) Run(source, origin string) (any, error) {
 	}
 	source = c.calls(source, origin)
 	return c.guarded(func() (*v8.Value, error) { return c.ctx.RunScript(source, origin) })
+}
+
+func (c *context) Forbid(text, wasm string) {
+	c.ctx.SetCodeGenerationErrors(text, wasm)
+	c.ctx.AllowCodeGenerationFromStrings(text == "")
+	c.ctx.AllowWasmCodeGeneration(wasm == "")
+}
+
+// own is one of the two functions of the engine's that turn a text into code:
+// what coded calls is named by it, and so is never a value of the page's.
+type own int
+
+const (
+	ownFunction own = iota
+	ownEval
+	owns
+)
+
+// takeOwn takes both, before a script of the page's may put another in their
+// place.
+func (c *context) takeOwn() error {
+	for which, name := range [owns]string{ownFunction: "Function", ownEval: "eval"} {
+		value, err := c.ctx.RunScript(name, "light:own")
+		if err != nil {
+			return err
+		}
+		if c.own[which], err = value.AsFunction(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// coded calls one of the engine's own with texts of Go's, and so turns one text
+// into code whatever Forbid said. The engine lets one text through, and then no
+// other.
+//
+// That text is this one, for nothing of the page's can run before it: the texts
+// are strings of the engine's before the call, so none has a toString or a getter
+// of the page's; the call is made from Go, and nothing in it is looked up by a
+// name; and Function and eval ask for the text before they run anything. What the
+// call did not use is gone before its error is read, whose toString may be the
+// page's, and before a microtask runs: the engine's side of the call sees to that
+// (CallGeneratingCode).
+func (c *context) coded(which own, texts ...string) (*v8.Value, error) {
+	strings := [2]any{}
+	for i, text := range texts {
+		strings[i] = text
+	}
+	values, given, err := c.arguments(strings[:len(texts)])
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.own[which].CallGeneratingCode(v8.Undefined(c.iso), values...)
+}
+
+func (c *context) Compile(param, body string) (Function, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+
+	made, err := c.guarded(func() (*v8.Value, error) { return c.coded(ownFunction, param, body) })
+	fn, _ := made.(Function)
+
+	return fn, err
+}
+
+func (c *context) Line(source string, told Function, args ...any) (any, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+	teller, ours := told.(*function)
+	if !ours {
+		return nil, ErrUnavailable
+	}
+	values, given, err := c.arguments(args)
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.guarded(func() (*v8.Value, error) {
+		value, failed := c.coded(ownEval, source)
+		if failed != nil {
+			return value, c.catchUp(failed)
+		}
+		defer value.Release()
+
+		return teller.fn.Call(v8.Undefined(c.iso), append(values, value)...)
+	})
+}
+
+// catchUp runs the microtasks that a line left behind as it threw why: coded
+// holds them back, and where the line goes well telling its value runs them. One
+// within a script's leaves them to that script's end, and one that was stopped
+// runs no more. It gives why, or what stopped the microtasks.
+func (c *context) catchUp(why error) error {
+	if c.depth > 1 || terminated(why) {
+		return why
+	}
+
+	// A script that throws, as the line did: its end runs them, and its error says
+	// whether they were stopped.
+	if _, err := c.ctx.RunScript("throw 0", "light:settle"); terminated(err) {
+		return err
+	}
+
+	return why
 }
 
 func (c *context) Interrupt() {
@@ -551,6 +667,14 @@ func (c *context) settle() bool {
 		value.Release()
 	}
 	return true
+}
+
+// terminated reports whether err is the engine's of a script that was stopped.
+func terminated(err error) bool {
+	var thrown *v8.JSError
+
+	return errors.Is(err, v8.ErrHeapLimitReached) ||
+		errors.As(err, &thrown) && thrown.Location == "" && strings.HasPrefix(thrown.Message, "ExecutionTerminated")
 }
 
 // failure is err as the package says it.

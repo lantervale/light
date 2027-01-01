@@ -152,8 +152,9 @@ What does not, in short:
   leaves the page and of the attributes it observes.
 - **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
-- **No Content Security Policy**: a page's scripts run whatever its policy says. Only `frame-ancestors` and
-  `X-Frame-Options` are honoured.
+- **Content Security Policy for scripts alone**: a page's policies hold its scripts, but for `eval` and its like, and
+  who may frame it (`frame-ancestors`, with `X-Frame-Options`). What they say of styles, pictures, requests and the
+  rest is not honoured.
 - **No `window.open`**, no `beforeunload`, no `document.write`.
 - **No PDF viewer, no AVIF**: they are downloaded. An animated WebP is not drawn.
 - **No extensions, no sync, no private window, no password manager, no autofill, no printing.**
@@ -271,7 +272,7 @@ A tab that shows a page keeps showing it while the next one loads: no empty page
   tab, at the address that failed. Stop, or Escape, gives the move up: the tab stays on the page it shows, at
   its address, and nothing is added to its history. A second move while the first is waited for takes its place,
   and the first's requests are cancelled. An answer with nothing to show (204) and a download leave the tab
-  where it is.
+  where it is. The site's icon is not waited for: the tab takes it when it comes.
 - **The address field while a page is waited for.** A move *you* asked for (the address field, a page of
   light's, Back, Forward, Reload) is named there at once, in italics, with the neutral mark in place of the
   shield: the address is where the tab is going, and the page under it is not that address's page. A move *the
@@ -613,7 +614,7 @@ bounds, or a file that does not read, falls back to the default, setting by sett
 | Keep the cookies sites set, and send them back | On | |
 | Those of other sites than the page's too (third-party cookies) | Off | |
 | Let pages reach this machine and the local network | Off | |
-| Request timeout (1 to 300 s) | 30 s | |
+| Request timeout (1 to 300 s): how long a page may take. One whose document came by then opens without the sheets and the scripts that did not | 30 s | |
 | Redirects followed (0 to 20) | 10 | |
 | User-Agent | light's own (see [What light tells a site](#what-light-tells-a-site)) | |
 | Languages (as `fr-FR, en`) | The system's, and as they change | |
@@ -1231,7 +1232,7 @@ components with `toMatrix()`) and its style maps (an element's `attributeStyleMa
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`, an `@function` rule as a `CSSFunctionRule` and an `@namespace` rule as a `CSSNamespaceRule`; a rule put where its kind may not stand is refused), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading` and `loadingdone`; it lists no `FontFace` and takes none); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; popovers (`showPopover()`, `hidePopover()`, `togglePopover()`, and a button with `popovertarget`, clicked by the reader or a script, all told by `beforetoggle` and `toggle`, as are Esc and a press outside, which closes one as it comes up); a button's `command` and `commandfor` (`commandForElement`), which show and hide a popover, open and close a dialog, or carry a command of the page's own, told by `command`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `beforetoggle`, which may keep one from opening, and `toggle`; one that opens closes the auto and hint popovers it is not in; `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`, an `@function` rule as a `CSSFunctionRule` and an `@namespace` rule as a `CSSNamespaceRule`; a rule put where its kind may not stand is refused), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading`, `loadingdone` and `loadingerror`, the faces of the page's own `@font-face` rules, those of an `@import` left out, and the ones a script adds to it); `FontFace` (a font from an address or from bytes, with its descriptors, asked for once, or from a `local()` the machine has); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; popovers (`showPopover()`, `hidePopover()`, `togglePopover()`, and a button with `popovertarget`, clicked by the reader or a script, all told by `beforetoggle` and `toggle`, as are Esc and a press outside, which closes one as it comes up); a button's `command` and `commandfor` (`commandForElement`), which show and hide a popover, open and close a dialog, or carry a command of the page's own, told by `command`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `beforetoggle`, which may keep one from opening, and `toggle`; one that opens closes the auto and hint popovers it is not in; `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
 ([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
 messages (`MessageChannel` and its ports, a port sent through a port,
@@ -1323,6 +1324,20 @@ What does not:
   the modules it names. What another origin has must be asked for with `crossorigin`, and shared by it. An element
   refused says so in the Console. `crossorigin` alone, with no hash, changes nothing of how a classic script or a
   sheet is asked for.
+- **Content-Security-Policy**: a script that the page's policies forbid does not run, and one with an address is not
+  asked for: `script-src-elem`, `script-src-attr`, `script-src` and `default-src`, sent in the header or written in a
+  `<meta>` of the page's head, which holds what comes after it. Addresses, nonces, hashes, `'unsafe-inline'`,
+  `'unsafe-hashes'` and `'strict-dynamic'` are read as in Chrome, for scripts, modules and what they import, import maps,
+  `on…` attributes and `javascript:` links. A frame of no address of its own (`srcdoc`, `about:blank`, `blob:`) is under
+  the policies of the page that holds it. Without
+  `'unsafe-eval'` a script turns no text into code: `eval` and `new Function` throw an `EvalError`, a timer given a text is
+  not set, and WebAssembly is not compiled, but for `'wasm-unsafe-eval'`. The Console's own line runs all the same, and an
+  `eval` in it does not. The Console says what was refused, and by which directive, but for an `eval` whose error the page
+  catches. **Not held**: a `<meta>` that a script adds is not read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
+  nothing; a nonce can be read from its attribute; and of the other directives `frame-ancestors` alone is followed.
+- **A stylesheet's link** hears `load` or `error` once its sheet came or was lost: one written in the page after the
+  next script, one a script adds as it comes. The page's own `load` waits for the sheets on their way. A `style`
+  element, a `preload`, an alternate sheet and a lost `@import` tell nothing.
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.
@@ -1520,7 +1535,7 @@ What does not:
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
   page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
-- Content security policies are not read: a page's scripts run whatever its policy says.
+- A content security policy holds scripts alone.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
 

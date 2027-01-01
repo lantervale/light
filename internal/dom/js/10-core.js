@@ -5,6 +5,8 @@
 const light = globalThis.__light;
 delete globalThis.__light;
 const window = globalThis;
+// The engine's own, for a timer given a text: a page may put another in its place.
+const ownEval = eval;
 // treeReads are the questions to light that leave the tree as it is:
 // any other makes the live lists of nodes read it again
 // (15-collections.js).
@@ -15,7 +17,7 @@ const treeReads = new Set(["doc", "top", "handles", "tag", "parent", "children",
   "checked", "selection", "active", "validity", "box", "laid", "at", "allAt", "caretAt", "hasCapture", "viewport", "viewAt", "viewKept", "viewExtent", "heed",
   "watchSight", "watchSize", "unwatch", "media", "watchMedia", "unwatchMedia", "now", "where", "log", "url", "urlWith", "document", "attribute", "list", "own",
   "owner", "xml", "tagged", "markup", "computed", "computedStyle", "styleChanges",
-  "keepObject", "revokeObject"]);
+  "keepObject", "revokeObject", "handlerMade", "timerRuns"]);
 // placeless are the operations that change the tree and leave every node
 // where it is: what is above a node, its parent, the parts of a document
 // stand after them.
@@ -466,7 +468,10 @@ const timedEvent = (init, nameKey) => {
   const elapsed = given.elapsedTime === undefined ? 0 : finite(given.elapsedTime);
   const pseudo = given.pseudoElement === undefined ? "" : String(given.pseudoElement);
 
-  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo };
+  const animation = given.animation ?? null;
+  if (animation !== null && !(animation instanceof Animation)) throw new TypeError("An event's animation is an Animation.");
+
+  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo, animation };
 };
 class TransitionEvent extends Event {
   constructor(...args) {
@@ -474,6 +479,7 @@ class TransitionEvent extends Event {
     Object.assign(eventStates.get(this), timedEvent(args[1], "propertyName"));
   }
   get propertyName() { return eventState(this).propertyName; }
+  get animation() { return eventState(this).animation; }
   get elapsedTime() { return eventState(this).elapsedTime; }
   get pseudoElement() { return eventState(this).pseudoElement; }
 }
@@ -483,6 +489,7 @@ class AnimationEvent extends Event {
     Object.assign(eventStates.get(this), timedEvent(args[1], "animationName"));
   }
   get animationName() { return eventState(this).animationName; }
+  get animation() { return eventState(this).animation; }
   get elapsedTime() { return eventState(this).elapsedTime; }
   get pseudoElement() { return eventState(this).pseudoElement; }
 }
@@ -613,7 +620,7 @@ const handsToWindow = (target, type) => windowHandled.has(type) && target instan
   (target[TAG] === "body" || target[TAG] === "frameset");
 const compiledHandler = (code) => {
   try {
-    return new Function("event", `with (document) { with (this) {\n${code}\n} }`);
+    return host("handlerMade", code);
   } catch (error) {
     report(error);
     return null;

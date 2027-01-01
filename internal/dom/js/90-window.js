@@ -321,6 +321,8 @@ const calls = {
   resizedAgain,
   watchersGone,
   fonts: fontsMoved,
+  faceCame,
+  faceWanted,
   answered,
   arrived,
   assisted,
@@ -338,10 +340,12 @@ const calls = {
     const event = eventOf(type, init || {});
     const outer = carrying;
     carrying = Boolean(init && init.carries);
+    const settles = type === "transitionend" || type === "transitioncancel" ? transitionOver(target, init, type) : null;
     try {
       return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
       carrying = outer;
+      if (settles) settles();
     }
   },
   // sendForm sends a form as its reader asked.
@@ -459,11 +463,9 @@ const calls = {
     heardRejected.delete(promise);
     soon(() => dispatch(window, trusted(new PromiseRejectionEvent("rejectionhandled", { promise, reason }))), 0);
   },
-  // evaluate is what the console's line gives: its value as the console
-  // prints it, kept as $_. A let or a const the line begins with is a
-  // var, so the next line still has it.
-  evaluate(source) {
-    const value = (0, eval)(String(source).replace(/^\s*(?:let|const)\s/, "var "));
+  // typed is what the console's line gives: its value as the console prints
+  // it, kept as $_.
+  typed(value) {
     define(window, { $_: value });
     return quoted(value);
   },

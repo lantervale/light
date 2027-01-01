@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lantervale/light/internal/webdom"
+	"github.com/lantervale/light/pkg/fetch"
 )
 
 func hashOf(content string) string {
@@ -91,4 +92,13 @@ func TestOneAddressAskedForInTwoWaysIsAnsweredTwice(t *testing.T) {
 		took = append(took, s.Skipped == "" && s.Source != "" && webdom.IsHTML(s.Node, webdom.Script))
 	}
 	assert.Equal(t, []bool{false, true, true}, took)
+}
+
+func TestABlockedFileSaysWhatBlockedIt(t *testing.T) {
+	asking := Asking{Integrity: hashOf("a"), Mode: fetch.ModeSameOrigin}
+	mixed, other := &fetch.BlockedError{Mixed: true, Why: "in the clear"}, &fetch.BlockedError{Why: "another origin"}
+
+	assert.Equal(t, mixed, asking.Unchecked(mixed), "a file in the clear on a page that is not")
+	assert.Equal(t, errUnchecked, asking.Unchecked(other))
+	assert.Equal(t, other, Asking{}.Unchecked(other), "one with no integrity")
 }

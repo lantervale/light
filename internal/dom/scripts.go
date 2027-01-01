@@ -1,9 +1,11 @@
 package dom
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 )
@@ -28,6 +30,9 @@ type scriptsOf struct {
 	batches int
 	pending []*webdom.Node
 }
+
+// errorEvent is what an element hears of a script that did not come, or may not run.
+const errorEvent = "error"
 
 // isScript reports whether n is a script element, of HTML or of SVG.
 func isScript(n *webdom.Node) bool {
@@ -88,23 +93,25 @@ func (r *Runtime) prepare(n *webdom.Node) {
 	if kind == web.ClassicScript && fallback {
 		return
 	}
+	by := r.letBy(n, false)
 	_, async := attribute(n, "async")
 	ordered := !async && !about(n).forced
 	address := ""
 	if external {
 		if address = r.resolve(src); strings.Trim(src, " \t\n\f\r") == "" || address == "" {
-			r.waiting = append(r.waiting, func() { r.fire(n, "error", nil) })
+			r.waiting = append(r.waiting, func() { r.fire(n, errorEvent, nil) })
 			return
 		}
 	}
 	switch {
 	case kind == web.ImportMap && external:
-		r.waiting = append(r.waiting, func() { r.fire(n, "error", nil) })
+		r.waiting = append(r.waiting, func() { r.fire(n, errorEvent, nil) })
+	case !external && r.refuses(text, by):
 	case kind == web.ImportMap:
 		r.mapImports(text)
 	case kind == web.ModuleScript:
 		next := r.awaited(ordered)
-		r.load(n, text, address, external, func(e *moduleElement) {
+		r.load(n, r.page.Policy, by, text, address, external, func(e *moduleElement) {
 			r.waiting = append(r.waiting, func() {
 				r.came(next, func() {
 					if r.ours(n) {
@@ -114,24 +121,47 @@ func (r *Runtime) prepare(n *webdom.Node) {
 			})
 		})
 	case !external:
+		r.asksAs(r.page.Address, by)
 		r.run(text, r.page.Address, n)
+	case r.refusesAddress(address, r.page.Policy, by):
+		r.waiting = append(r.waiting, func() { r.fire(n, errorEvent, nil) })
 	default:
-		next := r.awaited(ordered)
-		r.request(Request{Method: methodGet, Address: address, Script: true}.by(n), func(answer Response) {
-			r.came(next, func() {
-				switch {
-				case !r.ours(n):
-					return
-				case answer.Err != nil || answer.Status < 200 || answer.Status > 299:
-					r.say("warn", "A script was not run: "+failure(answer), address)
-					r.fire(n, "error", nil)
-					return
-				}
-				r.run(answer.Text, answer.Address, n)
-				r.fire(n, "load", nil)
-			})
-		})
+		r.fetchAdded(n, address, by, r.awaited(ordered))
 	}
+}
+
+// fetchAdded asks for the classic script at address, of the element n, and runs it at its turn.
+func (r *Runtime) fetchAdded(n *webdom.Node, address string, by policy.Script, next *turn) {
+	ran := func(answer Response) bool {
+		var refused *policy.RefusedError
+		switch {
+		case errors.As(answer.Err, &refused):
+			r.refused(refused, r.page.Address)
+			return false
+		case answer.Err != nil || answer.Status < 200 || answer.Status > 299:
+			r.say("warn", "A script was not run: "+failure(answer), address)
+			return false
+		}
+		r.asksAs(answer.Address, by)
+		r.run(answer.Text, answer.Address, n)
+
+		return true
+	}
+
+	asking := Request{Method: methodGet, Address: address, Script: true, Allow: letIn(r.page.Policy, by)}.by(n)
+	r.request(asking, func(answer Response) {
+		r.came(next, func() {
+			if !r.ours(n) {
+				return
+			}
+
+			heard := errorEvent
+			if ran(answer) {
+				heard = "load"
+			}
+			r.fire(n, heard, nil)
+		})
+	})
 }
 
 // neverRuns notes that the script element n ran, or is not to run at all: it

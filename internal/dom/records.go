@@ -22,6 +22,8 @@ type nodeRecord struct {
 	// ran is whether a script element ran, or never will, and forced whether
 	// its async is true while its attribute does not say so.
 	ran, forced bool
+	// nonce is the one a script gave the script element, nil while its attribute says it.
+	nonce *string
 	// loose is a node out of any tree that a template's document made.
 	loose bool
 	// byHand is whether a script or the reader chose the option it is, or let go of it: its

@@ -703,6 +703,8 @@ func (s *Screen) asksInFrame(ctx context.Context, f *frame, live *running, q dom
 		dest = identity.Script
 	case q.Sheet:
 		dest = identity.Style
+	case q.Font:
+		dest = identity.Font
 	}
 	ctx = fetch.Asking(fetch.By(localnet.From(ctx, live.page.Space), live.address()),
 		identity.Request{Destination: dest, Opaque: f.held.Opaque()})

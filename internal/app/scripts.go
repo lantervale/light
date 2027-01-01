@@ -554,7 +554,8 @@ func (s *Screen) fetchFor(session *session, live *running, q dom.Request, done f
 		return func() {}
 	}
 	page := live.address()
-	ctx, cancel := context.WithTimeout(asking(cookies.Within(context.Background(), page), live, q), s.timeout())
+	asked := checkedBy(asking(cookies.Within(context.Background(), page), live, q), q)
+	ctx, cancel := context.WithTimeout(asked, s.timeout())
 	client := s.current().Client
 	if q.Mode != "" || (!q.Script && !q.Sheet) {
 		go func() {
@@ -574,6 +575,15 @@ func (s *Screen) fetchFor(session *session, live *running, q dom.Request, done f
 	return cancel
 }
 
+// checkedBy is ctx for the request q, which goes only where q allows.
+func checkedBy(ctx context.Context, q dom.Request) context.Context {
+	if q.Allow == nil {
+		return ctx
+	}
+
+	return fetch.Checked(ctx, q.Allow)
+}
+
 // called is what came of a fetch of the script of a document, by, or
 // of its asking for a module script: sent as a
 // browser sends it, another origin's answer given only when that origin
@@ -586,6 +596,8 @@ func called(ctx context.Context, client *fetch.Client, log *netlog.Log, by fetch
 		kind = netlog.Script
 	case q.Sheet:
 		kind = netlog.Stylesheet
+	case q.Font:
+		kind = netlog.Font
 	}
 	ctx, trail := netlog.Trailed(netlog.With(ctx, log, asker(q), kind))
 	header := http.Header{}
@@ -659,7 +671,7 @@ func (s *Screen) storageIn(session *session, top, origin, area string) dom.Stora
 // fetchInFrame is fetchFor for the scripts of the document f shows.
 func (s *Screen) fetchInFrame(f *frame, live *running, q dom.Request, done func(dom.Response)) func() {
 	session := f.set.session
-	ctx, cancel := context.WithTimeout(s.asksInFrame(context.Background(), f, live, q), s.timeout())
+	ctx, cancel := context.WithTimeout(checkedBy(s.asksInFrame(context.Background(), f, live, q), q), s.timeout())
 	client := s.current().Client
 	if q.Mode != "" || (!q.Script && !q.Sheet) {
 		by := fetch.Call{Page: live.address(), Opaque: f.held.Opaque(), Top: f.set.top.Base}

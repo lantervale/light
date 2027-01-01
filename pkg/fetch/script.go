@@ -225,6 +225,9 @@ func (s *sending) kept(err error) error {
 // to next.
 func (s *sending) hop(ctx context.Context) (*Result, *url.URL, error) {
 	p, err := s.allowed()
+	if err == nil {
+		err = checked(ctx, s.to)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

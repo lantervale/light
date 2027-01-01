@@ -176,3 +176,17 @@ func TestAClickAScriptSendsFollowsALink(t *testing.T) {
 	}
 	s.quiet()
 }
+
+func TestAnEventOfAnAnimationCarriesIt(t *testing.T) {
+	s := run(t, `<body><p id="p"></p>`)
+	got := s.eval(`(() => {
+		const a = new Animation(), thrown = (act) => { try { act(); return "none"; } catch (e) { return e.name; } };
+		return [new TransitionEvent("t", { animation: a }).animation === a, new TransitionEvent("t").animation,
+			new AnimationEvent("t", { animation: a }).animation === a, new AnimationEvent("t").animation,
+			thrown(() => new TransitionEvent("t", { animation: {} }))].map(String).join();
+	})()`)
+
+	if want := "true,null,true,null,TypeError"; got != want {
+		t.Errorf("the animation an event carries: got %s, want %s", got, want)
+	}
+}

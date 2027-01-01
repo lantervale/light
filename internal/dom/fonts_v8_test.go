@@ -32,7 +32,7 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 		document.fonts.onloadingdone = () => log.push("done");
 		document.fonts.ready.then((set) => log.push("ready " + set.status + " " + (set === document.fonts)));
 		document.fonts.load("16px Heavy").then((faces) => log.push("loaded " + faces.length));
-		document.fonts.load("bold 16px Gone", "abc").then(() => log.push("gone"));
+		document.fonts.load("bold 16px Gone", "abc").catch((e) => log.push("gone " + e.name));
 	</script>`)
 	if got := s.eval(`[document.fonts.status, document.fonts.check("16px Heavy"), document.fonts.check("16px serif"),
 		document.fonts instanceof FontFaceSet].join()`); got != "loading,false,true,true" {
@@ -47,15 +47,15 @@ func TestDocumentFontsTellsScriptsOfThePagesFontsAsTheyLand(t *testing.T) {
 	// Heavy's load() answers as Heavy lands, loadingdone once Gone failed
 	// too: the two fonts land in either order, and so are these told.
 	told := s.eval(`(() => {
-		const told = log.filter((said) => said !== "gone");
+		const told = log.filter((said) => said !== "gone NetworkError");
 		return [told[0], ...told.slice(1).sort()].join();
 	})()`)
-	if told != "loading,done,loaded 0,ready loaded true" {
+	if told != "loading,done,loaded 1,ready loaded true" {
 		t.Errorf("the page was told %s", told)
 	}
 	if got := s.eval(
 		`[document.fonts.status, document.fonts.check("16px Heavy"), document.fonts.check("16px Gone")].join()`,
-	); got != "loaded,true,true" {
+	); got != "loaded,true,false" {
 		t.Errorf("once the fonts are there: %s", got)
 	}
 	if heavy := s.page.Doc.BorderBox(s.byID("text")).W; heavy <= plain {

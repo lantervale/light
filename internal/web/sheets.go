@@ -13,6 +13,8 @@ import (
 type Styled struct {
 	Sheet *ui.Sheet
 	Text  string
+	// Lost is why a link's sheet could not be had, nil for one that came: the one it has is empty.
+	Lost error
 }
 
 // Sheets are the stylesheets the page was loaded with, by the style
@@ -25,6 +27,6 @@ func (t *Tree) Sheets() map[*webdom.Node]Styled { return t.b.styled }
 func (b *builder) style(doc *ui.Document) {
 	b.styled = make(map[*webdom.Node]Styled, len(b.sheets))
 	for _, sheet := range b.sheets {
-		b.styled[sheet.node] = Styled{Sheet: css.AddPrepared(doc, sheet.prepared), Text: sheet.text}
+		b.styled[sheet.node] = Styled{Sheet: css.AddPrepared(doc, sheet.prepared), Text: sheet.text, Lost: sheet.lost}
 	}
 }

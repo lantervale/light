@@ -182,6 +182,7 @@ func TestTheStartPageShowsASitesIconOnceLightHoldsIt(t *testing.T) {
 	srv, _ := crypt(t)
 	s := showWith(t, Options{Downloads: t.TempDir(), Now: morning})
 	s.visit(srv.URL + "/")
+	s.iconKept(srv.URL + "/")
 	s.marks.Add(srv.URL+"/vaults", "Vaults", "", morning())
 	s.remark()
 	s.click("home")

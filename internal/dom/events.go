@@ -449,7 +449,7 @@ func (r *Runtime) request(q Request, done func(Response)) func() {
 	}
 	live := true
 	stop := r.host.Fetch(q, func(answer Response) {
-		answer = q.checked(answer)
+		answer = q.checked(q.allowed(answer))
 		r.land(func() {
 			if live {
 				done(answer)

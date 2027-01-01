@@ -241,9 +241,7 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 	s.wake()
 	tab.Redirect(address, page.Address)
 	s.keepAnswer(tab, page, l.sent)
-	if page.Icon != nil {
-		s.pictures.Store(faviconOf(page.Address), page.Icon)
-	}
+	s.takeIcon(page)
 	if page.Kind == content.Picture && page.Err == nil {
 		s.pictures.Store(pictureOf(page.Address), page.Body)
 	}
@@ -296,6 +294,26 @@ func hostOf(address string) string {
 		return address
 	}
 	return u.Hostname()
+}
+
+// takeIcon keeps the icon of page's site once it comes, which may be long
+// after the page is shown, and has the tabs show it.
+func (s *Screen) takeIcon(page *web.Page) {
+	if page.Icon == nil {
+		return
+	}
+
+	name := faviconOf(page.Address)
+	go func() {
+		icon := <-page.Icon
+		if icon == nil {
+			return
+		}
+		s.landing(func() {
+			s.pictures.Store(name, icon)
+			s.showIcons()
+		})
+	}()
 }
 
 // The names the Document's img elements ask a site's icon and a picture

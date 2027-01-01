@@ -159,6 +159,7 @@ func TestTheDeveloperToolsAreEachTabsAndToggledByTheirKeys(t *testing.T) {
 	s.clean()
 	doc := s.visit(srv.URL + "/")
 	s.until("the map is drawn", func() bool { return box(t, doc, "map").W == 30 })
+	s.iconKept(srv.URL + "/")
 	got := strings.Join(s.requests(), ", ")
 	for _, want := range []string{"OK / by navigation", "OK /site.css by document", "OK /map.png by picture",
 		"OK /favicon.ico by document"} {

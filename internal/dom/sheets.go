@@ -276,6 +276,7 @@ func (r *Runtime) unlinking(st *sheet) {
 		st.stop()
 		st.stop = nil
 		r.sheets.loading--
+		r.waiting = append(r.waiting, r.proceed)
 	}
 }
 
@@ -346,6 +347,7 @@ func (r *Runtime) fresh() {
 	if r.sheets.stale {
 		r.syncSheets()
 	}
+	r.writeFonts()
 }
 
 // mutates are the operations that can change which sheets the page
@@ -735,19 +737,26 @@ func (r *Runtime) layOutAround() {
 	outer.layout()
 }
 
+// view is the size of the page's viewport.
+func (r *Runtime) view() geom.Vec2 {
+	var size geom.Vec2
+	if r.host.Viewport != nil {
+		size.X, size.Y = r.host.Viewport()
+	}
+
+	return size
+}
+
 // layout has ui style and lay the page out in its viewport, in the px
 // of the page as ui does before it draws: its zoom is in neither. The
 // fonts and the pictures are the last frame's, so a script measures the
 // page as it shows; a sheet an @import names is taken once it came, since
 // a browser runs no script before it.
 func (r *Runtime) layout() {
+	r.writeFonts()
 	r.layOutAround()
 
-	var size geom.Vec2
-	if r.host.Viewport != nil {
-		size.X, size.Y = r.host.Viewport()
-	}
-
+	size := r.view()
 	if r.doc.SheetsLoading() > 0 {
 		r.doc.Layout(size)
 		return

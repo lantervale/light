@@ -303,6 +303,22 @@ func TestACacheOfNoKnownNameHasALineInEachScope(t *testing.T) {
 	s.clean()
 }
 
+func TestTheRoundBordersAndClipsHaveABin(t *testing.T) {
+	s := showCaches(t)
+	s.caches.List = []devtools.Cache{{
+		Name:   "masks",
+		Shared: true,
+		Parts:  []devtools.CachePart{{Stats: caches.Stats{Entries: 1, Bytes: kilo}}},
+	}}
+	s.panel.Refresh()
+	s.frame()
+
+	s.expect("its line", s.cacheRow("masks"), "Round borders and clips | shared | 1 kB | – | – | 0 |")
+	s.click("dt-cache-masks-empty")
+	s.expect("emptied", strings.Join(s.emptied, ", "), "masks true")
+	s.clean()
+}
+
 // TestACacheThatNothingLetsGoOfHasNoBin: what Empty does nothing for yet offers none.
 func TestACacheThatNothingLetsGoOfHasNoBin(t *testing.T) {
 	stays := map[string]struct {
@@ -317,6 +333,7 @@ func TestACacheThatNothingLetsGoOfHasNoBin(t *testing.T) {
 		"gpu-letters": {"glyph atlases on the GPU", true, "Letters on the GPU | shared | 1 kB | – | – | 0 |"},
 		"log":         {"network log", true, "Network log | shared | 1 kB | – | – | 0 |"},
 		"gpu-images":  {"pictures on the GPU", true, "Pictures on the GPU | shared | 1 kB | – | – | 0 |"},
+		"gpu-masks":   {"masks on the GPU", true, "Clips on the GPU | shared | 1 kB | – | – | 0 |"},
 	}
 	s := showCaches(t)
 	for _, c := range stays {
