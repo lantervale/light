@@ -118,3 +118,60 @@ func TestATransitionOfAPseudoElementEndsAlone(t *testing.T) {
 
 	equal(t, "the page told", []string{s.pageText("out")}, []string{"running true"})
 }
+
+// Two end in one frame, and the handler of the first begins and lists the next of both.
+func TestTwoTransitionsThatEndTogetherBothCome(t *testing.T) {
+	s := show(t)
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+		#e { width: 10px; height: 10px; transition: width 300ms linear, height 300ms linear; }
+		#e.on { width: 20px; height: 20px; }
+		#e.far { width: 90px; height: 90px; transition-duration: 50s; }
+		</style><p id="e"></p><p id="out"></p><script>
+		const e = document.getElementById("e"), heard = [];
+		const how = (each) => each.finished.then(() => "came", (why) => why.name);
+		e.addEventListener("transitionend", () => {
+			e.className = "far";
+			next = e.getAnimations();
+		}, { once: true });
+		let next;
+		e.offsetWidth;
+		e.className = "on";
+		Promise.all(e.getAnimations().map(how)).then((ends) => {
+			document.getElementById("out").textContent = [...ends, ...next.map((each) => each.playState)].join();
+		});
+		</script>`)})
+
+	s.visit(srv.URL + "/")
+	s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+	equal(t, "the page told", []string{s.pageText("out")}, []string{"came,came,running,running"})
+}
+
+// Each one listed is stepped once a frame while it runs, and never again once it is over.
+func TestATransitionThatIsOverIsSteppedNoMore(t *testing.T) {
+	s := show(t)
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+		p { width: 10px; transition: width 50s linear; }
+		p.on { width: 20px; }
+		</style><p id="e"></p><p id="f"></p><p id="out"></p><script>
+		const steps = [0, 0], all = ["e", "f"].map((id) => document.getElementById(id));
+		for (const each of all) {
+			each.offsetWidth;
+			each.className = "on";
+		}
+		const [over, runs] = all.map((each) => each.getAnimations()[0]);
+		over.finish();
+		[over, runs].forEach((each, i) => { each._update = () => { steps[i]++; }; });
+		let frames = 0;
+		const count = () => {
+			if (++frames < 10) requestAnimationFrame(count);
+			else document.getElementById("out").textContent = (steps[0] === 0) + " " + (steps[1] > 0);
+		};
+		requestAnimationFrame(count);
+		</script>`)})
+
+	s.visit(srv.URL + "/")
+	s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+	equal(t, "the page told", []string{s.pageText("out")}, []string{"true true"})
+}

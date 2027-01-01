@@ -562,6 +562,7 @@ class CSSTransition extends Animation {
   _ended(how) {
     if (this._over) return () => {};
     this._over = how;
+    liveAnimations.delete(this);
     if (how === "finished") this._at = Math.max(this._at, this._till);
 
     return () => {
@@ -583,6 +584,14 @@ class CSSTransition extends Animation {
 // cssTransitions are the transitions objects of each element, kept so a
 // script lists the same object for a transition each time.
 const cssTransitions = new WeakMap();
+// leavingTransitions are those whose place another took, until the page is told
+// how they ended: by element, those of each longhand in their order.
+const leavingTransitions = new WeakMap();
+const leaves = (element, transition) => {
+  if (!leavingTransitions.has(element)) leavingTransitions.set(element, new Map());
+  const all = leavingTransitions.get(element), property = transition._property;
+  all.set(property, [...(all.get(property) || []), transition]);
+};
 
 // transitionsOf are the running transitions of element, by property.
 const transitionsOf = (element) => {
@@ -594,7 +603,7 @@ const transitionsOf = (element) => {
     const held = known.get(property);
     if (held && !held._over && held._running()) return held;
 
-    if (held) held._ended("idle")();
+    if (held && !held._over) leaves(element, held);
     known.set(property, new CSSTransition(element, property));
     return known.get(property);
   }).filter((transition) => transition.playState === "running");
@@ -606,9 +615,10 @@ const transitionsOf = (element) => {
 // the one told of, which is that of a pseudo-element, and one of another length
 // took its place.
 const transitionOver = (element, { propertyName, elapsedTime }, type) => {
-  const known = cssTransitions.get(element);
-  const held = known && known.get(propertyName);
-  if (!held || held._over || held._running()) return () => {};
+  const left = leavingTransitions.get(element), leaving = left && left.get(propertyName);
+  const known = cssTransitions.get(element), first = leaving && leaving.shift();
+  const held = first || known && known.get(propertyName);
+  if (!held || held._over || !first && held._running()) return () => {};
 
   const same = Math.abs(elapsedTime * 1000 - held._cssEffect._timing.duration) < 1;
   return held._ended(type === "transitionend" && same ? "finished" : "idle");
