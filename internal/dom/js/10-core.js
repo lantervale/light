@@ -112,6 +112,12 @@ const report = (error) => {
     reporting = false;
   }
 };
+// stoppers put back what a script of the page's may be stopped in the midst of: the engine runs no
+// finally of a run that it stops. Each is called once such a run has ended, with nothing of the page's
+// below it, so what counts or marks something under way begins anew.
+const stoppers = [];
+const afterStop = (putBack) => { stoppers.push(putBack); };
+afterStop(() => { reporting = false; });
 // runPromises runs what promises left to do, unless a script of the page waits
 // below: turning is set while light called for a turn of its own, and
 // acting counts the callbacks that are running.

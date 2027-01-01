@@ -1467,10 +1467,12 @@ const idbCalls = {
 // light enters, unless it enters while a script of the page runs, and
 // takes the calls that are theirs.
 let entries = 0, scripts = 0;
+afterStop(() => { entries = 0; });
 const entered = (calls) => function light(call, ...args) {
   if (entries === 0 && scripts === 0) settle();
   if (call === "script") scripts = Math.max(0, scripts + (args[1] ? -1 : 1));
   if (call === "idb") return idbCalls[args[0]](...args.slice(1));
+  if (call === "stopped") return calls(call);
   entries++;
   try {
     return calls(call, ...args);

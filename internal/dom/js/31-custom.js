@@ -17,6 +17,10 @@ const building = [];
 // defining is whether a definition is being read, during which another
 // is refused.
 let defining = false;
+afterStop(() => {
+  building.length = 0;
+  defining = false;
+});
 // awaited are the promises whenDefined gave for names not defined yet,
 // with what settles each.
 const awaited = new Map();
@@ -79,6 +83,7 @@ const build = (definition, element) => {
 // heldBack keeps the elements of markup just read from being built until
 // they have the shadow roots it gives them, which their classes look for.
 let heldBack = false;
+afterStop(() => { heldBack = false; });
 
 // upgrade has element built by its class, unless it was built, or
 // tried, and tells it of the attributes it observes and of its place in

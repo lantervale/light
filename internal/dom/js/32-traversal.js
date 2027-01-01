@@ -21,6 +21,15 @@ const walkerOf = (walker) => {
   if (!state) throw new TypeError("Illegal invocation");
   return state;
 };
+// walking are the walkers whose filter is being asked.
+const walking = new Set();
+afterStop(() => {
+  for (const state of walking) {
+    state.active = false;
+    state.flight = null;
+  }
+  walking.clear();
+});
 // filtered asks a walker's filter of a node: a function, or an object
 // whose acceptNode is asked for each time. A filter that walks while
 // it is asked is refused.
@@ -30,6 +39,7 @@ const filtered = (state, node) => {
   const filter = state.filter;
   if (filter === null) return FILTER_ACCEPT;
   state.active = true;
+  walking.add(state);
   try {
     if (typeof filter === "function") return filter.call(undefined, node) & 0xFFFF;
     const accept = filter.acceptNode;
@@ -37,6 +47,7 @@ const filtered = (state, node) => {
     return accept.call(filter, node) & 0xFFFF;
   } finally {
     state.active = false;
+    walking.delete(state);
   }
 };
 const walkerGiven = (root, show, filter) => {

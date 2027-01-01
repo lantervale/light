@@ -441,8 +441,8 @@ const calls = {
   stopped() {
     bag.acting = 0;
     bag.turning = false;
-    reporting = false;
     carrying = false;
+    for (const putBack of stoppers) putBack();
   },
   // rejected is told by the engine of a promise rejected with nobody to
   // handle it, and handled of one that is after all. The page hears of

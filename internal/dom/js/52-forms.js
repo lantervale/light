@@ -190,7 +190,8 @@ const controlEntries = (control, charset) => {
 
 // entryList is what form sends when submitter was pressed for it, as
 // its formdata listeners left it: null while they are being told.
-const listing = new WeakSet();
+const listing = new Set();
+afterStop(() => listing.clear());
 const entryList = (form, submitter, charset) => {
   if (listing.has(form)) return null;
   listing.add(form);
