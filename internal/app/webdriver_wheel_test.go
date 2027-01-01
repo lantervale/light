@@ -1,4 +1,4 @@
-package app
+package app //nolint:testpackage // the screen is driven by what it holds: its elements, its tabs, its sessions
 
 import (
 	"fmt"
@@ -17,12 +17,13 @@ func TestATurnOfTheWheelGlidesWhereWebDriversScrollsAtOnce(t *testing.T) {
 	d.frame()
 	page := d.session().pages[srv.URL+"/"].Doc
 	at := func() float32 { return page.Scroll(page.HTML()).Y }
-	turn := func(notches int) (begun, ended float32) {
+	turn := func(notches int) (float32, float32) {
 		d.ok("POST", "/{s}/light/wheel", fmt.Sprintf(`{"x":20,"y":20,"notches":%d}`, notches))
-		begun = at()
+		begun := at()
 		for range glide {
 			d.frame()
 		}
+
 		return begun, at()
 	}
 
