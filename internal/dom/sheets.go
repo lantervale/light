@@ -276,6 +276,7 @@ func (r *Runtime) unlinking(st *sheet) {
 		st.stop()
 		st.stop = nil
 		r.sheets.loading--
+		r.waiting = append(r.waiting, r.proceed)
 	}
 }
 

@@ -1322,6 +1322,9 @@ What does not:
   the modules it names. What another origin has must be asked for with `crossorigin`, and shared by it. An element
   refused says so in the Console. `crossorigin` alone, with no hash, changes nothing of how a classic script or a
   sheet is asked for.
+- **A stylesheet's link** hears `load` or `error` once its sheet came or was lost: one written in the page after the
+  next script, one a script adds as it comes. The page's own `load` waits for the sheets on their way. A `style`
+  element, a `preload`, an alternate sheet and a lost `@import` tell nothing.
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.

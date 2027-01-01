@@ -128,7 +128,8 @@ func (r *Runtime) proceed() {
 		r.state = interactive
 		r.enter("ready", "interactive")
 	}
-	if r.state != interactive || r.racing != 0 || r.scripts.waited != 0 || (r.host.Loading != nil && r.host.Loading()) {
+	if r.state != interactive || r.racing != 0 || r.scripts.waited != 0 || r.sheets.loading > 0 ||
+		(r.host.Loading != nil && r.host.Loading()) {
 		return
 	}
 
