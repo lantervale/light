@@ -32,18 +32,32 @@ env:
 
 jobs:
   look:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
+            name: before
+            ember: a3edb96b6310c99531d89588e41f269cbe8af89c
+            hidden: ""
             light: dist/light
             library: libwgpu_native.so
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
-          - os: windows-latest
-            light: dist/light.exe
-            library: wgpu_native.dll
+          - os: ubuntu-latest
+            name: with-library
+            ember: faed04d104ed6816ea1ad91c887ceface96cbe7e
+            hidden: ""
+            light: dist/light
+            library: libwgpu_native.so
+            under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
+          - os: ubuntu-latest
+            name: without-library
+            ember: faed04d104ed6816ea1ad91c887ceface96cbe7e
+            hidden: "yes"
+            light: dist/light
+            library: libwgpu_native.so
+            under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -72,6 +86,13 @@ jobs:
         if: runner.os == 'Windows'
         run: sh tools/release/llvm-windows.sh
 
+      - name: ember's branch and fonts
+        run: |
+          go mod edit -replace=github.com/lantervale/ember=github.com/lantervale/ember@${{ matrix.ember }}
+          GOFLAGS=-mod=mod go mod tidy
+          git diff --stat
+          sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+
       # Beside light, where it is looked for first.
       - name: wgpu-native
         run: |
@@ -86,6 +107,15 @@ jobs:
           go build -tags v8 -o ${{ matrix.light }} ./cmd/light
           go build -o dist/look${{ runner.os == 'Windows' && '.exe' || '' }} ./tools/look
 
+      - name: The library away
+        if: matrix.hidden == 'yes'
+        run: |
+          ldconfig -p | grep fontconfig
+          for f in $(ls /usr/lib/x86_64-linux-gnu/libfontconfig.so*); do sudo mv "$f" "$RUNNER_TEMP/"; done
+          sudo ldconfig
+          ldconfig -p | grep fontconfig || echo "no fontconfig"
+          ldd dist/light | grep -i font || echo "light names no font library"
+
       - name: Pictures
         env:
           PAGE: ${{ inputs.page }}
@@ -93,12 +123,14 @@ jobs:
           CLICKS: ${{ inputs.clicks }}
           REST: ${{ inputs.rest }}
         run: |
+          (cd zz && python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
           ${{ matrix.under }} dist/look -light ${{ matrix.light }} -out pictures \
-            -page "$PAGE" -tab "$TAB" -clicks "$CLICKS" -rest "${REST:-1s}"
+            -page "http://127.0.0.1:8123/" -tab "" -clicks "" -rest 4s
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pictures-${{ runner.os }}
+          name: pictures-${{ matrix.name }}
           path: pictures
           if-no-files-found: error
           retention-days: 7
