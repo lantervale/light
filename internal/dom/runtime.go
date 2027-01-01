@@ -575,6 +575,7 @@ func (r *Runtime) start() {
 	r.enter("declareShadows")
 	r.enter("cameOpen")
 
+	links := r.writtenLinks()
 	for _, s := range r.page.Scripts {
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
@@ -593,11 +594,13 @@ func (r *Runtime) start() {
 		default:
 			r.ranFrom(s.Source, s.Address, s.Node)
 		}
+		r.tellLinks(links[s.Node])
 	}
+	r.tellLinks(links[nil])
 	r.preload()
+	r.syncSheets()
 	r.starting = false
 	r.proceed()
-	r.syncSheets()
 }
 
 // ranFrom runs a script the page names, then tells its element it

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -158,6 +159,8 @@ type stylesheet struct {
 	// prepared is the sheet parsed where its text arrived, on the fetch's
 	// goroutine, so the Document takes it without parsing.
 	prepared *css.PreparedSheet
+	// lost is why a link's sheet could not be had.
+	lost error
 }
 
 // prepare parses the sheet's text as the Document will read it, where
@@ -412,7 +415,7 @@ func (b *builder) ordered() []Script {
 // url() are fetched from. One that cannot be fetched stays empty.
 func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 	if _, embedded := Embedded(address); embedded {
-		into.text, _ = HeldSheet(address, AskingOf(into.node).Integrity, b.quirks)
+		into.text, into.lost = HeldSheet(address, AskingOf(into.node).Integrity, b.quirks)
 		into.prepare()
 		return
 	}
@@ -423,7 +426,11 @@ func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 	} else {
 		answer, err = b.fetchSheet(ctx, address, AskingOf(into.node))
 	}
-	if err != nil || !answer.OK() {
+	if err == nil && !answer.OK() {
+		err = fmt.Errorf("the server answered %d %s", answer.Status, http.StatusText(answer.Status))
+	}
+	if err != nil {
+		into.lost = err
 		into.prepare()
 		return
 	}
