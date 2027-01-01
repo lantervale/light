@@ -177,6 +177,7 @@ class Request {
     this.cache = init.cache || (from ? from.cache : "default");
     this.redirect = oneOf(init.redirect || (from ? from.redirect : "follow"), ["follow", "error", "manual"], "redirect");
     this.keepalive = Boolean(init.keepalive === undefined ? from && from.keepalive : init.keepalive);
+    this.integrity = init.integrity === undefined ? (from ? from.integrity : "") : String(init.integrity);
     this.referrer = "about:client";
     this.referrerPolicy = "";
     this.bodyUsed = false;
@@ -238,7 +239,7 @@ const ask = (request, api, settle, watched = false) => {
   request.headers.forEach((value, name) => { headers[name] = value; });
   host("fetch", id, {
     api, method: request.method, url: request.url, headers,
-    mode: request.mode, credentials: request.credentials, redirect: request.redirect, keepalive: request.keepalive,
+    mode: request.mode, credentials: request.credentials, redirect: request.redirect, keepalive: request.keepalive, integrity: request.integrity,
     watched,
   }, new Error().stack || "", request._bytes ? shared(request._bytes) : null);
   return id;
@@ -467,7 +468,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     dispatch(this.upload, trusted(new ProgressEvent("loadend", whole)));
   }
   // _begins has the page see the answer's headers, its body having gone whole.
-  _begins({ status, statusText, url, headers }) {
+  _begins({ status, statusText, url, headers, bytes }) {
     const turn = this._turn;
     this._sentUp(this._sending.size);
     if (this._turn !== turn || this.readyState > 1) return;
@@ -477,6 +478,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this.responseURL = url;
     this._answer = new Headers(headers);
     this._total = this._answer.has("content-encoding") ? 0 : Number(this._answer.get("content-length")) || 0;
+    if (/^data:/i.test(url)) this._total = bytes.length;
     this._state(2);
   }
   // _came is told of the answer as it comes: more is what came of its body since. A listener to state 3

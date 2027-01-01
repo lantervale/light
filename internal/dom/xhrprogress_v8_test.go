@@ -145,6 +145,14 @@ func TestARequestTellsOfAnAnswerThatComesAtOnce(t *testing.T) {
 	}
 }
 
+func TestADataAddressSaysItsSize(t *testing.T) {
+	s := run(t, progressPage+`<script>get("data:text/plain,abc")</script>`)
+
+	s.frames("the end", func() bool { return strings.Contains(s.eval(`said.join(", ")`), "loadend") })
+
+	assert.Equal(t, "1, loadstart 0/0?, 2, 3, progress 3/3, 4, load 3/3, loadend 3/3", s.eval(`told()`))
+}
+
 func TestTheLastPartOfAnAnswerIsToldAsItEnds(t *testing.T) {
 	l := dial(t, `get(); told()`)
 	l.comes("aaa")

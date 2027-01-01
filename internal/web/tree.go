@@ -650,9 +650,9 @@ func JavaScriptType(media string) bool {
 func Fetched(address string) bool { return opened(address) }
 
 // Script gets the script at address for a page: its text, where it
-// came from, and why it is not run when it could not be read.
-func (l *Loader) Script(ctx context.Context, address string) (string, string, string) {
-	answer, err := l.Client.Get(asking(ctx, identity.Script), address, identity.Accept(identity.Script))
+// came from, and why it is not run when it could not be read. by is how its element asks.
+func (l *Loader) Script(ctx context.Context, address string, by Asking) (string, string, string) {
+	answer, err := l.namedBy(asking(ctx, identity.Script), address, identity.Accept(identity.Script), by)
 	switch {
 	case err != nil:
 		return "", address, err.Error()

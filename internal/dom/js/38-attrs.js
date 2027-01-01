@@ -124,7 +124,7 @@ const attrChanged = (element, space, local, oldValue) => {
     const row = attrRow(element, space, local);
     attributeChanged(element, local, oldValue, row ? row[1] : null, space || null);
   }
-  if (!space && local.startsWith("on")) forgetHandler(element, local.slice(2));
+  if (!space && local.startsWith("on")) forgetHandler(element, local.slice(2), oldValue !== null);
   if (!space && local === "nonce") nonces.delete(element);
   if (!space && local === "popover") {
     popoverAttributeChanged(element);
@@ -138,7 +138,8 @@ const attrChanged = (element, space, local, oldValue) => {
   if (space === "") slotAttributeChanged(element, local);
 };
 const putAttr = (element, space, prefix, local, value) => {
-  const old = watching || observes(element, local) ? attrRow(element, space, local) : undefined;
+  const asked = watching || local.startsWith("on") || observes(element, local);
+  const old = asked ? attrRow(element, space, local) : undefined;
   const wasOpen = isOpen(element);
   host("attribute", element[REF], "set", space, prefix || "", local, value);
   if (space === "" && local === "style") styleWritten(element, value);

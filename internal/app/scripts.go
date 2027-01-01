@@ -581,8 +581,11 @@ func (s *Screen) fetchFor(session *session, live *running, q dom.Request, done f
 // its own when nothing was sent, the row of what was sent otherwise.
 func called(ctx context.Context, client *fetch.Client, log *netlog.Log, by fetch.Call, q dom.Request) dom.Response {
 	kind := netlog.XHR
-	if q.Script {
+	switch {
+	case q.Script:
 		kind = netlog.Script
+	case q.Sheet:
+		kind = netlog.Stylesheet
 	}
 	ctx, trail := netlog.Trailed(netlog.With(ctx, log, asker(q), kind))
 	header := http.Header{}

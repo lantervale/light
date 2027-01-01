@@ -79,6 +79,8 @@ type Request struct {
 	// written to again.
 	Sending func(sent int64)
 	Reading func(head Response, read []byte)
+	// Integrity is the hashes one of which the answer has to have, "" for any answer.
+	Integrity string
 }
 
 // Response is what came of a Request: Err is why nothing did.

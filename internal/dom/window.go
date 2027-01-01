@@ -235,6 +235,9 @@ func (r *Runtime) travel(a arguments) (any, error) {
 // against a base that has no path to read it from.
 func parsed(a arguments) (any, error) {
 	reference := strings.TrimSpace(a.text(0))
+	if address, embedded := web.Embedded(reference); embedded {
+		reference = address
+	}
 	u, err := url.Parse(reference)
 	if base := a.text(1); err == nil && base != "" {
 		u, err = against(base, reference, u)

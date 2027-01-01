@@ -1,7 +1,6 @@
 package dom
 
 import (
-	"strings"
 	"sync"
 	"time"
 )
@@ -93,13 +92,4 @@ func (m *moves) tellSent(sent int64) {
 
 	m.toldSent = sent
 	m.r.enter("sending", m.id, float64(sent))
-}
-
-// lowered are the headers of an answer by the names a script reads them by.
-func lowered(header map[string]string) map[string]string {
-	out := make(map[string]string, len(header))
-	for name, value := range header {
-		out[strings.ToLower(name)] = value
-	}
-	return out
 }
