@@ -459,6 +459,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.sheetOps()
 	r.fontOps()
 	r.faceOps()
+	r.ownFontOps()
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()

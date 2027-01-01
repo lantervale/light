@@ -302,6 +302,9 @@ func TestDocumentFontsTakesTheFacesThatChromeTakes(t *testing.T) {
 		{"lighter than 400", weights("300", "500") + `await takes("16px Made");`, "1: unloaded loaded"},
 		{"300 has no heavier", weights("100", "400") + `await takes("300 16px Made");`, "1: loaded unloaded"},
 		{"heavier than 500", weights("500", "900") + `await takes("600 16px Made");`, "1: unloaded loaded"},
+		{"of the normal width", `fonts.add(new FontFace("Made", url, { stretch: "condensed" }));
+			fonts.add(new FontFace("Made", url));
+			await takes("16px Made");`, "1: unloaded loaded"},
 		{"bold", weights("400", "700") + `await takes("bold 16px Made");`, "1: unloaded loaded"},
 		{"of each family", `fonts.add(new FontFace("Made", url)); fonts.add(new FontFace("Other", url));
 			await takes("16px Made, Other");`, "2: loaded loaded"},
@@ -348,6 +351,30 @@ func TestABrokenLocalLeavesTheOtherFacesAlone(t *testing.T) {
 				log.push(other.status, text.offsetWidth > plain);`)
 
 			assert.Equal(t, status+"|true", told)
+		})
+	}
+}
+
+func TestBrokenFeaturesLeaveTheOtherFacesAlone(t *testing.T) {
+	for features, want := range map[string]string{
+		`"liga`:         `"liga"`,
+		`'li"a' 1`:      `"li\"a"`,
+		`"liga" 1 /*`:   `"liga"`,
+		`"liga", "sm`:   "error",
+		`"liga" 1; } x`: "error",
+	} {
+		t.Run(features, func(t *testing.T) {
+			told, _ := fontTold(t, `
+				const text = document.getElementById("text"), good = new FontFace("Made", url);
+				text.style.fontFamily = "sans-serif";
+				const plain = text.offsetWidth, other = new FontFace("Other", url, { featureSettings: `+"`"+features+"`"+` });
+				document.fonts.add(other);
+				await good.load();
+				document.fonts.add(good);
+				text.style.fontFamily = "Made, sans-serif";
+				log.push(other.status === "error" ? "error" : other.featureSettings, text.offsetWidth > plain);`)
+
+			assert.Equal(t, want+"|true", told)
 		})
 	}
 }

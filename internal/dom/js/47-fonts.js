@@ -19,21 +19,43 @@ const fontSettled = (face) => {
   fontsChanged(face);
 };
 
-const facesNamed = (family) => {
+const facesNamed = (family, faces) => {
   const name = family.toLowerCase();
-  return [...fontsAdded].filter((face) => fontState(face).family.toLowerCase() === name);
+  return faces.filter((face) => fontState(face).family.toLowerCase() === name);
+};
+// fontWeights are the least and the most weight of face.
+const fontWeights = (face) => {
+  const number = (word) => ({ normal: 400, auto: 400, bold: 700 }[word.toLowerCase()] || Number(word));
+  const [least, most = least] = fontState(face).said.weight.split(" ").map(number);
+  return [least, most];
 };
 // fontAway is how far the weight of face is from the one asked for, as CSS has it: the side it looks at first is
 // nearer than the whole of the other.
 const fontAway = (face, weight) => {
-  const number = (word) => ({ normal: 400, auto: 400, bold: 700 }[word.toLowerCase()] || Number(word));
-  const [least, most = least] = fontState(face).said.weight.split(" ").map(number);
+  const [least, most] = fontWeights(face);
   const lighter = weight - most, heavier = least - weight, far = 1000;
   if (lighter <= 0 && heavier <= 0) return 0;
   if (weight < 400) return lighter > 0 ? lighter : far + heavier;
   if (weight > 500) return heavier > 0 ? heavier : far + lighter;
   if (lighter > 0) return far + lighter;
   return least <= 500 ? heavier : 2 * far + heavier;
+};
+// fontWidths are font-stretch's words in percents, and fontAside how far the width of face is from the normal one:
+// a narrower one is nearer than any wider.
+const fontWidths = {
+  "ultra-condensed": 50, "extra-condensed": 62.5, condensed: 75, "semi-condensed": 87.5, normal: 100, auto: 100,
+  "semi-expanded": 112.5, expanded: 125, "extra-expanded": 150, "ultra-expanded": 200,
+};
+const fontAside = (face) => {
+  const percents = (word) => fontWidths[word.toLowerCase()] ?? parseFloat(word);
+  const [least, most = least] = fontState(face).said.stretch.split(" ").map(percents);
+  if (least <= 100 && most >= 100) return 0;
+  return most < 100 ? 100 - most : 100 + least;
+};
+// nearest are those of faces that away puts nearest.
+const nearest = (faces, away) => {
+  const least = Math.min(...faces.map(away));
+  return faces.filter((face) => away(face) === least);
 };
 // fontCovers reports whether a letter of text is in the unicode-range of face.
 const fontCovers = (face, text) => {
@@ -45,27 +67,27 @@ const fontCovers = (face, text) => {
   return points.some((point) => spans.some(([first, last]) => point >= first && point <= last));
 };
 
-// fontsFor are the faces added that text is drawn with in a font: of each of its families, those of its style
-// whose weight is nearest and which have a letter of it. families are those of its families that have any face.
+// fontsFor are the faces that text is drawn with in a font: of each of its families, those of its style
+// whose weight is nearest and which have a letter of it. families are those of its families that scripts gave
+// any face.
 const fontsFor = (font, text) => {
   const { families, weight, italic } = host("fontRead", font);
-  const faces = [], known = [];
+  const faces = [], known = [], all = fontsAll();
   for (const family of families) {
-    const named = facesNamed(family);
+    const named = facesNamed(family, all);
     if (named.length === 0) continue;
-    known.push(family);
-    const styled = named.filter((face) => /^(italic|oblique)/.test(fontState(face).said.style) === italic);
-    const some = styled.length > 0 ? styled : named;
-    const nearest = Math.min(...some.map((face) => fontAway(face, weight)));
-    faces.push(...some.filter((face) => fontAway(face, weight) === nearest && fontCovers(face, text)));
+    if (named.some((face) => fontsAdded.has(face))) known.push(family);
+    const wide = nearest(named, fontAside);
+    const styled = nearest(wide, (face) => (/^(italic|oblique)/.test(fontState(face).said.style) === italic ? 0 : 1));
+    const weighed = nearest(styled, (face) => fontAway(face, weight));
+    faces.push(...weighed.filter((face) => fontCovers(face, text)));
   }
   return { faces, families: known };
 };
 
-// FontFaceSet is document.fonts as far as light has it: the faces scripts
-// gave it, whether the fonts of the page have come, asking for those a text
-// needs, and the events of their loading. It does not list those of the
-// page's own sheets.
+// FontFaceSet is document.fonts: the faces of the page's own rules, then those
+// scripts gave it, whether the fonts of the page have come, asking for those a
+// text needs, and the events of their loading.
 class FontFaceSet extends EventTarget {
   get status() { return host("fontsLoading") > 0 ? "loading" : "loaded"; }
   get ready() {
@@ -79,12 +101,12 @@ class FontFaceSet extends EventTarget {
     }
     return fontsReady.promise;
   }
-  get size() { return fontsAdded.size; }
+  get size() { return fontsAll().length; }
   add(face) {
     if (!(face instanceof FontFace)) {
       throw new TypeError("Failed to execute 'add' on 'FontFaceSet': parameter 1 is not of type 'FontFace'.");
     }
-    if (!fontsAdded.has(face)) {
+    if (!fontsAdded.has(face) && !ownFaces().includes(face)) {
       fontsAdded.add(face);
       fontsChanged(face);
     }
@@ -102,7 +124,8 @@ class FontFaceSet extends EventTarget {
     font = String(font);
     text = String(text);
     const { faces, families } = fontsFor(font, text);
-    return faces.every((face) => face.status === "loaded") && host("fontsCheck", font, text, families.join("\n"));
+    const there = (face) => (fontState(face).own ? face.status !== "error" : face.status === "loaded");
+    return faces.every(there) && host("fontsCheck", font, text, families.join("\n"));
   }
   load(font, text = " ") {
     font = String(font);
@@ -119,17 +142,17 @@ class FontFaceSet extends EventTarget {
       return Promise.reject(error);
     }
   }
-  forEach(act, self) { for (const face of fontsAdded) act.call(self, face, face, this); }
-  has(face) { return fontsAdded.has(face); }
-  values() { return fontsAdded.values(); }
+  forEach(act, self) { for (const face of fontsAll()) act.call(self, face, face, this); }
+  has(face) { return fontsAll().includes(face); }
+  values() { return new Set(fontsAll()).values(); }
   keys() { return this.values(); }
-  entries() { return fontsAdded.entries(); }
+  entries() { return new Set(fontsAll()).entries(); }
   [Symbol.iterator]() { return this.values(); }
 }
 withHandlers(FontFaceSet.prototype, ["loading", "loadingdone", "loadingerror"]);
 
 const fontSet = new FontFaceSet();
-let fontsReady = null, fontLoads = [];
+let fontsReady = null, fontLoads = [], fontsMoving = false;
 const fontsSay = (type, fontfaces) => dispatch(fontSet, trusted(new FontFaceSetLoadEvent(type, { fontfaces })));
 const settleFonts = () => {
   if (fontsReady && !fontsReady.settled) {
@@ -142,6 +165,10 @@ const settleFonts = () => {
 // one is or that the last has just landed: a load() asked for settles
 // once its faces are there, or once nothing more is on its way.
 const fontsMoved = (loading, was) => {
+  fontsMoving = true;
+  if (fontsUsed && loading === 0 && was > 0) ownFaces();
+  fontsOwn.forEach(ownStatus);
+  fontsMoving = false;
   if (loading > 0 && was === 0) {
     if (fontsReady && fontsReady.settled) fontsReady = null;
     fontsSay("loading", []);
@@ -165,5 +192,5 @@ const fontsMoved = (loading, was) => {
   return fontLoads.length;
 };
 
-Object.defineProperty(Document.prototype, "fonts", { get() { return fontSet; }, configurable: true });
+Object.defineProperty(Document.prototype, "fonts", { get() { fontsUsed = true; return fontSet; }, configurable: true });
 define(window, { FontFaceSet });
