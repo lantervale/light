@@ -546,6 +546,7 @@ const transitionsOf = (element) => {
 // element, or on every element of the document for null.
 const animationsOf = (element) => {
   const elements = element === null ? Array.from(document.querySelectorAll("*")) : [element];
+  if (elements.length > 0) host("restyled", elements[0][REF]);
   const transitions = elements.flatMap((each) => transitionsOf(each));
   const scripted = Array.from(liveAnimations).filter((animation) => animation._shows()
     && (element === null || animation._effect._target === element));

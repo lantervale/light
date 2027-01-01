@@ -75,3 +75,26 @@ func TestAnAnimationFinishesAndTellsOfIt(t *testing.T) {
 	}
 	s.quiet()
 }
+
+// As Chrome 159: a list of animations is of the page as the script left it.
+func TestATransitionJustBegunIsListed(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><style>
+		#d { transition: opacity 100s, color 50s 1s; color: black; }
+		#d.on { opacity: 0.5; color: red; }
+		#d.none { transition: none; }
+		</style><body><div id="d">text</div>`)
+	got := s.eval(`(() => {
+		const d = document.getElementById("d"), names = (of) => of.getAnimations().map((a) => a.transitionProperty).join(" ");
+		const before = names(d);
+		d.className = "on";
+		const begun = names(d), first = d.getAnimations()[0];
+		d.className = "on none";
+		const stopped = names(d);
+		d.className = "";
+		return [before, begun, names(document), stopped, first instanceof CSSTransition].join();
+	})()`)
+	if want := ",color opacity,color opacity,,true"; got != want {
+		t.Errorf("the transitions listed:\n got %s\nwant %s", got, want)
+	}
+	s.quiet()
+}
