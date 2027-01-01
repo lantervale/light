@@ -322,6 +322,14 @@ func (c *context) Run(source, origin string) (any, error) {
 	return c.guarded(func() (*v8.Value, error) { return c.ctx.RunScript(source, origin) })
 }
 
+func (c *context) Forbid(text, wasm string) {
+	c.ctx.SetCodeGenerationErrors(text, wasm)
+	c.ctx.AllowCodeGenerationFromStrings(text == "")
+	c.ctx.AllowWasmCodeGeneration(wasm == "")
+}
+
+func (c *context) LetText(run bool) { c.ctx.AllowCodeGenerationFromStrings(run) }
+
 func (c *context) Interrupt() {
 	if !c.closed.Load() && !c.stopped.Load() {
 		c.iso.TerminateExecution()

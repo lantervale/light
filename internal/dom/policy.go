@@ -120,3 +120,46 @@ func (r *Runtime) handlerRuns(a arguments) (any, error) {
 
 	return why == nil, nil
 }
+
+// holdText has the page's scripts turn no text into code, nor compile WebAssembly, where its policy forbids it.
+func (r *Runtime) holdText() {
+	text, wasm := r.page.Policy.Evaluated(), r.page.Policy.Compiled()
+	r.textHeld = text != nil
+
+	said := func(why error) string {
+		if why == nil {
+			return ""
+		}
+
+		return why.Error()
+	}
+	if text != nil || wasm != nil {
+		r.ctx.Forbid(said(text), said(wasm))
+	}
+}
+
+// textOpens lets text become code for a use of light's own, which textCloses ends, and reports whether the
+// page's policy had it shut.
+func (r *Runtime) textOpens(arguments) (any, error) {
+	if r.textHeld {
+		r.ctx.LetText(true)
+	}
+
+	return r.textHeld, nil
+}
+
+func (r *Runtime) textCloses(arguments) (any, error) {
+	r.ctx.LetText(false)
+
+	return nothing()
+}
+
+// timerRuns reports whether a timer given a text may be set, and says why not.
+func (r *Runtime) timerRuns(arguments) (any, error) {
+	why := r.page.Policy.Evaluated()
+	if why != nil {
+		r.refused(why, r.page.Address)
+	}
+
+	return why == nil, nil
+}

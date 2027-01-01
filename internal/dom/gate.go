@@ -133,6 +133,14 @@ func (g *gate) Interrupt() { g.ctx.Interrupt() }
 
 func (g *gate) Unbounded(do func()) { g.ctx.Unbounded(do) }
 
+func (g *gate) Forbid(text, wasm string) {
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Forbid(text, wasm) }) })
+}
+
+func (g *gate) LetText(run bool) {
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.LetText(run) }) })
+}
+
 func (g *gate) Allowed(limit time.Duration, do func()) { g.ctx.Allowed(limit, do) }
 
 func (g *gate) Outside(bytes int64) {

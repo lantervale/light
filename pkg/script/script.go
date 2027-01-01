@@ -55,6 +55,13 @@ type Context interface {
 	// whose default export is what a JSON text says.
 	Module(source, address string) (Module, error)
 	JSON(text, address string) (Module, error)
+	// Forbid has the scripts turn no text into code, by eval and its like, and
+	// compile no WebAssembly, each where its error's message is not "". What Run
+	// and Module are given is not held.
+	Forbid(text, wasm string)
+	// LetText lets the scripts turn text into code, or no longer, whatever
+	// Forbid said: for the host to open the way round a use of its own.
+	LetText(run bool)
 	// Interrupt stops the script that is running, from any goroutine.
 	Interrupt()
 	// Pause stops the clock of the script that is running, from a

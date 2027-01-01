@@ -50,3 +50,14 @@ func inline(doing string, d directive, hash string) string {
 		"'unsafe-inline' keyword, a hash ('%s'), or a nonce ('nonce-...') is required to enable inline execution.",
 		doing, d.written, hash)
 }
+
+func refusedEvaluated(d directive) error {
+	return &RefusedError{text: "Evaluating a string as JavaScript violates the following Content Security Policy " +
+		"directive because 'unsafe-eval' is not an allowed source of script: " + d.written + "\"."}
+}
+
+func refusedCompiled(d directive) error {
+	return &RefusedError{text: "Compiling or instantiating WebAssembly module violates the following Content " +
+		"Security policy directive because 'unsafe-eval' is not an allowed source of script in the following " +
+		"Content Security Policy directive: \"" + d.written + "\"."}
+}

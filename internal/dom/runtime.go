@@ -419,6 +419,8 @@ type Runtime struct {
 	spaceLeft *ui.Node
 	// askers are the scripts that ran, by their address, as the policy let them in (policy.go).
 	askers map[string]policy.Script
+	// textHeld is whether the page's policy lets no text become code (holdText).
+	textHeld bool
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them.
 	breaking *ui.Node
@@ -572,6 +574,7 @@ func (r *Runtime) Start() {
 func (r *Runtime) start() {
 	r.starting = true
 	r.watchImagesIn(r.tree.Root())
+	r.holdText()
 	prepared := r.parsedScripts()
 	for _, s := range r.page.Scripts {
 		if s.Node != nil && prepared[s.Node] {
