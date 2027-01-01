@@ -73,10 +73,10 @@ func (r *Runtime) receiveFrom(from *Runtime, n *webdom.Node) {
 // deep, made for the document to, which r keeps: the kin copies it,
 // and the copy is r's from the start.
 func (r *Runtime) copiedFor(to, n *webdom.Node, deep bool) (any, error) {
-	if r.made++; r.made > maxNodes {
-		return nil, errTooManyNodes
-	}
 	from := r.keeper(n)
+	if err := r.makes(from.nodesInCopy(n, deep)); err != nil {
+		return nil, err
+	}
 	c := from.copyOf(n, deep)
 	if from != r {
 		r.receiveFrom(from, c)

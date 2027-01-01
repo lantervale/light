@@ -551,6 +551,14 @@ func (c *context) Outside(bytes int64) {
 	c.outside = bytes
 }
 
+func (c *context) Collect() {
+	if c.ctx == nil {
+		return
+	}
+
+	c.iso.LowMemoryNotification()
+}
+
 func (c *context) Unbounded(do func()) { c.Allowed(noBudget, do) }
 
 func (c *context) Allowed(limit time.Duration, do func()) {

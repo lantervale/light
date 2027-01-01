@@ -2,7 +2,6 @@ package dom
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -352,13 +351,11 @@ func spaceName(n *webdom.Node) string {
 	}
 }
 
-var errTooManyNodes = fmt.Errorf("light: the page's scripts made more than %d nodes", maxNodes)
-
 // create is a new element of a tag, in a namespace when one is named,
 // or a fragment.
 func (r *Runtime) create(a arguments) (any, error) {
-	if r.made++; r.made > maxNodes {
-		return nil, errTooManyNodes
+	if err := r.makes(1); err != nil {
+		return nil, err
 	}
 	tag := a.text(0)
 	if tag == fragmentTag {
@@ -384,15 +381,15 @@ func (r *Runtime) createNamed(a arguments) (any, error) {
 }
 
 func (r *Runtime) createText(a arguments) (any, error) {
-	if r.made++; r.made > maxNodes {
-		return nil, errTooManyNodes
+	if err := r.makes(1); err != nil {
+		return nil, err
 	}
 	return r.own(webdom.NewOfKind(webdom.KindText, "", a.text(0)), a, 1), nil
 }
 
 func (r *Runtime) createComment(a arguments) (any, error) {
-	if r.made++; r.made > maxNodes {
-		return nil, errTooManyNodes
+	if err := r.makes(1); err != nil {
+		return nil, err
 	}
 	return r.own(webdom.NewOfKind(webdom.KindComment, "", a.text(0)), a, 1), nil
 }
@@ -477,10 +474,11 @@ func (r *Runtime) remove(n *webdom.Node, _ arguments) (any, error) {
 }
 
 func (r *Runtime) clone(n *webdom.Node, a arguments) (any, error) {
-	if r.made++; r.made > maxNodes {
-		return nil, errTooManyNodes
+	deep := a.flag(1)
+	if err := r.makes(r.nodesInCopy(n, deep)); err != nil {
+		return nil, err
 	}
-	c := r.copyOf(n, a.flag(1))
+	c := r.copyOf(n, deep)
 	if d := r.home(n); d != nil {
 		r.adopt(c, d)
 	}
@@ -620,7 +618,12 @@ func (r *Runtime) fragment(a arguments) (any, error) {
 		made, err := r.markupIn(a.text(0), within)
 		return r.refs(made), err
 	}
-	return r.refs(r.markup(a.text(0), webdom.Within{Name: a.text(1)})), nil
+	made := r.markup(a.text(0), webdom.Within{Name: a.text(1)})
+	if err := r.makes(r.nodesInAll(made)); err != nil {
+		return nil, err
+	}
+
+	return r.refs(made), nil
 }
 
 // markup is markup read as the children of an element. Its scripts never
