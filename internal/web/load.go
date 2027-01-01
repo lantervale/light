@@ -597,7 +597,7 @@ func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.Req
 		}
 	}
 
-	answer, err := l.shared(asked, address, identity.Accept(identity.Image), modifiers.CrossOrigin)
+	answer, err := l.shared(asked, address, identity.Accept(identity.Image), fetch.ModeCORS, credentialsOf(modifiers))
 	if err != nil {
 		return nil, err
 	}
@@ -605,7 +605,7 @@ func (l *Loader) PictureAs(ctx context.Context, address string, modifiers ui.Req
 	if err != nil {
 		return nil, err
 	}
-	if err = checkIntegrity(modifiers.Integrity, data); err != nil {
+	if err = CheckIntegrity(modifiers.Integrity, data); err != nil {
 		return nil, err
 	}
 	return data, nil
@@ -623,19 +623,24 @@ func (l *Loader) originOf(page *url.URL) string {
 	return fetch.OriginOf(page)
 }
 
+// credentialsOf are those a url()'s cross-origin() says.
+func credentialsOf(modifiers ui.RequestModifiers) fetch.Credentials {
+	if modifiers.CrossOrigin == ui.CrossOriginUseCredentials {
+		return fetch.CredentialsInclude
+	}
+	return fetch.CredentialsSameOrigin
+}
+
 // shared gets what is at address as a script's fetch would, so that the page ctx is by
 // may read it: another origin's answer is a *fetch.BlockedError unless it shares it.
-func (l *Loader) shared(ctx context.Context, address, accept string, mode ui.CrossOrigin) (*fetch.Answer, error) {
-	credentials := fetch.CredentialsSameOrigin
-	if mode == ui.CrossOriginUseCredentials {
-		credentials = fetch.CredentialsInclude
-	}
+func (l *Loader) shared(ctx context.Context, address, accept string, mode fetch.Mode, credentials fetch.Credentials,
+) (*fetch.Answer, error) {
 	call := fetch.Call{
 		Method:      http.MethodGet,
 		Address:     address,
 		Header:      http.Header{"Accept": {accept}},
 		Page:        fetch.PageOf(ctx),
-		Mode:        fetch.ModeCORS,
+		Mode:        mode,
 		Credentials: credentials,
 	}
 	if l.Frame != nil {

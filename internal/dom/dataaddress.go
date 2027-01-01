@@ -1,20 +1,17 @@
 package dom
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/fetch"
 )
 
-var errNotHeld = errors.New("its data: address is not well written")
-
 // heldBy is what the data: address of a request holds, whatever the method.
 func heldBy(q Request) Response {
-	answer, well := web.Held(q.Address)
-	if !well {
-		return Response{Err: errNotHeld}
+	answer, err := web.Held(q.Address)
+	if err != nil {
+		return Response{Err: err}
 	}
 
 	response := Response{
@@ -29,15 +26,15 @@ func heldBy(q Request) Response {
 	if q.Method == http.MethodHead {
 		response.Text, response.Body = "", nil
 	}
-	return response
+	return q.checked(response)
 }
 
 // heldSheet is the sheet the data: address of a link holds, whose own references are read from the
 // page's address.
 func (r *Runtime) heldSheet(q Request) Response {
-	text, well := web.HeldSheet(q.Address, r.tree.Quirks())
-	if !well {
-		return Response{Err: errNotHeld}
+	text, err := web.HeldSheet(q.Address, q.Integrity, r.tree.Quirks())
+	if err != nil {
+		return Response{Err: err}
 	}
 	return Response{Status: http.StatusOK, Address: r.references(), Text: text}
 }

@@ -217,7 +217,7 @@ func (r *Runtime) relink(st *sheet, next *ui.Sheet) {
 		r.unlinking(st)
 		st.href, st.loaded = address, false
 		r.sheets.loading++
-		q := Request{Method: methodGet, Address: address, Sheet: true}
+		q := Request{Method: methodGet, Address: address, Sheet: true}.by(n)
 		st.stop = r.requestSheet(q, media, func(answer Response, prepared *css.PreparedSheet) {
 			if r.sheets.by[n] != st || st.href != address || st.stop == nil {
 				return

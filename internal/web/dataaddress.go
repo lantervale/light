@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"mime"
 	"net/http"
 	"strings"
@@ -30,11 +31,13 @@ func Embedded(ref string) (string, bool) {
 	return dataScheme + breaks.Replace(ref[len(dataScheme):]), true
 }
 
-// Held is the answer a data: address holds, false for one that is not well written.
-func Held(address string) (*fetch.Answer, bool) {
+var errNotHeld = errors.New("its data: address is not well written")
+
+// Held is the answer a data: address holds, an error for one that is not well written.
+func Held(address string) (*fetch.Answer, error) {
 	media, data, held := content.Data(address)
 	if !held {
-		return nil, false
+		return nil, errNotHeld
 	}
 
 	address, _, _ = strings.Cut(address, "#")
@@ -43,19 +46,23 @@ func Held(address string) (*fetch.Answer, bool) {
 		Status:  http.StatusOK,
 		Header:  http.Header{typeHeader: {media}},
 		Body:    data,
-	}, true
+	}, nil
 }
 
-// HeldSheet is the text of the sheet a data: address holds, false for one that is not well written. A
-// type other than CSS's holds an empty one, but in a page in quirks mode.
-func HeldSheet(address string, quirks bool) (string, bool) {
-	answer, held := Held(address)
-	if !held {
-		return "", false
+// HeldSheet is the text of the sheet a data: address holds, an error for one that is not well written
+// or is not what integrity says. A type other than CSS's holds an empty one, but in a page in quirks
+// mode.
+func HeldSheet(address, integrity string, quirks bool) (string, error) {
+	answer, err := Held(address)
+	if err != nil {
+		return "", err
+	}
+	if err = CheckIntegrity(integrity, answer.Body); err != nil {
+		return "", err
 	}
 	media, _, _ := mime.ParseMediaType(answer.Header.Get(typeHeader))
 	if media != cssType && !quirks {
-		return "", true
+		return "", nil
 	}
-	return cut(answer.Code()), true
+	return cut(answer.Code()), nil
 }
