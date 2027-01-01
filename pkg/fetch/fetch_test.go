@@ -346,6 +346,11 @@ func TestEveryAddressOfACheckedRequestIsAskedBeforeItIsSent(t *testing.T) {
 		t.Fatalf("checked and let through: %v %v, asked %v", a, err, asked)
 	}
 	asked = nil
+	twice := fetch.Checked(fetch.Checked(t.Context(), check("/found")), check(""))
+	if _, err = c.Get(twice, srv.URL+"/found", "*/*"); !errors.Is(err, refuse) || len(asked) != 1 {
+		t.Fatalf("refused by the first of two checks: %v, asked %v", err, asked)
+	}
+	asked = nil
 	if _, err = c.Get(fetch.Checked(t.Context(), check("/found")), srv.URL+"/found", "*/*"); !errors.Is(err, refuse) {
 		t.Fatalf("refused at its first address: %v", err)
 	}

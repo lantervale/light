@@ -1,0 +1,881 @@
+[
+ {
+  "name": "none",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "four, script-src 'self'",
+  "policy": [
+   "script-src 'self'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, script-src 'none'",
+  "policy": [
+   "script-src 'none'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src",
+  "policy": [
+   "script-src"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src 'unsafe-inline'",
+  "policy": [
+   "script-src 'unsafe-inline'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "four, script-src FAR",
+  "policy": [
+   "script-src FAR"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "b"
+ },
+ {
+  "name": "four, script-src data:",
+  "policy": [
+   "script-src data:"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "data"
+ },
+ {
+  "name": "four, script-src *",
+  "policy": [
+   "script-src *"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b"
+ },
+ {
+  "name": "four, script-src http:",
+  "policy": [
+   "script-src http:"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b"
+ },
+ {
+  "name": "four, script-src https:",
+  "policy": [
+   "script-src https:"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, default-src 'self'",
+  "policy": [
+   "default-src 'self'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, default-src 'none'; script-src 'unsafe-inline'",
+  "policy": [
+   "default-src 'none'; script-src 'unsafe-inline'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "four, script-src 'none'; script-src-elem 'self'",
+  "policy": [
+   "script-src 'none'; script-src-elem 'self'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, script-src-attr 'none'",
+  "policy": [
+   "script-src-attr 'none'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "four, script-src NEAR/a.js",
+  "policy": [
+   "script-src NEAR/a.js"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, script-src NEAR/other.js",
+  "policy": [
+   "script-src NEAR/other.js"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src NEAR/dir/",
+  "policy": [
+   "script-src NEAR/dir/"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src 127.0.0.1",
+  "policy": [
+   "script-src 127.0.0.1"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src 127.0.0.1:*",
+  "policy": [
+   "script-src 127.0.0.1:*"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b"
+ },
+ {
+  "name": "four, script-src *:*",
+  "policy": [
+   "script-src *:*"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b"
+ },
+ {
+  "name": "four, script-src 'self' 'none'",
+  "policy": [
+   "script-src 'self' 'none'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, img-src 'none'",
+  "policy": [
+   "img-src 'none'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "four, SCRIPT-SRC 'SELF'",
+  "policy": [
+   "SCRIPT-SRC 'SELF'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, script-src 'self'; script-src *",
+  "policy": [
+   "script-src 'self'; script-src *"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, script-src 'sha256-WF1Ai6Q6bRtz2R9/2pnuJU33C0010U3uDdt29aBbv/Y='",
+  "policy": [
+   "script-src 'sha256-WF1Ai6Q6bRtz2R9/2pnuJU33C0010U3uDdt29aBbv/Y='"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "four, script-src 'unsafe-inline' 'sha256-WF1Ai6Q6bRtz2R9/2pnuJU33C0010U3uDdt29aBbv/Y='",
+  "policy": [
+   "script-src 'unsafe-inline' 'sha256-WF1Ai6Q6bRtz2R9/2pnuJU33C0010U3uDdt29aBbv/Y='"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "four, script-src 'strict-dynamic'",
+  "policy": [
+   "script-src 'strict-dynamic'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src 'strict-dynamic' 'unsafe-inline' *",
+  "policy": [
+   "script-src 'strict-dynamic' 'unsafe-inline' *"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, default-src 'unsafe-inline'; script-src-elem data:",
+  "policy": [
+   "default-src 'unsafe-inline'; script-src-elem data:"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "data"
+ },
+ {
+  "name": "four, script-src self",
+  "policy": [
+   "script-src self"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, script-src 'unsafe-eval'",
+  "policy": [
+   "script-src 'unsafe-eval'"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "four, two headers",
+  "policy": [
+   "script-src 'self' 'unsafe-inline'",
+   "script-src 'self' FAR"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, two in one header",
+  "policy": [
+   "script-src 'self' 'unsafe-inline', script-src 'self' FAR"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "four, tab and upper sha",
+  "policy": [
+   "script-src\t'SHA256-WF1Ai6Q6bRtz2R9/2pnuJU33C0010U3uDdt29aBbv/Y='"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "four, url-safe sha",
+  "policy": [
+   "script-src 'sha256-WF1Ai6Q6bRtz2R9_2pnuJU33C0010U3uDdt29aBbv_Y='"
+  ],
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "nonced, script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, script-src 'nonce-N' 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-inline'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, script-src 'nonce-n'",
+  "policy": [
+   "script-src 'nonce-n'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "nonced, script-src 'NONCE-N'",
+  "policy": [
+   "script-src 'NONCE-N'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, script-src 'nonce-N' 'strict-dynamic'",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, script-src 'nonce-N' 'self'",
+  "policy": [
+   "script-src 'nonce-N' 'self'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, default-src 'nonce-N'",
+  "policy": [
+   "default-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "nonced, script-src 'none' 'nonce-N'",
+  "policy": [
+   "script-src 'none' 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">document.title+=' inline'</script><script>document.title+=' bare'</script><script nonce=\"X\">document.title+=' wrong'</script><script nonce=\"N\" src=\"/a.js\"></script><script nonce=\"N\" src=\"FAR/b.js\"></script><script nonce=\"N\" src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "a nonce in an element with a script in an attribute",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\" data-x=\"<script\">document.title+=' dangling'</script><script nonce=\"N\" data-x=\"<b\">document.title+=' fine'</script>",
+  "ran": "fine"
+ },
+ {
+  "name": "added, script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">const add=(w)=>{const s=document.createElement(\"script\");w(s);document.body.append(s)};\nadd(s=>s.src=\"/a.js\");add(s=>s.src=\"FAR/b.js\");add(s=>s.src=\"data:text/javascript,document.title+=' data'\");add(s=>s.text=\"document.title+=' inline'\");add(s=>{s.nonce=\"N\";s.text=\"document.title+=' nonced'\"});add(s=>{s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' attribute'\"})</script>",
+  "ran": "attribute nonced"
+ },
+ {
+  "name": "added, script-src 'nonce-N' 'strict-dynamic'",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script nonce=\"N\">const add=(w)=>{const s=document.createElement(\"script\");w(s);document.body.append(s)};\nadd(s=>s.src=\"/a.js\");add(s=>s.src=\"FAR/b.js\");add(s=>s.src=\"data:text/javascript,document.title+=' data'\");add(s=>s.text=\"document.title+=' inline'\");add(s=>{s.nonce=\"N\";s.text=\"document.title+=' nonced'\"});add(s=>{s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' attribute'\"})</script>",
+  "ran": "a attribute b data inline nonced"
+ },
+ {
+  "name": "added, script-src 'nonce-N' 'self'",
+  "policy": [
+   "script-src 'nonce-N' 'self'"
+  ],
+  "body": "<script nonce=\"N\">const add=(w)=>{const s=document.createElement(\"script\");w(s);document.body.append(s)};\nadd(s=>s.src=\"/a.js\");add(s=>s.src=\"FAR/b.js\");add(s=>s.src=\"data:text/javascript,document.title+=' data'\");add(s=>s.text=\"document.title+=' inline'\");add(s=>{s.nonce=\"N\";s.text=\"document.title+=' nonced'\"});add(s=>{s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' attribute'\"})</script>",
+  "ran": "a attribute nonced"
+ },
+ {
+  "name": "added, script-src 'nonce-N' FAR data:",
+  "policy": [
+   "script-src 'nonce-N' FAR data:"
+  ],
+  "body": "<script nonce=\"N\">const add=(w)=>{const s=document.createElement(\"script\");w(s);document.body.append(s)};\nadd(s=>s.src=\"/a.js\");add(s=>s.src=\"FAR/b.js\");add(s=>s.src=\"data:text/javascript,document.title+=' data'\");add(s=>s.text=\"document.title+=' inline'\");add(s=>{s.nonce=\"N\";s.text=\"document.title+=' nonced'\"});add(s=>{s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' attribute'\"})</script>",
+  "ran": "attribute b data nonced"
+ },
+ {
+  "name": "added, script-src 'nonce-N' 'strict-dynamic' 'self' FAR",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic' 'self' FAR"
+  ],
+  "body": "<script nonce=\"N\">const add=(w)=>{const s=document.createElement(\"script\");w(s);document.body.append(s)};\nadd(s=>s.src=\"/a.js\");add(s=>s.src=\"FAR/b.js\");add(s=>s.src=\"data:text/javascript,document.title+=' data'\");add(s=>s.text=\"document.title+=' inline'\");add(s=>{s.nonce=\"N\";s.text=\"document.title+=' nonced'\"});add(s=>{s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' attribute'\"})</script>",
+  "ran": "a attribute b data inline nonced"
+ },
+ {
+  "name": "integrity in the policy",
+  "policy": [
+   "script-src 'sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk='"
+  ],
+  "body": "<script src=\"/a.js\" integrity=\"sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk=\"></script><script src=\"/a.js\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "integrity, one of two not in the policy",
+  "policy": [
+   "script-src 'sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk='"
+  ],
+  "body": "<script src=\"/a.js\" integrity=\"sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk= sha256-k5Apjz+wxbFgSYk115yxOa7yjhxHNYtLu6YYYrnCblk=\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "integrity with strict-dynamic",
+  "policy": [
+   "script-src 'strict-dynamic' 'sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk='"
+  ],
+  "body": "<script src=\"/a.js\" integrity=\"sha256-aR3o2brgkiL4OQbcdaUdUlDkSCcXAJkkmOhNKegnUZk=\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "redirected, script-src NEAR",
+  "policy": [
+   "script-src NEAR"
+  ],
+  "body": "<script src=\"/to-far\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "redirected, script-src NEAR FAR",
+  "policy": [
+   "script-src NEAR FAR"
+  ],
+  "body": "<script src=\"/to-far\"></script>",
+  "ran": "b"
+ },
+ {
+  "name": "redirected, script-src NEAR FAR/other.js",
+  "policy": [
+   "script-src NEAR FAR/other.js"
+  ],
+  "body": "<script src=\"/to-far\"></script>",
+  "ran": "b"
+ },
+ {
+  "name": "redirected, script-src NEAR/to-far FAR/other/",
+  "policy": [
+   "script-src NEAR/to-far FAR/other/"
+  ],
+  "body": "<script src=\"/to-far\"></script>",
+  "ran": "b"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, script-src 'unsafe-inline'",
+  "policy": [
+   "script-src 'unsafe-inline'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function onerror onload script set"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N' 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-inline'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N' 'sha256-UdW1SJ/0c573it9BfTev4uWEDqmFZSiw4cTUO+d0hCI='",
+  "policy": [
+   "script-src 'nonce-N' 'sha256-UdW1SJ/0c573it9BfTev4uWEDqmFZSiw4cTUO+d0hCI='"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N' 'unsafe-hashes' 'sha256-UdW1SJ/0c573it9BfTev4uWEDqmFZSiw4cTUO+d0hCI='",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-hashes' 'sha256-UdW1SJ/0c573it9BfTev4uWEDqmFZSiw4cTUO+d0hCI='"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function onload script"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N'; script-src-attr 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N'; script-src-attr 'unsafe-inline'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function onerror onload script set"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N'; script-src-attr 'none'",
+  "policy": [
+   "script-src 'nonce-N'; script-src-attr 'none'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, script-src 'nonce-N' 'strict-dynamic'",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, script-src-attr 'none'",
+  "policy": [
+   "script-src-attr 'none'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "handlers, default-src 'nonce-N'; script-src-elem 'nonce-N'",
+  "policy": [
+   "default-src 'nonce-N'; script-src-elem 'nonce-N'"
+  ],
+  "body": "<body onload=\"document.title+=' onload'\"><img src=\"data:,\" onerror=\"document.title+=' onerror'\"><script nonce=\"N\">document.title+=' script';const d=document.createElement(\"p\");d.setAttribute(\"onclick\",\"document.title+=' set'\");d.click();d.onclick=()=>document.title+=' function';d.click()</script>",
+  "ran": "function script"
+ },
+ {
+  "name": "link, script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "script"
+ },
+ {
+  "name": "link, script-src 'unsafe-inline'",
+  "policy": [
+   "script-src 'unsafe-inline'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "link script"
+ },
+ {
+  "name": "link, script-src 'nonce-N' 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-inline'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "script"
+ },
+ {
+  "name": "link, script-src 'nonce-N' 'sha256-tYC19EbOL2UHO2cRyb91ejMtJPpBr58Hu5AAU2oDkTQ='",
+  "policy": [
+   "script-src 'nonce-N' 'sha256-tYC19EbOL2UHO2cRyb91ejMtJPpBr58Hu5AAU2oDkTQ='"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "script"
+ },
+ {
+  "name": "link, script-src 'nonce-N' 'unsafe-hashes' 'sha256-tYC19EbOL2UHO2cRyb91ejMtJPpBr58Hu5AAU2oDkTQ='",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-hashes' 'sha256-tYC19EbOL2UHO2cRyb91ejMtJPpBr58Hu5AAU2oDkTQ='"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "link script"
+ },
+ {
+  "name": "link, script-src 'nonce-N'; script-src-elem 'nonce-N' 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N'; script-src-elem 'nonce-N' 'unsafe-inline'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "script"
+ },
+ {
+  "name": "link, script-src 'nonce-N'; script-src-attr 'unsafe-inline'",
+  "policy": [
+   "script-src 'nonce-N'; script-src-attr 'unsafe-inline'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "script"
+ },
+ {
+  "name": "link, script-src 'none'; script-src-elem 'unsafe-inline'",
+  "policy": [
+   "script-src 'none'; script-src-elem 'unsafe-inline'"
+  ],
+  "body": "<a id=\"l\" href=\"javascript:void(document.title+=' link')\">x</a><script nonce=\"N\">document.title+=' script';document.getElementById(\"l\").click()</script>",
+  "ran": "link script"
+ },
+ {
+  "name": "modules, script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "far-m m root"
+ },
+ {
+  "name": "modules, script-src 'self'",
+  "policy": [
+   "script-src 'self'"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "m2"
+ },
+ {
+  "name": "modules, script-src 'nonce-N' 'strict-dynamic'",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "far-m m root"
+ },
+ {
+  "name": "modules, script-src 'nonce-N' FAR",
+  "policy": [
+   "script-src 'nonce-N' FAR"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "far-m m root"
+ },
+ {
+  "name": "modules, script-src 'unsafe-inline'",
+  "policy": [
+   "script-src 'unsafe-inline'"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "bare"
+ },
+ {
+  "name": "modules, script-src 'unsafe-inline' 'self'",
+  "policy": [
+   "script-src 'unsafe-inline' 'self'"
+  ],
+  "body": "<script type=\"module\" nonce=\"N\">import \"/m.js\";document.title+=' root'</script><script type=\"module\" nonce=\"N\" src=\"FAR/m.js\"></script><script type=\"module\">document.title+=' bare'</script><script type=\"module\" src=\"/m2.js\"></script>",
+  "ran": "bare m m2 root"
+ },
+ {
+  "name": "import(), script-src 'nonce-N'",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">import(\"/m.js\").catch(()=>document.title+=' refused-near');import(\"data:text/javascript,document.title+=' data'\").catch(()=>document.title+=' refused-data')</script>",
+  "ran": "data m"
+ },
+ {
+  "name": "import(), script-src 'nonce-N' 'self'",
+  "policy": [
+   "script-src 'nonce-N' 'self'"
+  ],
+  "body": "<script nonce=\"N\">import(\"/m.js\").catch(()=>document.title+=' refused-near');import(\"data:text/javascript,document.title+=' data'\").catch(()=>document.title+=' refused-data')</script>",
+  "ran": "data m"
+ },
+ {
+  "name": "import(), script-src 'nonce-N' 'strict-dynamic'",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script nonce=\"N\">import(\"/m.js\").catch(()=>document.title+=' refused-near');import(\"data:text/javascript,document.title+=' data'\").catch(()=>document.title+=' refused-data')</script>",
+  "ran": "data m"
+ },
+ {
+  "name": "import(), script-src 'unsafe-inline' data:",
+  "policy": [
+   "script-src 'unsafe-inline' data:"
+  ],
+  "body": "<script nonce=\"N\">import(\"/m.js\").catch(()=>document.title+=' refused-near');import(\"data:text/javascript,document.title+=' data'\").catch(()=>document.title+=' refused-data')</script>",
+  "ran": "data refused-near"
+ },
+ {
+  "name": "an import map, script-src 'nonce-N' 'self'",
+  "policy": [
+   "script-src 'nonce-N' 'self'"
+  ],
+  "body": "<script type=\"importmap\">{\"imports\":{\"x\":\"/m.js\"}}</script><script nonce=\"N\" type=\"module\">import(\"x\").then(()=>{},()=>document.title+=' unmapped')</script>",
+  "ran": "unmapped"
+ },
+ {
+  "name": "an import map, script-src 'nonce-N' 'self' 'sha256-DHkgIfC8jykSxBxWTQ2Fmg9B8UkLnFX8l3eAIc1DR/Q='",
+  "policy": [
+   "script-src 'nonce-N' 'self' 'sha256-DHkgIfC8jykSxBxWTQ2Fmg9B8UkLnFX8l3eAIc1DR/Q='"
+  ],
+  "body": "<script type=\"importmap\">{\"imports\":{\"x\":\"/m.js\"}}</script><script nonce=\"N\" type=\"module\">import(\"x\").then(()=>{},()=>document.title+=' unmapped')</script>",
+  "ran": "m"
+ },
+ {
+  "name": "meta, after a script",
+  "head": "<script>document.title+=' before'</script><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\"><script>document.title+=' after'</script>",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a before"
+ },
+ {
+  "name": "meta, in the body",
+  "body": "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\"><script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "meta, and header",
+  "policy": [
+   "script-src 'self' 'unsafe-inline'"
+  ],
+  "head": "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self' FAR\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a"
+ },
+ {
+  "name": "meta, two",
+  "head": "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self' 'unsafe-inline'\"><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'unsafe-inline'\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "meta, two in one",
+  "head": "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self' 'unsafe-inline', script-src 'unsafe-inline'\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "inline"
+ },
+ {
+  "name": "meta, report-only",
+  "head": "<meta http-equiv=\"Content-Security-Policy-Report-Only\" content=\"script-src 'none'\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "meta, spaced name",
+  "head": "<meta http-equiv=\" content-security-policy \" content=\"script-src 'none'\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "meta, upper name",
+  "head": "<meta http-equiv=\"CONTENT-SECURITY-POLICY\" content=\"script-src 'none'\">",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "meta, in a template",
+  "head": "<template><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\"></template>",
+  "body": "<script>document.title+=' inline'</script><script src=\"/a.js\"></script><script src=\"FAR/b.js\"></script><script src=\"data:text/javascript,document.title+=' data'\"></script>",
+  "ran": "a b data inline"
+ },
+ {
+  "name": "meta, added by a script, in the body",
+  "body": "<script>const e=document.createElement(\"meta\");e.httpEquiv=\"Content-Security-Policy\";e.content=\"script-src 'none'\";document.body.append(e);const s=document.createElement(\"script\");s.text=\"document.title+=' later'\";document.body.append(s)</script>",
+  "ran": "later"
+ },
+ {
+  "name": "meta, a handler before it",
+  "head": "<script>onload=()=>{document.title+=' load';const s=document.createElement('script');s.text=\"document.title+=' later'\";document.body.append(s)}</script><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">",
+  "body": "<p>",
+  "ran": "load"
+ },
+ {
+  "name": "events of what is refused",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">for(const k of[\"load\",\"error\"])addEventListener(k,e=>{if(e.target.id)document.title+=' '+e.target.id+'-'+k},true)</script><script id=\"src\" src=\"/a.js\"></script><script id=\"inline\">1</script><script id=\"module\" type=\"module\" src=\"/m.js\"></script><script nonce=\"N\">const mk=(i,f)=>{const s=document.createElement(\"script\");s.id=i;f(s);document.body.append(s)};mk(\"added\",s=>s.src=\"/a.js\");mk(\"text\",s=>s.text=\"1\")</script>",
+  "ran": "added-error module-error src-error"
+ },
+ {
+  "name": "svg",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<svg><script>document.title+=' bare'</script><script nonce=\"N\">document.title+=' nonced'</script><script href=\"/a.js\"></script></svg>",
+  "ran": "nonced"
+ },
+ {
+  "name": "a nonce a script changed",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\">const mk=(f)=>{const s=document.createElement(\"script\");f(s);document.body.append(s)};mk(s=>{s.setAttribute(\"nonce\",\"N\");s.nonce=\"X\";s.text=\"document.title+=' changed'\"});mk(s=>{s.nonce=\"X\";s.setAttribute(\"nonce\",\"N\");s.text=\"document.title+=' written'\"});mk(s=>{s.nonce=\"N\";s.removeAttribute(\"nonce\");s.text=\"document.title+=' removed'\"});document.title+=' script'</script>",
+  "ran": "removed script written"
+ },
+ {
+  "name": "import(), strict-dynamic and a hash",
+  "policy": [
+   "script-src 'strict-dynamic' 'sha256-rGSxFOYNtG0mHHjVkfc+3xKGfn+F7l4OgkiFgZrwFVw='"
+  ],
+  "body": "<script>import('/m.js').catch(()=>document.title+=' refused')</script>",
+  "ran": "refused"
+ },
+ {
+  "name": "modules, strict-dynamic and a hash",
+  "policy": [
+   "script-src 'strict-dynamic' 'sha256-N97CV1J1b+y4t6/W6z3uaNJKzEIAH0w0MEHkMGo3oow='"
+  ],
+  "body": "<script type=\"module\">import '/m.js';document.title+=' root'</script>",
+  "ran": ""
+ },
+ {
+  "name": "import(), from a far script",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\" src=\"/imports.js\"></script>",
+  "ran": "m"
+ },
+ {
+  "name": "import(), from an added script",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script nonce=\"N\">const s=document.createElement(\"script\");s.src=\"/imports.js\";document.body.append(s)</script>",
+  "ran": "m"
+ },
+ {
+  "name": "import(), from a script let in by its address",
+  "policy": [
+   "script-src NEAR/imports.js"
+  ],
+  "body": "<script src=\"/imports.js\"></script>",
+  "ran": "refused"
+ },
+ {
+  "name": "a module refused, then let in",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script type=\"module\" src=\"/m.js\"></script><script nonce=\"N\" type=\"module\" src=\"/m.js\"></script>",
+  "ran": "m"
+ },
+ {
+  "name": "a module let in, then refused",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "body": "<script nonce=\"N\" type=\"module\" src=\"/m.js\"></script><script type=\"module\" src=\"/m.js\"></script>",
+  "ran": "m"
+ },
+ {
+  "name": "a module's import",
+  "policy": [
+   "script-src 'self' 'nonce-N'"
+  ],
+  "body": "<script type=\"module\" src=\"/far-import.js\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "modules, an integrity map",
+  "policy": [
+   "script-src 'nonce-N' 'sha256-+6ZG230llnUfpgLjKAUUgd7i64n8XFI2cPg6SJgrLww='"
+  ],
+  "body": "<script nonce=\"N\" type=\"importmap\">{\"integrity\":{\"/m.js\":\"sha256-+6ZG230llnUfpgLjKAUUgd7i64n8XFI2cPg6SJgrLww=\"}}</script><script type=\"module\" src=\"/m.js\"></script>",
+  "ran": "m"
+ },
+ {
+  "name": "written later in an empty script",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "body": "<script id=\"e\"></script><script nonce=\"N\">document.getElementById(\"e\").text=\"document.title+=' filled'\"</script>",
+  "ran": "filled"
+ },
+ {
+  "name": "redirected, added",
+  "policy": [
+   "script-src 'nonce-N' NEAR"
+  ],
+  "body": "<script nonce=\"N\">const s=document.createElement(\"script\");s.src=\"/to-far\";s.onerror=()=>document.title+=' error';document.body.append(s)</script>",
+  "ran": "error"
+ },
+ {
+  "name": "redirected, a module",
+  "policy": [
+   "script-src NEAR"
+  ],
+  "body": "<script type=\"module\" src=\"/to-far\"></script>",
+  "ran": ""
+ },
+ {
+  "name": "meta, after scripts with an address",
+  "head": "<script src=\"/a.js\"></script><script type=\"module\" src=\"/m.js\"></script><script type=\"module\">document.title+=\" inline\"</script><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\"><script src=\"FAR/b.js\"></script><script type=\"module\" src=\"/m2.js\"></script>",
+  "body": "<p>",
+  "ran": "a inline m"
+ }
+]

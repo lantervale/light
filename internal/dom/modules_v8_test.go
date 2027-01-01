@@ -113,7 +113,10 @@ func visit(t *testing.T, s *site) *scripted {
 					return
 				}
 				answer := got(&result.Answer, nil)
-				answer.Text, answer.Body = "", result.Body
+				answer.Body = result.Body
+				if q.Mode != "" {
+					answer.Text = ""
+				}
 				done(answer)
 			}()
 			return cancel

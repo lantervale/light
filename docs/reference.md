@@ -1322,6 +1322,15 @@ What does not:
   the modules it names. What another origin has must be asked for with `crossorigin`, and shared by it. An element
   refused says so in the Console. `crossorigin` alone, with no hash, changes nothing of how a classic script or a
   sheet is asked for.
+- **Content-Security-Policy**: a script that the page's policies forbid does not run, and one with an address is not
+  asked for: `script-src-elem`, `script-src-attr`, `script-src` and `default-src`, sent in the header or written in a
+  `<meta>` of the page's head, which holds what comes after it. Addresses, nonces, hashes, `'unsafe-inline'`,
+  `'unsafe-hashes'` and `'strict-dynamic'` are read as in Chrome, for scripts, modules and what they import, import maps,
+  `on…` attributes and `javascript:` links. A frame of no address of its own (`srcdoc`, `about:blank`, `blob:`) is under
+  the policies of the page that holds it. The Console says what was refused, and by which directive. **Not held**:
+  `eval`, `new Function` and a timer given a text run without `'unsafe-eval'`; a `<meta>` that a script adds is not
+  read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
+  nothing; a nonce can be read from its attribute; and of the other directives `frame-ancestors` alone is followed.
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.

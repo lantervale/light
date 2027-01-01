@@ -20,6 +20,7 @@ import (
 	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/idb"
@@ -408,6 +409,8 @@ type Runtime struct {
 	spaced *ui.Node
 	// spaceLeft is what Space went down on where a script prevented it, until it comes up.
 	spaceLeft *ui.Node
+	// askers are the scripts that ran, by their address, as the policy let them in (policy.go).
+	askers map[string]policy.Script
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them.
 	breaking *ui.Node
@@ -571,9 +574,12 @@ func (r *Runtime) start() {
 	for _, s := range r.page.Scripts {
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
+		case s.Refused != nil:
+			r.refused(s.Refused, s.Address)
+			r.arrived(s.Node, errorEvent)
 		case s.Skipped != "":
 			r.say("warn", fmt.Sprintf("A script was not run: %s.", s.Skipped), s.Address)
-			r.arrived(s.Node, "error")
+			r.arrived(s.Node, errorEvent)
 		case s.ImportMap:
 			r.mapImports(s.Source)
 		case s.Module:
@@ -593,6 +599,7 @@ func (r *Runtime) start() {
 // ranFrom runs a script the page names, then tells its element it
 // loaded when its text came from elsewhere.
 func (r *Runtime) ranFrom(source, address string, element *webdom.Node) {
+	r.asksAs(address, r.letBy(element, true))
 	r.run(source, address, element)
 	r.arrived(element, "load")
 }
