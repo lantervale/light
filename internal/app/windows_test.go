@@ -270,7 +270,7 @@ func TestAFaviconFetchedInOneWindowShowsInTheOthers(t *testing.T) {
 	srv, _ := crypt(t)
 	s := show(t)
 	s.visit(srv.URL + "/")
-	s.until("the icon came", func() bool { return s.icon(srv.URL+"/") != "" })
+	s.iconKept(srv.URL + "/")
 	s.newWindow(historyPage)
 	s.frame()
 	second := s.window(1)

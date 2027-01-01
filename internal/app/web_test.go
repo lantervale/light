@@ -108,6 +108,12 @@ func (s *shown) until(what string, held func() bool) {
 	}
 }
 
+// iconKept waits for the icon of the page at address, which comes after the page.
+func (s *shown) iconKept(address string) {
+	s.t.Helper()
+	s.until("the site's icon came", func() bool { return s.icon(address) == faviconOf(address) })
+}
+
 // waitAtMost is how long a test waits for what it waits on: a guard
 // against a hang, long enough for a machine at load 100.
 const waitAtMost = 30 * time.Second

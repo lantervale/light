@@ -442,8 +442,10 @@ func (l *Loader) plain(page *Page, answer *fetch.Answer, links Links) {
 	page.references = b.references
 }
 
-// build reads an HTML answer and builds its Document, its sheets and its
-// icon fetched meanwhile: a frame's document has no icon.
+// build reads an HTML answer and builds its Document, its sheets fetched
+// meanwhile, and asks for its icon, which the page does not wait for: a
+// frame's document has none. What did not come in the time ctx gives is
+// left out; only a page stopped meanwhile fails.
 func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, links Links) {
 	root, err := l.parse(page, answer)
 	if err != nil {
@@ -471,13 +473,16 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), answer.URL), answer.URL)
 	ctx = localnet.From(ctx, answer.Space)
 	base := firstBase(root)
-	icon := make(chan []byte, 1)
-	if l.Frame != nil {
-		icon <- nil
-	} else {
+	if l.Frame == nil {
 		from := cmp.Or(baseOf(base, b.base), b.base)
 		at := b.icons(root, from)
-		go func() { icon <- b.icon(ctx, at) }()
+		asking, stop := context.WithCancel(context.WithoutCancel(ctx))
+		defer func() {
+			if page.Err != nil {
+				stop()
+			}
+		}()
+		page.Icon = b.iconComing(asking, stop, at)
 	}
 	b.load(ctx, root, base)
 	if b.tree != nil {
@@ -493,10 +498,9 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	}
 	page.followFields()
 	timing.Mark(Built)
-	page.Icon = <-icon
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
 	page.pictures, page.references, page.Policy = b.watch, b.references, b.policy
-	if err = ctx.Err(); err != nil {
+	if err = ctx.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		page.Err = err
 	}
 }

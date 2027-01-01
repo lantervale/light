@@ -65,8 +65,10 @@ type Page struct {
 	// Frames are the iframes the page's Document was built with, and
 	// those its scripts make later: nil for a page that is no Document.
 	Frames *Frames
-	// Icon is the site's icon as a picture ui draws, nil for none.
-	Icon []byte
+	// Icon gives the site's icon once, when it comes, as a picture ui draws,
+	// and nil for a site without one. It is nil itself for a page that asks
+	// for none.
+	Icon <-chan []byte
 	// Timing is when each step of the load ended, nil for a load that
 	// was given none.
 	Timing *Timing

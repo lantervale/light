@@ -276,7 +276,8 @@ func configBody(s *Screen) []*ui.Node {
 		html.H2(ui.Text("Network")),
 		s.checkSetting("set-local-network", "Let pages reach this machine and the local network",
 			func(c *config.Config) *bool { return &c.LocalNetwork }),
-		s.numberSetting("set-timeout", "Request timeout", "Seconds a page and its sheets may take.",
+		s.numberSetting("set-timeout", "Request timeout", "Seconds a page may take. It then opens "+
+			"without the sheets and the scripts that did not come.",
 			config.MinTimeout, config.MaxTimeout, func(c *config.Config) *int { return &c.Timeout }),
 		s.numberSetting("set-redirects", "Redirects followed", "For one navigation.",
 			config.MinRedirects, config.MaxRedirects, func(c *config.Config) *int { return &c.Redirects }),

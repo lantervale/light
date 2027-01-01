@@ -64,6 +64,7 @@ func TestTheStarBookmarksThePageAtOnceAndOpensThePanel(t *testing.T) {
 	if star.X+star.W > field.X+field.W || star.X < s.box("address").X+s.box("address").W {
 		t.Fatalf("the star at %v is not at the right end of the field %v", star, field)
 	}
+	s.iconKept(srv.URL + "/")
 	s.click("star")
 	kept, ok := s.marks.Lookup(srv.URL + "/")
 	if !ok || kept.Name != "A crypt" || kept.Folder != "" || kept.Added.IsZero() {
