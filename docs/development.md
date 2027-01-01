@@ -102,7 +102,7 @@ the machine whose numbers the budgets are, so a run says when it measures anothe
 `task bench` then runs the scenarios on the corpus: on each page, loaded in a hidden light paced at 60 frames a
 second, its load (recorded until three and a half seconds after the page is complete, on every page and build, so that
 what counts does not depend on when a late burst lands), its reload (the page loaded a second time in the same light,
-what the light kept of the first showing in its time to shown), then five seconds at rest, a wheel scroll down the page, a pointer sweep, a hover on its first link, a
+what the light kept of the first showing in its time to shown), then five seconds at rest, three scrolls down the page (below), a pointer sweep, a hover on its first link, a
 resize sweep of the window, typing in its first field, a key every 60 ms (`typing`) and every 600 (`slow-typing`: a
 page that has the time to end what each key began, so what is measured is the work and not how much of it is done
 before the next key), and on the devtools page a drag of the tools' split, then the
@@ -128,6 +128,15 @@ task bench -- -pages wikipedia-home -scenarios rest,scroll -runs 5
 task bench:build -- -out /path/to/other/light         # in the other checkout: the light to compare with
 task bench -- -against /path/to/other/light           # the other is the base, such as main; .bench/light, or -light BIN, has the change
 ```
+
+The three scrolls are told apart, as light does not do the same work for each:
+
+- `scroll-trackpad` is a hand's: five swipes of small steps, one a frame, each with the glide that the system sends
+  after the fingers, and the pointer over the middle of the page.
+- `scroll-program` goes the same way in as many frames, by a script of the page, with the pointer at the same place.
+  What the first costs beside it is the input's.
+- `scroll` is the older one, kept as the budgets are set on it: the wheel by 120 pixels at a time, the pointer in the
+  page's corner.
 
 With `-against` the two lights alternate run by run, and a scenario has three rows: `-against`, `-light` and the
 difference, which says in words which way it goes: "less with -light" is the change taking less, with every run of it
