@@ -61,7 +61,7 @@ const trying = `<!DOCTYPE html><p id="out"></p><button id="b"></button><script>
 
 // waysIn are what a page may put in the place of what light, or the engine for it, may call.
 //
-//nolint:lll // a script is one line of its table
+//nolint:lll,gochecknoglobals // a table, a script to a line
 var waysIn = map[string]string{
 	"nothing of its own":              ``,
 	"Function and eval":               `window.Function = (...given) => { tries("F"); return own(...given); }; window.eval = (text) => { tries("e"); return real(text); };`,
