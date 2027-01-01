@@ -74,6 +74,8 @@ type Request struct {
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
 	Line   int
+	// Integrity is the hashes one of which the answer has to have, "" for any answer.
+	Integrity string
 }
 
 // Response is what came of a Request: Err is why nothing did.

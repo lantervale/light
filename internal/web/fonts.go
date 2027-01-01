@@ -101,7 +101,7 @@ func (l *Loader) Font(ctx context.Context, address, sheet string, policy identit
 // brought, which were asked for otherwise, nor kept with them.
 func (l *Loader) FontAs(ctx context.Context, address, sheet string, modifiers ui.RequestModifiers) ([]byte, error) {
 	asked := askingFont(ctx, sheet, identity.ReferrerPolicy(modifiers.ReferrerPolicy))
-	answer, err := l.shared(asked, address, identity.Accept(identity.Font), modifiers.CrossOrigin)
+	answer, err := l.shared(asked, address, identity.Accept(identity.Font), fetch.ModeCORS, credentialsOf(modifiers))
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (l *Loader) FontAs(ctx context.Context, address, sheet string, modifiers ui
 	if err != nil {
 		return nil, err
 	}
-	if err = checkIntegrity(modifiers.Integrity, data); err != nil {
+	if err = CheckIntegrity(modifiers.Integrity, data); err != nil {
 		return nil, err
 	}
 	return data, nil

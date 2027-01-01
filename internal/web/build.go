@@ -239,6 +239,24 @@ func (b *builder) destination(href string) string {
 // none at: an address of the web, and a file's for a page that is a file.
 func (b *builder) resolve(ref string) string { return b.resolveFrom(b.reads(), ref) }
 
+// loadable is resolve for what a script or a link of a sheet names, which may hold it as well.
+func (b *builder) loadable(ref string) string {
+	if address, embedded := Embedded(ref); embedded {
+		return address
+	}
+	return b.resolve(ref)
+}
+
+// readsOf is the address the references of the sheet at address are read from: its own, and the page's
+// for one its address holds.
+func (b *builder) readsOf(address string) *url.URL {
+	if _, embedded := Embedded(address); embedded {
+		return b.reads()
+	}
+	from, _ := url.Parse(address)
+	return from
+}
+
 // reads is the address the page's references are read from.
 func (b *builder) reads() *url.URL {
 	if at := b.references.address(); at != nil {
@@ -280,9 +298,9 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 			case isAlsoSVG(n, webdom.Script) && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
-				if address := b.resolve(attr(n, "href")); address != "" {
+				if address := b.loadable(attr(n, "href")); address != "" {
 					links++
-					from, _ := url.Parse(address)
+					from := b.readsOf(address)
 					b.sheets = append(b.sheets, stylesheet{from: from, node: n})
 					into := &b.sheets[len(b.sheets)-1]
 					wg.Add(1)
@@ -332,9 +350,9 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		s.Skipped = "it is past the first " + strconv.Itoa(maxScripts) + " scripts of the page"
 		return
 	}
-	address := b.resolve(src)
+	address := b.loadable(src)
 	if address == "" {
-		s.Skipped = fmt.Sprintf("its src %q is no http or https address", src)
+		s.Skipped = fmt.Sprintf("its src %q is no http, https or data address", src)
 		return
 	}
 	s.Address = address
@@ -346,11 +364,11 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		defer wg.Done()
 		limit <- struct{}{}
 		defer func() { <-limit }()
-		if got := b.preloads.script(address); got != nil {
+		if got := b.preloads.script(aheadOf(address, n)); got != nil {
 			s.Source, s.Address, s.Skipped = got.source, got.address, got.skipped
 			return
 		}
-		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address)
+		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address, AskingOf(n))
 	}()
 }
 
@@ -372,12 +390,17 @@ func (b *builder) ordered() []Script {
 // text, and the address it came from after its redirects, which its
 // url() are fetched from. One that cannot be fetched stays empty.
 func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
+	if _, embedded := Embedded(address); embedded {
+		into.text, _ = HeldSheet(address, AskingOf(into.node).Integrity, b.quirks)
+		into.prepare()
+		return
+	}
 	var answer *fetch.Answer
 	var err error
-	if got := b.preloads.sheet(address); got != nil {
+	if got := b.preloads.sheet(aheadOf(address, into.node)); got != nil {
 		answer, err = got.answer, got.err
 	} else {
-		answer, err = b.fetchSheet(ctx, address)
+		answer, err = b.fetchSheet(ctx, address, AskingOf(into.node))
 	}
 	if err != nil || !answer.OK() {
 		into.prepare()
@@ -387,9 +410,9 @@ func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 	into.prepare()
 }
 
-// fetchSheet asks for the sheet at address.
-func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer, error) {
-	return b.loader.Client.Get(asking(ctx, identity.Style), address, identity.Accept(identity.Style))
+// fetchSheet asks for the sheet at address, as the link that names it does.
+func (b *builder) fetchSheet(ctx context.Context, address string, by Asking) (*fetch.Answer, error) {
+	return b.loader.namedBy(asking(ctx, identity.Style), address, identity.Accept(identity.Style), by)
 }
 
 func countStyles(n *webdom.Node) int {

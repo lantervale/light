@@ -117,7 +117,7 @@ func (r *Runtime) prepare(n *webdom.Node) {
 		r.run(text, r.page.Address, n)
 	default:
 		next := r.awaited(ordered)
-		r.request(Request{Method: methodGet, Address: address, Script: true}, func(answer Response) {
+		r.request(Request{Method: methodGet, Address: address, Script: true}.by(n), func(answer Response) {
 			r.came(next, func() {
 				switch {
 				case !r.ours(n):

@@ -1288,7 +1288,7 @@ What does not:
   to tell them apart, which the Console says too. `import.meta` is filled by the module's first statement, so a
   function of a module in a cycle called before its module ran reads none, and the columns of a module's first
   line are off by that statement's length. No CSS module, no
-  `integrity`, no `referrerpolicy` (a module says the page as its referrer), no import map with a `src`, and an
+  `referrerpolicy` (a module says the page as its referrer), no import map with a `src`, and an
   import map counts whenever it comes, the first to name a specifier kept. A `modulepreload` fetches its module,
   not what it imports.
 - An `iframe`'s document of another origin runs its scripts in another engine, so the page reaches its window
@@ -1310,12 +1310,19 @@ What does not:
   `responseText`. It comes whole, with no stream (`body` is `null`) and no progress events while it comes or
   while a body is sent; a request's body is no stream either. `formData()` reads an
   `application/x-www-form-urlencoded` body only, a `blob:` address of `URL.createObjectURL` is fetched by
-  nothing, and a `TextDecoder` decodes UTF-8 only. No synchronous `XMLHttpRequest`, no `cache` modes and no HTTP cache, no `integrity`, no `referrerPolicy` (the default policy is
+  nothing, and a `TextDecoder` decodes UTF-8 only. No synchronous `XMLHttpRequest`, no `cache` modes and no HTTP cache, no `referrerPolicy` (the default policy is
   the only one), no `priority`. A page of no origin (`light://`, a file) may read only what is shared with all
   (`Access-Control-Allow-Origin: *`), not what names the origin `null`. A `Blob` or a `FormData` is sent whole from
   memory, and a `FormData` made from a form has no file of a file field. A `no-cors` answer is not checked against `Cross-Origin-Resource-Policy`, and the
-  redirect a `manual` request stopped at cannot be followed by a navigation. A `FileReader` reads a
+  redirect a `manual` request stopped at cannot be followed by a navigation. A `data:` address is
+  read by `fetch` and `XMLHttpRequest`, as by a script's `src`, an `import` and a stylesheet's link; the Network tab
+  does not list it. A `FileReader` reads a
   `Blob` or a `File`, with one `progress` as it ends. No Service Worker, WebSocket or EventSource.
+- **Integrity**: a script, a module, a stylesheet's link and a `fetch` whose `integrity` names a hash are refused when
+  what comes has none of those asked for, of the strongest kind named; an import map's `integrity` does the same for
+  the modules it names. What another origin has must be asked for with `crossorigin`, and shared by it. An element
+  refused says so in the Console. `crossorigin` alone, with no hash, changes nothing of how a classic script or a
+  sheet is asked for.
 - **Cookies**: `document.cookie` reads and sets the browser's cookies for the page, those marked `HttpOnly` kept
   from it, and `navigator.cookieEnabled` says whether the setting is on. A script reads no `Set-Cookie` header of
   what it fetched.

@@ -176,20 +176,27 @@ func (s *scanner) met(n *webdom.Node) {
 	case linked(n) && s.sheets < maxSheets:
 		if address := s.b.resolveFrom(s.from, attr(n, "href")); address != "" {
 			s.sheets++
-			s.ask(s.p.sheets, address, func(got *preload) {
+			s.ask(s.p.sheets, aheadOf(address, n), func(got *preload) {
 				ctx := netlog.As(s.ctx, s.l.by(), netlog.Stylesheet)
-				got.answer, got.err = s.b.fetchSheet(ctx, address)
+				got.answer, got.err = s.b.fetchSheet(ctx, address, AskingOf(n))
 			})
 		}
 	case isAlsoSVG(n, webdom.Script) && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
 		if address := s.b.resolveFrom(s.from, attr(n, "src")); address != "" {
 			s.scripts++
-			s.ask(s.p.scripts, address, func(got *preload) {
+			s.ask(s.p.scripts, aheadOf(address, n), func(got *preload) {
 				ctx := netlog.As(s.ctx, s.l.by(), netlog.Script)
-				got.source, got.address, got.skipped = s.l.Script(ctx, address)
+				got.source, got.address, got.skipped = s.l.Script(ctx, address, AskingOf(n))
 			})
 		}
 	}
+}
+
+// aheadOf is what a preload of what n names at address is kept under: two that name the same address
+// and ask for it in two ways get an answer each.
+func aheadOf(address string, n *webdom.Node) string {
+	by := AskingOf(n)
+	return strings.Join([]string{address, by.Integrity, string(by.Mode), string(by.Credentials)}, "\x00")
 }
 
 // ask has fetch run for address, kept in into, unless it was asked for.

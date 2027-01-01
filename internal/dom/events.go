@@ -383,6 +383,9 @@ const addressSaid = 200
 
 // resolve is a reference of the page as an address, "" for none.
 func (r *Runtime) resolve(reference string) string {
+	if address, embedded := web.Embedded(reference); embedded {
+		return address
+	}
 	base, err := url.Parse(r.references())
 	if err != nil {
 		return ""
@@ -437,12 +440,16 @@ var errNoFetch = errors.New("light fetches nothing for this page's scripts")
 // request asks the browser for r, and has done run at the frame after
 // the answer came. What it returns forgets the request.
 func (r *Runtime) request(q Request, done func(Response)) func() {
+	if _, embedded := web.Embedded(q.Address); embedded {
+		return r.soon(func() { done(heldBy(q)) })
+	}
 	if r.host.Fetch == nil {
 		r.waiting = append(r.waiting, func() { done(Response{Err: errNoFetch}) })
 		return func() {}
 	}
 	live := true
 	stop := r.host.Fetch(q, func(answer Response) {
+		answer = q.checked(answer)
 		r.land(func() {
 			if live {
 				done(answer)
@@ -477,8 +484,15 @@ func (r *Runtime) requestSheet(q Request, media string, done func(Response, *css
 		}
 		return css.PrepareSheet(answer.Text, opts...)
 	}
+	if _, embedded := web.Embedded(q.Address); embedded {
+		return r.soon(func() {
+			answer := r.heldSheet(q)
+			done(answer, prepare(answer))
+		})
+	}
 	live := true
 	stop := r.host.Fetch(q, func(answer Response) {
+		answer = q.checked(answer)
 		prepared := prepare(answer)
 		r.land(func() {
 			if live {
@@ -503,6 +517,10 @@ const maxKept = 64 << 10
 func (r *Runtime) fetch(a arguments) (any, error) {
 	id := int(a.number(0))
 	q, api := asked(a)
+	if _, embedded := web.Embedded(q.Address); embedded {
+		r.waiting = append(r.waiting, func() { r.answer(id, api, &url.URL{Opaque: "a data: address"}, heldBy(q)) })
+		return nothing()
+	}
 	fail := func(why string) {
 		r.waiting = append(r.waiting, func() { r.enter("answered", id, why, 0, "", "", map[string]string{}, 0, "", false) })
 	}
@@ -541,7 +559,7 @@ func asked(a arguments) (Request, string) {
 		return value
 	}
 	q := Request{Method: text("method"), Address: text("url"), Header: map[string]string{}, Mode: text("mode"),
-		Credentials: text("credentials"), Redirect: text("redirect")}
+		Credentials: text("credentials"), Redirect: text("redirect"), Integrity: text("integrity")}
 	q.Keepalive, _ = said["keepalive"].(bool)
 	q.Source, q.Line, _ = where(a.text(2))
 	header, _ := said["headers"].(map[string]any)
@@ -576,10 +594,6 @@ func (r *Runtime) answer(id int, api string, asked *url.URL, answer Response) {
 	if kind := fetch.Kind(answer.Kind); kind == fetch.Opaque || kind == fetch.OpaqueRedirect {
 		answer = Response{Kind: answer.Kind}
 	}
-	header := map[string]string{}
-	for name, value := range answer.Header {
-		header[strings.ToLower(name)] = value
-	}
 	if answer.Status >= http.StatusBadRequest {
 		r.say("error", "Failed to load "+asked.String()+": "+failure(answer), "")
 	}
@@ -587,9 +601,18 @@ func (r *Runtime) answer(id int, api string, asked *url.URL, answer Response) {
 	if r.answering == nil {
 		r.answering = []byte(answer.Text)
 	}
-	r.enter("answered", id, "", answer.Status, answer.StatusText, answer.Address, header, len(r.answering), answer.Kind,
-		answer.Redirected)
+	r.enter("answered", id, "", answer.Status, answer.StatusText, answer.Address, lowered(answer.Header),
+		len(r.answering), answer.Kind, answer.Redirected)
 	r.answering = nil
+}
+
+// lowered are the headers of an answer by the names a script reads them by.
+func lowered(header map[string]string) map[string]string {
+	out := make(map[string]string, len(header))
+	for name, value := range header {
+		out[strings.ToLower(name)] = value
+	}
+	return out
 }
 
 // located is the address of the page's document, that of the page it

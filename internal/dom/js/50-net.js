@@ -177,6 +177,7 @@ class Request {
     this.cache = init.cache || (from ? from.cache : "default");
     this.redirect = oneOf(init.redirect || (from ? from.redirect : "follow"), ["follow", "error", "manual"], "redirect");
     this.keepalive = Boolean(init.keepalive === undefined ? from && from.keepalive : init.keepalive);
+    this.integrity = init.integrity === undefined ? (from ? from.integrity : "") : String(init.integrity);
     this.referrer = "about:client";
     this.referrerPolicy = "";
     this.bodyUsed = false;
@@ -236,7 +237,7 @@ const ask = (request, api, settle) => {
   request.headers.forEach((value, name) => { headers[name] = value; });
   host("fetch", id, {
     api, method: request.method, url: request.url, headers,
-    mode: request.mode, credentials: request.credentials, redirect: request.redirect, keepalive: request.keepalive,
+    mode: request.mode, credentials: request.credentials, redirect: request.redirect, keepalive: request.keepalive, integrity: request.integrity,
   }, new Error().stack || "", request._bytes ? shared(request._bytes) : null);
   return id;
 };
