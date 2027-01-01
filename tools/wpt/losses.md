@@ -16,6 +16,7 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-ruby/root-block-ruby.xhtml` | lantervale/light#574 | It passed by luck: light drew neither the page nor its reference, as a text straight under the `html` of an XHTML page was lost. Both are shown now, and `display: block ruby` is drawn as `block`, which ember has not learnt | ember knows `block ruby` |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
 | `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
+| `css/css-animations/animationevent-interface.html` | lantervale/light#745 | One check, which passed by luck: it reads an animation of `@keyframes` from `getAnimations()`, which has none yet, and compared `undefined` with `undefined`. The event now says `null`, as Chrome's without one | `getAnimations()` lists those of `@keyframes` (lantervale/light#731) |
 
 ## The standard has moved, and Chrome has not
 
@@ -25,6 +26,7 @@ turns.
 | Page | Since | What Chrome does | Look again when |
 |---|---|---|---|
 | `html/semantics/popovers/popover-light-dismiss-command-edge-cases.html`, 5 of its 11 checks | lantervale/ember#2137 | A press on a button whose `commandfor` names an open popover leaves it open, whatever the command (`show-modal`, `request-close`, one of the page's own), and in a form too unless its type says `submit`. The test wants it closed, by whatwg/html#12184. Asked of Chrome 158 and 159, 30 December 2026 | Chrome closes it: then `popoverNamedBy` in ember and `popoverNamedOn` in light turn together |
+| `css/css-transitions/display-none-transition-finished.html` | lantervale/light#745 | It runs out of time in Chrome 159 too, which cancels a `display` transition at its end, where the page wants it finished. In light it waits for the `opacity` transition of the element so hidden, which ember runs on (lantervale/ember#2248). Before, its checks failed at once, as `getAnimations()` listed nothing | Chrome passes it, or lantervale/ember#2248 is done |
 
 ## Chrome fails these too, so they cannot be won
 
