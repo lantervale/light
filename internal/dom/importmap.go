@@ -16,6 +16,8 @@ import (
 type importMap struct {
 	imports map[string]string
 	scopes  []importScope
+	// integrity is what the module at an address is held to.
+	integrity map[string]string
 }
 
 // importScope is the names of the modules under one address.
@@ -57,8 +59,9 @@ func located(specifier string, base *url.URL) *url.URL {
 // browsers leave it. It gives what the map does not take, a line each.
 func (m *importMap) add(text string, base *url.URL) ([]string, error) {
 	var read struct {
-		Imports map[string]json.RawMessage            `json:"imports"`
-		Scopes  map[string]map[string]json.RawMessage `json:"scopes"`
+		Imports   map[string]json.RawMessage            `json:"imports"`
+		Scopes    map[string]map[string]json.RawMessage `json:"scopes"`
+		Integrity map[string]json.RawMessage            `json:"integrity"`
 	}
 	if err := json.Unmarshal([]byte(text), &read); err != nil {
 		return nil, errors.New("The import map is not read: " + err.Error())
@@ -81,8 +84,29 @@ func (m *importMap) add(text string, base *url.URL) ([]string, error) {
 		}
 		refused = append(refused, addresses(m.scopes[at].imports, names, base)...)
 	}
+	refused = append(refused, m.hold(read.Integrity, base)...)
 	slices.SortFunc(m.scopes, func(a, b importScope) int { return strings.Compare(b.under, a.under) })
 	return refused, nil
+}
+
+// hold reads what an import map says of the integrity of modules, each by its address.
+func (m *importMap) hold(said map[string]json.RawMessage, base *url.URL) []string {
+	var refused []string
+	if m.integrity == nil {
+		m.integrity = map[string]string{}
+	}
+	for name, value := range said {
+		at := located(name, base)
+		var integrity string
+		if at == nil || json.Unmarshal(value, &integrity) != nil {
+			refused = append(refused, fmt.Sprintf("The import map's integrity of %q is not read.", name))
+			continue
+		}
+		if _, known := m.integrity[at.String()]; !known {
+			m.integrity[at.String()] = integrity
+		}
+	}
+	return refused
 }
 
 // addresses reads the names of an import map into the names kept: each

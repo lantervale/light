@@ -161,7 +161,7 @@ func (r *Runtime) load(element *webdom.Node, source, address string, external bo
 		r.graph(e.root, credentials, func() { then(e) })
 		return
 	}
-	r.module(moduleKey{address: address}, credentials, func(m *moduleScript) {
+	r.module(moduleKey{address: address}, credentials, r.integrityOf(element, address), func(m *moduleScript) {
 		e.root = m
 		r.graph(m, credentials, func() { then(e) })
 	})
@@ -174,6 +174,15 @@ func credentialsOf(element *webdom.Node) string {
 		return include
 	}
 	return sameOrigin
+}
+
+// integrityOf is what the module at address is held to for the element that names it: what the element
+// says, and what the page's import maps say for one that says nothing.
+func (r *Runtime) integrityOf(element *webdom.Node, address string) string {
+	if said, says := attribute(element, "integrity"); says {
+		return said
+	}
+	return r.loaded.names.integrity[address]
 }
 
 // execute runs a module script element whose modules came: one whose
@@ -208,7 +217,7 @@ func (r *Runtime) execute(e *moduleElement) {
 
 // module gives the module at key, fetched and read the first time it
 // is asked for: with credentials.
-func (r *Runtime) module(key moduleKey, credentials string, then func(*moduleScript)) {
+func (r *Runtime) module(key moduleKey, credentials, integrity string, then func(*moduleScript)) {
 	if known := r.loaded.known[key]; known != nil {
 		if known.fetched {
 			then(known)
@@ -220,7 +229,7 @@ func (r *Runtime) module(key moduleKey, credentials string, then func(*moduleScr
 	m := &moduleScript{key: key, address: key.address}
 	m.waiting = []func(){func() { then(m) }}
 	r.loaded.known[key] = m
-	r.fetchModule(key, credentials, func(got moduleAnswer) {
+	r.fetchModule(key, credentials, integrity, func(got moduleAnswer) {
 		m.fetched, m.address = true, got.address
 		if got.why != "" {
 			m.lost = true
@@ -314,7 +323,7 @@ func (r *Runtime) graph(root *moduleScript, credentials string, done func()) {
 			if !seen[key] {
 				seen[key] = true
 				left++
-				r.module(key, credentials, came)
+				r.module(key, credentials, r.loaded.names.integrity[key.address], came)
 			}
 		}
 		if left--; left == 0 {
@@ -378,7 +387,7 @@ func (r *Runtime) imported(from string, what script.Import, done func(script.Mod
 		return
 	}
 	lost := &script.Error{Message: "TypeError: Failed to fetch dynamically imported module: " + key.address}
-	r.module(key, sameOrigin, func(m *moduleScript) {
+	r.module(key, sameOrigin, r.loaded.names.integrity[key.address], func(m *moduleScript) {
 		r.graph(m, sameOrigin, func() {
 			switch missing, broken := r.verdict(m); {
 			case missing:
@@ -401,7 +410,7 @@ func (r *Runtime) preload() {
 			return true
 		}
 		if address := r.resolve(href); address != "" {
-			r.module(moduleKey{address: address}, credentialsOf(n), func(*moduleScript) {})
+			r.module(moduleKey{address: address}, credentialsOf(n), r.integrityOf(n, address), func(*moduleScript) {})
 		}
 		return true
 	})
@@ -419,7 +428,7 @@ type moduleAnswer struct {
 // the page's origin to read (CORS), with credentials: the host sends it
 // as it sends a fetch, and says whether its origin shares the answer.
 // It is the one place a module script is fetched and judged.
-func (r *Runtime) fetchModule(key moduleKey, credentials string, done func(moduleAnswer)) {
+func (r *Runtime) fetchModule(key moduleKey, credentials, integrity string, done func(moduleAnswer)) {
 	asked, err := url.Parse(key.address)
 	_, embedded := web.Embedded(key.address)
 	if !embedded && (err != nil || !web.Fetched(key.address) && originOf(asked) != r.origin()) {
@@ -430,7 +439,7 @@ func (r *Runtime) fetchModule(key moduleKey, credentials string, done func(modul
 	r.loaded.asked--
 	id := r.loaded.asked
 	q := Request{Method: methodGet, Address: key.address, Script: true, Mode: string(fetch.ModeCORS),
-		Credentials: credentials}
+		Credentials: credentials, Integrity: integrity}
 	r.requests[id] = r.request(q, func(answer Response) {
 		delete(r.requests, id)
 		done(r.judge(key, answer))
@@ -446,11 +455,7 @@ func (r *Runtime) judge(key moduleKey, answer Response) moduleAnswer {
 		got.address = key.address
 	}
 	var blocked *fetch.BlockedError
-	header := map[string]string{}
-	for name, value := range answer.Header {
-		header[strings.ToLower(name)] = value
-	}
-	got.media, _, _ = mime.ParseMediaType(header["content-type"])
+	got.media, _, _ = mime.ParseMediaType(lowered(answer.Header)["content-type"])
 	wanted := "JavaScript-or-Wasm"
 	if key.kind == typeJSON {
 		wanted = "JSON"

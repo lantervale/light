@@ -364,11 +364,11 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		defer wg.Done()
 		limit <- struct{}{}
 		defer func() { <-limit }()
-		if got := b.preloads.script(address); got != nil {
+		if got := b.preloads.script(aheadOf(address, n)); got != nil {
 			s.Source, s.Address, s.Skipped = got.source, got.address, got.skipped
 			return
 		}
-		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address)
+		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address, AskingOf(n))
 	}()
 }
 
@@ -391,16 +391,16 @@ func (b *builder) ordered() []Script {
 // url() are fetched from. One that cannot be fetched stays empty.
 func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 	if _, embedded := Embedded(address); embedded {
-		into.text, _ = HeldSheet(address, b.quirks)
+		into.text, _ = HeldSheet(address, AskingOf(into.node).Integrity, b.quirks)
 		into.prepare()
 		return
 	}
 	var answer *fetch.Answer
 	var err error
-	if got := b.preloads.sheet(address); got != nil {
+	if got := b.preloads.sheet(aheadOf(address, into.node)); got != nil {
 		answer, err = got.answer, got.err
 	} else {
-		answer, err = b.fetchSheet(ctx, address)
+		answer, err = b.fetchSheet(ctx, address, AskingOf(into.node))
 	}
 	if err != nil || !answer.OK() {
 		into.prepare()
@@ -410,9 +410,9 @@ func (b *builder) sheet(ctx context.Context, address string, into *stylesheet) {
 	into.prepare()
 }
 
-// fetchSheet asks for the sheet at address.
-func (b *builder) fetchSheet(ctx context.Context, address string) (*fetch.Answer, error) {
-	return b.loader.Client.Get(asking(ctx, identity.Style), address, identity.Accept(identity.Style))
+// fetchSheet asks for the sheet at address, as the link that names it does.
+func (b *builder) fetchSheet(ctx context.Context, address string, by Asking) (*fetch.Answer, error) {
+	return b.loader.namedBy(asking(ctx, identity.Style), address, identity.Accept(identity.Style), by)
 }
 
 func countStyles(n *webdom.Node) int {
