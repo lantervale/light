@@ -4,6 +4,7 @@ package dom_test
 
 import (
 	"net/http"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -163,6 +164,54 @@ func TestAFontFaceTriesItsSourcesInTurn(t *testing.T) {
 		log.push(face.status);`)
 
 	assert.Equal(t, "loaded", told)
+}
+
+// nowhere is a font that no machine has.
+const nowhere = `local("no-such-font-9a1a9f78")`
+
+func TestAFontFaceOfAFontTheMachineLacksDrawsWithItsFile(t *testing.T) {
+	told, asked := fontTold(t, `
+		const text = document.getElementById("text"), face = new FontFace("Made", '`+nowhere+`, ' + url);
+		text.style.fontFamily = "sans-serif";
+		const plain = text.offsetWidth;
+		document.fonts.add(face);
+		text.style.fontFamily = "Made, sans-serif";
+		await face.loaded;
+		await document.fonts.ready;
+		await later();
+		log.push(face.status, text.offsetWidth > plain, document.fonts.status);`)
+
+	assert.Equal(t, "loaded|true|loaded", told)
+	assert.Equal(t, 1, asked)
+}
+
+func TestAFontFaceOfOnlyAFontTheMachineLacksFails(t *testing.T) {
+	told, asked := fontTold(t, `
+		const alone = new FontFace("Alone", '`+nowhere+`'), drawn = new FontFace("Drawn", '`+nowhere+`');
+		log.push(await fails(alone.load()), alone.status);
+		document.fonts.add(drawn);
+		document.getElementById("text").style.fontFamily = "Drawn, sans-serif";
+		log.push(await fails(drawn.loaded), drawn.status);
+		await document.fonts.ready;
+		log.push(document.fonts.status);`)
+
+	assert.Equal(t, "NetworkError|error|NetworkError|error|loaded", told)
+	assert.Zero(t, asked)
+}
+
+func TestAFontFaceOfAFontOfTheMachineAsksForNoFile(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only macOS has Arial for sure")
+	}
+	told, asked := fontTold(t, `
+		await later();
+		const lone = new FontFace("Lone", "local(Arial)"), face = new FontFace("Made", "local(Arial), " + url);
+		await Promise.all([lone.load(), face.load()]);
+		document.fonts.add(face);
+		log.push(lone.status, face.status, document.fonts.check("16px Made"));`)
+
+	assert.Equal(t, "loaded|loaded|true", told)
+	assert.Zero(t, asked)
 }
 
 func TestAFontFaceTakesBytes(t *testing.T) {

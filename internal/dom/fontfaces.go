@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"strconv"
 	"sync"
 	"time"
 
@@ -27,15 +28,18 @@ type madeFonts struct {
 	says  string
 	// loading is how many of those added are on their way.
 	loading int
+	// sought are those whose local() fonts are being looked for.
+	sought []int
 }
 
-// madeFont is one of them: over is closed once it has its bytes, or why it has none, and wanted says that a
-// text needs it.
+// madeFont is one of them: over is closed once it has its bytes, or why it has none, wanted says that a text
+// needs it, and noLocal that the machine has none of the local() fonts it names first.
 type madeFont struct {
-	over   chan struct{}
-	wanted bool
-	data   []byte
-	err    error
+	over    chan struct{}
+	wanted  bool
+	noLocal bool
+	data    []byte
+	err     error
 }
 
 // fontWait is how long a text waits for a font that a script made and that is still on its way.
@@ -77,6 +81,15 @@ func (r *Runtime) faceOps() {
 		defer r.faces.Unlock()
 
 		return r.faces.made[int(a.number(0))].wanted, nil
+	}
+	r.ops["faceSought"] = func(a arguments) (any, error) {
+		id := int(a.number(0))
+		r.faces.sought = append(r.faces.sought, id)
+		r.fonts.waited = true
+		r.fresh()
+		r.doc.LoadFonts(soughtAs(id), plainWeight, false, soughtText)
+
+		return nothing()
 	}
 	r.ops["facesAdded"] = func(a arguments) (any, error) {
 		r.addFonts(a.text(0))
@@ -145,6 +158,37 @@ func (r *Runtime) addFonts(rules string) {
 	css.Replace(r.faces.sheet, rules)
 }
 
+// soughtText is a text that needs a font, and plainWeight the weight it is asked in.
+const (
+	soughtText  = "a"
+	plainWeight = 400
+)
+
+// soughtAs is the family that the font id has while its local() fonts are looked for.
+func soughtAs(id int) []string { return []string{"light-font:" + strconv.Itoa(id)} }
+
+// lookForFonts tells scripts which of the faces sought are fonts of the machine's. ember tries a face's local()
+// fonts before it waits for its file, so a file waited for says that the machine has none of them.
+func (r *Runtime) lookForFonts() {
+	sought := r.faces.sought
+	r.faces.sought = nil
+	for _, id := range sought {
+		lacked := r.lacksLocal(id)
+		if !lacked && !r.doc.FontsReady(soughtAs(id), plainWeight, false, soughtText) {
+			r.faces.sought = append(r.faces.sought, id)
+			continue
+		}
+		r.enter("faceCame", id, !lacked)
+	}
+}
+
+func (r *Runtime) lacksLocal(id int) bool {
+	r.faces.Lock()
+	defer r.faces.Unlock()
+
+	return r.faces.made[id].noLocal
+}
+
 // fontMade gives the font id to ember, or what waits for it: a script's own load of it, which the text that
 // needs it begins.
 func (r *Runtime) fontMade(id int) ([]byte, func() ([]byte, error)) {
@@ -155,7 +199,10 @@ func (r *Runtime) fontMade(id int) ([]byte, func() ([]byte, error)) {
 	}
 
 	made := r.faces.made[id]
-	made.wanted = true
+	if !made.wanted {
+		made.wanted = true
+		r.land(func() { r.enter("faceWanted", id) })
+	}
 	select {
 	case <-made.over:
 		if made.err == nil {
@@ -165,7 +212,10 @@ func (r *Runtime) fontMade(id int) ([]byte, func() ([]byte, error)) {
 	}
 
 	return nil, func() ([]byte, error) {
-		r.land(func() { r.enter("faceWanted", id) })
+		r.faces.Lock()
+		made.noLocal = true
+		r.faces.Unlock()
+
 		select {
 		case <-made.over:
 			return made.data, made.err

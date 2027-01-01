@@ -1,14 +1,15 @@
 // ---- document.fonts: the fonts the page's text waits for
 
 // fontsAdded are the faces scripts gave document.fonts, and fontsEnded those of them that came, or did not,
-// since it last said so.
-const fontsAdded = new Set();
+// since it last said so. fontsSought are the faces whose local() fonts are looked for.
+const fontsAdded = new Set(), fontsSought = new Set();
 let fontsEnded = [];
 
 // fontsTold has the page draw with the faces added as they now are.
 const fontsTold = () => {
   const loading = [...fontsAdded].filter((face) => face.status === "loading").length;
-  host("facesAdded", Array.from(fontsAdded, fontRule).join("\n"), loading);
+  const rules = [...Array.from(fontsAdded, fontRule), ...Array.from(fontsSought, fontSoughtRule)];
+  host("facesAdded", rules.join("\n"), loading);
 };
 const fontsChanged = (face) => { if (fontsAdded.has(face)) fontsTold(); };
 const fontSettled = (face) => {

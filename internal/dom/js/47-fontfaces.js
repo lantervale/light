@@ -86,6 +86,7 @@ const fontEnds = (face, status, why) => {
   const state = fontState(face);
   state.status = status;
   fontsById.delete(state.id);
+  fontsSought.delete(face);
   if (status === "loaded") {
     state.settled.done(face);
   } else {
@@ -96,32 +97,35 @@ const fontEnds = (face, status, why) => {
   fontSettled(face);
 };
 
-// fontTries asks for the next file of face: a font of the machine's is taken to be there, and the text goes on
-// to the next one where it is not.
+// fontTries asks for the next file of face.
 const fontTries = (face) => {
   const state = fontState(face);
   const next = state.left.shift();
-  if (!next) {
-    fontEnds(face, "error", new DOMException("A network error occurred.", "NetworkError"));
-  } else if (next.local) {
-    queueMicrotask(() => { if (state.status === "loading") fontEnds(face, "loaded"); });
-  } else {
-    host("faceAsked", state.id, next.address);
-  }
+  if (next) host("faceAsked", state.id, next.address);
+  else fontEnds(face, "error", new DOMException("A network error occurred.", "NetworkError"));
+};
+// fontSeeks looks for the fonts of the machine's that face names before its files.
+const fontSeeks = (face) => {
+  fontsSought.add(face);
+  fontsTold();
+  host("faceSought", fontState(face).id);
 };
 const fontStarts = (face) => {
   const state = fontState(face);
   if (state.status !== "unloaded") return;
   state.status = "loading";
-  state.left = [...state.sources];
+  state.left = state.sources.filter(({ local }) => !local);
   fontsChanged(face);
-  fontTries(face);
+  if (state.sources[0]?.local) fontSeeks(face);
+  else fontTries(face);
 };
 
-// faceCame is told whether the file asked for last is a font, and faceWanted that a text needs one.
+// faceCame is told whether the file asked for last is a font, or the machine has the one sought, and faceWanted
+// that a text needs one.
 const faceCame = (id, came) => {
   const face = fontsById.get(id);
   if (!face || fontState(face).status !== "loading") return;
+  if (fontsSought.delete(face)) fontsTold();
   if (came) fontEnds(face, "loaded");
   else fontTries(face);
 };
@@ -130,16 +134,26 @@ const faceWanted = (id) => {
   if (face) fontStarts(face);
 };
 
+// fontSrc is the src of face in light's own sheet: the local() fonts it names, before and after its file.
+const fontSrc = (state) => {
+  const own = `url("light-font:${state.id}")`;
+  const files = state.sources.map(({ local }) => local || own);
+  if (!files.includes(own)) files.push(own);
+  return [...new Set(files)].join(", ");
+};
+// fontSoughtRule is the @font-face by which the local() fonts of face are looked for.
+const fontSoughtRule = (face) => {
+  const state = fontState(face);
+  const { weight, style } = state.said;
+  return `@font-face { font-family: "light-font:${state.id}"; src: ${fontSrc(state)}; font-weight: ${weight}; font-style: ${style}; }`;
+};
 // fontRule is the @font-face that has the page draw with face.
 const fontRule = (face) => {
   const state = fontState(face);
-  const own = `url("light-font:${state.id}")`;
-  const files = state.sources.map(({ local }) => local || own);
-  const src = [...new Set(files.length > 0 ? files : [own])];
   const said = Object.entries(fontDescriptors)
     .filter(([key, [name, plain]]) => name && state.said[key] !== plain)
     .map(([key, [name]]) => `${name}: ${state.said[key]};`);
-  return `@font-face { font-family: ${cssString(state.family)}; src: ${src.join(", ")}; ${said.join(" ")} }`;
+  return `@font-face { font-family: ${cssString(state.family)}; src: ${fontSrc(state)}; ${said.join(" ")} }`;
 };
 
 class FontFace {

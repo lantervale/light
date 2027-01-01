@@ -66,12 +66,15 @@ func (r *Runtime) fontOps() {
 // may ask for more, as a browser's fonts.ready waits for its pending
 // sheets.
 func (r *Runtime) fontsOnTheirWay() int {
-	return r.doc.FontsLoading() + r.doc.SheetsLoading() + r.sheets.loading + r.faces.loading
+	page := max(r.doc.FontsLoading()-len(r.faces.sought), 0)
+
+	return page + r.doc.SheetsLoading() + r.sheets.loading + r.faces.loading
 }
 
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {
+	r.lookForFonts()
 	loading := r.fontsOnTheirWay()
 	if loading == 0 && r.fonts.loading == 0 && !r.fonts.waited {
 		return
