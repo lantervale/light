@@ -430,7 +430,10 @@ const timedEvent = (init, nameKey) => {
   const elapsed = given.elapsedTime === undefined ? 0 : finite(given.elapsedTime);
   const pseudo = given.pseudoElement === undefined ? "" : String(given.pseudoElement);
 
-  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo };
+  const animation = given.animation ?? null;
+  if (animation !== null && !(animation instanceof Animation)) throw new TypeError("An event's animation is an Animation.");
+
+  return { [nameKey]: name, elapsedTime: elapsed, pseudoElement: pseudo, animation };
 };
 class TransitionEvent extends Event {
   constructor(...args) {
@@ -438,6 +441,7 @@ class TransitionEvent extends Event {
     Object.assign(eventStates.get(this), timedEvent(args[1], "propertyName"));
   }
   get propertyName() { return eventState(this).propertyName; }
+  get animation() { return eventState(this).animation; }
   get elapsedTime() { return eventState(this).elapsedTime; }
   get pseudoElement() { return eventState(this).pseudoElement; }
 }
@@ -447,6 +451,7 @@ class AnimationEvent extends Event {
     Object.assign(eventStates.get(this), timedEvent(args[1], "animationName"));
   }
   get animationName() { return eventState(this).animationName; }
+  get animation() { return eventState(this).animation; }
   get elapsedTime() { return eventState(this).elapsedTime; }
   get pseudoElement() { return eventState(this).pseudoElement; }
 }

@@ -30,3 +30,27 @@ func TestAnAnimationOfKeyframesTellsItsEnd(t *testing.T) {
 
 	equal(t, "the page told", []string{s.pageText("out")}, []string{"e finish,f finish,finished,finished,0,1"})
 }
+
+func TestAnAnimationOfKeyframesThatIsOverIsSteppedNoMore(t *testing.T) {
+	s := show(t)
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+		@keyframes b { to { margin-left: 50px } }
+		p { animation: b 50s linear forwards; }
+		</style><p id="e"></p><p id="f"></p><p id="out"></p><script>
+		const steps = [0, 0];
+		const [over, runs] = ["e", "f"].map((id) => document.getElementById(id).getAnimations()[0]);
+		over.finish();
+		let frames = 0;
+		const count = () => {
+			if (++frames === 3) [over, runs].forEach((each, i) => { each._update = () => { steps[i]++; }; });
+			if (frames < 12) requestAnimationFrame(count);
+			else document.getElementById("out").textContent = (steps[0] === 0) + " " + (steps[1] > 0) + " " + over.playState;
+		};
+		requestAnimationFrame(count);
+		</script>`)})
+
+	s.visit(srv.URL + "/")
+	s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+	equal(t, "the page told", []string{s.pageText("out")}, []string{"true true finished"})
+}
