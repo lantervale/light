@@ -81,19 +81,34 @@ func (r *Runtime) refusesAddress(address string, held policy.List, by policy.Scr
 	return why != nil
 }
 
-// refusesRedirect reports whether the script by, asked for at address, is not to run as it came from
-// another, and says why.
-func (r *Runtime) refusesRedirect(address, from string, by policy.Script) bool {
-	if from == "" || from == address {
-		return false
+// letIn is what a request for the script by asks of each address it goes to: whether held lets it in there.
+func letIn(held policy.List, by policy.Script) func(to *url.URL) error {
+	redirected := false
+
+	return func(to *url.URL) error {
+		why := held.Address(to, by, redirected)
+		redirected = true
+
+		return why
+	}
+}
+
+// allowed is the answer to q, refused where it came from an address that q does not allow: the host asks
+// before it sends, and one that did not is caught here.
+func (q Request) allowed(answer Response) Response {
+	if q.Allow == nil || answer.Err != nil || answer.Address == "" || answer.Address == q.Address {
+		return answer
 	}
 
-	why := web.Redirected(r.page.Policy, by, from)
-	if why != nil {
-		r.refused(why, r.page.Address)
+	from, err := url.Parse(answer.Address)
+	if err == nil {
+		err = q.Allow(from)
+	}
+	if err != nil {
+		return Response{Address: answer.Address, Err: err}
 	}
 
-	return why != nil
+	return answer
 }
 
 // handlerRuns reports whether the code of an on… attribute may run, and says why not.

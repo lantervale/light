@@ -10,6 +10,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -77,6 +78,9 @@ type Request struct {
 	Line   int
 	// Integrity is the hashes one of which the answer has to have, "" for any answer.
 	Integrity string
+	// Allow, when set, is asked of every address of the request, the first and those it is redirected to,
+	// before anything is sent there: its error ends the request. It may be called from any goroutine.
+	Allow func(to *url.URL) error
 }
 
 // Response is what came of a Request: Err is why nothing did.

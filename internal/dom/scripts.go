@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -132,11 +133,13 @@ func (r *Runtime) prepare(n *webdom.Node) {
 // fetchAdded asks for the classic script at address, of the element n, and runs it at its turn.
 func (r *Runtime) fetchAdded(n *webdom.Node, address string, by policy.Script, next *turn) {
 	ran := func(answer Response) bool {
+		var refused *policy.RefusedError
 		switch {
+		case errors.As(answer.Err, &refused):
+			r.refused(refused, r.page.Address)
+			return false
 		case answer.Err != nil || answer.Status < 200 || answer.Status > 299:
 			r.say("warn", "A script was not run: "+failure(answer), address)
-			return false
-		case r.refusesRedirect(address, answer.Address, by):
 			return false
 		}
 		r.asksAs(answer.Address, by)
@@ -145,7 +148,7 @@ func (r *Runtime) fetchAdded(n *webdom.Node, address string, by policy.Script, n
 		return true
 	}
 
-	asking := Request{Method: methodGet, Address: address, Script: true}.by(n)
+	asking := Request{Method: methodGet, Address: address, Script: true, Allow: letIn(r.page.Policy, by)}.by(n)
 	r.request(asking, func(answer Response) {
 		r.came(next, func() {
 			if !r.ours(n) {

@@ -472,16 +472,11 @@ func (r *Runtime) fetchModule(key moduleKey, asking moduleAsking, done func(modu
 	r.loaded.asked--
 	id := r.loaded.asked
 	q := Request{Method: methodGet, Address: key.address, Script: true, Mode: string(fetch.ModeCORS),
-		Credentials: asking.credentials, Integrity: asking.by.Integrity}
+		Credentials: asking.credentials, Integrity: asking.by.Integrity,
+		Allow: letIn(asking.held, asking.by)}
 	r.requests[id] = r.request(q, func(answer Response) {
 		delete(r.requests, id)
-		got := r.judge(key, answer)
-		if got.why == "" && got.address != key.address {
-			if refused := web.Redirected(asking.held, asking.by, got.address); refused != nil {
-				got = moduleAnswer{address: got.address, why: refused.Error()}
-			}
-		}
-		done(got)
+		done(r.judge(key, answer))
 	})
 }
 
@@ -499,7 +494,10 @@ func (r *Runtime) judge(key moduleKey, answer Response) moduleAnswer {
 	if key.kind == typeJSON {
 		wanted = "JSON"
 	}
+	var refused *policy.RefusedError
 	switch {
+	case errors.As(answer.Err, &refused):
+		got.why = refused.Error()
 	case errors.As(answer.Err, &blocked):
 		got.why = blocked.Console("script")
 	case answer.Err != nil:

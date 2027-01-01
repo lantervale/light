@@ -50,24 +50,11 @@ func (l *Loader) letScript(ctx context.Context, held policy.List, by policy.Scri
 	})
 
 	source, from, skipped := l.Script(ctx, address, asking)
-	if got.refused == nil && from != address {
-		got.refused = Redirected(held, by, from)
-	}
 	if got.refused == nil {
 		got.source, got.address, got.skipped = source, from, skipped
 	}
 
 	return got
-}
-
-// Redirected is why held does not let the script by in that a redirect led to address, nil when it does.
-func Redirected(held policy.List, by policy.Script, address string) error {
-	at, err := url.Parse(address)
-	if err != nil {
-		return err
-	}
-
-	return held.Address(at, by, true)
 }
 
 // refusedBy is why held does not let the script by at address in, nil when it does.

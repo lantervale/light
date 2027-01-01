@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -78,9 +79,17 @@ func TestAPagesPolicyHoldsItsScriptsAsInChrome(t *testing.T) {
 				w.Header().Set("Content-Type", "text/html")
 				_, _ = w.Write([]byte(placed("<!DOCTYPE html><html><head><title>ran</title>" + c.Head + "</head>" + body)))
 			})
-			near, far = httptest.NewServer(home), httptest.NewServer(scripts("far-m"))
-			t.Cleanup(near.Close)
-			t.Cleanup(far.Close)
+			var asked sync.Map
+			counted := func(where string, by http.Handler) *httptest.Server {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					asked.Store(where+r.URL.Path, true)
+					by.ServeHTTP(w, r)
+				}))
+				t.Cleanup(server.Close)
+
+				return server
+			}
+			near, far = counted("near", home), counted("far", scripts("far-m"))
 
 			s := visit(t, &site{Server: near, asked: map[string]int{}})
 			ran := func() string {
@@ -98,6 +107,11 @@ func TestAPagesPolicyHoldsItsScriptsAsInChrome(t *testing.T) {
 			}
 
 			assert.Equal(t, c.Ran, ran(), "%v", s.console)
+			for path, word := range map[string]string{"near/a.js": "a", "near/m2.js": "m2", "far/b.js": "b"} {
+				if _, sent := asked.Load(path); !slices.Contains(strings.Fields(c.Ran), word) {
+					assert.False(t, sent, "%s was asked for, and does not run", path)
+				}
+			}
 		})
 	}
 }
