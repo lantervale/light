@@ -66,15 +66,29 @@ func TestTheScrollByProgramGoesAsFarAsTheTrackpadsInAsManyFrames(t *testing.T) {
 	}
 }
 
+// sourcesOf are sources read from JSON, as the bench writes them.
+func sourcesOf(read []map[string]any) []map[string]any {
+	for _, source := range read {
+		var actions []map[string]any
+		for _, each := range source["actions"].([]any) {
+			action, _ := each.(map[string]any)
+			actions = append(actions, action)
+		}
+		source["actions"] = actions
+	}
+
+	return read
+}
+
 func TestTheScrollsAreToldApart(t *testing.T) {
 	for name, want := range map[string]struct {
 		actions, turns int
 		script         string
 	}{
 		ScenarioScroll:         {1, 0, ""},
-		ScenarioScrollNotches:  {0, spins * spinNotches, ""},
-		ScenarioScrollTrackpad: {swipes, 0, ""},
-		ScenarioScrollProgram:  {1, 0, "requestAnimationFrame"},
+		ScenarioScrollNotches:  {1, spins * spinNotches, ""},
+		ScenarioScrollTrackpad: {swipes + 1, 0, ""},
+		ScenarioScrollProgram:  {2, 0, "requestAnimationFrame"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeDriver{}
@@ -102,6 +116,10 @@ func TestTheScrollsAreToldApart(t *testing.T) {
 			}
 			if last := fake.scripts[len(fake.scripts)-1]; last != toTopScript {
 				t.Errorf("the next scenario begins where %q left the page, not at its top", last)
+			}
+			moves := actionsOf(t, sourcesOf(fake.performed[len(fake.performed)-1]))
+			if last := moves[len(moves)-1]; last["x"] != 0.0 || last["y"] != 0.0 {
+				t.Errorf("the next scenario begins with the pointer at %v, %v, not in the corner", last["x"], last["y"])
 			}
 		})
 	}

@@ -112,7 +112,7 @@ func scrollByTrackpad(ctx context.Context, s *driver.Session) error {
 		}
 	}
 
-	return toTop(ctx, s)
+	return backToTheCorner(ctx, s)
 }
 
 // scrollByNotches spins a mouse's wheel down the page, the pointer over its
@@ -137,7 +137,7 @@ func scrollByNotches(ctx context.Context, s *driver.Session) error {
 		}
 	}
 
-	return toTop(ctx, s)
+	return backToTheCorner(ctx, s)
 }
 
 // lacksCommand reports whether err is a light saying that it has no such
@@ -153,12 +153,27 @@ func scrollByProgram(ctx context.Context, s *driver.Session) error {
 	if err != nil {
 		return err
 	}
-	middle := pointerMove(float64(width/2), float64(height/2), 0)
-	if err = s.Perform(ctx, []map[string]any{pointerSource([]map[string]any{middle})}); err != nil {
+	if err = pointAt(ctx, s, width/2, height/2); err != nil {
 		return err
 	}
 
 	if _, err = s.Execute(ctx, byProgramScript, stopsOf(scrollSteps())); err != nil {
+		return err
+	}
+
+	return backToTheCorner(ctx, s)
+}
+
+func pointAt(ctx context.Context, s *driver.Session, x, y int) error {
+	move := pointerMove(float64(x), float64(y), 0)
+
+	return s.Perform(ctx, []map[string]any{pointerSource([]map[string]any{move})})
+}
+
+// backToTheCorner leaves the page at its top and the pointer in its corner, as
+// scroll does: the budgets of the scenarios after it begin there.
+func backToTheCorner(ctx context.Context, s *driver.Session) error {
+	if err := pointAt(ctx, s, 0, 0); err != nil {
 		return err
 	}
 
