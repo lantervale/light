@@ -4,6 +4,7 @@ package script_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,4 +63,24 @@ func TestTextsAreLetThroughWhereNothingForbidsThem(t *testing.T) {
 	got, err = c.Run(tries, "test.js")
 	require.NoError(t, err)
 	assert.Equal(t, "runs", got)
+}
+
+// A line that throws and leaves microtasks without end is stopped by its budget, and the next script is not.
+func TestALineThatThrowsIsStoppedWithWhatItLeft(t *testing.T) {
+	c, err := script.New(script.Options{Budget: 200 * time.Millisecond})
+	require.NoError(t, err)
+	defer c.Close()
+	kept, err := c.Run(`var go; (value) => value`, "test.js")
+	require.NoError(t, err)
+	tells, is := kept.(script.Function)
+	require.True(t, is)
+
+	for _, end := range []string{"throw 1", "1"} {
+		_, err = c.Line(`(go = () => Promise.resolve().then(go))(); `+end, tells)
+		require.ErrorIs(t, err, script.ErrInterrupted, end)
+
+		got, failed := c.Run(`"next"`, "test.js")
+		require.NoError(t, failed, end)
+		assert.Equal(t, "next", got, end)
+	}
 }

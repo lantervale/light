@@ -412,9 +412,7 @@ func (c *context) Line(source string, told Function, args ...any) (any, error) {
 	return c.guarded(func() (*v8.Value, error) {
 		value, failed := c.coded(ownEval, source)
 		if failed != nil {
-			c.catchUp(failed)
-
-			return value, failed
+			return value, c.catchUp(failed)
 		}
 		defer value.Release()
 
@@ -425,11 +423,19 @@ func (c *context) Line(source string, told Function, args ...any) (any, error) {
 // catchUp runs the microtasks that a line left behind as it threw why: coded
 // holds them back, and where the line goes well telling its value runs them. One
 // within a script's leaves them to that script's end, and one that was stopped
-// runs no more.
-func (c *context) catchUp(why error) {
-	if c.depth == 1 && !terminated(why) {
-		c.ctx.PerformMicrotaskCheckpoint()
+// runs no more. It gives why, or what stopped the microtasks.
+func (c *context) catchUp(why error) error {
+	if c.depth > 1 || terminated(why) {
+		return why
 	}
+
+	// A script that throws, as the line did: its end runs them, and its error says
+	// whether they were stopped.
+	if _, err := c.ctx.RunScript("throw 0", "light:settle"); terminated(err) {
+		return err
+	}
+
+	return why
 }
 
 func (c *context) Interrupt() {
