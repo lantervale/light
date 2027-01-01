@@ -123,7 +123,9 @@ func TestAFontFaceSaysItsDescriptorsAsChrome(t *testing.T) {
 		said("unicodeRange", "unicodeRange", "U+0020-007F", "u+4??", "U+??", "U+41-41", "U+50-40", "U+110000");
 		said("featureSettings", "featureSettings", "'liga' 1", "'liga' off", "'liga' on, 'smcp'  2");`)
 
-	assert.Equal(t, `expanded|error|expanded|U+20-7F|U+400-4FF|U+0-FF|U+41|error|error|"liga"|"liga" 0|"liga", "smcp" 2`, told)
+	stretches, ranges := "expanded|error|expanded", "U+20-7F|U+400-4FF|U+0-FF|U+41|error|error"
+	features := `"liga"|"liga" 0|"liga", "smcp" 2`
+	assert.Equal(t, stretches+"|"+ranges+"|"+features, told)
 }
 
 func TestDocumentFontsIsReadyOnceItHasToldWhatCame(t *testing.T) {
