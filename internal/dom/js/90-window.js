@@ -307,8 +307,6 @@ const sweep = () => {
   return wrappers.size;
 };
 
-// SHUTS is the name by which the Console's line shuts the way for text (evaluate).
-const SHUTS = "__lightShuts";
 const calls = {
   ...kinCalls,
   tick,
@@ -435,28 +433,9 @@ const calls = {
       reporting = false;
     }
   },
-  // evaluate is what the console's line gives: its value as the console
-  // prints it, kept as $_. A let or a const the line begins with is a
-  // var, so the next line still has it.
-  //
-  // The line itself runs whatever the page's policy, and an eval in it is held,
-  // as in Chrome: where the way was shut, the first thing the line does is to
-  // shut it again.
-  evaluate(source) {
-    const line = String(source).replace(/^\s*(?:let|const)\s/, "var ");
-    let shut = host("textOpens");
-    const shuts = () => {
-      delete window[SHUTS];
-      if (shut) host("textCloses");
-      shut = false;
-    };
-    let value;
-    try {
-      if (shut) define(window, { [SHUTS]: shuts });
-      value = ownEval(shut ? `${SHUTS}();${line}` : line);
-    } finally {
-      shuts();
-    }
+  // typed is what the console's line gives: its value as the console prints
+  // it, kept as $_.
+  typed(value) {
     define(window, { $_: value });
     return quoted(value);
   },

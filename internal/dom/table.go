@@ -74,9 +74,7 @@ func (r *Runtime) treeOps() map[string]op {
 		"unnumber":      r.unnumber,
 		"async":         r.of(r.async),
 		"nonce":         r.of(r.nonce),
-		"handlerRuns":   r.handlerRuns,
-		"textOpens":     r.textOpens,
-		"textCloses":    r.textCloses,
+		"handlerMade":   r.handlerMade,
 		"timerRuns":     r.timerRuns,
 	}
 }

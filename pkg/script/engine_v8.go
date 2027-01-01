@@ -102,6 +102,10 @@ type context struct {
 	answered *v8.Value
 	// errors makes an Error of a message, of the kind named.
 	errors *v8.Function
+	// makes and evals are the engine's own Function and eval (takeOwn), and
+	// textHeld is what Forbid said of text.
+	makes, evals *v8.Function
+	textHeld     bool
 	// yes and no are true and false, made once.
 	yes, no *v8.Value
 	modules
@@ -140,6 +144,9 @@ func New(opts Options) (Context, error) {
 	}
 	if err == nil {
 		err = c.importing()
+	}
+	if err == nil {
+		err = c.takeOwn()
 	}
 	if err != nil {
 		c.Close()
@@ -324,11 +331,90 @@ func (c *context) Run(source, origin string) (any, error) {
 
 func (c *context) Forbid(text, wasm string) {
 	c.ctx.SetCodeGenerationErrors(text, wasm)
-	c.ctx.AllowCodeGenerationFromStrings(text == "")
+	c.textHeld = text != ""
+	c.ctx.AllowCodeGenerationFromStrings(!c.textHeld)
 	c.ctx.AllowWasmCodeGeneration(wasm == "")
 }
 
-func (c *context) LetText(run bool) { c.ctx.AllowCodeGenerationFromStrings(run) }
+// takeOwn takes the engine's own Function and eval for Compile and Line, before a
+// script of the page's may put another in their place.
+func (c *context) takeOwn() error {
+	for name, kept := range map[string]**v8.Function{"Function": &c.makes, "eval": &c.evals} {
+		own, err := c.ctx.RunScript(name, "light:own")
+		if err != nil {
+			return err
+		}
+		if *kept, err = own.AsFunction(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// coded calls maker, the engine's own Function or eval, with texts of Go's, and
+// so turns one text into code whatever Forbid said. The engine lets the next
+// text through, and then no other.
+//
+// The next text is this one, for nothing of the page's can run before it: the
+// texts are strings of the engine's before the way is opened, so none has a
+// toString or a getter of the page's; maker is called from Go, and neither it nor
+// what it is given is looked up by a name; and Function and eval ask for the
+// text before they run anything. What was not used is taken back at once.
+func (c *context) coded(maker *v8.Function, texts ...string) (*v8.Value, error) {
+	strings := [2]any{}
+	for i, text := range texts {
+		strings[i] = text
+	}
+	values, given, err := c.arguments(strings[:len(texts)])
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	if c.textHeld {
+		c.ctx.AllowNextCodeGenerationFromStrings(true)
+		defer c.ctx.AllowNextCodeGenerationFromStrings(false)
+	}
+
+	return maker.Call(v8.Undefined(c.iso), values...)
+}
+
+func (c *context) Compile(param, body string) (Function, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+
+	made, err := c.guarded(func() (*v8.Value, error) { return c.coded(c.makes, param, body) })
+	fn, _ := made.(Function)
+
+	return fn, err
+}
+
+func (c *context) Line(source string, told Function, args ...any) (any, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+	teller, ours := told.(*function)
+	if !ours {
+		return nil, ErrUnavailable
+	}
+	values, given, err := c.arguments(args)
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.guarded(func() (*v8.Value, error) {
+		value, failed := c.coded(c.evals, source)
+		if failed != nil {
+			return value, failed
+		}
+		defer value.Release()
+
+		return teller.fn.Call(v8.Undefined(c.iso), append(values, value)...)
+	})
+}
 
 func (c *context) Interrupt() {
 	if !c.closed.Load() && !c.stopped.Load() {

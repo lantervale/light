@@ -59,9 +59,13 @@ type Context interface {
 	// compile no WebAssembly, each where its error's message is not "". What Run
 	// and Module are given is not held.
 	Forbid(text, wasm string)
-	// LetText lets the scripts turn text into code, or no longer, whatever
-	// Forbid said: for the host to open the way round a use of its own.
-	LetText(run bool)
+	// Compile is the function of one parameter that body is the text of, as new
+	// Function makes it, whatever Forbid said and whatever the scripts put in the
+	// place of the engine's own.
+	Compile(param, body string) (Function, error)
+	// Line runs source as eval does, so, and hands its value to told, as it is,
+	// after args, for what told gives. An eval within source is held.
+	Line(source string, told Function, args ...any) (any, error)
 	// Interrupt stops the script that is running, from any goroutine.
 	Interrupt()
 	// Pause stops the clock of the script that is running, from a

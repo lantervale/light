@@ -137,8 +137,23 @@ func (g *gate) Forbid(text, wasm string) {
 	g.r.through(func() { g.r.inEngine(func() { g.ctx.Forbid(text, wasm) }) })
 }
 
-func (g *gate) LetText(run bool) {
-	g.r.through(func() { g.r.inEngine(func() { g.ctx.LetText(run) }) })
+func (g *gate) Compile(param, body string) (script.Function, error) {
+	var fn script.Function
+	err := ErrAsking
+	g.r.through(func() { g.r.inEngine(func() { fn, err = g.ctx.Compile(param, body) }) })
+
+	return fn, err
+}
+
+func (g *gate) Line(source string, told script.Function, args ...any) (any, error) {
+	if gated, is := told.(*gatedFunction); is {
+		told = gated.fn
+	}
+	var value any
+	err := ErrAsking
+	g.runs(func() { g.r.inEngine(func() { value, err = g.ctx.Line(source, told, args...) }) })
+
+	return value, err
 }
 
 func (g *gate) Allowed(limit time.Duration, do func()) { g.ctx.Allowed(limit, do) }
