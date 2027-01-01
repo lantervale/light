@@ -26,15 +26,6 @@ turns.
 |---|---|---|---|
 | `html/semantics/popovers/popover-light-dismiss-command-edge-cases.html`, 5 of its 11 checks | lantervale/ember#2137 | A press on a button whose `commandfor` names an open popover leaves it open, whatever the command (`show-modal`, `request-close`, one of the page's own), and in a form too unless its type says `submit`. The test wants it closed, by whatwg/html#12184. Asked of Chrome 158 and 159, 30 December 2026 | Chrome closes it: then `popoverNamedBy` in ember and `popoverNamedOn` in light turn together |
 
-## light lacks what these ask for
-
-They passed by luck, and are won when light learns what they test.
-
-| Page | Since | What light lacks | Chrome 159 | Look again when |
-|---|---|---|---|---|
-| `html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-csp-strict-dynamic.html` | between light#717 and 95fd4a6 | light holds no script to the page's `Content-Security-Policy`. The page forbids a script whose address is a `data:` one: light did not run those, and does since lantervale/light#727 | passes | lantervale/light#730 is done |
-| `html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-csp-strict-dynamic.html` | the same | the same | fails too: the script runs twice, where light runs it once | the same |
-
 ## Chrome fails these too, so they cannot be won
 
 Chrome 158 on a Mac, in the Mac's own fonts, draws the page and its reference differently as well (css-values and

@@ -27,10 +27,10 @@ type preloads struct {
 // preload is one sheet or script asked for: done once it came, with the
 // answer of a sheet or what Loader.Script gives of a script.
 type preload struct {
-	done                     chan struct{}
-	answer                   *fetch.Answer
-	err                      error
-	source, address, skipped string
+	done   chan struct{}
+	answer *fetch.Answer
+	err    error
+	gotScript
 }
 
 type preloadsKey struct{}
@@ -145,7 +145,7 @@ func (s *scanner) close() {
 func scanned(z *html.Tokenizer) *webdom.Node {
 	name, more := z.TagName()
 	tag := string(name)
-	leads := tag == webdom.Base || tag == webdom.Link || tag == webdom.Script
+	leads := tag == webdom.Base || tag == webdom.Link || tag == webdom.Script || tag == webdom.Meta
 	if !leads && tag != webdom.Template {
 		return nil
 	}
@@ -173,6 +173,8 @@ func (s *scanner) met(n *webdom.Node) {
 		if base := baseOf(n, s.from); base != nil {
 			s.from = base
 		}
+	case holdsPolicy(n) && s.templates == 0:
+		s.b.policy = s.b.policy.And(attr(n, "content"), s.b.base)
 	case linked(n) && s.sheets < maxSheets:
 		if address := s.b.resolveFrom(s.from, attr(n, "href")); address != "" {
 			s.sheets++
@@ -182,11 +184,14 @@ func (s *scanner) met(n *webdom.Node) {
 			})
 		}
 	case isAlsoSVG(n, webdom.Script) && s.l.Scripts && preloadable(n) && s.scripts < maxScripts:
-		if address := s.b.resolveFrom(s.from, attr(n, "src")); address != "" {
+		held, by := s.b.policy, LetBy(n)
+		by.Parsed = true
+		address := s.b.resolveFrom(s.from, attr(n, "src"))
+		if address != "" && refusedBy(held, by, address) == nil {
 			s.scripts++
 			s.ask(s.p.scripts, aheadOf(address, n), func(got *preload) {
 				ctx := netlog.As(s.ctx, s.l.by(), netlog.Script)
-				got.source, got.address, got.skipped = s.l.Script(ctx, address, AskingOf(n))
+				got.gotScript = s.l.letScript(ctx, held, by, address, AskingOf(n))
 			})
 		}
 	}
@@ -196,7 +201,7 @@ func (s *scanner) met(n *webdom.Node) {
 // and ask for it in two ways get an answer each.
 func aheadOf(address string, n *webdom.Node) string {
 	by := AskingOf(n)
-	return strings.Join([]string{address, by.Integrity, string(by.Mode), string(by.Credentials)}, "\x00")
+	return strings.Join([]string{address, by.Integrity, string(by.Mode), string(by.Credentials), LetBy(n).Nonce}, "\x00")
 }
 
 // ask has fetch run for address, kept in into, unless it was asked for.

@@ -15,6 +15,7 @@ import (
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/blobs"
 	"github.com/lantervale/light/pkg/content"
@@ -62,12 +63,24 @@ func (b *builder) icons(root *webdom.Node, from *url.URL) []string {
 	return at
 }
 
+// iconComing asks for the site's icon, and gives it when it comes. ctx
+// outlives the page's load, and done lets go of it.
+func (b *builder) iconComing(ctx context.Context, done func(), at []string) <-chan []byte {
+	coming := make(chan []byte, 1)
+	go func() {
+		defer done()
+		coming <- b.icon(ctx, at)
+	}()
+
+	return coming
+}
+
 // icon is the site's icon: the first of the addresses that answers
 // with a picture light can draw.
 func (b *builder) icon(ctx context.Context, at []string) []byte {
+	ctx = asking(netlog.As(ctx, b.loader.by(), netlog.Image), identity.Image)
 	for _, address := range at {
-		answer, err := b.loader.Client.Get(asking(netlog.As(ctx, b.loader.by(), netlog.Image), identity.Image), address,
-			identity.Accept(identity.Image))
+		answer, err := b.iconAt(ctx, address)
 		if err != nil || !answer.OK() {
 			continue
 		}
@@ -76,6 +89,13 @@ func (b *builder) icon(ctx context.Context, at []string) []byte {
 		}
 	}
 	return nil
+}
+
+func (b *builder) iconAt(ctx context.Context, address string) (*fetch.Answer, error) {
+	timed, cancel := context.WithTimeout(ctx, pictureTimeout)
+	defer cancel()
+
+	return b.loader.Client.Get(timed, address, identity.Accept(identity.Image))
 }
 
 // favicon is a site's icon as a picture ui draws, nil for what is none:
@@ -207,6 +227,8 @@ type builder struct {
 	charset string
 	// frames are the iframe elements built.
 	frames *Frames
+	// policy is the page's as far as its HTML is read: a meta holds what comes after it.
+	policy policy.List
 	// pressed is the submitter last clicked, until ui submits its form.
 	pressed *ui.Node
 	// watch is what became of the pictures ui asked the page for.
@@ -298,6 +320,8 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 			case isAlsoSVG(n, webdom.Style) && webdom.FirstChild(n) != nil:
 				b.sheets = append(b.sheets, stylesheet{text: webdom.Text(webdom.FirstChild(n)), from: b.reads(), node: n})
 				b.sheets[len(b.sheets)-1].prepare()
+			case holdsPolicy(n) && webdom.IsHTML(webdom.Parent(n), webdom.Head):
+				b.policy = b.policy.And(attr(n, "content"), b.base)
 			case isAlsoSVG(n, webdom.Script) && b.tree != nil:
 				b.script(ctx, n, &wg, limit)
 			case linked(n) && links < maxSheets:
@@ -333,7 +357,13 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	if _, fallback := lookup(n, "nomodule"); kind == "" || kind == ClassicScript && fallback {
 		return
 	}
-	s := &Script{Address: b.base.String(), Node: n, Module: kind == ModuleScript, ImportMap: kind == ImportMap}
+	s := &Script{
+		Address:   b.base.String(),
+		Node:      n,
+		Module:    kind == ModuleScript,
+		ImportMap: kind == ImportMap,
+		Policy:    b.policy,
+	}
 	_, deferred := lookup(n, "defer")
 	_, async := lookup(n, "async")
 	src, external := lookup(n, "src")
@@ -342,8 +372,11 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		s.Source = cut(webdom.Text(webdom.FirstChild(n)))
 	}
 	b.scripts = append(b.scripts, s)
+	by := LetBy(n)
+	by.Parsed = true
 	switch {
 	case !external:
+		s.Refused = b.policy.Text(s.Source, by)
 		return
 	case s.ImportMap:
 		s.Skipped = "it is an import map with a src, and one is read only from the page itself"
@@ -362,16 +395,23 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	if s.Module {
 		return
 	}
+	held := s.Policy
+	if s.Refused = refusedBy(held, by, address); s.Refused != nil {
+		return
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		limit <- struct{}{}
 		defer func() { <-limit }()
-		if got := b.preloads.script(aheadOf(address, n)); got != nil {
-			s.Source, s.Address, s.Skipped = got.source, got.address, got.skipped
-			return
+		var got gotScript
+		if ahead := b.preloads.script(aheadOf(address, n)); ahead != nil && ahead.refused == nil {
+			got = ahead.gotScript
+		} else {
+			recorded := netlog.As(ctx, b.loader.by(), netlog.Script)
+			got = b.loader.letScript(recorded, held, by, address, AskingOf(n))
 		}
-		s.Source, s.Address, s.Skipped = b.loader.Script(netlog.As(ctx, b.loader.by(), netlog.Script), address, AskingOf(n))
+		s.Source, s.Address, s.Skipped, s.Refused = got.source, got.address, got.skipped, got.refused
 	}()
 }
 

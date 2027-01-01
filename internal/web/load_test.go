@@ -293,6 +293,7 @@ func TestEveryRequestOfAPageIsRecordedWithWhoAsked(t *testing.T) {
 		t.Fatal(s.page.Err)
 	}
 	s.until("the picture is drawn", func() bool { return box(t, s.page.Doc, "map").W == 30 })
+	<-s.page.Icon
 	got := map[string]string{}
 	for _, r := range log.Rows() {
 		got[strings.TrimPrefix(r.Address,
@@ -358,7 +359,7 @@ func TestPicturesAreAskedForInTheFormatsLightDraws(t *testing.T) {
 	if warns := doc.Warnings(); len(warns) > 0 {
 		t.Errorf("a WebP picture warns: %v", warns)
 	}
-	if !bytes.Equal(s.page.Icon, testdata(t, "lossless-alpha.webp")) {
+	if !bytes.Equal(<-s.page.Icon, testdata(t, "lossless-alpha.webp")) {
 		t.Error("a WebP icon is not the site's")
 	}
 	for _, path := range []string{"/icon", "/door"} {

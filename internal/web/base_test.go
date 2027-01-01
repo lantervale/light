@@ -100,7 +100,8 @@ func TestWhatAPageLinksToIsReadFromItsBase(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			site := siteOf(t, "<!DOCTYPE html>"+c.markup)
-			loadedWith(t, site)
+			page := loadedWith(t, site)
+			<-page.Icon
 			if got := strings.Join(site.asked(), " "); got != c.want {
 				t.Errorf("the page asked for %s, want each once: %s", got, c.want)
 			}

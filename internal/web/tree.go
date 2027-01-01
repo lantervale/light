@@ -13,6 +13,7 @@ import (
 	"github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/identity"
 )
@@ -37,6 +38,10 @@ type Script struct {
 	ImportMap bool
 	// Skipped is why it does not run, "" for one that does.
 	Skipped string
+	// Refused is why the page's policy does not let it run, nil where it does, and Policy that policy as it
+	// stood where the script is: a module with an address is held to it once it is asked for.
+	Refused error
+	Policy  policy.List
 }
 
 // Tree is a page as its scripts read and change it: every element, text and comment of

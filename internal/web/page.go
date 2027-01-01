@@ -13,6 +13,7 @@ import (
 
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/fetch"
 	"github.com/lantervale/light/pkg/localnet"
@@ -58,11 +59,16 @@ type Page struct {
 	// Base is the address the page is at, and is of the site of: that of
 	// its holder for a srcdoc. What it links to is read from References.
 	Base *url.URL
+	// Policy is what its Content-Security-Policy lets of its scripts run, with that of its holder where
+	// it has no address of its own.
+	Policy policy.List
 	// Frames are the iframes the page's Document was built with, and
 	// those its scripts make later: nil for a page that is no Document.
 	Frames *Frames
-	// Icon is the site's icon as a picture ui draws, nil for none.
-	Icon []byte
+	// Icon gives the site's icon once, when it comes, as a picture ui draws,
+	// and nil for a site without one. It is nil itself for a page that asks
+	// for none.
+	Icon <-chan []byte
 	// Timing is when each step of the load ended, nil for a load that
 	// was given none.
 	Timing *Timing

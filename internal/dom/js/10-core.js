@@ -576,6 +576,7 @@ const heedView = (target, type, capture = false) => {
 const handsToWindow = (target, type) => windowHandled.has(type) && target instanceof HTMLElement &&
   (target[TAG] === "body" || target[TAG] === "frameset");
 const compiledHandler = (code) => {
+  if (!host("handlerRuns", code)) return null;
   try {
     return new Function("event", `with (document) { with (this) {\n${code}\n} }`);
   } catch (error) {
