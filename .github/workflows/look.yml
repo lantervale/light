@@ -46,14 +46,14 @@ jobs:
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
           - os: ubuntu-latest
             name: with-library
-            ember: faed04d104ed6816ea1ad91c887ceface96cbe7e
+            ember: 9eb45b70b9debb5cee88c82dddb3000a2113769e
             hidden: ""
             light: dist/light
             library: libwgpu_native.so
             under: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
           - os: ubuntu-latest
             name: without-library
-            ember: faed04d104ed6816ea1ad91c887ceface96cbe7e
+            ember: 9eb45b70b9debb5cee88c82dddb3000a2113769e
             hidden: "yes"
             light: dist/light
             library: libwgpu_native.so
