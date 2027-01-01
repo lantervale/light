@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
@@ -88,9 +89,10 @@ const (
 // async runs as soon as it is, another in its turn.
 func (r *Runtime) begin(s web.Script) {
 	_, external := attribute(s.Node, "src")
+	by := r.letBy(s.Node, true)
 	if s.Async {
 		r.racing++
-		r.load(s.Node, s.Source, s.Address, external, func(e *moduleElement) {
+		r.load(s.Node, s.Policy, by, s.Source, s.Address, external, func(e *moduleElement) {
 			r.execute(e)
 			r.racing--
 			r.proceed()
@@ -99,7 +101,7 @@ func (r *Runtime) begin(s web.Script) {
 	}
 	next := &turn{}
 	r.later = append(r.later, next)
-	r.load(s.Node, s.Source, s.Address, external, func(e *moduleElement) {
+	r.load(s.Node, s.Policy, by, s.Source, s.Address, external, func(e *moduleElement) {
 		next.ready, next.run = true, func() { r.execute(e) }
 		r.proceed()
 	})
@@ -151,20 +153,29 @@ func (r *Runtime) stillShowing() bool {
 // load fetches what a module script element runs, its own text or what
 // its src names, and every module that imports; then is called once
 // all of it came, or could not.
-func (r *Runtime) load(element *webdom.Node, source, address string, external bool, then func(*moduleElement)) {
-	credentials := credentialsOf(element)
+func (r *Runtime) load(element *webdom.Node, held policy.List, by policy.Script, source, address string, external bool,
+	then func(*moduleElement),
+) {
+	asking := moduleAsking{credentials: credentialsOf(element), held: held, by: by}
 	e := &moduleElement{element: element, external: external}
 	if !external {
 		r.loaded.inline++
 		e.root = &moduleScript{key: moduleKey{address: "inline:" + strconv.Itoa(r.loaded.inline)}, address: r.references(),
 			fetched: true}
+		r.asksAs(e.root.address, by)
 		r.compile(e.root, source)
-		r.graph(e.root, credentials, func() { then(e) })
+		r.graph(e.root, asking, func() { then(e) })
 		return
 	}
-	r.module(moduleKey{address: address}, credentials, r.integrityOf(element, address), func(m *moduleScript) {
+	asking.by.Integrity = r.integrityOf(element, address)
+	if r.refusesAddress(address, asking.held, asking.by) {
+		e.root = &moduleScript{key: moduleKey{address: address}, address: address, fetched: true, lost: true}
+		then(e)
+		return
+	}
+	r.module(moduleKey{address: address}, asking, func(m *moduleScript) {
 		e.root = m
-		r.graph(m, credentials, func() { then(e) })
+		r.graph(m, asking, func() { then(e) })
 	})
 }
 
@@ -196,7 +207,7 @@ func (r *Runtime) execute(e *moduleElement) {
 	lost, broken := r.verdict(e.root)
 	switch {
 	case lost:
-		r.fire(e.element, "error", nil)
+		r.fire(e.element, errorEvent, nil)
 		return
 	case broken != nil:
 		r.failed(broken)
@@ -216,9 +227,17 @@ func (r *Runtime) execute(e *moduleElement) {
 	}
 }
 
+// moduleAsking is how a module is asked for: with what credentials, and for
+// what script, which held lets in. What a module imports is asked for as it was.
+type moduleAsking struct {
+	credentials string
+	held        policy.List
+	by          policy.Script
+}
+
 // module gives the module at key, fetched and read the first time it
-// is asked for: with credentials.
-func (r *Runtime) module(key moduleKey, credentials, integrity string, then func(*moduleScript)) {
+// is asked for.
+func (r *Runtime) module(key moduleKey, asking moduleAsking, then func(*moduleScript)) {
 	if known := r.loaded.known[key]; known != nil {
 		if known.fetched {
 			then(known)
@@ -230,12 +249,13 @@ func (r *Runtime) module(key moduleKey, credentials, integrity string, then func
 	m := &moduleScript{key: key, address: key.address}
 	m.waiting = []func(){func() { then(m) }}
 	r.loaded.known[key] = m
-	r.fetchModule(key, credentials, integrity, func(got moduleAnswer) {
+	r.fetchModule(key, asking, func(got moduleAnswer) {
 		m.fetched, m.address = true, got.address
 		if got.why != "" {
 			m.lost = true
 			r.tell(Message{Level: "error", Text: got.why, Source: key.address})
 		} else {
+			r.asksAs(m.address, asking.by)
 			r.compile(m, got.source)
 		}
 		waiting := m.waiting
@@ -315,7 +335,7 @@ func (r *Runtime) mapImports(text string) {
 
 // graph fetches every module root imports, and those they import; done
 // is called once they all came or could not.
-func (r *Runtime) graph(root *moduleScript, credentials string, done func()) {
+func (r *Runtime) graph(root *moduleScript, asking moduleAsking, done func()) {
 	seen := map[moduleKey]bool{root.key: true}
 	left := 1
 	var came func(m *moduleScript)
@@ -324,7 +344,8 @@ func (r *Runtime) graph(root *moduleScript, credentials string, done func()) {
 			if !seen[key] {
 				seen[key] = true
 				left++
-				r.module(key, credentials, r.loaded.names.integrity[key.address], came)
+				asking.by.Integrity = r.loaded.names.integrity[key.address]
+				r.module(key, asking, came)
 			}
 		}
 		if left--; left == 0 {
@@ -388,8 +409,10 @@ func (r *Runtime) imported(from string, what script.Import, done func(script.Mod
 		return
 	}
 	lost := &script.Error{Message: "TypeError: Failed to fetch dynamically imported module: " + key.address}
-	r.module(key, sameOrigin, r.loaded.names.integrity[key.address], func(m *moduleScript) {
-		r.graph(m, sameOrigin, func() {
+	asking := moduleAsking{credentials: sameOrigin, held: r.page.Policy, by: r.askers[from]}
+	asking.by.Integrity = r.loaded.names.integrity[key.address]
+	r.module(key, asking, func(m *moduleScript) {
+		r.graph(m, asking, func() {
 			switch missing, broken := r.verdict(m); {
 			case missing:
 				done(nil, lost)
@@ -411,7 +434,11 @@ func (r *Runtime) preload() {
 			return true
 		}
 		if address := r.resolve(href); address != "" {
-			r.module(moduleKey{address: address}, credentialsOf(n), r.integrityOf(n, address), func(*moduleScript) {})
+			asking := moduleAsking{credentials: credentialsOf(n), held: r.page.Policy, by: r.letBy(n, true)}
+			asking.by.Integrity = r.integrityOf(n, address)
+			if !r.refusesAddress(address, asking.held, asking.by) {
+				r.module(moduleKey{address: address}, asking, func(*moduleScript) {})
+			}
 		}
 		return true
 	})
@@ -429,8 +456,14 @@ type moduleAnswer struct {
 // the page's origin to read (CORS), with credentials: the host sends it
 // as it sends a fetch, and says whether its origin shares the answer.
 // It is the one place a module script is fetched and judged.
-func (r *Runtime) fetchModule(key moduleKey, credentials, integrity string, done func(moduleAnswer)) {
+func (r *Runtime) fetchModule(key moduleKey, asking moduleAsking, done func(moduleAnswer)) {
 	asked, err := url.Parse(key.address)
+	if err == nil {
+		if refused := asking.held.Address(asked, asking.by, false); refused != nil {
+			done(moduleAnswer{address: key.address, why: refused.Error()})
+			return
+		}
+	}
 	_, embedded := web.Embedded(key.address)
 	if !embedded && (err != nil || !web.Fetched(key.address) && originOf(asked) != r.origin()) {
 		done(moduleAnswer{address: key.address,
@@ -440,7 +473,8 @@ func (r *Runtime) fetchModule(key moduleKey, credentials, integrity string, done
 	r.loaded.asked--
 	id := r.loaded.asked
 	q := Request{Method: methodGet, Address: key.address, Script: true, Mode: string(fetch.ModeCORS),
-		Credentials: credentials, Integrity: integrity}
+		Credentials: asking.credentials, Integrity: asking.by.Integrity,
+		Allow: letIn(asking.held, asking.by)}
 	r.requests[id] = r.request(q, func(answer Response) {
 		delete(r.requests, id)
 		done(r.judge(key, answer))
@@ -461,7 +495,10 @@ func (r *Runtime) judge(key moduleKey, answer Response) moduleAnswer {
 	if key.kind == typeJSON {
 		wanted = "JSON"
 	}
+	var refused *policy.RefusedError
 	switch {
+	case errors.As(answer.Err, &refused):
+		got.why = refused.Error()
 	case errors.As(answer.Err, &blocked):
 		got.why = blocked.Console("script")
 	case answer.Err != nil:

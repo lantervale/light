@@ -73,6 +73,8 @@ func (r *Runtime) treeOps() map[string]op {
 		"release":       r.let,
 		"unnumber":      r.unnumber,
 		"async":         r.of(r.async),
+		"nonce":         r.of(r.nonce),
+		"handlerRuns":   r.handlerRuns,
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/content"
 	"github.com/lantervale/light/pkg/cookies"
@@ -109,7 +110,7 @@ const inlineAddress = "about:srcdoc"
 func (l *Loader) Inline(ctx context.Context, holder *Page, source string, links Links) *Page {
 	space := holder.Space
 	page := &Page{Address: inlineAddress, Status: http.StatusOK, Kind: content.Page, Media: "text/html",
-		Space: space, references: &references{holder: holder.Rebased()}}
+		Space: space, Policy: holder.Policy, references: &references{holder: holder.Rebased()}}
 	l.build(ctx, page, &fetch.Answer{Address: page.Address, URL: holder.Base, Body: []byte(source), Space: space}, links)
 	return page
 }
@@ -132,7 +133,7 @@ func (l *Loader) Object(ctx context.Context, holder *Page, address, media string
 		Body:    data,
 		Space:   holder.Space,
 	}
-	page := l.read(ctx, answer, links, &references{holder: at})
+	page := l.readUnder(ctx, answer, links, &references{holder: at}, holder.Policy)
 	page.Base = holder.Base
 
 	return page
@@ -325,7 +326,7 @@ func (l *Loader) preload(ctx context.Context, stream *fetch.Stream) *scanner {
 	}
 	ctx = fetch.By(l.within(netlog.As(ctx, l.by(), netlog.Other), stream.URL), stream.URL)
 	ctx = localnet.From(ctx, stream.Space)
-	scan := l.scan(ctx, &builder{loader: l, base: stream.URL})
+	scan := l.scan(ctx, &builder{loader: l, base: stream.URL, policy: policy.Of(stream.Header, stream.URL)})
 	stream.Tee(scan)
 	return scan
 }
@@ -373,7 +374,14 @@ func saved(stream *fetch.Stream) *Page {
 // read makes the page of an answer, by its status, then by its kind: what
 // it links to is read from where from says, its own address for none.
 func (l *Loader) read(ctx context.Context, answer *fetch.Answer, links Links, from *references) *Page {
+	return l.readUnder(ctx, answer, links, from, policy.List{})
+}
+
+// readUnder is read for a document that the policies of its holder hold too.
+func (l *Loader) readUnder(ctx context.Context, answer *fetch.Answer, links Links, from *references, held policy.List,
+) *Page {
 	page := &Page{
+		Policy:     held,
 		Address:    answer.Address,
 		Status:     answer.Status,
 		Space:      answer.Space,
@@ -452,6 +460,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	if page.references != nil {
 		b.references = page.references
 	}
+	b.policy = page.Policy.And(policy.Sent(answer.Header), answer.URL)
 	b.xml = IsXML(page.Media)
 	b.quirks = !b.xml && page.Address != inlineAddress && Quirks(root)
 	if b.tree != nil {
@@ -490,7 +499,7 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	page.followFields()
 	timing.Mark(Built)
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
-	page.pictures, page.references = b.watch, b.references
+	page.pictures, page.references, page.Policy = b.watch, b.references, b.policy
 	if err = ctx.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		page.Err = err
 	}
