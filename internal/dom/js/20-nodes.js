@@ -1247,6 +1247,9 @@ const tellWritten = (holder, removed) => {
 // beside an element that is in nothing.
 const besideTheRoot = () => new DOMException("The element has no parent that takes markup.", "NoModificationAllowedError");
 
+// isClear reports whether nothing of an element is seen for its opacity.
+const isClear = (element) => Number(computedStyle(element).opacity) === 0;
+
 class Element extends Node {
   constructor(key, ref, tag, namespace = "") {
     super(key, ref);
@@ -1369,6 +1372,23 @@ class Element extends Node {
     const rects = boxes.map((box) => new DOMRect(...box));
 
     return rectList(rects);
+  }
+  checkVisibility(options) {
+    const asked = dictionary(options);
+    const byOpacity = Boolean(asked.checkOpacity) || Boolean(asked.opacityProperty);
+    const byVisibility = Boolean(asked.checkVisibilityCSS) || Boolean(asked.visibilityProperty);
+
+    if (!this.isConnected || !host("laid", this[REF])) return false;
+    if (computedStyle(this).display === "contents") return false;
+    if (byVisibility && computedStyle(this).visibility !== "visible") return false;
+    if (byOpacity && isClear(this)) return false;
+
+    for (let above = this.parentElement; above; above = above.parentElement) {
+      if (computedStyle(above).contentVisibility === "hidden") return false;
+      if (byOpacity && isClear(above)) return false;
+    }
+
+    return true;
   }
   get clientWidth() { return this === viewRoot() ? window.innerWidth : clientPart(this, 2); }
   get clientHeight() { return this === viewRoot() ? window.innerHeight : clientPart(this, 3); }
