@@ -1308,8 +1308,9 @@ What does not:
 - **Requests**: an answer's bytes reach a script as they came (`arrayBuffer()`, `bytes()`, `blob()`, an
   `XMLHttpRequest` of type `arraybuffer` or `blob`), and are decoded where it asks for text: as UTF-8 by `text()`
   and `json()` whatever the answer says of its encoding, by the answer's charset (or `overrideMimeType`'s) for
-  `responseText`. It comes whole, with no stream (`body` is `null`) and no progress events while it comes or
-  while a body is sent; a request's body is no stream either. `formData()` reads an
+  `responseText`. A `fetch` is answered whole, with no stream (`body` is `null`); a request's body is no stream
+  either. An `XMLHttpRequest` tells of its answer as it comes and its `upload` of the body as it goes, by `progress`
+  every 50 ms at most, and `responseText` reads what has come. `formData()` reads an
   `application/x-www-form-urlencoded` body only, a `blob:` address of `URL.createObjectURL` is fetched by
   nothing, and a `TextDecoder` decodes UTF-8 only. No synchronous `XMLHttpRequest`, no `cache` modes and no HTTP cache, no `referrerPolicy` (the default policy is
   the only one), no `priority`. A page of no origin (`light://`, a file) may read only what is shared with all

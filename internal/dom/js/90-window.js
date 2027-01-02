@@ -324,6 +324,8 @@ const calls = {
   faceCame,
   faceWanted,
   answered,
+  sending: (id, sent) => movesOf(id, "sentUp", sent),
+  reading: (id, status, statusText, url, headers, size) => movesOf(id, "came", { status, statusText, url, headers }, landed(size)),
   arrived,
   assisted,
   permission: permissionAnswered,
@@ -478,8 +480,8 @@ finishInterfaces();
 // on: each is a turn of its own.
 const turns = new Set([
   "tick", "event", "answered", "arrived", "assisted", "broadcast", "failed", "fonts", "idb", "mediaChanged", "message",
-  "noteClicked", "permission", "port", "portClosed", "ready", "resized", "resizedAgain", "scrolled", "selectionMoved",
-  "sendForm", "sighted", "viewResized",
+  "noteClicked", "permission", "port", "portClosed", "reading", "ready", "resized", "resizedAgain", "scrolled",
+  "selectionMoved", "sendForm", "sending", "sighted", "viewResized",
 ]);
 return entered(function light(call, ...args) {
   return turns.has(call) ? turn(() => calls[call](...args)) : calls[call](...args);

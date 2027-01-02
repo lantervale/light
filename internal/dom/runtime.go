@@ -79,6 +79,11 @@ type Request struct {
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
 	Line   int
+	// Sending is told how much of Body has gone, and Reading an answer before it is whole, its
+	// headers first: from any goroutine, nil when nothing listens. What Reading is given is not
+	// written to again.
+	Sending func(sent int64)
+	Reading func(head Response, read []byte)
 	// Integrity is the hashes one of which the answer has to have, "" for any answer.
 	Integrity string
 	// Allow, when set, is asked of every address of the request, the first and those it is redirected to,
