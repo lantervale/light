@@ -91,6 +91,12 @@ func TestAScriptStoppedAmidstLightsOwnWorkLeavesItWhole(t *testing.T) {
 			again: `return new FormData(document.getElementById("form")).get("field");`,
 			want:  "a",
 		},
+		"no event is under way": {
+			stops: `document.body.addEventListener("x", forever);
+				document.body.dispatchEvent(new Event("x"));`,
+			again: `return String(window.event);`,
+			want:  "undefined",
+		},
 		"a field is found by its name": {
 			page:  `<form id="form"><input name="field" value="a"></form>`,
 			stops: `const form = document.getElementById("form"); for (;;) form.nothing;`,

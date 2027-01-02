@@ -199,6 +199,7 @@ const trusted = (event) => {
 };
 // currentEvent is the event whose listener is running, window.event.
 let currentEvent;
+afterStop(() => { currentEvent = undefined; });
 
 class Event {
   constructor(type, init) {
