@@ -40,12 +40,12 @@ class Notification extends EventTarget {
     };
     noteStates.set(this, state);
     if (host("notifyPermission") !== "granted") {
-      setTimeout(() => dispatch(this, trusted(new Event("error"))), 0);
+      soon(() => dispatch(this, trusted(new Event("error"))), 0);
       return;
     }
     noteShown.set(state.number, this);
     host("notify", state.number, state.title, state.body);
-    setTimeout(() => dispatch(this, trusted(new Event("show"))), 0);
+    soon(() => dispatch(this, trusted(new Event("show"))), 0);
   }
   static get permission() { return host("notifyPermission"); }
   static get maxActions() { return 0; }
@@ -74,7 +74,7 @@ class Notification extends EventTarget {
   close() {
     const state = noteOf(this);
     if (!noteShown.delete(state.number)) return;
-    setTimeout(() => dispatch(this, trusted(new Event("close"))), 0);
+    soon(() => dispatch(this, trusted(new Event("close"))), 0);
   }
 }
 withHandlers(Notification.prototype, ["click", "show", "error", "close"]);

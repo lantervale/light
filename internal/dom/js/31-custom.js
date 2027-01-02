@@ -128,13 +128,7 @@ const owe = (element, name, args) => {
   const callback = definition && definition.callbacks[name];
   if (!callback) return;
 
-  oweTurn(element, () => {
-    try {
-      callback.apply(element, args);
-    } catch (error) {
-      report(error);
-    }
-  });
+  oweTurn(element, () => guarded(callback, element, args));
 };
 
 // react is owe, told now, after what element is owed already.

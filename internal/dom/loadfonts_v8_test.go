@@ -8,7 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"golang.org/x/image/font/gofont/gobold"
+
+	"github.com/lantervale/light/internal/dom"
+	"github.com/lantervale/light/pkg/fetch"
 )
 
 // heldFont serves a font that answers once release is closed: with the
@@ -86,4 +90,38 @@ func TestAPageThatIsLoadedAsksForNoFrame(t *testing.T) {
 	if now, at := s.rt.Next(); now || time.Until(at) > 0 {
 		t.Errorf("a page at rest asks for a frame: now %v, at %v", now, at)
 	}
+}
+
+// TestALoadThatLostAFontTellsOnlyWhoAsked asks for two fonts at once: one is lost at once, and the other is still on
+// its way then.
+func TestALoadThatLostAFontTellsOnlyWhoAsked(t *testing.T) {
+	address, release := heldFont(t)
+	s := &scripted{t: t}
+	s.start(`<style>@font-face { font-family: Late; src: url(`+address+`/late.ttf); }</style><script>
+		const told = [];
+		for (const type of ["unhandledrejection", "rejectionhandled"]) {
+			addEventListener(type, () => told.push(type));
+		}
+		const lost = new FontFace("Lost", "url(https://fonts.test/gone.ttf)");
+		document.fonts.add(lost);
+		document.fonts.load("12px Lost, Late").catch((error) => told.push(error.name));
+	</script>`, dom.Host{Fetch: func(q dom.Request, done func(dom.Response)) func() {
+		go done(dom.Response{Status: http.StatusNotFound, Address: q.Address, Kind: string(fetch.Shared)})
+
+		return func() {}
+	}})
+
+	s.until(`lost.status === "error"`)
+	for range 20 {
+		s.rt.Frame()
+		s.layout()
+	}
+	assert.Empty(t, s.eval(`told.join(" ")`), "the other font is on its way")
+
+	close(release)
+	s.until(`told.length > 0`)
+	for range 20 {
+		s.rt.Frame()
+	}
+	assert.Equal(t, "NetworkError", s.eval(`told.join(" ")`))
 }

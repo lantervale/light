@@ -222,7 +222,7 @@ const tellSelected = (field) => {
   if (toldMoved.has(field)) return;
   toldMoved.add(field);
 
-  setTimeout(() => {
+  soon(() => {
     toldMoved.delete(field);
     dispatch(field, trusted(new Event("selectionchange", { bubbles: true })));
   }, 0);

@@ -132,7 +132,7 @@ const activated = (node, turn, click) => {
 // after the click, unless a listener prevented it.
 const endReaderClick = (held, stands) => {
   held.told = true;
-  if (stands) setTimeout(releaseSends, 0, held);
+  if (stands) soon(releaseSends, 0, held);
   else releaseSends(held);
 };
 // carrying is whether light sends a person's click that it leaves to be acted on here where that

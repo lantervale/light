@@ -546,6 +546,8 @@ func (r *Runtime) install() error {
 		return errors.New("light's own script gave no function")
 	}
 	r.entry = fn
+	r.ctx.Tells(fn)
+
 	return nil
 }
 

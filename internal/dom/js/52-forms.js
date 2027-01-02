@@ -49,7 +49,7 @@ class DataTransferItem {
   get type() { return this._held.type; }
   getAsFile() { return this._held.file || null; }
   getAsString(told) {
-    if (told && !this._held.file) setTimeout(told, 0, this._held.text);
+    if (told && !this._held.file) soon(() => guarded(told, undefined, [this._held.text]), 0);
   }
 }
 class DataTransferItemList {

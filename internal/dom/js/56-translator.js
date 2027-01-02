@@ -139,7 +139,7 @@ const created = (feature, options, available, make) => new Promise((resolve, rej
     const event = new ProgressEvent("downloadprogress", { loaded, total: 1, lengthComputable: true });
     dispatch(monitor, trusted(event));
   };
-  setTimeout(() => {
+  soon(() => {
     progress(0);
     progress(1);
     if (settled) return;

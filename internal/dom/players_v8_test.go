@@ -52,6 +52,10 @@ func TestAPlayerTellsThatItCannotPlayAsInChrome(t *testing.T) {
 			`video.src = "a.mp4"; plays()`,
 			`3 0  false  | play waiting loadstart error NotSupportedError | 3 0 4 false a.mp4`,
 		},
+		"played, then paused": {
+			`video.src = "a.mp4"; plays(); video.pause()`,
+			`3 0  true  | play waiting timeupdate pause AbortError loadstart error | 3 0 4 true a.mp4`,
+		},
 		"played, then src": {
 			`plays(); video.src = "a.mp4"`,
 			`3 0  true  | AbortError emptied loadstart error | 3 0 4 true a.mp4`,
