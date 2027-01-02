@@ -2,7 +2,10 @@
 
 package dom_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const grows = `<!DOCTYPE html><style>#d { width: 80px; height: 10px }</style><body><div id="d"></div>`
 
@@ -192,4 +195,28 @@ func TestASoughtTransitionStaysTheOneItWas(t *testing.T) {
 	if got != "none lost" {
 		t.Errorf("sought to these it was another: %s", got)
 	}
+}
+
+// A frame has the page restyled once for all the animations of @keyframes that a script moved, not once
+// for each: each one moved changes a style.
+func TestMovedAnimationsOfKeyframesHaveThePageRestyledOnceAFrame(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><style>
+		@keyframes fade { to { opacity: 0.5 } }
+		i { animation: fade 100s infinite; }
+		</style><body>`+strings.Repeat("<i>i</i>", 100))
+	s.layout()
+	s.eval(`document.getAnimations().forEach((each) => { each.currentTime = 100; })`)
+	s.rt.Frame()
+
+	restyled := s.rt.Asked("restyled")
+	seeks := s.rt.Asked("seekAnimation")
+	s.rt.Frame()
+
+	if *seeks != 100 {
+		t.Errorf("a frame moved %d animations, want 100", *seeks)
+	}
+	if *restyled != 1 {
+		t.Errorf("a frame had the page restyled %d times for its animations, want once", *restyled)
+	}
+	s.quiet()
 }

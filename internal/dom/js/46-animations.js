@@ -480,9 +480,34 @@ class Animation extends EventTarget {
   }
 }
 
+// restyled has the styles follow the page before element is asked what runs on it. While the
+// animations step they followed already: each step changes a style, and no step which ones run.
+let stepping = false;
+const restyled = (element) => {
+  if (!stepping) host("restyled", element[REF]);
+};
+const followStyles = () => {
+  for (const animation of liveAnimations) {
+    const ofStyle = animation instanceof CSSAnimation || animation instanceof CSSTransition;
+    if (!ofStyle || !animation._target) continue;
+
+    restyled(animation._target);
+    return;
+  }
+};
+
 // stepAnimations moves the running animations to the frame's time.
 const stepAnimations = (time) => {
   timelineTime = time;
+  followStyles();
+  stepping = true;
+  try {
+    stepEach();
+  } finally {
+    stepping = false;
+  }
+};
+const stepEach = () => {
   for (const animation of liveAnimations) {
     if (animation.playState === "idle") {
       if (animation instanceof CSSAnimation && !animation._running()) animation._leave();
@@ -545,7 +570,7 @@ class CSSTransition extends Animation {
   // _running is the transition as ui has it, undefined once it has it no more
   // or has begun another of the same longhand.
   _running() {
-    host("restyled", this._target[REF]);
+    restyled(this._target);
     const running = host("transitionsOf", this._target[REF]).find(([property]) => property === this._property);
     if (!running) return undefined;
 
@@ -682,7 +707,7 @@ class CSSAnimation extends Animation {
   // it; undefined once its name has left the style.
   _running() {
     if (!this._target) return undefined;
-    host("restyled", this._target[REF]);
+    restyled(this._target);
     const named = keyframesOn(this._target).filter(({ name }) => name === this._name);
     const running = named[this._nth];
     if (!running) return undefined;
