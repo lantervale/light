@@ -22,6 +22,7 @@ func TestTheDefaultsAreWhatLightDidBeforeItHadSettings(t *testing.T) {
 		PageElements: 200_000,
 		PageText:     4,
 		LeftPages:    256,
+		KeptShadows:  1_048_576,
 		Preset:       config.PresetBalanced,
 		RenderScale:  100,
 		ScriptMemory: 512,
@@ -353,6 +354,26 @@ func TestTheFontsKeptAreThirtyTwoMegabytesUnlessSetWithinItsBounds(t *testing.T)
 		c.FontCache = set
 		if got := c.Valid().FontCache; got != want {
 			t.Errorf("%d MB is kept as %d", set, got)
+		}
+	}
+}
+
+func TestAMillionPointsOfShadowsAreKeptUnlessSetWithinTheirBounds(t *testing.T) {
+	older, err := config.Decode([]byte(`{"zoom": 120}`))
+	if err != nil || older.KeptShadows != 1_048_576 {
+		t.Fatalf("a file written before the setting reads %d, %v", older.KeptShadows, err)
+	}
+	for set, want := range map[int]int{
+		0:         0,
+		5000:      5000,
+		4_194_304: 4_194_304,
+		-1:        1_048_576,
+		4_194_305: 1_048_576,
+	} {
+		c := config.Default()
+		c.KeptShadows = set
+		if got := c.Valid().KeptShadows; got != want {
+			t.Errorf("%d points are kept as %d", set, got)
 		}
 	}
 }

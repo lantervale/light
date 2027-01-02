@@ -4,8 +4,12 @@ package app //nolint:testpackage // the Tuning page is checked against the setti
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
@@ -186,4 +190,34 @@ func TestTheLengthOfAPageIsTunedAndHoldsForTheNextOne(t *testing.T) {
 	if d.doc.ByID("cut") == nil {
 		t.Error("a page longer than the length typed is not said to be cut")
 	}
+}
+
+func TestTheKeptShadowsAreTunedOnTheirPageAndKept(t *testing.T) {
+	t.Cleanup(func() { ui.KeepShadows(ui.DefaultKeptShadows) })
+	dir := t.TempDir()
+	d := driveWith(t, Options{Dir: dir, Downloads: t.TempDir()})
+	d.begin("{}")
+	d.open("light://tuning")
+	d.ok("POST", "/{s}/light/context", `{"context":"chrome"}`)
+	limit, _ := ui.KeptShadows()
+	require.Equal(t, ui.DefaultKeptShadows, limit)
+
+	row := d.text("/{s}/element/" + d.find("#tune-kept-shadows-row") + "/text")
+	words := []string{"Kept shadows", "points", "40 to 100 MB", "Higher:", "Lower:", "0 keeps the last one alone"}
+	for _, said := range words {
+		assert.Contains(t, row, said)
+	}
+
+	field := d.find("#tune-kept-shadows")
+	d.ok("POST", "/{s}/element/"+field+"/click", "{}")
+	erase := slices.Repeat([]string{"\uE003"}, len("1048576"))
+	d.ok("POST", "/{s}/actions", keys(append(erase, "5", "0", "0", "0", "\uE007")...))
+	limit, _ = ui.KeptShadows()
+	assert.Equal(t, 5000, d.config.KeptShadows)
+	assert.Equal(t, 5000, limit, "ember has it at once")
+
+	require.NoError(t, d.Close())
+	kept, err := config.Load(filepath.Join(dir, configFile))
+	require.NoError(t, err)
+	assert.Equal(t, 5000, kept.KeptShadows)
 }

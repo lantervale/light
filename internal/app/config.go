@@ -115,6 +115,7 @@ func (s *Screen) apply() {
 	s.browser.Start = c.StartPage
 	css.KeepParsedSheets(c.SheetCache << 20)
 	keepMeasuredText(c.MeasuredText << 20)
+	ui.KeepShadows(c.KeptShadows)
 	if s.doc != nil {
 		s.drawAsSet()
 	}
