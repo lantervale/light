@@ -14,7 +14,7 @@ import (
 // TestAScriptAsksForEachStateThatChromeKnows: each answer is Chrome 159's, on the same elements.
 func TestAScriptAsksForEachStateThatChromeKnows(t *testing.T) {
 	t.Parallel()
-	markup := `<div id="all"><video id="film"></video><audio id="song"></audio><p id="text"></p></div>`
+	markup := `<div id="all"><video id="film"></video><audio id="song" muted></audio><p id="text" muted></p></div>`
 	nodes, err := webdom.ParseFragment(markup, webdom.Within{Name: "body"}, true)
 	require.NoError(t, err)
 	root := nodes[0]
@@ -34,7 +34,7 @@ func TestAScriptAsksForEachStateThatChromeKnows(t *testing.T) {
 		return strings.Join(ids, " ")
 	}
 
-	for _, state := range strings.Fields(`:fullscreen :picture-in-picture :playing :muted :seeking :buffering :stalled
+	for _, state := range strings.Fields(`:fullscreen :picture-in-picture :playing :seeking :buffering :stalled
 		:volume-locked :active-view-transition :active-view-transition-type(a) :active-view-transition-type(a,b)
 		:target-current :target-before :target-after :interest-source :interest-target :xr-overlay :-webkit-drag
 		:-webkit-full-screen :-webkit-full-screen-ancestor :-webkit-full-page-media :FullScreen ::details-content`) {
@@ -46,6 +46,7 @@ func TestAScriptAsksForEachStateThatChromeKnows(t *testing.T) {
 	}
 
 	assert.Equal(t, "film song", matched(t, ":paused"), "light plays nothing, and p can play nothing")
+	assert.Equal(t, "song", matched(t, ":muted"), "its markup says so, and p has no sound")
 	assert.Equal(t, "all film song text", matched(t, ":not(:fullscreen)"))
 }
 

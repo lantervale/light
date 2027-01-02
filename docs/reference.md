@@ -1433,9 +1433,9 @@ What does not:
   `:read-only`, `:read-write`, `:placeholder-shown`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`. The last
   four follow the constraint validation API, which is there too (`validity`, `willValidate`, `checkValidity`,
   `reportValidity`, `setCustomValidity`, `validationMessage`; `reportValidity` shows no bubble). The states of what
-  light has not are known, and no element is in one: `:fullscreen`, `:playing`, `:muted`, `:picture-in-picture` and
-  the others that Chrome knows. A `video` and an `audio` are `:paused`. A sheet is matched by ember, which knows fewer
-  of them, and takes no element for `:paused`.
+  light has not are known, and no element is in one: `:fullscreen`, `:playing`, `:picture-in-picture` and the others
+  that Chrome knows. A `video` and an `audio` are `:paused`, and `:muted` by their `muted` attribute. A sheet is matched
+  by ember, which knows fewer of them, and takes no element for these two.
 - **Interfaces** are shaped as their IDL says: one table generated from the DOM standard's IDL
   (`tools/wpt/idl.py` writes `internal/dom/js/88-idl.js` from `.wpt/wpt/interfaces/dom.idl`) gives each
   interface its operations with their number of arguments (fewer is a `TypeError`), enumerable attributes that
