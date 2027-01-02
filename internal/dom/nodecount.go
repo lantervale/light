@@ -27,8 +27,8 @@ type nodeCount struct {
 	made int
 	// counted is what made was at the last count after a sweep.
 	counted int
-	// allowed is how far made may go before the next count.
-	allowed int
+	// spare is how far past the limit made may go before the next count.
+	spare int
 	// full says that the last count was past the limit: nothing more is made until a sweep.
 	full bool
 }
@@ -45,7 +45,7 @@ func (c *nodeCount) crowded() bool {
 // startCount counts the nodes the page came with.
 func (r *Runtime) startCount() {
 	own := r.nodesIn(r.tree.Root())
-	r.count = nodeCount{own: own, made: own, allowed: own + maxNodes}
+	r.count = nodeCount{own: own, made: own}
 }
 
 // makes counts n nodes about to be made, or just made and in nothing yet, and refuses them when
@@ -54,13 +54,13 @@ func (r *Runtime) makes(n int) error {
 	if r.count.full {
 		return errTooManyNodes
 	}
+	limit := r.count.own + maxNodes
 	r.count.made += n
-	if r.count.made <= r.count.allowed {
+	if r.count.made <= limit+r.count.spare {
 		return nil
 	}
 
 	held := r.holds() + n
-	limit := r.count.own + maxNodes
 	if held > limit {
 		r.count.full = true
 
@@ -68,7 +68,7 @@ func (r *Runtime) makes(n int) error {
 	}
 
 	r.count.made = held
-	r.count.allowed = max(limit, held+recountEvery)
+	r.count.spare = max(0, held+recountEvery-limit)
 
 	return nil
 }
@@ -81,7 +81,7 @@ func (r *Runtime) recount() {
 
 	r.count.made = r.holds()
 	r.count.counted = r.count.made
-	r.count.allowed = r.count.own + maxNodes
+	r.count.spare = 0
 	r.count.full = false
 }
 
