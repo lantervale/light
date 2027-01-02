@@ -302,10 +302,8 @@ func controlStates() map[string]func(*webdom.Node, matcher) bool {
 		},
 		"in-range":     func(n *webdom.Node, m matcher) bool { return m.said.inRange[n] },
 		"out-of-range": func(n *webdom.Node, m matcher) bool { return m.said.outOfRange[n] },
-		"defined": func(n *webdom.Node, _ matcher) bool {
-			return !ofHTML(n) || !strings.Contains(webdom.TagName(n), "-")
-		},
-		"link": link, "any-link": link,
+		"defined":      func(n *webdom.Node, _ matcher) bool { return definedSelector().Matches(n) },
+		"link":         link, "any-link": link,
 		opened: func(n *webdom.Node, m matcher) bool {
 			if webdom.TagName(n) == "details" || webdom.TagName(n) == "dialog" {
 				return has(n, opened)
