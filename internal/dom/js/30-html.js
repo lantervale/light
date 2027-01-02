@@ -222,7 +222,7 @@ const tellSelected = (field) => {
   if (toldMoved.has(field)) return;
   toldMoved.add(field);
 
-  setTimeout(() => {
+  soon(() => {
     toldMoved.delete(field);
     dispatch(field, trusted(new Event("selectionchange", { bubbles: true })));
   }, 0);
@@ -605,7 +605,8 @@ const formHandler = {
 
 // asking are the forms being checked, or whose submit listeners are
 // being told.
-const asking = new WeakSet();
+const asking = new Set();
+afterStop(() => asking.clear());
 const requestSubmit = (form, submitter) => {
   if (asking.has(form) || !form.isConnected) return;
   asking.add(form);

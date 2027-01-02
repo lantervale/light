@@ -148,7 +148,7 @@ const closeDialog = (dialog, result, source = null) => {
   state.before = null;
   giveFocusBack(dialog, before);
 
-  setTimeout(() => dispatch(dialog, trusted(new Event("close"))), 0);
+  soon(() => dispatch(dialog, trusted(new Event("close"))), 0);
 };
 
 // requestClosing asks the dialog's scripts by cancel, which they may

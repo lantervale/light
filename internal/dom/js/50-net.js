@@ -437,7 +437,7 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
       if (this._turn !== turn) return;
     }
 
-    if (this.timeout > 0) this._timer = setTimeout(() => this._end("timeout"), this.timeout);
+    if (this.timeout > 0) this._timer = soon(() => this._end("timeout"), this.timeout);
     this._id = ask(request, "XMLHttpRequest", (failure, answer) => {
       onTheWay.delete(this._id);
       this._id = 0;

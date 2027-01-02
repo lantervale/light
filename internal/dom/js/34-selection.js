@@ -55,7 +55,7 @@ const tellSelectionMoved = () => {
   if (selectionToTell) return;
   selectionToTell = true;
 
-  setTimeout(() => {
+  soon(() => {
     selectionToTell = false;
     dispatch(document, trusted(new Event("selectionchange")));
   }, 0);

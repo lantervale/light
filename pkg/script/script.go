@@ -79,6 +79,18 @@ type Context interface {
 	// the budget and without asking Late: for work of the host's that calls what a
 	// page may have replaced.
 	Allowed(limit time.Duration, do func())
+	// Promises runs what promises left to do, from a function that the outermost run or
+	// call asked for: a browser does so after each callback, and the engine by itself
+	// only as that run ends. Asked from further in, where a script waits below, it does
+	// nothing.
+	Promises()
+	// Tells has tell, a function of a script's, called with "stopped" once a run was stopped,
+	// as no finally of that run is run then, and told of the promises rejected with
+	// nobody to handle them, in the place of Rejected: once the script that left one so has
+	// returned, or at Promises, it is called with "rejected", the promise, its reason, and the
+	// message and the stack that Rejected would have, and with "handled" and the promise where one it
+	// was told of is handled after all.
+	Tells(tell Function)
 	// Outside tells the engine how many bytes of the host's memory stay for the objects of
 	// its scripts, all in all: it collects them in time for that, too.
 	Outside(bytes int64)

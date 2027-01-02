@@ -100,7 +100,7 @@ const toggled = (element, oldState, newState, kind = pendingToggles, source = nu
   if (pending) clearTimeout(pending.task);
 
   const toggle = { oldState: pending ? pending.oldState : oldState, newState, source };
-  const task = setTimeout(() => {
+  const task = soon(() => {
     kind.delete(element);
     dispatch(element, trusted(new ToggleEvent("toggle", toggle)));
   }, 0);

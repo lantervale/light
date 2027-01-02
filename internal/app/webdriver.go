@@ -425,6 +425,7 @@ func (d *Driver) moving(ctx context.Context, wait webdriver.Load, move func(s *S
 // no longer than its timeout.
 func (d *Driver) landing(s *Screen, tab *tabs.Tab, wait webdriver.Load) step {
 	began := time.Now()
+	came := false
 	return func() (bool, error) {
 		if wait.Strategy == webdriver.LoadNone {
 			return true, nil
@@ -433,6 +434,10 @@ func (d *Driver) landing(s *Screen, tab *tabs.Tab, wait webdriver.Load) step {
 			return true, noWindow()
 		}
 		landed, err := s.arrived(tab, wait.Strategy)
+		if landed && err == nil && !came {
+			came = true // a picture or a font may have come since the last frame, which the next one lays out
+			return false, nil
+		}
 		if !landed && err == nil && time.Since(began) > wait.Timeout {
 			return true, webdriver.Errorf(webdriver.Timeout, fmt.Sprintf("%s did not load in %s", tab.Current(),
 				wait.Timeout))

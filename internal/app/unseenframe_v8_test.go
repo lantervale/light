@@ -39,6 +39,9 @@ func TestAPageLoadsWhoseFrameIsNotOnScreen(t *testing.T) {
 		"without a box":        {`<div style="display: none">` + frame + `</div>`, "/own.ttf", false},
 		"with a lost font":     {`<div style="height: 9000px"></div>` + frame, "/lost.ttf", true},
 		"never, without a box": {`<div style="display: none">` + frame + `</div>`, "/never.ttf", false},
+		"never, in one without a box": {
+			`<div style="display: none"><iframe src="/between"></iframe></div>`, "/never.ttf", false,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			over := make(chan struct{})
@@ -47,6 +50,9 @@ func TestAPageLoadsWhoseFrameIsNotOnScreen(t *testing.T) {
 				case "/":
 					w.Header().Set("Content-Type", "text/html")
 					_, _ = w.Write([]byte(outer + c.body))
+				case "/between":
+					w.Header().Set("Content-Type", "text/html")
+					_, _ = w.Write([]byte(frame + `<script>let waits = true</script>`))
 				case "/inner":
 					w.Header().Set("Content-Type", "text/html")
 					_, _ = w.Write([]byte(strings.Replace(inner, "FONT", c.font, 1)))

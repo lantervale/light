@@ -155,6 +155,7 @@ const refOf = (node, what = "a node") => {
 // document its forms and pictures.
 const byName = (prototype, find) => {
   let looking = false;
+  afterStop(() => { looking = false; });
   const own = (target, name, receiver) => typeof name !== "string" || name in target || looking ||
     !(receiver instanceof Node) || !Object.hasOwn(receiver, REF);
   const found = (receiver, name) => {
@@ -229,9 +230,10 @@ const kinWatch = () => {
 let observing = () => false;
 // choiceLeaves is told of an option, or a group of them, about to leave its select (30-html.js).
 let choiceLeaves = () => {};
+let leavingTogether = new Set();
+afterStop(() => { leavingTogether = new Set(); });
 // takenTogether has does take nodes out of their parent: options say then what they were before
 // the first of them went.
-let leavingTogether = new Set();
 const isOffered = (node) => node instanceof HTMLOptionElement || node instanceof HTMLOptGroupElement;
 const takenTogether = (nodes, does) => {
   for (const node of nodes) if (isOffered(node)) choiceLeaves(node);
@@ -258,6 +260,11 @@ let hushed = 0;
 // done, before the script goes on.
 let movedWithin = false;
 const emptyFrames = [];
+afterStop(() => {
+  hushed = 0;
+  movedWithin = false;
+  host("batch", 2);
+});
 const loadEmptyFrames = () => {
   for (const ref of emptyFrames.splice(0)) {
     const frame = wrap(ref);

@@ -162,6 +162,18 @@ func (g *gate) Outside(bytes int64) {
 	g.r.through(func() { g.r.inEngine(func() { g.ctx.Outside(bytes) }) })
 }
 
+func (g *gate) Promises() {
+	g.r.through(func() { g.r.inEngine(g.ctx.Promises) })
+}
+
+func (g *gate) Tells(tell script.Function) {
+	if gated, is := tell.(*gatedFunction); is {
+		tell = gated.fn
+	}
+
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Tells(tell) }) })
+}
+
 func (g *gate) Pause() func() {
 	if !g.r.asking.script {
 		return func() {}

@@ -192,10 +192,11 @@ func TestTheConsoleIsTold(t *testing.T) {
 		alert("hello"); console.info("after");</script><script>
 		undefinedFunction()</script><script>console.log("still runs")</script>
 		<script>Promise.reject(new Error("lost"))</script><script src="ftp://site.test/y.js"></script>`)
+	s.frames("the rejection is told", func() bool { return strings.Contains(s.said(), "lost") })
 	for i, want := range []string{
 		`log: a 1 {b: [true, null]} <body>`, "warn: careful now: 4", "error: TypeError: bad", "info: alert: hello",
 		"info: after", "error: Uncaught ReferenceError: undefinedFunction is not defined", "log: still runs",
-		"error: Uncaught (in promise) Error: lost", "warn: A script was not run: its src",
+		"warn: A script was not run: its src", "error: Uncaught (in promise) Error: lost",
 	} {
 		if i >= len(s.console) {
 			t.Fatalf("the console has %d lines, want %q next:\n%s", len(s.console), want, s.said())

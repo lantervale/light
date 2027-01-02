@@ -1221,8 +1221,9 @@ DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscri
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
 and `outerHTML` written as browsers write them, selectors, forms' values), which a framework hydrates (tested with
 React 18); events with
-capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
-`requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
+capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; `unhandledrejection`, which keeps a rejection
+off the console where a listener prevents it, and `rejectionhandled`; timers, microtasks, which run after each
+listener, timer and frame callback, before the next one, `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
 sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
 list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`, one rectangle for each line or column the element spans); `checkVisibility()` with its options but for `contentVisibilityAuto`, which changes nothing; CSS Typed OM's values
 (`CSSUnitValue` and the `CSS.px()` factories, the math values with their arithmetic, `to()`, `toSum()` and

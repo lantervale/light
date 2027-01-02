@@ -60,7 +60,7 @@ const namesMedia = (media) => ownAttr(media, "src") !== null || sourcesOf(media)
 // since.
 const inTurn = (media, act) => {
   const { turn } = mediaState(media);
-  setTimeout(() => {
+  soon(() => {
     if (mediaState(media).turn === turn) act();
   }, 0);
 };

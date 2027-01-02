@@ -68,7 +68,7 @@ class AbortSignal extends EventTarget {
       throw new TypeError("The time to wait is a count of milliseconds.");
     }
     const signal = newSignal();
-    setTimeout(() => abort(signal, new DOMException("signal timed out", "TimeoutError")), Math.trunc(wait));
+    soon(() => abort(signal, new DOMException("signal timed out", "TimeoutError")), Math.trunc(wait));
     return signal;
   }
   // any follows the signals that are followed themselves, never one
