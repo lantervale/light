@@ -505,7 +505,8 @@ func (s *Screen) scriptHost(tab *tabs.Tab, session *session, live *running) dom.
 			if !place {
 				session.nameAnswer(tab)
 			}
-			session.pages[address], live.at = live.page, address
+			s.rename(session, live.page, address)
+			live.at = address
 			later(s.showNavigation)
 		},
 		Travel:  func(delta int) { later(func() { s.travel(nil, live.acting, delta) }) },
@@ -606,6 +607,10 @@ func called(ctx context.Context, client *fetch.Client, log *netlog.Log, by fetch
 	}
 	by.Method, by.Address, by.Header, by.Body = q.Method, q.Address, header, q.Body
 	by.Mode, by.Credentials, by.Redirect = fetch.Mode(q.Mode), fetch.Credentials(q.Credentials), fetch.Redirect(q.Redirect)
+	by.Sending = q.Sending
+	if q.Reading != nil {
+		by.Reading = func(head *fetch.Result, read []byte) { q.Reading(answerOf(head), read) }
+	}
 	result, err := client.Script(ctx, by)
 	var blocked *fetch.BlockedError
 	switch {
@@ -617,6 +622,11 @@ func called(ctx context.Context, client *fetch.Client, log *netlog.Log, by fetch
 	if err != nil {
 		return dom.Response{Err: err}
 	}
+	return answerOf(result)
+}
+
+// answerOf is what the scripts of a page are given of an answer.
+func answerOf(result *fetch.Result) dom.Response {
 	return dom.Response{Status: result.Status, StatusText: http.StatusText(result.Status), Address: result.Address,
 		Header: flat(result.Header), Body: result.Body, Kind: string(result.Kind), Redirected: result.Redirected}
 }

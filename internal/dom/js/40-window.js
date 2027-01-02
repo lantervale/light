@@ -130,17 +130,20 @@ let frames = new Map();
 // running is the timer whose callback is running, still set at the next
 // tick where it was stopped.
 let running = 0;
-const schedule = (repeat) => (callback, delay, ...args) => {
+const schedule = (repeat, call = guarded) => (callback, delay, ...args) => {
   if (typeof callback !== "function") {
     const code = String(callback);
-    callback = () => (0, eval)(code);
+    if (!host("timerRuns")) return 0;
+    callback = () => ownEval(code);
   }
   // A whole number of 32 bits, as in a browser: Infinity is 0.
   delay = Math.max(Number(delay) | 0, repeat ? 4 : 0);
-  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer, stopped: 0 });
+  timers.set(++lastTimer, { callback, args, at: now() + delay, every: repeat ? delay : -1, order: lastTimer, stopped: 0, call });
   return lastTimer;
 };
 const setTimeout = schedule(false), setInterval = schedule(true);
+// soon has light do something of its own in a task to come.
+const soon = schedule(false, kept);
 const clearTimeout = (id) => { timers.delete(Number(id)); };
 const requestAnimationFrame = (callback) => {
   frames.set(++lastTimer, callback);
@@ -170,7 +173,7 @@ const tick = (time, budget) => {
     if (timer.every < 0) timers.delete(id);
     else timer.at = time + timer.every;
     running = id;
-    guarded(timer.callback, window, timer.args);
+    timer.call(timer.callback, window, timer.args);
     running = 0;
     timer.stopped = 0;
     if (Date.now() > until) break;

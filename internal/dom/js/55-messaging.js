@@ -167,13 +167,13 @@ class MessagePort extends EventTarget {
     if (target === null || doomed) return;
     const to = portOf(target);
     to.queue.push(sent);
-    if (to.started) setTimeout(arrive, 0, target);
+    if (to.started) soon(arrive, 0, target);
   }
   start() {
     const state = portOf(this);
     if (state.started) return;
     state.started = true;
-    for (let i = 0; i < state.queue.length; i++) setTimeout(arrive, 0, this);
+    for (let i = 0; i < state.queue.length; i++) soon(arrive, 0, this);
   }
   close() {
     const state = portOf(this);
@@ -187,7 +187,7 @@ class MessagePort extends EventTarget {
     const other = state.other;
     if (other === null) return;
     state.other = portOf(other).other = null;
-    setTimeout(dispatch, 0, other, trusted(new Event("close")));
+    soon(dispatch, 0, other, trusted(new Event("close")));
   }
 }
 withHandlers(MessagePort.prototype, ["messageerror", "close"]);
@@ -227,7 +227,7 @@ const postMessage = function postMessage(message, target, transfer) {
   }
   const sent = serialized(message, list);
   if (!reached) return;
-  setTimeout(() => dispatch(window, messageOf({ ...sent, origin: from, source: window })), 0);
+  soon(() => dispatch(window, messageOf({ ...sent, origin: from, source: window })), 0);
 };
 
 // broadcasts are the open channels of each name, in the order they were
@@ -260,7 +260,7 @@ class BroadcastChannel extends EventTarget {
     host("broadcast", state.name, ...given(written(message, [])));
     for (const channel of broadcasts.get(state.name)) {
       if (channel === this) continue;
-      setTimeout(() => {
+      soon(() => {
         if (!broadcastOf(channel).closed) dispatch(channel, messageOf({ data: copied(data, new Map()), origin: from }));
       }, 0);
     }

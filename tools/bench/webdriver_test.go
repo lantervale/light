@@ -19,6 +19,12 @@ import (
 type fakeDriver struct {
 	navigated []string
 	scripts   []string
+	// performed are the sources of each Perform Actions.
+	performed [][]map[string]any
+	// turned is what each turn of the wheel was asked with, and wheelless a
+	// light that has no such command.
+	turned    []map[string]any
+	wheelless bool
 	level     string
 	// frames are those of the recording it answers, which is no recording
 	// without them.
@@ -67,6 +73,24 @@ func (f *fakeDriver) handler() http.Handler {
 			return
 		}
 		answer(w, []float64{2500, 1000})
+	})
+	mux.HandleFunc("POST /session/s1/actions", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Actions []map[string]any `json:"actions"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.performed = append(f.performed, body.Actions)
+		answer(w, nil)
+	})
+	mux.HandleFunc("POST /session/s1/light/wheel", func(w http.ResponseWriter, r *http.Request) {
+		if f.wheelless {
+			fail(w, http.StatusNotFound, "unknown command", "light does not know POST light/wheel")
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.turned = append(f.turned, body)
+		answer(w, nil)
 	})
 	mux.HandleFunc("POST /session/s1/light/recording", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {

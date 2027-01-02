@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -34,11 +35,6 @@ var sources embed.FS
 
 // origin names light's own script in errors and stacks.
 const origin = "light:dom"
-
-const (
-	// maxNodes is how many nodes a page's scripts may make.
-	maxNodes = 500_000
-)
 
 // Message is one line of the console: what a script printed, or an
 // exception nothing caught.
@@ -78,6 +74,11 @@ type Request struct {
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
 	Line   int
+	// Sending is told how much of Body has gone, and Reading an answer before it is whole, its
+	// headers first: from any goroutine, nil when nothing listens. What Reading is given is not
+	// written to again.
+	Sending func(sent int64)
+	Reading func(head Response, read []byte)
 	// Integrity is the hashes one of which the answer has to have, "" for any answer.
 	Integrity string
 	// Allow, when set, is asked of every address of the request, the first and those it is redirected to,
@@ -419,6 +420,10 @@ type Runtime struct {
 	spaceLeft *ui.Node
 	// askers are the scripts that ran, by their address, as the policy let them in (policy.go).
 	askers map[string]policy.Script
+	// timersHeld is why a timer given a text is not set, nil where it is, and textSaid and wasmSaid are what
+	// the engine was last told of text and of WebAssembly (holdText).
+	timersHeld         error
+	textSaid, wasmSaid string
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them.
 	breaking *ui.Node
@@ -452,6 +457,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
+	r.startCount()
 	r.ops = r.table()
 	// placing answers an insertion's two questions in one call (tree.go).
 	r.ops["placing"] = r.of(r.placing)
@@ -459,6 +465,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.sheetOps()
 	r.fontOps()
 	r.faceOps()
+	r.ownFontOps()
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
@@ -540,6 +547,8 @@ func (r *Runtime) install() error {
 		return errors.New("light's own script gave no function")
 	}
 	r.entry = fn
+	r.ctx.Tells(fn)
+
 	return nil
 }
 
@@ -582,6 +591,7 @@ func (r *Runtime) start() {
 
 	links := r.writtenLinks()
 	for _, s := range r.page.Scripts {
+		r.holdText(s.Policy)
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
 		case s.Refused != nil:
@@ -601,6 +611,7 @@ func (r *Runtime) start() {
 		}
 		r.tellLinks(links[s.Node])
 	}
+	r.holdText(r.page.Policy)
 	r.tellLinks(links[nil])
 	r.preload()
 	r.syncSheets()
@@ -734,6 +745,7 @@ func (r *Runtime) frame() bool {
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
 	began := r.sheets.changes
+	r.takeFonts()
 	waiting := r.waiting
 	r.waiting = nil
 	r.breaking = nil
@@ -855,7 +867,7 @@ func (r *Runtime) Evaluate(source string) (string, error) {
 }
 
 func (r *Runtime) evaluated(source string) (string, error) {
-	value, err := r.quietly("evaluate", source)
+	value, err := r.line(source)
 	var thrown *script.Error
 	if errors.As(err, &thrown) {
 		return "", errors.New("Uncaught " + thrown.Message)
@@ -865,6 +877,20 @@ func (r *Runtime) evaluated(source string) (string, error) {
 	}
 	text, _ := value.(string)
 	return text, nil
+}
+
+// lineBegins are the words a line may begin with for a let or a const, which is then a var, so that the next
+// line may say it again.
+var lineBegins = regexp.MustCompile(`^\s*(?:let|const)\s`)
+
+// line runs source in the page, which its policy does not hold, and is its value as the console prints it. An
+// eval in it is held, as in Chrome.
+func (r *Runtime) line(source string) (any, error) {
+	if r.closed {
+		return nil, script.ErrClosed
+	}
+
+	return r.ctx.Line(lineBegins.ReplaceAllString(source, "var "), r.entry, "typed")
 }
 
 // Arrived tells the page its tab is at another address of it: back at
@@ -927,12 +953,18 @@ func (r *Runtime) now() float64 {
 	return pageTime(clock.Since(r.began))
 }
 
+// ownPlace reports whether a line of a stack is light's own: of its script, or of a text it had the engine
+// turn into code, the Console's line and the code of an on… attribute, which no script called.
+func ownPlace(line string) bool {
+	return strings.Contains(line, origin) || strings.Contains(line, "(unknown source), <anonymous>")
+}
+
 // where reads the first place of a stack that is not light's own: its
 // script's address, line and column.
 func where(stack string) (string, int, int) {
 	for _, line := range strings.Split(stack, "\n") {
 		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "at ") || strings.Contains(line, origin) {
+		if !strings.HasPrefix(line, "at ") || ownPlace(line) {
 			continue
 		}
 		place := strings.TrimPrefix(line, "at ")
@@ -958,7 +990,7 @@ func calls(stack string) string {
 	var kept []string
 	for _, line := range strings.Split(stack, "\n") {
 		call, found := strings.CutPrefix(strings.TrimSpace(line), "at ")
-		if found && !strings.Contains(call, origin) && !strings.Contains(call, "<anonymous>") {
+		if found && !ownPlace(call) && !strings.Contains(call, "<anonymous>") {
 			kept = append(kept, call)
 		}
 	}

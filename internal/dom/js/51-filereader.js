@@ -28,7 +28,7 @@ const readerReads = (reader, method, given, made) => {
 
   const turn = ++state.turn;
   Object.assign(state, { at: READER_LOADING, result: null, error: null, settled: false });
-  const later = (act) => setTimeout(() => {
+  const later = (act) => soon(() => {
     if (state.turn === turn) act();
   }, 0);
 

@@ -1221,17 +1221,18 @@ DOM (the tree as the parser made it: comments, the doctype, text, `svg`, `noscri
 `script` and `style` where the page has them, every attribute as written; classes, `style`, `dataset`, `innerHTML`
 and `outerHTML` written as browsers write them, selectors, forms' values), which a framework hydrates (tested with
 React 18); events with
-capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; timers, microtasks,
-`requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
+capture, bubbling and `preventDefault`; `DOMContentLoaded` and `load`; `unhandledrejection`, which keeps a rejection
+off the console where a listener prevents it, and `rejectionhandled`; timers, microtasks, which run after each
+listener, timer and frame callback, before the next one, `requestAnimationFrame`; `fetch`, `XMLHttpRequest` and `navigator.sendBeacon` (below); `getBoundingClientRect` and the `offset…` and `client…`
 sizes; the geometry interfaces (`DOMPoint`, `DOMRect`, `DOMQuad`, `DOMMatrix` made of numbers or of a transform
-list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`, one rectangle for each line or column the element spans); CSS Typed OM's values
+list in absolute lengths and angles, `getClientRects` answering a `DOMRectList`, one rectangle for each line or column the element spans); `checkVisibility()` with its options but for `contentVisibilityAuto`, which changes nothing; CSS Typed OM's values
 (`CSSUnitValue` and the `CSS.px()` factories, the math values with their arithmetic, `to()`, `toSum()` and
 `CSSNumericValue.parse()`, keywords, `CSSUnparsedValue` and `var()` references, `CSSTransformValue` and its
 components with `toMatrix()`) and its style maps (an element's `attributeStyleMap` and `computedStyleMap()`, a
 rule's `styleMap`, `CSSStyleValue.parse()` and `parseAll()`: a value is checked against what light's parser takes,
 read back as the object of its kind, and a shorthand's is a plain `CSSStyleValue`); stylesheets (a `<style>` or a `<link rel="stylesheet">` added, edited, moved or removed by a script, its
 `sheet` with `cssRules`, `insertRule` and `deleteRule`, a rule's `selectorText` and `style`, `document.styleSheets`,
-`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`, an `@function` rule as a `CSSFunctionRule` and an `@namespace` rule as a `CSSNamespaceRule`; a rule put where its kind may not stand is refused), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading`, `loadingdone` and `loadingerror`, and the faces a script adds to it; it does not list those of the page's own `@font-face` rules); `FontFace` (a font from an address or from bytes, with its descriptors, asked for once, or from a `local()` the machine has); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; popovers (`showPopover()`, `hidePopover()`, `togglePopover()`, and a button with `popovertarget`, clicked by the reader or a script, all told by `beforetoggle` and `toggle`, as are Esc and a press outside, which closes one as it comes up); a button's `command` and `commandfor` (`commandForElement`), which show and hide a popover, open and close a dialog, or carry a command of the page's own, told by `command`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `beforetoggle`, which may keep one from opening, and `toggle`; one that opens closes the auto and hint popovers it is not in; `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
+`new CSSStyleSheet()` with `adoptedStyleSheets`, `CSS.supports`, `CSS.registerProperty` registering a custom property as an `@property` rule does, an `@property` rule read as a `CSSPropertyRule`, an `@function` rule as a `CSSFunctionRule` and an `@namespace` rule as a `CSSNamespaceRule`; a rule put where its kind may not stand is refused), applied once a frame; `document.fonts` (`ready`, `status`, `check()`, `load()`, `loading`, `loadingdone` and `loadingerror`, the faces of the page's own `@font-face` rules, those of an `@import` left out, and the ones a script adds to it); `FontFace` (a font from an address or from bytes, with its descriptors, asked for once, or from a `local()` the machine has); `getComputedStyle`; Web Animations (`element.animate()`, `getAnimations()`, `Animation`, `KeyframeEffect`, `document.timeline`: an animation's time kept by the script's side, its effect drawn by ember's ui after the page's CSS animations); `localStorage` and `sessionStorage`; `indexedDB` (below); XPath 1.0 (`document.evaluate`, below); `history.pushState` and `popstate`; popovers (`showPopover()`, `hidePopover()`, `togglePopover()`, and a button with `popovertarget`, clicked by the reader or a script, all told by `beforetoggle` and `toggle`, as are Esc and a press outside, which closes one as it comes up); a button's `command` and `commandfor` (`commandForElement`), which show and hide a popover, open and close a dialog, or carry a command of the page's own, told by `command`; dialogs (`show()`, `showModal()` and `:modal`, `close()` with its `close` event a task later, `beforetoggle`, which may keep one from opening, and `toggle`; one that opens closes the auto and hint popovers it is not in; `requestClose()` asking by `cancel` first, `closedBy`, Esc and a press outside closing a dialog as its `closedby` says; a dialog shows as its `open` attribute says; one shown modal is drawn above the page, which takes neither the pointer nor the focus until it closes, though without its `::backdrop` and its place in the top layer yet); notifications (`Notification`, `Notification.permission` and `requestPermission()`, through ember's `platform.Notifier`: the system's own, shown by light with the page's title and body, for a site the person allowed ([Notifications](#notifications)); a click on one brings its tab forward and tells the page); `MutationObserver`,
 `CustomEvent`, `URL`, `TextEncoder`, `atob`; `Translator` and `LanguageDetector` with the model on this device
 ([the model for pages](model.md#the-model-for-pages), [a demo](https://lantervale.github.io/light/demos/translator.html));
 messages (`MessageChannel` and its ports, a port sent through a port,
@@ -1307,8 +1308,9 @@ What does not:
 - **Requests**: an answer's bytes reach a script as they came (`arrayBuffer()`, `bytes()`, `blob()`, an
   `XMLHttpRequest` of type `arraybuffer` or `blob`), and are decoded where it asks for text: as UTF-8 by `text()`
   and `json()` whatever the answer says of its encoding, by the answer's charset (or `overrideMimeType`'s) for
-  `responseText`. It comes whole, with no stream (`body` is `null`) and no progress events while it comes or
-  while a body is sent; a request's body is no stream either. `formData()` reads an
+  `responseText`. A `fetch` is answered whole, with no stream (`body` is `null`); a request's body is no stream
+  either. An `XMLHttpRequest` tells of its answer as it comes and its `upload` of the body as it goes, by `progress`
+  every 50 ms at most, and `responseText` reads what has come. `formData()` reads an
   `application/x-www-form-urlencoded` body only, a `blob:` address of `URL.createObjectURL` is fetched by
   nothing, and a `TextDecoder` decodes UTF-8 only. No synchronous `XMLHttpRequest`, no `cache` modes and no HTTP cache, no `referrerPolicy` (the default policy is
   the only one), no `priority`. A page of no origin (`light://`, a file) may read only what is shared with all
@@ -1328,9 +1330,11 @@ What does not:
   `<meta>` of the page's head, which holds what comes after it. Addresses, nonces, hashes, `'unsafe-inline'`,
   `'unsafe-hashes'` and `'strict-dynamic'` are read as in Chrome, for scripts, modules and what they import, import maps,
   `on…` attributes and `javascript:` links. A frame of no address of its own (`srcdoc`, `about:blank`, `blob:`) is under
-  the policies of the page that holds it. The Console says what was refused, and by which directive. **Not held**:
-  `eval`, `new Function` and a timer given a text run without `'unsafe-eval'`; a `<meta>` that a script adds is not
-  read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
+  the policies of the page that holds it. Without
+  `'unsafe-eval'` a script turns no text into code: `eval` and `new Function` throw an `EvalError`, a timer given a text is
+  not set, and WebAssembly is not compiled, but for `'wasm-unsafe-eval'`. The Console's own line runs all the same, and an
+  `eval` in it does not. The Console says what was refused, and by which directive, but for an `eval` whose error the page
+  catches. **Not held**: a `<meta>` that a script adds is not read; `Content-Security-Policy-Report-Only`, `report-uri`, `report-to` and the event `securitypolicyviolation` do
   nothing; a nonce can be read from its attribute; and of the other directives `frame-ancestors` alone is followed.
 - **A stylesheet's link** hears `load` or `error` once its sheet came or was lost: one written in the page after the
   next script, one a script adds as it comes. The page's own `load` waits for the sheets on their way. A `style`
@@ -1531,8 +1535,8 @@ What does not:
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
-  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
-- A content security policy holds scripts alone, and not yet `eval` and its like.
+  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page's scripts may hold 500,000 nodes beside those the page came with, however many they made and dropped; more are refused until it drops some.
+- A content security policy holds scripts alone.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.
 
@@ -1601,6 +1605,7 @@ actions and screenshots work.
 | Get Computed Role and Label, Print Page, anything else | `unknown command`. |
 | Start and Stop Recording (light's own, below) | `POST` and `DELETE /session/{id}/light/recording`. |
 | Developer tools (light's own, below) | `POST` and `GET /session/{id}/light/devtools`. |
+| Turn the wheel (light's own, below) | `POST /session/{id}/light/wheel`. |
 
 With a window on screen, your own mouse and keys reach the page too.
 
@@ -1632,7 +1637,15 @@ since WebDriver's pointer reaches the page alone: `POST /session/{id}/light/devt
 "height": 300}` opens the panel, as F12 does, and gives it a height in pixels as a drag of its split would (`0`, or
 no height, leaves it its own); `{"open": false}` closes it. It answers the state, `{"open": …, "height": …}`, as
 `GET /session/{id}/light/devtools` does; `open` missing or not a boolean, or a height below zero, is `invalid
-argument`. The height set this way is not kept in the settings, as a drag's is. From Python, with nothing but the standard library:
+argument`. The height set this way is not kept in the settings, as a drag's is.
+
+A fourth turns the wheel of a mouse, whose notches have the page glide, where the standard's `wheel` scrolls at once as
+a trackpad does: `POST /session/{id}/light/wheel` with `{"x": 640, "y": 400, "notches": 1}`, the point in the view and
+the notches, down the page, or up it below zero. It answers null a frame later, the page still gliding. An `x` or a `y`
+that is no number, and `notches` that are no whole number or 0, are `invalid argument`; a point out of the view is
+`move target out of bounds`.
+
+From Python, with nothing but the standard library:
 
 ```python
 import base64, json, urllib.request

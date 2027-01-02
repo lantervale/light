@@ -133,10 +133,49 @@ func (g *gate) Interrupt() { g.ctx.Interrupt() }
 
 func (g *gate) Unbounded(do func()) { g.ctx.Unbounded(do) }
 
+func (g *gate) Forbid(text, wasm string) {
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Forbid(text, wasm) }) })
+}
+
+func (g *gate) Compile(param, body string) (script.Function, error) {
+	var fn script.Function
+	err := ErrAsking
+	g.r.through(func() { g.r.inEngine(func() { fn, err = g.ctx.Compile(param, body) }) })
+
+	return fn, err
+}
+
+func (g *gate) Line(source string, told script.Function, args ...any) (any, error) {
+	if gated, is := told.(*gatedFunction); is {
+		told = gated.fn
+	}
+	var value any
+	err := ErrAsking
+	g.runs(func() { g.r.inEngine(func() { value, err = g.ctx.Line(source, told, args...) }) })
+
+	return value, err
+}
+
 func (g *gate) Allowed(limit time.Duration, do func()) { g.ctx.Allowed(limit, do) }
+
+func (g *gate) Collect() {
+	g.r.through(func() { g.r.inEngine(g.ctx.Collect) })
+}
 
 func (g *gate) Outside(bytes int64) {
 	g.r.through(func() { g.r.inEngine(func() { g.ctx.Outside(bytes) }) })
+}
+
+func (g *gate) Promises() {
+	g.r.through(func() { g.r.inEngine(g.ctx.Promises) })
+}
+
+func (g *gate) Tells(tell script.Function) {
+	if gated, is := tell.(*gatedFunction); is {
+		tell = gated.fn
+	}
+
+	g.r.through(func() { g.r.inEngine(func() { g.ctx.Tells(tell) }) })
 }
 
 func (g *gate) Pause() func() {

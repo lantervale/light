@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,6 +33,8 @@ type runner struct {
 	// failures are the scenarios that did not run to their end so far, and wrong the pages that do not
 	// look as they were recorded, skipped those of them that were not timed.
 	failures, wrong, skipped []string
+	// leftOut are the scenarios that a light has no command for.
+	leftOut []string
 }
 
 // runTimeout is the longest one run of one page may take, and
@@ -81,6 +84,7 @@ func (r *runner) run(ctx context.Context) (*Report, error) {
 	}
 	report.Results = aggregate(samples)
 	report.Failures, report.Wrong, report.Skipped = r.failures, r.wrong, r.skipped
+	report.LeftOut = r.leftOut
 	report.Provenance.LoadEnd = loadAverage(ctx)
 
 	return report, nil
@@ -341,6 +345,10 @@ func (r *runner) runTarget(ctx context.Context, s *driver.Session, tg target, bu
 			continue
 		}
 		got, scenarioErr := r.runOne(ctx, s, name)
+		if lacksCommand(scenarioErr) {
+			r.leaveOut(tg.Name, name, build)
+			continue
+		}
 		if scenarioErr != nil {
 			return samples, fmt.Errorf("%s: %w", name, scenarioErr)
 		}
@@ -348,6 +356,18 @@ func (r *runner) runTarget(ctx context.Context, s *driver.Session, tg target, bu
 	}
 
 	return samples, nil
+}
+
+// leaveOut notes that build has no command for a scenario, once for all its
+// runs.
+func (r *runner) leaveOut(target, scenario, build string) {
+	left := fmt.Sprintf("%s, %s, %s", target, scenario, build)
+	if slices.Contains(r.leftOut, left) {
+		return
+	}
+
+	log.Printf("bench: left out, as this light has no command for it: %s", left)
+	r.leftOut = append(r.leftOut, left)
 }
 
 // loadAttempts is how many times a load is tried when the page is not

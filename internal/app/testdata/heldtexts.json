@@ -1,0 +1,282 @@
+[
+ {
+  "name": "none",
+  "policy": [],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ]
+ },
+ {
+  "name": "nonce",
+  "policy": [
+   "script-src 'nonce-N'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'nonce-N'\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "nonce+eval",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-eval'"
+  ],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, function, interval, timeout"
+  ]
+ },
+ {
+  "name": "strict-dynamic",
+  "policy": [
+   "script-src 'nonce-N' 'strict-dynamic'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'strict-dynamic'\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'nonce-N' 'strict-dynamic'\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "wasm",
+  "policy": [
+   "script-src 'nonce-N' 'wasm-unsafe-eval'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N' 'wasm-unsafe-eval'\".",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "default",
+  "policy": [
+   "default-src * 'nonce-N'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src * 'nonce-N'\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"default-src * 'nonce-N'\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "default+eval, script without",
+  "policy": [
+   "default-src * 'unsafe-eval'; script-src 'nonce-N'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'nonce-N'\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "elem only",
+  "policy": [
+   "script-src-elem 'nonce-N'"
+  ],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ]
+ },
+ {
+  "name": "attr only",
+  "policy": [
+   "script-src-attr 'unsafe-inline'"
+  ],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ]
+ },
+ {
+  "name": "inline",
+  "policy": [
+   "script-src 'unsafe-inline' *"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' *\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'unsafe-inline' *\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, attribute, eval in it EvalError, function"
+  ]
+ },
+ {
+  "name": "two, one allows",
+  "policy": [
+   "script-src 'nonce-N' 'unsafe-eval'",
+   "script-src 'nonce-N'"
+  ],
+  "told": [
+   "eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "eval of no text: 1",
+   "another eval: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "new Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "Function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "constructor: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "generator: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "async: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\".",
+   "WebAssembly: CompileError: WebAssembly.Module(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'nonce-N'\".",
+   "timeout: false",
+   "interval: false",
+   "ran: a frame's eval EvalError, function"
+  ]
+ },
+ {
+  "name": "img only",
+  "policy": [
+   "img-src *"
+  ],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ]
+ },
+ {
+  "name": "report only",
+  "policy": [],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ],
+  "report": [
+   "script-src 'nonce-N'"
+  ]
+ },
+ {
+  "name": "sandbox",
+  "policy": [
+   "sandbox allow-scripts"
+  ],
+  "told": [
+   "eval: 1",
+   "eval of no text: 1",
+   "another eval: 1",
+   "new Function: function",
+   "Function: function",
+   "constructor: function",
+   "generator: function",
+   "async: function",
+   "WebAssembly: [object WebAssembly.Module]",
+   "timeout: true",
+   "interval: true",
+   "ran: a frame's eval runs, attribute, eval in it, function, interval, timeout"
+  ]
+ }
+]

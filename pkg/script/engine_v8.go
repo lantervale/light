@@ -97,11 +97,17 @@ type context struct {
 	// rejected are the promises rejected with no handler since the
 	// outermost run began.
 	rejected []rejection
+	// tell is the script's function told of them (Tells) in the place of
+	// Options.Rejected, and heeded those handled once it was.
+	tell   *function
+	heeded []*v8.Promise
 	// answered is what the last bound function gave back, the engine's
 	// own by the time of the next call.
 	answered *v8.Value
 	// errors makes an Error of a message, of the kind named.
 	errors *v8.Function
+	// own are the engine's own Function and eval (takeOwn).
+	own [owns]*v8.Function
 	// yes and no are true and false, made once.
 	yes, no *v8.Value
 	modules
@@ -117,7 +123,16 @@ func (c *context) forget() {
 
 type rejection struct {
 	promise *v8.Promise
+	reason  *v8.Value
 	err     *Error
+}
+
+// release lets go of what the engine keeps for r.
+func (r rejection) release() {
+	r.promise.Release()
+	if r.reason != nil {
+		r.reason.Release()
+	}
 }
 
 // New makes a Context with nothing bound.
@@ -140,6 +155,9 @@ func New(opts Options) (Context, error) {
 	}
 	if err == nil {
 		err = c.importing()
+	}
+	if err == nil {
+		err = c.takeOwn()
 	}
 	if err != nil {
 		c.Close()
@@ -322,6 +340,117 @@ func (c *context) Run(source, origin string) (any, error) {
 	return c.guarded(func() (*v8.Value, error) { return c.ctx.RunScript(source, origin) })
 }
 
+func (c *context) Forbid(text, wasm string) {
+	c.ctx.SetCodeGenerationErrors(text, wasm)
+	c.ctx.AllowCodeGenerationFromStrings(text == "")
+	c.ctx.AllowWasmCodeGeneration(wasm == "")
+}
+
+// own is one of the two functions of the engine's that turn a text into code:
+// what coded calls is named by it, and so is never a value of the page's.
+type own int
+
+const (
+	ownFunction own = iota
+	ownEval
+	owns
+)
+
+// takeOwn takes both, before a script of the page's may put another in their
+// place.
+func (c *context) takeOwn() error {
+	for which, name := range [owns]string{ownFunction: "Function", ownEval: "eval"} {
+		value, err := c.ctx.RunScript(name, "light:own")
+		if err != nil {
+			return err
+		}
+		if c.own[which], err = value.AsFunction(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// coded calls one of the engine's own with texts of Go's, and so turns one text
+// into code whatever Forbid said. The engine lets one text through, and then no
+// other.
+//
+// That text is this one, for nothing of the page's can run before it: the texts
+// are strings of the engine's before the call, so none has a toString or a getter
+// of the page's; the call is made from Go, and nothing in it is looked up by a
+// name; and Function and eval ask for the text before they run anything. What the
+// call did not use is gone before its error is read, whose toString may be the
+// page's, and before a microtask runs: the engine's side of the call sees to that
+// (CallGeneratingCode).
+func (c *context) coded(which own, texts ...string) (*v8.Value, error) {
+	strings := [2]any{}
+	for i, text := range texts {
+		strings[i] = text
+	}
+	values, given, err := c.arguments(strings[:len(texts)])
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.own[which].CallGeneratingCode(v8.Undefined(c.iso), values...)
+}
+
+func (c *context) Compile(param, body string) (Function, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+
+	made, err := c.guarded(func() (*v8.Value, error) { return c.coded(ownFunction, param, body) })
+	fn, _ := made.(Function)
+
+	return fn, err
+}
+
+func (c *context) Line(source string, told Function, args ...any) (any, error) {
+	if c.ctx == nil {
+		return nil, ErrClosed
+	}
+	teller, ours := told.(*function)
+	if !ours {
+		return nil, ErrUnavailable
+	}
+	values, given, err := c.arguments(args)
+	defer c.letGo(given)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.guarded(func() (*v8.Value, error) {
+		value, failed := c.coded(ownEval, source)
+		if failed != nil {
+			return value, c.catchUp(failed)
+		}
+		defer value.Release()
+
+		return teller.fn.Call(v8.Undefined(c.iso), append(values, value)...)
+	})
+}
+
+// catchUp runs the microtasks that a line left behind as it threw why: coded
+// holds them back, and where the line goes well telling its value runs them. One
+// within a script's leaves them to that script's end, and one that was stopped
+// runs no more. It gives why, or what stopped the microtasks.
+func (c *context) catchUp(why error) error {
+	if c.depth > 1 || terminated(why) {
+		return why
+	}
+
+	// A script that throws, as the line did: its end runs them, and its error says
+	// whether they were stopped.
+	if _, err := c.ctx.RunScript("throw 0", "light:settle"); terminated(err) {
+		return err
+	}
+
+	return why
+}
+
 func (c *context) Interrupt() {
 	if !c.closed.Load() && !c.stopped.Load() {
 		c.iso.TerminateExecution()
@@ -415,16 +544,42 @@ func (c *context) within(enter func() error) error {
 		defer c.isolate.report()
 	}
 	if err != nil {
-		return c.failure(err, outermost)
+		err = c.failure(err, outermost)
+	} else if outermost && c.settle() {
+		err = ErrInterrupted
 	}
-	if outermost && c.settle() {
-		return ErrInterrupted
+	if outermost && (errors.Is(err, ErrInterrupted) || errors.Is(err, ErrOutOfMemory)) {
+		c.tellStopped()
 	}
-	return nil
+
+	return err
+}
+
+// tellStopped tells the scripts of each context that a run was stopped: the
+// engine leaves out what such a run has in its finally blocks.
+func (i *isolate) tellStopped() {
+	for _, of := range i.contexts {
+		of.tells("stopped")
+	}
 }
 
 // noBudget is the budget of a run that has none.
 const noBudget = 24 * time.Hour
+
+func (c *context) Promises() {
+	if c.ctx == nil || c.depth != 1 {
+		return
+	}
+
+	c.ctx.PerformMicrotaskCheckpoint()
+	c.isolate.report()
+}
+
+func (c *context) Tells(tell Function) {
+	if fn, is := tell.(*function); is {
+		c.tell = fn
+	}
+}
 
 func (c *context) Outside(bytes int64) {
 	if c.ctx == nil {
@@ -433,6 +588,14 @@ func (c *context) Outside(bytes int64) {
 
 	c.iso.AdjustExternalMemory(bytes - c.outside)
 	c.outside = bytes
+}
+
+func (c *context) Collect() {
+	if c.ctx == nil {
+		return
+	}
+
+	c.iso.LowMemoryNotification()
 }
 
 func (c *context) Unbounded(do func()) { c.Allowed(noBudget, do) }
@@ -514,6 +677,14 @@ func (c *context) settle() bool {
 	return true
 }
 
+// terminated reports whether err is the engine's of a script that was stopped.
+func terminated(err error) bool {
+	var thrown *v8.JSError
+
+	return errors.Is(err, v8.ErrHeapLimitReached) ||
+		errors.As(err, &thrown) && thrown.Location == "" && strings.HasPrefix(thrown.Message, "ExecutionTerminated")
+}
+
 // failure is err as the package says it.
 func (c *context) failure(err error, outermost bool) error {
 	var thrown *v8.JSError
@@ -548,20 +719,19 @@ func located(location string) (string, int, int) {
 }
 
 // promiseRejected keeps a promise rejected with no handler until the
-// script returns, and forgets it when a handler came after all.
+// script returns, and forgets it when a handler came after all. One told
+// of already is kept to be told of again.
 func (c *context) promiseRejected(m v8.PromiseRejectMessage) {
 	switch m.Event {
 	case v8.PromiseRejectWithNoHandler:
-		c.rejected = append(c.rejected, rejection{m.Promise, c.thrown(m.Value)})
+		c.rejected = append(c.rejected, rejection{m.Promise, m.Value, c.thrown(m.Value)})
 	case v8.PromiseHandlerAddedAfterReject:
-		for i, r := range c.rejected {
-			if r.promise.SameValue(m.Promise.Value) {
-				r.promise.Release()
-				c.rejected = append(c.rejected[:i], c.rejected[i+1:]...)
-				break
-			}
+		if c.handled(m.Promise) || c.tell == nil {
+			m.Promise.Release()
+
+			return
 		}
-		m.Promise.Release()
+		c.heeded = append(c.heeded, m.Promise)
 	}
 }
 
@@ -570,7 +740,6 @@ func (c *context) thrown(value *v8.Value) *Error {
 	if value == nil {
 		return &Error{Message: "undefined"}
 	}
-	defer value.Release()
 	e := &Error{Message: value.DetailString()}
 	if object, err := value.AsObject(); err == nil && value.IsNativeError() {
 		if stack, failed := object.Get("stack"); failed == nil {
@@ -589,20 +758,68 @@ func (i *isolate) report() {
 	}
 }
 
-// report tells of the rejections of the context nobody handled.
+// report tells of the rejections of the context nobody handled, and of
+// those handled since they were told of.
 func (c *context) report() {
-	rejected := c.rejected
-	c.rejected = nil
+	rejected, heeded := c.rejected, c.heeded
+	c.rejected, c.heeded = nil, nil
+	for _, promise := range heeded {
+		c.tells("handled", promise)
+		promise.Release()
+	}
 	for _, r := range rejected {
-		r.promise.Release()
-		if c.opts.Rejected != nil {
-			if r.err.Message == unsupported {
-				r.err.Message = unreached
-			}
-			r.err.Message = "Uncaught (in promise) " + r.err.Message
+		if r.err.Message == unsupported {
+			r.err.Message = unreached
+		}
+		r.err.Message = "Uncaught (in promise) " + r.err.Message
+		if !c.tellsRejected(r) && c.opts.Rejected != nil {
 			c.opts.Rejected(r.err)
 		}
+		r.release()
 	}
+}
+
+// tellsRejected reports whether the script that asked by Tells heard of r.
+func (c *context) tellsRejected(r rejection) bool {
+	if c.tell == nil || c.ctx == nil {
+		return false
+	}
+
+	message, err := v8.NewValue(c.iso, r.err.Message)
+	if err != nil {
+		return false
+	}
+	defer message.Release()
+	stack, err := v8.NewValue(c.iso, r.err.Stack)
+	if err != nil {
+		return false
+	}
+	defer stack.Release()
+
+	var reason v8.Valuer = v8.Undefined(c.iso)
+	if r.reason != nil {
+		reason = r.reason
+	}
+
+	return c.tells("rejected", r.promise, reason, message, stack)
+}
+
+// tells calls the script that asked by Tells, and reports whether it ran.
+func (c *context) tells(what string, about ...v8.Valuer) bool {
+	if c.tell == nil || c.ctx == nil || c.stopped.Load() {
+		return false
+	}
+
+	name, err := v8.NewValue(c.iso, what)
+	if err != nil {
+		return false
+	}
+	defer name.Release()
+
+	args := append([]v8.Valuer{name}, about...)
+	_, err = c.guarded(func() (*v8.Value, error) { return c.tell.fn.Call(v8.Undefined(c.iso), args...) })
+
+	return err == nil
 }
 
 // plain is a value of a script as a Go one.

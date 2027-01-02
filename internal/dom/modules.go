@@ -144,10 +144,13 @@ func (r *Runtime) proceed() {
 }
 
 // stillShowing lays the page out, which asks for the pictures and the
-// fonts it shows, and reports whether one is still to show.
+// fonts it shows, and reports whether one is still to show. A page without
+// a box shows no text, and waits for no font.
 func (r *Runtime) stillShowing() bool {
 	r.layout()
-	return r.page.PicturesLoading() || r.doc.FontsLoading() > 0
+	unseen := r.host.Unseen != nil && r.host.Unseen()
+
+	return r.page.PicturesLoading() || !unseen && r.doc.FontsLoading() > 0
 }
 
 // load fetches what a module script element runs, its own text or what

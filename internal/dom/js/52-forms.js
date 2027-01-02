@@ -49,7 +49,7 @@ class DataTransferItem {
   get type() { return this._held.type; }
   getAsFile() { return this._held.file || null; }
   getAsString(told) {
-    if (told && !this._held.file) setTimeout(told, 0, this._held.text);
+    if (told && !this._held.file) soon(() => guarded(told, undefined, [this._held.text]), 0);
   }
 }
 class DataTransferItemList {
@@ -190,7 +190,8 @@ const controlEntries = (control, charset) => {
 
 // entryList is what form sends when submitter was pressed for it, as
 // its formdata listeners left it: null while they are being told.
-const listing = new WeakSet();
+const listing = new Set();
+afterStop(() => listing.clear());
 const entryList = (form, submitter, charset) => {
   if (listing.has(form)) return null;
   listing.add(form);

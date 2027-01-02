@@ -74,7 +74,8 @@ func (r *Runtime) treeOps() map[string]op {
 		"unnumber":      r.unnumber,
 		"async":         r.of(r.async),
 		"nonce":         r.of(r.nonce),
-		"handlerRuns":   r.handlerRuns,
+		"handlerMade":   r.handlerMade,
+		"timerRuns":     r.timerRuns,
 	}
 }
 
@@ -167,8 +168,10 @@ func (r *Runtime) windowOps() map[string]op {
 		"clear":        r.clear,
 		"timerStopped": r.timerStopped,
 		"uncaught":     r.uncaught,
+		"unhandled":    r.unhandled,
 		"where":        r.where,
 		"now":          func(arguments) (any, error) { return r.now(), nil },
+		"promises":     func(arguments) (any, error) { r.ctx.Promises(); return nothing() },
 		"address":      func(arguments) (any, error) { return r.page.Address, nil },
 		"navigator":    r.navigator,
 		"around":       r.around,

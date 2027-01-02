@@ -241,7 +241,7 @@ func (s *Screen) land(tab *tabs.Tab, address string, l *load, page *web.Page) {
 	s.wake()
 	tab.Redirect(address, page.Address)
 	s.keepAnswer(tab, page, l.sent)
-	s.takeIcon(page)
+	s.takeIcon(session, page)
 	if page.Kind == content.Picture && page.Err == nil {
 		s.pictures.Store(pictureOf(page.Address), page.Body)
 	}
@@ -297,23 +297,35 @@ func hostOf(address string) string {
 }
 
 // takeIcon keeps the icon of page's site once it comes, which may be long
-// after the page is shown, and has the tabs show it.
-func (s *Screen) takeIcon(page *web.Page) {
+// after the page is shown, under each address the page has by then, and has the tabs show it.
+func (s *Screen) takeIcon(session *session, page *web.Page) {
 	if page.Icon == nil {
 		return
 	}
 
-	name := faviconOf(page.Address)
 	go func() {
 		icon := <-page.Icon
 		if icon == nil {
 			return
 		}
 		s.landing(func() {
-			s.pictures.Store(name, icon)
+			s.pictures.Store(faviconOf(page.Address), icon)
+			for address, at := range session.pages {
+				if at == page {
+					s.pictures.Store(faviconOf(address), icon)
+				}
+			}
 			s.showIcons()
 		})
 	}()
+}
+
+// rename has page at address too, a name it gave itself or a place in it, with the icon it has.
+func (s *Screen) rename(session *session, page *web.Page, address string) {
+	session.pages[address] = page
+	if icon, has := s.pictures.Load(faviconOf(page.Address)); has {
+		s.pictures.Store(faviconOf(address), icon)
+	}
 }
 
 // The names the Document's img elements ask a site's icon and a picture

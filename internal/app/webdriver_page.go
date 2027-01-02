@@ -130,9 +130,18 @@ func literal(text string) string {
 	return string(quoted)
 }
 
+// functionOf is a function whose body is source, on lines of its own as new Function writes it.
+func functionOf(source string) string { return "function anonymous(\n) {\n" + source + "\n}" }
+
 // ask asks the driver's script of a document for a command, giving it
 // the script first where it is not yet.
 func (d *Driver) ask(rt *dom.Runtime, command string, args ...any) (json.RawMessage, error) {
+	return d.askWith(rt, "null", command, args...)
+}
+
+// askWith is ask, with a function for the command beside what it asks: code is the function's own text. It is
+// written out in the line, as the page's policy may let no script make one of a text.
+func (d *Driver) askWith(rt *dom.Runtime, code, command string, args ...any) (json.RawMessage, error) {
 	if args == nil {
 		args = []any{}
 	}
@@ -140,7 +149,7 @@ func (d *Driver) ask(rt *dom.Runtime, command string, args ...any) (json.RawMess
 	if err != nil {
 		return nil, webdriver.Errorf(webdriver.InvalidArgument, err.Error())
 	}
-	source := "__lightwd.call(" + literal(string(asked)) + ")"
+	source := "__lightwd.call(" + literal(string(asked)) + ", " + code + ")"
 	out, err := rt.Evaluate(source)
 	if err != nil && strings.Contains(err.Error(), "__lightwd") {
 		if _, err = rt.Evaluate(driverScript); err == nil {
@@ -435,7 +444,7 @@ func (d *Driver) Execute(ctx context.Context, run webdriver.Script) (json.RawMes
 	err := d.flowing(ctx, func(f *flow) {
 		began := time.Now()
 		d.reading(f, func(_ *Screen, live *running) error {
-			started, err := d.ask(live.rt, "start", run.Source, args, run.Async)
+			started, err := d.askWith(live.rt, functionOf(run.Source), "start", args, run.Async)
 			if errors.Is(err, errPrompted) {
 				f.frames(1)
 				return nil

@@ -69,6 +69,15 @@ func (r *Runtime) fontsOnTheirWay() int {
 	return page + r.doc.SheetsLoading() + r.sheets.loading + r.faces.loading
 }
 
+// takeFonts has the page take the fonts that arrived since its last frame,
+// before its scripts run. Drawing it does as much, but a frame that is not on
+// screen is not drawn.
+func (r *Runtime) takeFonts() {
+	if r.doc.FontsLoading() > 0 {
+		r.doc.Layout(r.view())
+	}
+}
+
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {

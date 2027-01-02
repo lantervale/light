@@ -55,6 +55,17 @@ type Context interface {
 	// whose default export is what a JSON text says.
 	Module(source, address string) (Module, error)
 	JSON(text, address string) (Module, error)
+	// Forbid has the scripts turn no text into code, by eval and its like, and
+	// compile no WebAssembly, each where its error's message is not "". What Run
+	// and Module are given is not held.
+	Forbid(text, wasm string)
+	// Compile is the function of one parameter that body is the text of, as new
+	// Function makes it, whatever Forbid said and whatever the scripts put in the
+	// place of the engine's own.
+	Compile(param, body string) (Function, error)
+	// Line runs source as eval does, so, and hands its value to told, as it is,
+	// after args, for what told gives. An eval within source is held.
+	Line(source string, told Function, args ...any) (any, error)
 	// Interrupt stops the script that is running, from any goroutine.
 	Interrupt()
 	// Pause stops the clock of the script that is running, from a
@@ -68,9 +79,24 @@ type Context interface {
 	// the budget and without asking Late: for work of the host's that calls what a
 	// page may have replaced.
 	Allowed(limit time.Duration, do func())
+	// Promises runs what promises left to do, from a function that the outermost run or
+	// call asked for: a browser does so after each callback, and the engine by itself
+	// only as that run ends. Asked from further in, where a script waits below, it does
+	// nothing.
+	Promises()
+	// Tells has tell, a function of a script's, called with "stopped" once a run was stopped,
+	// as no finally of that run is run then, and told of the promises rejected with
+	// nobody to handle them, in the place of Rejected: once the script that left one so has
+	// returned, or at Promises, it is called with "rejected", the promise, its reason, and the
+	// message and the stack that Rejected would have, and with "handled" and the promise where one it
+	// was told of is handled after all.
+	Tells(tell Function)
 	// Outside tells the engine how many bytes of the host's memory stay for the objects of
 	// its scripts, all in all: it collects them in time for that, too.
 	Outside(bytes int64)
+	// Collect has the engine free all that its scripts hold no more, at once: it takes longer
+	// the more they hold, a tenth of a second for a large page.
+	Collect()
 	// Close frees the context; it is safe to call twice.
 	Close()
 }

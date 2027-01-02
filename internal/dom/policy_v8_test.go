@@ -116,6 +116,43 @@ func TestAPagesPolicyHoldsItsScriptsAsInChrome(t *testing.T) {
 	}
 }
 
+// The Console's line runs whatever the policy, and an eval in it is held, as Chrome's DevTools ask for it.
+func TestTheConsolesLineRunsUnderAPolicyThatHoldsText(t *testing.T) {
+	near := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Security-Policy", "script-src 'nonce-N'")
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<!DOCTYPE html><title>held</title><script nonce="N">
+			const real = eval;
+			window.tries = () => { try { return real("'got in'"); } catch (e) { return e.name; } };
+			window.eval = () => "the page's own";
+			Object.defineProperty(window, "asked", { get: tries });
+		</script>`))
+	}))
+	t.Cleanup(near.Close)
+	s := visit(t, &site{Server: near, asked: map[string]int{}})
+
+	const refused = "Uncaught EvalError: Evaluating a string as JavaScript violates the following Content Security " +
+		"Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'nonce-N'\"."
+	for _, c := range []struct{ typed, want string }{
+		{`1 + 1`, "2"},
+		{`let kept = 3`, "undefined"},
+		{`kept + 1`, "4"},
+		{`real("1")`, refused},
+		{`new Function("1")`, refused},
+		{`tries()`, `"EvalError"`},
+		{`asked`, `"EvalError"`},
+		{`this is no code`, "Uncaught SyntaxError: Unexpected identifier 'is'"},
+		{`tries()`, `"EvalError"`},
+		{`Object.keys(window).filter((name) => name.startsWith("__light")).length`, "0"},
+	} {
+		got, err := s.rt.Evaluate(c.typed)
+		if err != nil {
+			got = err.Error()
+		}
+		assert.Equal(t, c.want, got, c.typed)
+	}
+}
+
 // turn has a frame go by.
 func (s *scripted) turn() {
 	s.rt.Frame()

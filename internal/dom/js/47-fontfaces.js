@@ -34,14 +34,30 @@ const fontRange = (text) => {
   const hex = (point) => point.toString(16).toUpperCase();
   return spans.map(([first, last]) => `U+${hex(first)}${last > first ? `-${hex(last)}` : ""}`).join(", ");
 };
-const fontTags = (property) => (text) => {
-  const taken = /^normal$/i.test(text) || /["']/.test(text) && CSS.supports(property, text);
-  return taken ? text.replaceAll("'", '"').replace(/\s+/g, " ") : null;
+// fontTags reads a list of tags of four letters, each with a value that takes gives, written again so that it
+// holds nothing else. The end of text closes what is open.
+const fontTags = (takes) => (text) => {
+  if (/^normal$/i.test(text)) return "normal";
+  const plain = text.replace(/\/\*[^]*?(\*\/|$)/g, " ").trim();
+  const one = /^\s*(?:"((?:[^"\\\n]|\\.)*)(?:"|$)|'((?:[^'\\\n]|\\.)*)(?:'|$))\s*([^\s,"']*)\s*(,|$)/;
+  const tags = [];
+  for (let left = plain; ;) {
+    const [whole, inDouble, inSingle, given, more] = one.exec(left) || [];
+    if (whole === undefined) return null;
+    const tag = (inDouble ?? inSingle).replace(/\\(.)/g, "$1");
+    const value = takes(given.toLowerCase());
+    if (!/^[ -~]{4}$/.test(tag) || value === null) return null;
+    tags.push(`"${tag.replace(/["\\]/g, "\\$&")}"${value}`);
+    if (!more) return tags.join(", ");
+    left = left.slice(whole.length);
+  }
 };
-const fontFeatures = (text) => {
-  const read = fontTags("font-feature-settings")(text);
-  return read && read.replace(/" (1|on)\b/gi, '"').replace(/" off\b/gi, '" 0');
+const fontFeature = (value) => {
+  if (value === "" || value === "on" || value === "1") return "";
+  if (value === "off") return " 0";
+  return /^\+?\d+$/.test(value) ? ` ${Number(value)}` : null;
 };
+const fontAxis = (value) => (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value) ? ` ${Number(value)}` : null);
 const autoOr = (reads) => (text) => (/^auto$/i.test(text) ? "auto" : reads(text));
 
 // fontDescriptors are those of a FontFace: the name of each in an @font-face, what it says where a script says
@@ -52,8 +68,8 @@ const fontDescriptors = {
   stretch: ["font-stretch", "normal", autoOr(fontPair(fontStretch))],
   unicodeRange: ["unicode-range", "U+0-10FFFF", fontRange],
   variant: ["", "normal", (text) => (CSS.supports("font-variant", text) ? text : null)],
-  featureSettings: ["font-feature-settings", "normal", fontFeatures],
-  variationSettings: ["font-variation-settings", "normal", fontTags("font-variation-settings")],
+  featureSettings: ["font-feature-settings", "normal", fontTags(fontFeature)],
+  variationSettings: ["font-variation-settings", "normal", fontTags(fontAxis)],
   display: ["font-display", "auto", fontOneOf("auto", "block", "swap", "fallback", "optional")],
   ascentOverride: ["ascent-override", "normal", fontOverride],
   descentOverride: ["descent-override", "normal", fontOverride],
@@ -137,13 +153,23 @@ const fontStarts = (face) => {
 // that a text needs one.
 const faceCame = (id, came) => {
   const face = fontsById.get(id);
-  if (!face || fontState(face).status !== "loading") return;
+  if (!face) return;
+  const state = fontState(face);
+  if (state.again && came) state.again = false;
+  if (state.status !== "loading" && !state.again) return;
   if (came) fontEnds(face, "loaded");
   else fontTries(face);
 };
 const faceWanted = (id) => {
   const face = fontsById.get(id);
-  if (face) fontStarts(face);
+  if (!face) return;
+  const state = fontState(face);
+  if (state.again) {
+    state.left = state.sources.filter(({ local }) => !local);
+    fontTries(face);
+  } else if (!state.own) {
+    fontStarts(face);
+  }
 };
 
 // fontSrc is the src of face in light's own sheet: the local() fonts it names, before and after its file.
@@ -210,12 +236,14 @@ class FontFace {
   }
   get status() {
     const state = fontState(this);
+    if (state.own) return ownStatus(this);
     if (state.status === "unloaded" && host("faceNeeded", state.id)) fontStarts(this);
     return state.status;
   }
   get loaded() { return fontState(this).loaded; }
   load() {
-    fontStarts(this);
+    if (fontState(this).own) ownLoads(this);
+    else fontStarts(this);
     return this.loaded;
   }
 }

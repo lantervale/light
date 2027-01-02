@@ -47,21 +47,30 @@ func (b *builder) fonts(ctx context.Context) ui.FontFetcher {
 			sheet = b.base.String()
 		}
 
-		if modifiers.CrossOrigin != ui.CrossOriginNone || modifiers.Integrity != "" {
-			return nil, func() ([]byte, error) {
-				timed, cancel := context.WithTimeout(detached, fontTimeout)
-				defer cancel()
-				return b.loader.FontAs(timed, address, sheet, modifiers)
-			}
-		}
-		if held, ok := b.loader.HeldFont(detached, address); ok {
-			return held, nil
-		}
+		held, wait := b.askFont(detached, address, sheet, modifiers)
+
+		return b.askedFonts.watched(address, held, wait)
+	}
+}
+
+// askFont is the font at address, which the sheet at sheet names, as a page before brought it, or its fetch.
+func (b *builder) askFont(
+	ctx context.Context, address, sheet string, modifiers ui.RequestModifiers,
+) ([]byte, func() ([]byte, error)) {
+	if modifiers.CrossOrigin != ui.CrossOriginNone || modifiers.Integrity != "" {
 		return nil, func() ([]byte, error) {
-			timed, cancel := context.WithTimeout(detached, fontTimeout)
+			timed, cancel := context.WithTimeout(ctx, fontTimeout)
 			defer cancel()
-			return b.loader.Font(timed, address, sheet, identity.ReferrerPolicy(modifiers.ReferrerPolicy))
+			return b.loader.FontAs(timed, address, sheet, modifiers)
 		}
+	}
+	if held, ok := b.loader.HeldFont(ctx, address); ok {
+		return held, nil
+	}
+	return nil, func() ([]byte, error) {
+		timed, cancel := context.WithTimeout(ctx, fontTimeout)
+		defer cancel()
+		return b.loader.Font(timed, address, sheet, identity.ReferrerPolicy(modifiers.ReferrerPolicy))
 	}
 }
 

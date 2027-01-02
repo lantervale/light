@@ -16,6 +16,10 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-ruby/root-block-ruby.xhtml` | lantervale/light#574 | It passed by luck: light drew neither the page nor its reference, as a text straight under the `html` of an XHTML page was lost. Both are shown now, and `display: block ruby` is drawn as `block`, which ember has not learnt | ember knows `block ruby` |
 | `css/css-ruby/ruby-text-combine-upright-001a.html`, `-001b.html` | lantervale/ember#1919 | The page itself is drawn as before. Its reference is not: over a horizontal box in a vertical ruby, the annotation now stands about 15 pixels too near, on the box. A plain vertical ruby is where it was | row 18 of lantervale/ember#1766 is done |
 | `html/semantics/scripting-1/the-template-element/template-for/template-for-script-eval.html` | lantervale/light#589 | It passed by a fault: light ran the scripts inside every `<template>` as a page loaded, which no browser does. They stay asleep now. Chrome 159 passes it by `<template for>`, which puts a template's content at a `<?start name>` in the page, and light has not | light does `<template for>` |
+| `css/css-animations/event-dispatch.tentative.html` | lantervale/light#720 | From OK to ERROR, with every check as before. `getAnimations()` gives the page an empty list, as it always did, so it leaves a rejected promise behind, and light now tells a page of those. Chrome 159, made to give an empty list too, ends in the same error (1 January 2027) | `getAnimations()` lists those of `@keyframes` (lantervale/light#731) |
+| `css/css-transitions/animations/color-transition-premultiplied.html` | lantervale/light#720 | From OK to ERROR, its one check as before. A computed colour half clear reads back as `0.502` where the page wants `0.5`, in a promise that nobody handles, and light now tells a page of those | a computed colour in motion gives its alpha as it is, not in 255 steps |
+| `css/css-animations/animationevent-interface.html` | lantervale/light#745 | One check, which passed by luck: it reads an animation of `@keyframes` from `getAnimations()`, which has none yet, and compared `undefined` with `undefined`. The event now says `null`, as Chrome's without one | `getAnimations()` lists those of `@keyframes` (lantervale/light#731) |
+| `css/css-transforms/animation/transform-non-invertible-no-transition.html` | lantervale/light#745 | It passed by luck: ember begins a transition to a matrix with no inverse, as it did before, and `getAnimations()` lists it now, where the page wants none | lantervale/ember#2289 is done |
 
 ## The standard has moved, and Chrome has not
 
@@ -25,6 +29,9 @@ turns.
 | Page | Since | What Chrome does | Look again when |
 |---|---|---|---|
 | `html/semantics/popovers/popover-light-dismiss-command-edge-cases.html`, 5 of its 11 checks | lantervale/ember#2137 | A press on a button whose `commandfor` names an open popover leaves it open, whatever the command (`show-modal`, `request-close`, one of the page's own), and in a form too unless its type says `submit`. The test wants it closed, by whatwg/html#12184. Asked of Chrome 158 and 159, 30 December 2026 | Chrome closes it: then `popoverNamedBy` in ember and `popoverNamedOn` in light turn together |
+| `xhr/abort-after-send.any.html` | lantervale/light#724 | A request with no body tells its `upload` of an abort as well, when the page is of the same origin. The test wants nothing there, as the standard says. Chrome 159 fails it, 1 January 2027: `expected "abort(0,0,false)" but got "upload.abort(0,0,false)"`. light fails with the same words | Chrome tells nothing: then `told` in `send` (`50-net.js`) turns |
+| `xhr/open-during-abort-processing.htm` | lantervale/light#724 | The same, for a request aborted as it starts, before its body is looked at. Chrome 159 fails it, 1 January 2027: `lengths differ`, for the two it has beside the seven expected, `upload.onabort 1` and `upload.onloadend 1`. light fails with the same words | the same |
+| `css/css-transitions/display-none-transition-finished.html` | lantervale/light#745 | It runs out of time in Chrome 159 too, which cancels a `display` transition at its end, where the page wants it finished. In light it waits for the `opacity` transition of the element so hidden, which ember runs on (lantervale/ember#2248). Before, its checks failed at once, as `getAnimations()` listed nothing | Chrome passes it, or lantervale/ember#2248 is done |
 
 ## Chrome fails these too, so they cannot be won
 
@@ -61,8 +68,12 @@ Mac's Arabic fonts. Both fail at that letter alone (31 December 2026).
 `parse-class-prefix` lost its check of `:is(.foo-*)`: `CSS.supports()` says no to it, as Chrome 159 does, which does not
 know `.foo-*`.
 
+A box with `will-change: transform` stands on a whole pixel, in Chrome and since lantervale/ember#2263 in ember. The box of
+`backface-visibility-hidden-animated-002.html` has it and its reference has not, so the letters in it are drawn apart.
+
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
+| `css/css-transforms/backface-visibility-hidden-animated-002.html` | lantervale/ember#2263 | 69, by 77 (Chrome 159) | 69, by 64 |
 | `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 3, by 1 |
 | `css/css-align/self-alignment/block-justify-self.html` | lantervale/ember#1780 | 11, by 38 | 1, by 21 |
 | `css/css-contain/contain-layout-018.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |

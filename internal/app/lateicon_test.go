@@ -47,3 +47,37 @@ func TestAPageIsShownBeforeItsIconAndItsTabTakesItWhenItComes(t *testing.T) {
 		t.Error("the icon that came closed the list of the tabs")
 	}
 }
+
+func TestAPlaceInAPageHasThePagesIcon(t *testing.T) {
+	address := iconed(t, `<a id="go" href="#low">go</a><p id="low">low</p>`)
+	s := show(t)
+
+	s.enter(address)
+	s.until("the icon came", func() bool { return s.icon(address) == faviconOf(address) })
+	s.place(address + "#low")
+
+	if got := s.icon(address + "#low"); got != faviconOf(address+"#low") {
+		t.Errorf("the place has the icon %q", got)
+	}
+}
+
+// iconed is the address of a site whose page is markup, and that has an icon.
+func iconed(t *testing.T, markup string) string {
+	t.Helper()
+	icon := picture(t, 16, 16)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(markup))
+		case "/favicon.ico":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(icon)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	return server.URL + "/"
+}

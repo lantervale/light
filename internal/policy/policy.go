@@ -152,3 +152,27 @@ func (l List) unnamed(doing, wanted, code string) error {
 
 	return nil
 }
+
+// Evaluated is why a script may not turn text into code, by eval and its like; nil where it may.
+func (l List) Evaluated() error {
+	for _, p := range l.policies {
+		_, d, has := p.decides(scripts)
+		if has && !d.sources.evaluated {
+			return refusedEvaluated(d)
+		}
+	}
+
+	return nil
+}
+
+// Compiled is why a script may not compile WebAssembly; nil where it may.
+func (l List) Compiled() error {
+	for _, p := range l.policies {
+		_, d, has := p.decides(scripts)
+		if has && !d.sources.evaluated && !d.sources.compiled {
+			return refusedCompiled(d)
+		}
+	}
+
+	return nil
+}

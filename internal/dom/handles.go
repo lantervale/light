@@ -42,7 +42,7 @@ type handles struct {
 	// apart are the trees out of the page at the last sweep, by their top,
 	// each with the number of a node of it (held, mateOf).
 	apart map[*webdom.Node]int
-	made  int
+	count nodeCount
 	// weighed is how many nodes there were as r last told its engine of them (weigh).
 	weighed int
 }

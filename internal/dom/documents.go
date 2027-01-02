@@ -104,8 +104,8 @@ func (r *Runtime) register(root *webdom.Node, what made) (int, error) {
 			}
 		})
 	})
-	if r.made += count; r.made > maxNodes {
-		return 0, errTooManyNodes
+	if err := r.makes(count); err != nil {
+		return 0, err
 	}
 	return r.ref(root), nil
 }
@@ -341,6 +341,9 @@ func (r *Runtime) markupIn(text string, n *webdom.Node) ([]*webdom.Node, error) 
 		}
 	} else {
 		nodes = r.markup(text, webdom.WithinOf(n))
+	}
+	if err := r.makes(r.nodesInAll(nodes)); err != nil {
+		return nil, err
 	}
 	if d := r.home(n); d != nil {
 		for _, c := range nodes {
