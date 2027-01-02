@@ -158,3 +158,6 @@ func MoveBefore(parent, child, before *Node) {
 
 // Remove takes n out of its parent. One with none stays as it is.
 func Remove(n *Node) { n.Remove() }
+
+// MarkDefined says that the page's class of n's name has built n: :defined holds for it.
+func MarkDefined(n *Node) { dom.MarkDefined(n) }
