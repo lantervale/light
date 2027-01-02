@@ -85,6 +85,10 @@ type Options struct {
 	// User-Agent when a build was given one ("" and "dev" are a build
 	// made by hand).
 	Version string
+	// Commit and Date are those of light's code, and Ember the commit of
+	// the ember it was built with where that was given: what the About
+	// window says of the build, "" for what it was not told.
+	Commit, Date, Ember string
 	// Preview warns, at the first start of each release, that light is
 	// an early preview no secret should be typed in: for a light with
 	// somebody at its window.

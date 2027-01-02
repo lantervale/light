@@ -58,7 +58,9 @@ On macOS the menu bar at the top of the screen holds light's menus:
 - **View**: reload, the zoom, the page's source and the developer tools.
 - **History**: back, forward, the history, the downloads and the bookmarks.
 
-Each item shows the keys above that do the same. The program's own menu holds Hide and Quit, and the Window menu lists light's windows. Within a text field too, Cmd+Y opens the history there.
+Each item shows the keys above that do the same. The program's own menu holds About, Hide and Quit, and the Window menu lists light's windows. Within a text field too, Cmd+Y opens the history there.
+
+**About light** opens a small window that says which light this is: its version and day, the ember it was built with, its JavaScript engine, the system and the commit. Copy takes those lines for a report. Escape or Cmd+W closes it. On Windows and Linux, where light shows no menu bar, `light --version` says the version.
 
 ### light's own pages
 

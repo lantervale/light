@@ -77,8 +77,19 @@ func (s *Screen) menus() *barmenu.Menu {
 		}
 		bar.Append(barmenu.Submenu(m.title, items...))
 	}
+	bar.Append(barmenu.Submenu("Help", s.aboutItem()))
 
 	return bar
+}
+
+// aboutItem opens the About window. On macOS it is the first of the
+// program's own menu, and the menu it comes in does not show.
+func (p *Profile) aboutItem() *barmenu.Item {
+	return barmenu.NewItem(
+		"About light",
+		barmenu.WithRole(barmenu.About),
+		barmenu.Action(p.openAbout),
+	)
 }
 
 // itemOf is the menu item of the command named name, a separator for

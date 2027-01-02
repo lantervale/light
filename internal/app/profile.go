@@ -149,10 +149,14 @@ type Profile struct {
 	// systemOpens are the files and links the system hands light
 	// (systemopens.go).
 	systemOpens systemOpens
-	dragged     world.Reader[ui.RightDragSelected]
-	animated    animationReaders
-	quitting    bool
-	ended       bool
+	// about is the About window, nil while none is open, and aboutAsked
+	// whether it was asked for since the last frame (about.go).
+	about      *about
+	aboutAsked bool
+	dragged    world.Reader[ui.RightDragSelected]
+	animated   animationReaders
+	quitting   bool
+	ended      bool
 }
 
 // ask is a window to open: at an address, from a screen's window.
@@ -334,6 +338,7 @@ func (p *Profile) Update(f world.Frame) {
 		f.World.AddEntity(win)
 	}
 	p.windows = nil
+	p.showAbout(f.World)
 	if p.quitting {
 		f.Quit()
 	}
@@ -341,11 +346,16 @@ func (p *Profile) Update(f world.Frame) {
 
 // letGo forgets the screen of a window that closed.
 func (p *Profile) letGo(win *platform.Window) {
+	if p.about != nil && p.about.win == win {
+		p.about = nil
+		return
+	}
 	for i, s := range p.screens {
 		if s.win == win {
 			s.shut()
 			p.screens = slices.Delete(p.screens, i, i+1)
 			p.followAnother(win)
+			p.quitting = p.quitting || len(p.screens) == 0
 			return
 		}
 	}
