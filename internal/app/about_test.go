@@ -4,6 +4,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -188,7 +189,7 @@ func TestLightEndsWithItsLastWindowWhileTheAboutWindowIsOpen(t *testing.T) {
 	assert.True(t, s.quitting)
 }
 
-func TestCopyGivesTheWholeBuildAndSaysItDidForAWhile(t *testing.T) {
+func TestCopyGivesTheWholeBuild(t *testing.T) {
 	s, a := aboutShown(t, released(t))
 	button := a.node(t, "about-copy")
 	before, _ := a.doc.BoxOf(button)
@@ -206,8 +207,22 @@ func TestCopyGivesTheWholeBuildAndSaysItDidForAWhile(t *testing.T) {
 	assert.Equal(t, "Copied", button.Text())
 	after, _ := a.doc.BoxOf(button)
 	assert.Equal(t, before, after, "the button keeps its size")
+}
 
-	s.world.RunFrames(3 * 60)
+func TestTheButtonSaysItCopiedForTwoSecondsInAWindowThatSleeps(t *testing.T) {
+	now := time.Date(2027, time.January, 2, 12, 0, 0, 0, time.UTC)
+	opts := released(t)
+	opts.Now = func() time.Time { return now }
+	s, a := aboutShown(t, opts)
+	button := a.node(t, "about-copy")
+	a.click(t, s, button)
+
+	now = now.Add(1900 * time.Millisecond)
+	s.world.Frame(1.9)
+	assert.Equal(t, "Copied", button.Text())
+
+	now = now.Add(100 * time.Millisecond)
+	s.world.Frame(0.1)
 	assert.Equal(t, "Copy", button.Text())
 }
 

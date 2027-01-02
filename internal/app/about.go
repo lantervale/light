@@ -52,11 +52,11 @@ const emberModule = "github.com/lantervale/ember"
 const commitShown = 8
 
 // What the button that copies the build reads, and how long it says it
-// did, in seconds.
+// did.
 const (
 	copyName   = "Copy"
 	copiedName = "Copied"
-	copiedFor  = 2
+	copiedFor  = 2 * time.Second
 )
 
 // fact is a line on the build: what it is about, and what it says.
@@ -73,9 +73,9 @@ type about struct {
 	dark    bool
 	// entered is whether Tab was pressed in the last frame with the focus
 	// nowhere.
-	entered  bool
-	copied   bool
-	copiedAt float32
+	entered bool
+	// copiedUntil is when the button reads Copy again, zero while it does.
+	copiedUntil time.Time
 }
 
 // openAbout asks for the About window, which the next frame opens, or
@@ -243,20 +243,19 @@ func (a *about) readKeys() {
 }
 
 // copyAgain has the button read Copy once it said long enough that it
-// did.
+// did. It counts by the wall's clock: the World's hardly moves while the
+// window sleeps.
 func (a *about) copyAgain() {
-	if !a.copied {
+	if a.copiedUntil.IsZero() {
+		return
+	}
+	if a.p.opts.Now().Before(a.copiedUntil) {
+		a.win.RequestFrameAt(a.copiedUntil)
 		return
 	}
 
-	left := copiedFor - (a.p.clock - a.copiedAt)
-	if left <= 0 {
-		a.copied = false
-		a.copyIt.SetText(copyName)
-		return
-	}
-	wait := time.Duration(float64(left) * float64(time.Second))
-	a.win.RequestFrameAt(time.Now().Add(wait))
+	a.copiedUntil = time.Time{}
+	a.copyIt.SetText(copyName)
 }
 
 func (a *about) shade(dark bool) {
@@ -274,8 +273,7 @@ func (a *about) shade(dark bool) {
 func (a *about) copyBuild() {
 	a.win.SetClipboard(linesOf(a.p.buildCopied()))
 	a.copyIt.SetText(copiedName)
-	a.copied = true
-	a.copiedAt = a.p.clock
+	a.copiedUntil = a.p.opts.Now().Add(copiedFor)
 }
 
 // stamped reports whether the build was given a version.
