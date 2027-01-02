@@ -60,6 +60,9 @@ type cacheKey struct {
 	shared bool
 }
 
+// onTheGPU is what the caches of the renderer keep.
+const onTheGPU = "the graphics card's copies"
+
 //nolint:gochecknoglobals // a table
 var knownCaches = map[cacheKey]known{
 	{"glyph atlases", false}: {
@@ -103,6 +106,12 @@ var knownCaches = map[cacheKey]known{
 		name:   "Gradient pictures",
 		keeps:  "gradients already drawn",
 		colour: "#a9dfe0",
+	},
+	{"masks", true}: {
+		id:     "masks",
+		name:   "Round borders and clips",
+		keeps:  "shapes that cut what is drawn",
+		colour: "#a8d8c0",
 	},
 	{"pages left", true}: {
 		id:     "left",
@@ -155,15 +164,22 @@ var knownCaches = map[cacheKey]known{
 	{"glyph atlases on the GPU", true}: {
 		id:     "gpu-letters",
 		name:   "Letters on the GPU",
-		keeps:  "the graphics card's copies",
+		keeps:  onTheGPU,
 		colour: "#b3b0e0",
 		stays:  true,
 	},
 	{"pictures on the GPU", true}: {
 		id:     "gpu-images",
 		name:   "Pictures on the GPU",
-		keeps:  "the graphics card's copies",
+		keeps:  onTheGPU,
 		colour: "#e0b39a",
+		stays:  true,
+	},
+	{"masks on the GPU", true}: {
+		id:     "gpu-masks",
+		name:   "Clips on the GPU",
+		keeps:  onTheGPU,
+		colour: "#9cc9b8",
 		stays:  true,
 	},
 }

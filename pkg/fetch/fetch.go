@@ -152,9 +152,16 @@ type checkedKey struct{}
 
 // Checked is ctx for a request every address of which, the first and
 // those it is redirected to, is asked of check before anything is sent
-// there: its error ends the request.
+// there: its error ends the request. What ctx asked before is still asked, and first.
 func Checked(ctx context.Context, check func(to *url.URL) error) context.Context {
-	return context.WithValue(ctx, checkedKey{}, check)
+	both := func(to *url.URL) error {
+		if err := checked(ctx, to); err != nil {
+			return err
+		}
+		return check(to)
+	}
+
+	return context.WithValue(ctx, checkedKey{}, both)
 }
 
 func checked(ctx context.Context, to *url.URL) error {

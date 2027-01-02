@@ -10,6 +10,8 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +22,7 @@ import (
 	device "github.com/lantervale/ember/input"
 	"github.com/lantervale/ember/ui"
 
+	"github.com/lantervale/light/internal/policy"
 	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/idb"
@@ -70,6 +73,8 @@ type Request struct {
 	// that says its Mode: asked for as a fetch is, and listed as a script.
 	Script bool
 	Sheet  bool
+	// Font is the file of a font that a script made.
+	Font bool
 	// Source is the address of the script that asked through fetch or
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
@@ -81,6 +86,9 @@ type Request struct {
 	Reading func(head Response, read []byte)
 	// Integrity is the hashes one of which the answer has to have, "" for any answer.
 	Integrity string
+	// Allow, when set, is asked of every address of the request, the first and those it is redirected to,
+	// before anything is sent there: its error ends the request. It may be called from any goroutine.
+	Allow func(to *url.URL) error
 }
 
 // Response is what came of a Request: Err is why nothing did.
@@ -377,6 +385,8 @@ type Runtime struct {
 	sheets sheets
 	// fonts is what scripts were last told of the page's fonts (fonts.go).
 	fonts fontWatch
+	// faces are the fonts scripts made (fontfaces.go).
+	faces madeFonts
 	// showing is whether the page's load waits only for a picture or a
 	// font to show (proceed).
 	showing bool
@@ -413,6 +423,12 @@ type Runtime struct {
 	spaced *ui.Node
 	// spaceLeft is what Space went down on where a script prevented it, until it comes up.
 	spaceLeft *ui.Node
+	// askers are the scripts that ran, by their address, as the policy let them in (policy.go).
+	askers map[string]policy.Script
+	// timersHeld is why a timer given a text is not set, nil where it is, and textSaid and wasmSaid are what
+	// the engine was last told of text and of WebAssembly (holdText).
+	timersHeld         error
+	textSaid, wasmSaid string
 	// breaking is the textarea whose line ui breaks for an Enter scripts
 	// let be, until the input it makes is told to them.
 	breaking *ui.Node
@@ -452,6 +468,8 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	r.sheets = newSheets()
 	r.sheetOps()
 	r.fontOps()
+	r.faceOps()
+	r.ownFontOps()
 	r.geometryOps()
 	r.animationOps()
 	r.dialogOps()
@@ -573,12 +591,17 @@ func (r *Runtime) start() {
 	r.enter("declareShadows")
 	r.enter("cameOpen")
 
+	links := r.writtenLinks()
 	for _, s := range r.page.Scripts {
+		r.holdText(s.Policy)
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
+		case s.Refused != nil:
+			r.refused(s.Refused, s.Address)
+			r.arrived(s.Node, errorEvent)
 		case s.Skipped != "":
 			r.say("warn", fmt.Sprintf("A script was not run: %s.", s.Skipped), s.Address)
-			r.arrived(s.Node, "error")
+			r.arrived(s.Node, errorEvent)
 		case s.ImportMap:
 			r.mapImports(s.Source)
 		case s.Module:
@@ -588,16 +611,20 @@ func (r *Runtime) start() {
 		default:
 			r.ranFrom(s.Source, s.Address, s.Node)
 		}
+		r.tellLinks(links[s.Node])
 	}
+	r.holdText(r.page.Policy)
+	r.tellLinks(links[nil])
 	r.preload()
+	r.syncSheets()
 	r.starting = false
 	r.proceed()
-	r.syncSheets()
 }
 
 // ranFrom runs a script the page names, then tells its element it
 // loaded when its text came from elsewhere.
 func (r *Runtime) ranFrom(source, address string, element *webdom.Node) {
+	r.asksAs(address, r.letBy(element, true))
 	r.run(source, address, element)
 	r.arrived(element, "load")
 }
@@ -720,6 +747,7 @@ func (r *Runtime) frame() bool {
 	changed := r.sheets.changes != r.watches.changes
 	r.sheets.changes++
 	began := r.sheets.changes
+	r.takeFonts()
 	waiting := r.waiting
 	r.waiting = nil
 	r.breaking = nil
@@ -841,7 +869,7 @@ func (r *Runtime) Evaluate(source string) (string, error) {
 }
 
 func (r *Runtime) evaluated(source string) (string, error) {
-	value, err := r.quietly("evaluate", source)
+	value, err := r.line(source)
 	var thrown *script.Error
 	if errors.As(err, &thrown) {
 		return "", errors.New("Uncaught " + thrown.Message)
@@ -851,6 +879,20 @@ func (r *Runtime) evaluated(source string) (string, error) {
 	}
 	text, _ := value.(string)
 	return text, nil
+}
+
+// lineBegins are the words a line may begin with for a let or a const, which is then a var, so that the next
+// line may say it again.
+var lineBegins = regexp.MustCompile(`^\s*(?:let|const)\s`)
+
+// line runs source in the page, which its policy does not hold, and is its value as the console prints it. An
+// eval in it is held, as in Chrome.
+func (r *Runtime) line(source string) (any, error) {
+	if r.closed {
+		return nil, script.ErrClosed
+	}
+
+	return r.ctx.Line(lineBegins.ReplaceAllString(source, "var "), r.entry, "typed")
 }
 
 // Arrived tells the page its tab is at another address of it: back at
@@ -913,12 +955,18 @@ func (r *Runtime) now() float64 {
 	return pageTime(clock.Since(r.began))
 }
 
+// ownPlace reports whether a line of a stack is light's own: of its script, or of a text it had the engine
+// turn into code, the Console's line and the code of an on… attribute, which no script called.
+func ownPlace(line string) bool {
+	return strings.Contains(line, origin) || strings.Contains(line, "(unknown source), <anonymous>")
+}
+
 // where reads the first place of a stack that is not light's own: its
 // script's address, line and column.
 func where(stack string) (string, int, int) {
 	for _, line := range strings.Split(stack, "\n") {
 		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "at ") || strings.Contains(line, origin) {
+		if !strings.HasPrefix(line, "at ") || ownPlace(line) {
 			continue
 		}
 		place := strings.TrimPrefix(line, "at ")
@@ -944,7 +992,7 @@ func calls(stack string) string {
 	var kept []string
 	for _, line := range strings.Split(stack, "\n") {
 		call, found := strings.CutPrefix(strings.TrimSpace(line), "at ")
-		if found && !strings.Contains(call, origin) && !strings.Contains(call, "<anonymous>") {
+		if found && !ownPlace(call) && !strings.Contains(call, "<anonymous>") {
 			kept = append(kept, call)
 		}
 	}

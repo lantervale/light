@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -24,6 +25,18 @@ func (r *Runtime) fontOps() {
 		r.fonts.waited = r.fonts.waited || loading > 0
 		return loading, nil
 	}
+	r.ops["fontRead"] = func(a arguments) (any, error) {
+		f, err := fontOf(a.text(0))
+		if err != nil {
+			return nil, err
+		}
+		names := make([]any, len(f.families))
+		for i, name := range f.families {
+			names[i] = name
+		}
+
+		return map[string]any{"families": names, "weight": f.weight, "italic": f.italic}, nil
+	}
 	r.ops["fontsCheck"] = func(a arguments) (any, error) {
 		f, err := fontOf(a.text(0))
 		if err != nil {
@@ -31,7 +44,7 @@ func (r *Runtime) fontOps() {
 		}
 		r.fresh()
 
-		return r.doc.FontsReady(f.families, f.weight, f.italic, a.text(1)), nil
+		return r.doc.FontsReady(f.without(a.text(2)), f.weight, f.italic, a.text(1)), nil
 	}
 	r.ops["fontsLoad"] = func(a arguments) (any, error) {
 		f, err := fontOf(a.text(0))
@@ -39,7 +52,7 @@ func (r *Runtime) fontOps() {
 			return nil, err
 		}
 		r.fresh()
-		loaded := r.doc.LoadFonts(f.families, f.weight, f.italic, a.text(1))
+		loaded := r.doc.LoadFonts(f.without(a.text(2)), f.weight, f.italic, a.text(1))
 		r.fonts.waited = r.fonts.waited || !loaded
 
 		return loaded, nil
@@ -47,16 +60,30 @@ func (r *Runtime) fontOps() {
 }
 
 // fontsOnTheirWay counts what document.fonts waits for: the fonts
-// fetched, and the sheets still on their way, whose @font-face rules
+// fetched, those scripts load, and the sheets still on their way, whose @font-face rules
 // may ask for more, as a browser's fonts.ready waits for its pending
 // sheets.
 func (r *Runtime) fontsOnTheirWay() int {
-	return r.doc.FontsLoading() + r.doc.SheetsLoading() + r.sheets.loading
+	page := max(r.doc.FontsLoading()-len(r.faces.sought)-len(r.faces.answered), 0)
+
+	return page + r.doc.SheetsLoading() + r.sheets.loading + r.faces.loading
+}
+
+// takeFonts has the page take the fonts that arrived since its last frame,
+// before its scripts run. Drawing it does as much, but a frame that is not on
+// screen is not drawn.
+func (r *Runtime) takeFonts() {
+	if r.doc.FontsLoading() > 0 {
+		r.doc.Layout(r.view())
+	}
 }
 
 // watchFonts tells scripts, once a frame, of the fonts on their way:
 // that some are, and that the last has landed.
 func (r *Runtime) watchFonts() {
+	r.writeFonts()
+	defer r.writeFonts()
+	r.lookForFonts()
 	loading := r.fontsOnTheirWay()
 	if loading == 0 && r.fonts.loading == 0 && !r.fonts.waited {
 		return
@@ -70,6 +97,15 @@ type font struct {
 	families []string
 	weight   int
 	italic   bool
+}
+
+// without are the families of f but those of there, one a line: of them scripts know by themselves.
+func (f font) without(there string) []string {
+	known := strings.Split(strings.ToLower(there), "\n")
+
+	return slices.DeleteFunc(slices.Clone(f.families), func(family string) bool {
+		return slices.Contains(known, strings.ToLower(family))
+	})
 }
 
 var errFont = errors.New("SyntaxError: the font is not a value of the font property")

@@ -68,16 +68,7 @@ func (s *Screen) showTabs() {
 		lang := s.language(tab.Current())
 		speak(t.name, lang)
 		speak(t.listed, lang)
-		name, loads := s.icon(tab.Current()), s.waited(tab) != ""
-		if loads {
-			name = spinner
-		}
-		if name != t.pictured {
-			t.pictured = name
-			depict(t.icon, name)
-			css.SetStyle(t.icon, "")
-		}
-		toggle(t.tab, "loading", loads)
+		s.showIcon(t, tab)
 		toggle(t.tab, "shown", i == s.browser.Active)
 		toggle(t.listed, "shown", i == s.browser.Active)
 	}
@@ -113,6 +104,31 @@ func speak(n *ui.Node, lang string) {
 		return
 	}
 	n.SetAttr("lang", lang)
+}
+
+// showIcons has each tab of the strip show its icon again.
+func (s *Screen) showIcons() {
+	if len(s.strip) != len(s.browser.Tabs) {
+		return
+	}
+	for i, tab := range s.browser.Tabs {
+		s.showIcon(&s.strip[i], tab)
+	}
+}
+
+// showIcon has t show the icon of what tab shows, or that it loads.
+func (s *Screen) showIcon(t *stripTab, tab *tabs.Tab) {
+	name := s.icon(tab.Current())
+	loads := s.waited(tab) != ""
+	if loads {
+		name = spinner
+	}
+	if name != t.pictured {
+		t.pictured = name
+		depict(t.icon, name)
+		css.SetStyle(t.icon, "")
+	}
+	toggle(t.tab, "loading", loads)
 }
 
 // depict has a tab's icon show the picture named, or nothing.

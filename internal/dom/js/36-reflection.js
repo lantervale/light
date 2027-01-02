@@ -231,7 +231,14 @@ define(window, {
 const nonces = new WeakMap();
 const nonce = {
   get() { return nonces.has(this) ? nonces.get(this) : text("nonce").get.call(this); },
-  set(value) { nonces.set(this, String(value)); },
+  set(value) {
+    nonces.set(this, String(value));
+    if (this.localName === "script") host("nonce", this[REF], String(value));
+  },
+};
+// forgetNonce has the attribute of element, which was written, say its nonce again.
+const forgetNonce = (element) => {
+  if (nonces.delete(element) && element.localName === "script") host("nonce", element[REF], null);
 };
 // tabStop is where the Tab key stops without being told to.
 const tabStop = (element) => (/^(button|input|select|textarea|iframe|summary)$/.test(element.localName) ||

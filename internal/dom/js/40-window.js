@@ -133,7 +133,8 @@ let running = 0;
 const schedule = (repeat) => (callback, delay, ...args) => {
   if (typeof callback !== "function") {
     const code = String(callback);
-    callback = () => (0, eval)(code);
+    if (!host("timerRuns")) return 0;
+    callback = () => ownEval(code);
   }
   // A whole number of 32 bits, as in a browser: Infinity is 0.
   delay = Math.max(Number(delay) | 0, repeat ? 4 : 0);

@@ -45,8 +45,18 @@ func (r *Runtime) animationOps() {
 	r.ops["animate"] = r.on(r.animate)
 	r.ops["seekAnimation"] = r.seekAnimation
 	r.ops["removeAnimation"] = r.removeAnimation
+	r.ops["restyled"] = r.on(r.restyled)
 	r.ops["transitionsOf"] = r.on(r.transitionsOf)
 	r.ops["seekTransition"] = r.on(r.seekTransition)
+}
+
+// restyled has the styles follow the page, which begins the transitions of
+// what a script just changed: reading a computed value does, of any element.
+func (r *Runtime) restyled(n *ui.Node, _ arguments) (any, error) {
+	r.fresh()
+	css.ComputedValueBeforeLayout(r.doc, n, "display")
+
+	return nothing()
 }
 
 // transitionsOf lists an element's running transitions, each its

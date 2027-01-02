@@ -88,6 +88,14 @@ type Devtools struct {
 	Height int  `json:"height"`
 }
 
+// Turn is a turn of a mouse's wheel, light's own command
+// /session/{id}/light/wheel: by Notches, down the page or up it where they
+// are below zero, with the pointer at X and Y of the view.
+type Turn struct {
+	X, Y    float64
+	Notches int
+}
+
 // Load is how long a command waits for the page it leads to: until
 // what Strategy names, Timeout at most.
 type Load struct {
@@ -250,4 +258,8 @@ type Browser interface {
 	// commands too, for a harness that measures the tools.
 	SetDevtools(ctx context.Context, to Devtools) (Devtools, error)
 	Devtools(ctx context.Context) (Devtools, error)
+
+	// TurnWheel turns the wheel of a mouse, whose notches glide, where the
+	// standard's wheel scrolls at once: light's own command too.
+	TurnWheel(ctx context.Context, by Turn) error
 }

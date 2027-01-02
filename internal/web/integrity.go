@@ -124,7 +124,7 @@ func AskingOf(n *webdom.Node) Asking {
 // Unchecked is err as the page is told it: a content asking may not read is one it could not check.
 func (a Asking) Unchecked(err error) error {
 	var blocked *fetch.BlockedError
-	if a.Integrity != "" && errors.As(err, &blocked) {
+	if a.Integrity != "" && errors.As(err, &blocked) && !blocked.Mixed {
 		return errUnchecked
 	}
 	return err

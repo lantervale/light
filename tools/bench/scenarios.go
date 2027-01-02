@@ -12,10 +12,20 @@ import (
 // The scenarios of the bench, those the strategy names (ember#748): each
 // is recorded on its own, after the page is loaded.
 const (
-	ScenarioLoad     = "load"
-	ScenarioReload   = "reload"
-	ScenarioRest     = "rest"
-	ScenarioScroll   = "scroll"
+	ScenarioLoad   = "load"
+	ScenarioReload = "reload"
+	ScenarioRest   = "rest"
+	// ScenarioScroll turns the wheel by 120 pixels at a time, the pointer in
+	// the page's corner: fewer and longer steps than a hand's.
+	ScenarioScroll = "scroll"
+	// ScenarioScrollNotches turns a mouse's wheel, a notch at a time, and the
+	// page glides from one to the next.
+	ScenarioScrollNotches = "scroll-notches"
+	// ScenarioScrollProgram and ScenarioScrollTrackpad go the same way in as
+	// many frames, by the page's own script and by a trackpad's steps.
+	ScenarioScrollProgram  = "scroll-program"
+	ScenarioScrollTrackpad = "scroll-trackpad"
+
 	ScenarioPointer  = "pointer"
 	ScenarioHover    = "hover"
 	ScenarioResize   = "resize"
@@ -34,7 +44,8 @@ const (
 // scenarioNames are the scenarios in the order they run.
 func scenarioNames() []string {
 	return []string{
-		ScenarioLoad, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioPointer, ScenarioHover,
+		ScenarioLoad, ScenarioReload, ScenarioRest, ScenarioScroll, ScenarioScrollProgram, ScenarioScrollTrackpad,
+		ScenarioScrollNotches, ScenarioPointer, ScenarioHover,
 		ScenarioResize, ScenarioDevtools, ScenarioTyping, ScenarioSlowTyping, ScenarioInspector,
 	}
 }
@@ -93,6 +104,12 @@ func runScenario(ctx context.Context, s *driver.Session, name string) error {
 		return pause(ctx, restFor)
 	case ScenarioScroll, ScenarioInspector:
 		return scroll(ctx, s)
+	case ScenarioScrollProgram:
+		return scrollByProgram(ctx, s)
+	case ScenarioScrollTrackpad:
+		return scrollByTrackpad(ctx, s)
+	case ScenarioScrollNotches:
+		return scrollByNotches(ctx, s)
 	case ScenarioPointer:
 		return sweep(ctx, s)
 	case ScenarioHover:
@@ -116,9 +133,8 @@ func scroll(ctx context.Context, s *driver.Session) error {
 	if err := s.Perform(ctx, wheelActions(wheelNotch, wheelTicks)); err != nil {
 		return err
 	}
-	_, err := s.Execute(ctx, "window.scrollTo(0, 0)")
 
-	return err
+	return toTop(ctx, s)
 }
 
 // sweep moves the pointer across the page's view, corner to corner.
@@ -258,11 +274,26 @@ const (
 func wheelActions(notch, ticks int) []map[string]any {
 	actions := make([]map[string]any, 0, ticks)
 	for range ticks {
-		actions = append(actions, map[string]any{
-			keyType: "scroll", "x": 0, "y": 0, "origin": "viewport", "deltaX": 0, "deltaY": notch, keyDuration: 16,
-		})
+		actions = append(actions, wheelScroll(0, 0, notch, 16))
 	}
 
+	return wheelSource(actions)
+}
+
+// wheelScroll scrolls by a number of pixels at x, y.
+func wheelScroll(x, y, pixels, durationMS int) map[string]any {
+	return map[string]any{
+		keyType:     "scroll",
+		"x":         x,
+		"y":         y,
+		"origin":    "viewport",
+		"deltaX":    0,
+		"deltaY":    pixels,
+		keyDuration: durationMS,
+	}
+}
+
+func wheelSource(actions []map[string]any) []map[string]any {
 	return []map[string]any{{keyType: "wheel", "id": "wheel", keyActions: actions}}
 }
 

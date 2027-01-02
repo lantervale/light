@@ -37,6 +37,12 @@ func (r *Runtime) runLink(a *ui.Node, code string, standing func(run func())) {
 		return
 	}
 
+	href, _ := a.Attr("href")
+	if why := r.page.Policy.Link(strings.TrimSpace(href)); why != nil {
+		r.refused(why, r.page.Address)
+		return
+	}
+
 	r.waiting = append(r.waiting, func() {
 		standing(func() { r.run(code, r.page.Address, nil) })
 	})

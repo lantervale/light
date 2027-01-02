@@ -110,6 +110,8 @@ func asking(ctx context.Context, live *running, q dom.Request) context.Context {
 		dest = identity.Script
 	case q.Sheet:
 		dest = identity.Style
+	case q.Font:
+		dest = identity.Font
 	}
 	return fetch.Asking(fetch.By(localnet.From(ctx, live.page.Space), live.address()),
 		identity.Request{Destination: dest})
