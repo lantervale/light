@@ -103,6 +103,16 @@ func TestAScriptStoppedAmidstLightsOwnWorkLeavesItWhole(t *testing.T) {
 			again: `return document.getElementById("form").field.value;`,
 			want:  "a",
 		},
+		"an animation is read as its style now is": {
+			page: `<style>@keyframes fade { to { opacity: 0 } }</style><p id="fades" style="animation: fade 100s"></p>`,
+			stops: `const moved = document.body.animate({ opacity: [0, 1] }, 100000);
+				moved._update = () => { moved._update = () => {}; forever(); };`,
+			again: `const fades = document.getElementById("fades");
+				const [animation] = fades.getAnimations();
+				fades.style.animation = "none";
+				return String(animation.currentTime);`,
+			want: "null",
+		},
 		"a walker walks on": {
 			page: `<div id="in"><p></p></div>`,
 			stops: `let first = true;

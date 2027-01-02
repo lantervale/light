@@ -7,6 +7,7 @@ import (
 
 	"github.com/lantervale/ember/css"
 	"github.com/lantervale/ember/ui"
+	styling "github.com/lantervale/ember/ui/style"
 )
 
 // animations are what the page's scripts run with element.animate(): each
@@ -47,6 +48,8 @@ func (r *Runtime) animationOps() {
 	r.ops["removeAnimation"] = r.removeAnimation
 	r.ops["restyled"] = r.on(r.restyled)
 	r.ops["transitionsOf"] = r.on(r.transitionsOf)
+	r.ops["animationsOf"] = r.on(r.animationsOf)
+	r.ops["takeAnimation"] = r.on(r.takeAnimation)
 	r.ops["seekTransition"] = r.on(r.seekTransition)
 }
 
@@ -75,6 +78,65 @@ func (r *Runtime) transitionsOf(n *ui.Node, _ arguments) (any, error) {
 	}
 
 	return list, nil
+}
+
+// animationDirections and animationFills are the words of what ui says of an
+// animation.
+//
+//nolint:gochecknoglobals // lookup tables
+var (
+	animationDirections = map[styling.AnimationDirection]string{
+		styling.AnimateNormal:           "normal",
+		styling.AnimateReverse:          "reverse",
+		styling.AnimateAlternate:        "alternate",
+		styling.AnimateAlternateReverse: "alternate-reverse",
+	}
+	animationFills = map[styling.AnimationFill]string{
+		styling.FillNone:      "none",
+		styling.FillForwards:  "forwards",
+		styling.FillBackwards: "backwards",
+		styling.FillBoth:      "both",
+	}
+)
+
+// animationsOf lists the animations of @keyframes an element's style gives it:
+// of each its name, its elapsed time, delay and duration in milliseconds, its
+// iterations, below 0 for no end, its direction, its fill and whether it is
+// paused.
+func (r *Runtime) animationsOf(n *ui.Node, _ arguments) (any, error) {
+	list := []any{}
+	for _, running := range r.doc.AnimationsOf(n) {
+		iterations := float64(running.Iterations)
+		if math.IsInf(iterations, 1) {
+			iterations = -1
+		}
+		entry := []any{
+			running.Name,
+			float64(running.Elapsed) * 1000,
+			float64(running.Delay) * 1000,
+			float64(running.Duration) * 1000,
+			iterations,
+			animationDirections[running.Direction],
+			animationFills[running.Fill],
+			running.Paused,
+		}
+		list = append(list, entry)
+	}
+
+	return list, nil
+}
+
+// takeAnimation has a script move one of animationsOf, by its place there, and
+// gives the number it then knows it by, 0 where there is none.
+func (r *Runtime) takeAnimation(n *ui.Node, a arguments) (any, error) {
+	taken := r.doc.TakeAnimation(n, int(a.number(1)))
+	if taken == nil {
+		return 0, nil
+	}
+	r.animations.last++
+	r.animations.running[r.animations.last] = taken
+
+	return r.animations.last, nil
 }
 
 // seekTransition puts an element's transition of a longhand at a time in

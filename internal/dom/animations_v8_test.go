@@ -2,7 +2,10 @@
 
 package dom_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const grows = `<!DOCTYPE html><style>#d { width: 80px; height: 10px }</style><body><div id="d"></div>`
 
@@ -99,6 +102,81 @@ func TestATransitionJustBegunIsListed(t *testing.T) {
 	s.quiet()
 }
 
+const keyframed = `<!DOCTYPE html><style>
+	@keyframes a { from { opacity: 0 } to { opacity: 1 } }
+	@keyframes b { to { margin-left: 50px } }
+	#d { animation: a 100s 2s linear 3 alternate both, missing 5s, b 50s; }
+	</style><body><div id="d">d</div><script>
+	const d = document.getElementById("d");
+	const names = (of) => of.getAnimations().map((each) => each.animationName).join(" ");
+	</script>`
+
+// What each says is Chrome 159's.
+
+func TestTheAnimationsOfKeyframesAreListed(t *testing.T) {
+	s := run(t, keyframed)
+	got := s.eval(`(() => {
+		const [a] = d.getAnimations(), timing = a.effect.getTiming();
+		return [names(d), names(document), a instanceof CSSAnimation, a === d.getAnimations()[0], a.playState,
+			timing.delay, timing.duration, timing.iterations, timing.direction, timing.fill, timing.easing,
+			a.effect.getComputedTiming().endTime, a.effect.target === d, a.effect instanceof KeyframeEffect].join();
+	})()`)
+
+	if want := "a b,a b,true,true,running,2000,100000,3,alternate,both,linear,302000,true,true"; got != want {
+		t.Errorf("the animations listed:\n got %s\nwant %s", got, want)
+	}
+	s.quiet()
+}
+
+func TestAScriptMovesAnAnimationOfKeyframes(t *testing.T) {
+	s := run(t, keyframed)
+	got := s.eval(`(() => {
+		const a = d.getAnimations()[0], told = [], opacity = () => getComputedStyle(d).opacity;
+		a.pause();
+		told.push(a.playState, getComputedStyle(d).animationPlayState);
+		a.currentTime = 52000;
+		told.push(a.currentTime, opacity());
+		d.style.animationPlayState = "running";
+		told.push(a.playState);
+		d.style.animationDuration = "50s, 1s, 50s";
+		told.push(a.effect.getTiming().duration, opacity());
+		a.play();
+		told.push(a.playState);
+		a.finish();
+		told.push(a.playState, opacity(), names(d));
+		a.cancel();
+		told.push(a.playState, opacity(), names(d));
+		a.play();
+		told.push(a.playState, names(d));
+		return told.join();
+	})()`)
+
+	want := "paused,running, running, running,52000,0.5,paused,50000,1,running,finished,1,a b,idle,1,b,running,a b"
+	if got != want {
+		t.Errorf("the animation moved:\n got %s\nwant %s", got, want)
+	}
+	s.quiet()
+}
+
+func TestAnAnimationWhoseNameLeavesIsIdle(t *testing.T) {
+	s := run(t, keyframed)
+	got := s.eval(`(() => {
+		const [a, b] = d.getAnimations();
+		a.pause();
+		d.style.animationName = "b";
+		const left = [a.playState, names(d), b === d.getAnimations()[0]];
+		d.style.display = "none";
+		left.push(names(d), b.playState);
+		d.style.display = "";
+		left.push(b === d.getAnimations()[0]);
+		return left.join();
+	})()`)
+
+	if want := "idle,b,true,,idle,false"; got != want {
+		t.Errorf("once the name left:\n got %s\nwant %s", got, want)
+	}
+}
+
 func TestASoughtTransitionStaysTheOneItWas(t *testing.T) {
 	s := run(t, `<!DOCTYPE html><style>#d { transition: width 50s linear; width: 10px } #d.on { width: 20px }</style>
 		<body><div id="d"></div>`)
@@ -117,4 +195,28 @@ func TestASoughtTransitionStaysTheOneItWas(t *testing.T) {
 	if got != "none lost" {
 		t.Errorf("sought to these it was another: %s", got)
 	}
+}
+
+// A frame has the page restyled once for all the animations of @keyframes that a script moved, not once
+// for each: each one moved changes a style.
+func TestMovedAnimationsOfKeyframesHaveThePageRestyledOnceAFrame(t *testing.T) {
+	s := run(t, `<!DOCTYPE html><style>
+		@keyframes fade { to { opacity: 0.5 } }
+		i { animation: fade 100s infinite; }
+		</style><body>`+strings.Repeat("<i>i</i>", 100))
+	s.layout()
+	s.eval(`document.getAnimations().forEach((each) => { each.currentTime = 100; })`)
+	s.rt.Frame()
+
+	restyled := s.rt.Asked("restyled")
+	seeks := s.rt.Asked("seekAnimation")
+	s.rt.Frame()
+
+	if *seeks != 100 {
+		t.Errorf("a frame moved %d animations, want 100", *seeks)
+	}
+	if *restyled != 1 {
+		t.Errorf("a frame had the page restyled %d times for its animations, want once", *restyled)
+	}
+	s.quiet()
 }

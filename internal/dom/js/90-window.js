@@ -162,7 +162,7 @@ define(window, {
   SubmitEvent, FormDataEvent, FileList, DataTransfer, DataTransferItem, DataTransferItemList, PopStateEvent, HashChangeEvent, ErrorEvent, PromiseRejectionEvent, ProgressEvent, StorageEvent,
   MessageEvent, ToggleEvent, CommandEvent, MessageChannel, MessagePort, BroadcastChannel, TransitionEvent, AnimationEvent, WheelEvent, TouchEvent, DragEvent, ClipboardEvent,
   CompositionEvent, BeforeUnloadEvent, PageTransitionEvent, AnimationPlaybackEvent,
-  Animation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
+  Animation, CSSAnimation, CSSTransition, AnimationEffect, KeyframeEffect, AnimationTimeline, DocumentTimeline,
   ...svgFilterInterfaces,
   Node, Element, HTMLElement, HTMLUnknownElement, SVGElement, SVGStyleElement, Text, Comment, CharacterData, DocumentType, DocumentFragment, Document,
   HTMLDocument: Document, NodeList, HTMLCollection, HTMLAllCollection, HTMLFormControlsCollection, HTMLOptionsCollection, RadioNodeList, DOMTokenList, NamedNodeMap, Attr, DOMRect, DOMRectReadOnly,
@@ -343,6 +343,7 @@ const calls = {
     const outer = carrying;
     carrying = Boolean(init && init.carries);
     const settles = type === "transitionend" || type === "transitioncancel" ? transitionOver(target, init, type) : null;
+    if (type === "animationend") animationOver(target, init);
     try {
       return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {
