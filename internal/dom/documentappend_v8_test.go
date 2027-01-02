@@ -11,10 +11,22 @@ func TestTheDocumentTakesWhatIsAppendedToItself(t *testing.T) {
 	for _, way := range []string{"append", "prepend"} {
 		s := run(t, `<!DOCTYPE html><body><p id="held">held</p>`)
 		for _, c := range []struct{ name, script, want string }{
-			{"a comment", `(() => { const c = document.createComment("c"); document.` + way + `(c); return c.parentNode === document })()`, "true"},
+			{
+				"a comment",
+				`(() => {
+					const c = document.createComment("c");
+					document.` + way + `(c);
+					return c.parentNode === document;
+				})()`,
+				"true",
+			},
 			{"a text", `thrown(() => document.` + way + `("text"))`, "HierarchyRequestError"},
 			{"a second element", `thrown(() => document.` + way + `(document.createElement("p")))`, "HierarchyRequestError"},
-			{"an element of the page", `thrown(() => document.` + way + `(held)) + held.parentNode.nodeName`, "HierarchyRequestErrorBODY"},
+			{
+				"an element of the page",
+				`thrown(() => document.` + way + `(held)) + held.parentNode.nodeName`,
+				"HierarchyRequestErrorBODY",
+			},
 			{"nothing", `thrown(() => document.` + way + `())`, "none"},
 		} {
 			if got := s.eval(`(() => { ` + thrownName + ` return ` + c.script + ` })()`); got != c.want {
@@ -28,13 +40,38 @@ func TestTheDocumentTakesWhatIsAppendedToItself(t *testing.T) {
 func TestAnObserverKeepsTheOldValueWhenAnyOfItsTargetsAsks(t *testing.T) {
 	const page = `<!DOCTYPE html><body><div id="outer"><p id="inner" title="before">before</p></div>`
 	for _, c := range []struct{ name, script, want string }{
-		{"the outer asks, and is watched last", `told([inner, { attributes: true }], [outer, { subtree: true, attributeOldValue: true }])`, "before"},
-		{"the outer asks, and is watched first", `told([outer, { subtree: true, attributeOldValue: true }], [inner, { attributes: true }])`, "before"},
-		{"the inner asks", `told([outer, { subtree: true, attributes: true }], [inner, { attributeOldValue: true }])`, "before"},
+		{
+			"the outer asks, and is watched last",
+			`told([inner, { attributes: true }], [outer, { subtree: true, attributeOldValue: true }])`,
+			"before",
+		},
+		{
+			"the outer asks, and is watched first",
+			`told([outer, { subtree: true, attributeOldValue: true }], [inner, { attributes: true }])`,
+			"before",
+		},
+		{
+			"the inner asks",
+			`told([outer, { subtree: true, attributes: true }], [inner, { attributeOldValue: true }])`,
+			"before",
+		},
 		{"none asks", `told([outer, { subtree: true, attributes: true }], [inner, { attributes: true }])`, ""},
-		{"one asks for the attribute, one for the text",
-			`told([outer, { subtree: true, attributes: true, characterDataOldValue: true }], [inner, { attributes: true }])`, ",before"},
-		{"a text's", `told([outer, { subtree: true, characterData: true }], [inner, { subtree: true, characterDataOldValue: true }])`, "before"},
+		{
+			"one asks for the attribute, one for the text",
+			`told(
+				[outer, { subtree: true, attributes: true, characterDataOldValue: true }],
+				[inner, { attributes: true }],
+			)`,
+			",before",
+		},
+		{
+			"a text's",
+			`told(
+				[outer, { subtree: true, characterData: true }],
+				[inner, { subtree: true, characterDataOldValue: true }],
+			)`,
+			"before",
+		},
 	} {
 		s := run(t, page)
 		got := s.eval(`(() => {
