@@ -161,6 +161,7 @@ func pseudoElements() map[string]bool {
 		"before": true, "after": true, "first-line": true, "first-letter": true, "marker": false,
 		"placeholder": false, "selection": false, "backdrop": false, "file-selector-button": false,
 		"spelling-error": false, "grammar-error": false, "target-text": false, "search-text": false,
+		"details-content": false,
 	}
 }
 
