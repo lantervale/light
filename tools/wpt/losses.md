@@ -20,6 +20,7 @@ A page that is repaired leaves this list. A new one enters it once its cause is 
 | `css/css-transitions/animations/color-transition-premultiplied.html` | lantervale/light#720 | From OK to ERROR, its one check as before. A computed colour half clear reads back as `0.502` where the page wants `0.5`, in a promise that nobody handles, and light now tells a page of those | a computed colour in motion gives its alpha as it is, not in 255 steps |
 | `css/css-animations/animationevent-interface.html` | lantervale/light#745 | One check, which passed by luck: it reads an animation of `@keyframes` from `getAnimations()`, which has none yet, and compared `undefined` with `undefined`. The event now says `null`, as Chrome's without one | `getAnimations()` lists those of `@keyframes` (lantervale/light#731) |
 | `css/selectors/media/`: `media-loading-state-timing.sub.html`, `media-loading-state.sub.html`, `media-playback-state-timing.html`, `media-playback-state.html`, `media-playing-paused-style-invalidation.html`, `sound-state.html`; `css/selectors/invalidation/`: `media-loading-pseudo-classes-in-has.sub.html`, `media-pseudo-classes-in-has.html` | lantervale/light#705, and `sound-state.html` since a script may ask for `:muted` | From OK to ERROR or TIMEOUT, and no check is lost. Each asks first whether `:playing` and its like are known. They are since then, so the page goes on and waits for a video that light does not play | light plays video |
+| `css/css-transforms/animation/transform-non-invertible-no-transition.html` | lantervale/light#745 | It passed by luck: ember begins a transition to a matrix with no inverse, as it did before, and `getAnimations()` lists it now, where the page wants none | lantervale/ember#2289 is done |
 
 ## The standard has moved, and Chrome has not
 
@@ -68,8 +69,12 @@ Mac's Arabic fonts. Both fail at that letter alone (31 December 2026).
 `parse-class-prefix` lost its check of `:is(.foo-*)`: `CSS.supports()` says no to it, as Chrome 159 does, which does not
 know `.foo-*`.
 
+A box with `will-change: transform` stands on a whole pixel, in Chrome and since lantervale/ember#2263 in ember. The box of
+`backface-visibility-hidden-animated-002.html` has it and its reference has not, so the letters in it are drawn apart.
+
 | Page | Since | Chrome: pixels, by at most | light: pixels, by at most |
 |---|---|---:|---:|
+| `css/css-transforms/backface-visibility-hidden-animated-002.html` | lantervale/ember#2263 | 69, by 77 (Chrome 159) | 69, by 64 |
 | `css/css-animations/inherited-animation-opacity.html` | lantervale/ember#1925 | not counted: fails on wpt.fyi | 3, by 1 |
 | `css/css-align/self-alignment/block-justify-self.html` | lantervale/ember#1780 | 11, by 38 | 1, by 21 |
 | `css/css-contain/contain-layout-018.html` | lantervale/ember#1793 | 2, by 13 | 1, by 2 |

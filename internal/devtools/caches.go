@@ -113,6 +113,12 @@ var knownCaches = map[cacheKey]known{
 		keeps:  "shapes that cut what is drawn",
 		colour: "#a8d8c0",
 	},
+	{"shadows", true}: {
+		id:     "shadows",
+		name:   "Shadows",
+		keeps:  "blurred shadows already drawn",
+		colour: "#b9bfcc",
+	},
 	{"pages left", true}: {
 		id:     "left",
 		name:   "Pages you left",
