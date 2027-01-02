@@ -135,6 +135,8 @@ class FontFaceSet extends EventTarget {
       const loaded = Promise.all(faces.map((face) => face.load()));
       const there = families.join("\n");
       if (host("fontsLoad", font, text, there)) return loaded;
+      // Who asked hears of a lost font once the others came: until then nobody handles it, which the page is not told.
+      loaded.catch(() => {});
       return new Promise((resolve) => {
         fontLoads.push({ font, text, there, resolve: () => resolve(loaded) });
       });
