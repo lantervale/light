@@ -303,20 +303,27 @@ func TestACacheOfNoKnownNameHasALineInEachScope(t *testing.T) {
 	s.clean()
 }
 
-func TestTheRoundBordersAndClipsHaveABin(t *testing.T) {
-	s := showCaches(t)
-	s.caches.List = []devtools.Cache{{
-		Name:   "masks",
-		Shared: true,
-		Parts:  []devtools.CachePart{{Stats: caches.Stats{Entries: 1, Bytes: kilo}}},
-	}}
-	s.panel.Refresh()
-	s.frame()
+func TestWhatIsKeptOfShapesAndShadowsHasABin(t *testing.T) {
+	for name, row := range map[string]string{
+		"masks":   "Round borders and clips | shared | 1 kB | – | – | 0 |",
+		"shadows": "Shadows | shared | 1 kB | – | – | 0 |",
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := showCaches(t)
+			s.caches.List = []devtools.Cache{{
+				Name:   name,
+				Shared: true,
+				Parts:  []devtools.CachePart{{Stats: caches.Stats{Entries: 1, Bytes: kilo}}},
+			}}
+			s.panel.Refresh()
+			s.frame()
 
-	s.expect("its line", s.cacheRow("masks"), "Round borders and clips | shared | 1 kB | – | – | 0 |")
-	s.click("dt-cache-masks-empty")
-	s.expect("emptied", strings.Join(s.emptied, ", "), "masks true")
-	s.clean()
+			s.expect("its line", s.cacheRow(name), row)
+			s.click("dt-cache-" + name + "-empty")
+			s.expect("emptied", strings.Join(s.emptied, ", "), name+" true")
+			s.clean()
+		})
+	}
 }
 
 // TestACacheThatNothingLetsGoOfHasNoBin: what Empty does nothing for yet offers none.
