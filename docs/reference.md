@@ -1535,7 +1535,7 @@ What does not:
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
-  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
+  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page's scripts may hold 500,000 nodes beside those the page came with, however many they made and dropped; more are refused until it drops some.
 - A content security policy holds scripts alone.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.

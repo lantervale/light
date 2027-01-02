@@ -36,11 +36,6 @@ var sources embed.FS
 // origin names light's own script in errors and stacks.
 const origin = "light:dom"
 
-const (
-	// maxNodes is how many nodes a page's scripts may make.
-	maxNodes = 500_000
-)
-
 // Message is one line of the console: what a script printed, or an
 // exception nothing caught.
 type Message struct {
@@ -462,6 +457,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
+	r.startCount()
 	r.ops = r.table()
 	// placing answers an insertion's two questions in one call (tree.go).
 	r.ops["placing"] = r.of(r.placing)

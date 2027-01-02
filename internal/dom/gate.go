@@ -158,6 +158,10 @@ func (g *gate) Line(source string, told script.Function, args ...any) (any, erro
 
 func (g *gate) Allowed(limit time.Duration, do func()) { g.ctx.Allowed(limit, do) }
 
+func (g *gate) Collect() {
+	g.r.through(func() { g.r.inEngine(g.ctx.Collect) })
+}
+
 func (g *gate) Outside(bytes int64) {
 	g.r.through(func() { g.r.inEngine(func() { g.ctx.Outside(bytes) }) })
 }
