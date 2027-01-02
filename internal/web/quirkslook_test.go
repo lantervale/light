@@ -11,7 +11,15 @@ import (
 
 // TestAPageInQuirksModeLooksAsInChrome holds what Chrome 159 computes for the same pages.
 func TestAPageInQuirksModeLooksAsInChrome(t *testing.T) {
-	const dressed = `<body style="font: italic bold 20px/40px serif; font-variant: small-caps; text-align: center; white-space: pre">`
+	const dressed = `<style>
+		body {
+			font: italic small-caps bold 20px/40px serif;
+			text-align: center;
+			white-space: pre;
+		}
+	</style>`
+	const right = `<style>* { text-align: right }</style>`
+	const rightByLayer = `<style>@layer own { table { text-align: right } }</style>`
 	for name, c := range map[string]struct{ page, property, quirks, today string }{
 		"a table's letters":           {dressed + `<table id="it"></table>`, "font-size", "16px", "20px"},
 		"their weight":                {dressed + `<table id="it"></table>`, "font-weight", "400", "700"},
@@ -19,8 +27,8 @@ func TestAPageInQuirksModeLooksAsInChrome(t *testing.T) {
 		"its lines":                   {dressed + `<table id="it"></table>`, "line-height", "normal", "40px"},
 		"its spaces":                  {dressed + `<table id="it"></table>`, "white-space-collapse", "collapse", "preserve"},
 		"where its text stands":       {dressed + `<table id="it"></table>`, "text-align", "start", "center"},
-		"a table the page aligns":     {`<style>* { text-align: right }</style><table id="it"></table>`, "text-align", "right", "right"},
-		"by a layer of the page's":    {`<style>@layer own { table { text-align: right } }</style><table id="it"></table>`, "text-align", "right", "right"},
+		"a table the page aligns":     {right + `<table id="it"></table>`, "text-align", "right", "right"},
+		"by a layer of the page's":    {rightByLayer + `<table id="it"></table>`, "text-align", "right", "right"},
 		"a field's box":               {`<input id="it">`, "box-sizing", "border-box", "content-box"},
 		"a text area's box":           {`<textarea id="it"></textarea>`, "box-sizing", "border-box", "content-box"},
 		"an image button's box":       {`<input id="it" type="image">`, "box-sizing", "content-box", "content-box"},
