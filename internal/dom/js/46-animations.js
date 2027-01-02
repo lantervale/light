@@ -746,6 +746,14 @@ const cssAnimationsOf = (element) => {
   return listed.filter((animation) => animation._shows());
 };
 
+// animationOver settles the animations of a name that a script asked for, before the
+// page is told that one is over: a handler often takes the element out.
+const animationOver = (element, { animationName }) => {
+  const known = cssAnimations.get(element);
+  const held = known && known.get(animationName) || [];
+  for (const animation of held) if (animation._target && !animation._paused) animation._update();
+};
+
 // animationsOf are the transitions, the animations of @keyframes and the script
 // animations showing on element, or on every element of the document for null.
 const animationsOf = (element) => {

@@ -343,6 +343,7 @@ const calls = {
     const outer = carrying;
     carrying = Boolean(init && init.carries);
     const settles = type === "transitionend" || type === "transitioncancel" ? transitionOver(target, init, type) : null;
+    if (type === "animationend") animationOver(target, init);
     try {
       return !dispatch(target, event) || Boolean(eventStates.get(event).carried);
     } finally {

@@ -54,3 +54,24 @@ func TestAnAnimationOfKeyframesThatIsOverIsSteppedNoMore(t *testing.T) {
 
 	equal(t, "the page told", []string{s.pageText("out")}, []string{"true true finished"})
 }
+
+// As Chrome 159: an animation that ended is finished, and not cancelled, though the page takes its
+// element out as it hears of the end.
+func TestAnAnimationOfKeyframesThatEndedIsNotCancelledWithItsElement(t *testing.T) {
+	s := show(t)
+	srv, _ := answers(t, map[string]answer{"/": typed("text/html", `<style>
+		@keyframes b { to { margin-left: 50px } }
+		#e { animation: b 1ms linear; }
+		</style><p id="e">e</p><p id="out"></p><script>
+		const e = document.getElementById("e");
+		const [over] = e.getAnimations();
+		e.addEventListener("animationend", () => e.remove());
+		const tell = (how) => () => { document.getElementById("out").textContent = how; };
+		over.finished.then(tell("finished"), tell("cancelled"));
+		</script>`)})
+
+	s.visit(srv.URL + "/")
+	s.until("the page told", func() bool { return s.pageText("out") != "" })
+
+	equal(t, "the page told", []string{s.pageText("out")}, []string{"finished"})
+}
