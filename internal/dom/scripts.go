@@ -267,11 +267,16 @@ func (r *Runtime) scriptAttr(n *webdom.Node, name string, had bool) {
 
 // batch begins an insertion of several nodes, given 1, or ends it: given
 // 0 the script elements it touched are prepared, given -1, for a move,
-// they are not, as moving a node runs no script.
+// they are not, as moving a node runs no script. Given 2 none is under way any
+// more: what a stopped script began is not ended, and its scripts do not run.
 func (r *Runtime) batch(a arguments) (any, error) {
 	switch a.number(0) {
 	case 1:
 		r.scripts.batches++
+		return nothing()
+	case 2:
+		r.scripts.batches = 0
+		r.scripts.pending = nil
 		return nothing()
 	case -1:
 		r.scripts.batches--

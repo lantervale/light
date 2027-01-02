@@ -238,6 +238,7 @@ const xpathApart = () => {
     [xpathRoot, xpathOrder, xpathWhole, xpathParents, xpathNumbered] = outer;
   };
 };
+afterStop(xpathApart);
 const rootOf = (node) => {
   if (xpathRoot === null) {
     xpathRoot = elementOf(node);
