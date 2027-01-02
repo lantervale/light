@@ -198,6 +198,7 @@ func (s *stylesheet) prepare() {
 // builder makes a page's Document: its sheets fetched first, then the
 // HTML tree as ui elements.
 type builder struct {
+	parts      partsLog
 	loader     *Loader
 	askedFonts askedFonts
 	// base is the address the page is at, and references where what it
@@ -309,6 +310,7 @@ func (b *builder) resolveFrom(from *url.URL, ref string) string {
 // before base, the page's base element or nil, is read from the page's
 // own address, as in a browser that asks for it as the page comes.
 func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
+	b.parts.from = time.Now()
 	var wg sync.WaitGroup
 	limit := make(chan struct{}, fetchers)
 	links := 0
@@ -337,6 +339,7 @@ func (b *builder) load(ctx context.Context, root, base *webdom.Node) {
 						limit <- struct{}{}
 						defer func() { <-limit }()
 						b.sheet(netlog.As(ctx, b.loader.by(), netlog.Stylesheet), address, into)
+						b.parts.came(address, partPlace(n))
 					}()
 				}
 			}
@@ -413,6 +416,7 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 			got = b.loader.letScript(recorded, held, by, address, AskingOf(n))
 		}
 		s.Source, s.Address, s.Skipped, s.Refused = got.source, got.address, got.skipped, got.refused
+		b.parts.came(address, partPlace(n))
 	}()
 }
 

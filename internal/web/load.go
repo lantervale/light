@@ -498,6 +498,9 @@ func (l *Loader) build(ctx context.Context, page *Page, answer *fetch.Answer, li
 	}
 	page.followFields()
 	timing.Mark(Built)
+	if l.Frame == nil {
+		b.parts.write(answer.URL.String(), timing)
+	}
 	page.Scripts, page.Tree, page.Frames, page.Base = b.ordered(), b.tree, b.frames, b.base
 	page.pictures, page.references, page.Policy = b.watch, b.references, b.policy
 	if err = ctx.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
