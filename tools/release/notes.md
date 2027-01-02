@@ -17,7 +17,7 @@ A tab always shows its own page again, emoji and the weight of text are as in Ch
 security policy forbids no longer runs. Image buttons work, pages open without waiting for a late stylesheet or icon,
 and round borders take a quarter of the memory.
 
-It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/commit/EMBER12).
+It is built on ember at commit [768ab0c3](https://github.com/lantervale/ember/commit/768ab0c325f0).
 
 **Safety**
 
@@ -34,17 +34,22 @@ It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/comm
 - A page finishes loading when it holds a frame that is hidden or further down, such as a video player with a font of
   its own. In v0.2.20 it could wait for ever, and slack.com did.
 - A page with extreme values in its style no longer stalls light.
+- Scrolling, and a part that glides over a page, move what is drawn already where they can, and paint less.
 
 **What you see on pages**
 
 - On a Mac, emoji are drawn as in Chrome: flags, families, skin tones, keycaps and hearts. Many were a `?`.
 - Text is as heavy as in Chrome: light text on a Mac, which was too thin, and dark text on Windows, which was too bold.
 - On Windows, a letter that a page's font lacks is drawn in the font that Chrome takes.
+- On Linux so is a letter, and emoji are in colour.
 - On a Mac, Thai has no dotted circles any more, and Arabic, Lao, Tibetan and others are drawn right in more fonts.
 - Lines of Thai, Lao, Khmer and Burmese break between words.
 - Columns, flexible boxes, drop caps, pictures that text flows around, and vertical text stand as in Chrome in more
   cases.
 - Icons of an `svg` follow the page's colours and change under the pointer.
+- A page without a doctype looks as in Chrome: the titles of Hacker News are at the left again.
+- A picture still on its way takes no room, and one that changes stays until the new one is there.
+- A page that gives itself another address keeps its icon in the tab.
 
 **Forms, menus and dialogs**
 
@@ -54,11 +59,16 @@ It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/comm
 - A press outside a page's menu closes it, and the page is told: its button no longer looks open.
 - A number, a date or a colour field takes only a value of its kind, and a colour by its name.
 - A text field that a script turns into a search field keeps its caret.
+- Escape closes github.com's search.
 
 **Scripts**
 
 - A slide show or a clock that waits by `await` goes on while you touch nothing. It stood still.
 - `getAnimations()` lists a transition that has just begun.
+- Promises run after each callback, before the next one, and a page hears of one rejected that nobody handles.
+- A page follows an `XMLHttpRequest` as it goes, for its loading bar.
+- A page left open that renews its content is no longer refused new elements.
+- After a script that light stopped, the page's next ones work.
 - A script can load a font (`FontFace`), and a page can tell by `document.fonts` which of its fonts have come.
 - A page hears that its picture, its stylesheet or its script came, however it was put in.
 - A page is told that light plays no video or sound, and can say so, where some showed a wheel that turned for good.
@@ -68,7 +78,8 @@ It is built on ember at commit [EMBER8](https://github.com/lantervale/ember/comm
 
 - Round borders and clipped pictures take a quarter of what they did, and a closed tab leaves neither its network log
   nor a page that was cut for its length.
-- The Caches tab lists more of what light keeps, such as the network log and what the graphics chip holds.
+- The Caches tab lists more of what light keeps, such as the network log, the shadows
+  kept and what the graphics chip holds.
 
 ## What to download
 
@@ -124,7 +135,9 @@ New in this version, or found while checking it:
 
 - Of a page's security policy light holds the scripts, and who may show the page in a frame; the rest is not read. Nor
   is a policy that a script adds to the page later.
-- LOST web platform checks that passed on v0.2.20 fail now, and WON that failed pass. CHROME-ON-THE-LOST.
+- 12 web platform checks that passed on v0.2.20 fail now, and 646 that failed pass. Chrome fails ten of the 12 too, and
+  the other two passed by luck.
+- A GIF in a README on github.com is not shown, as before, and now leaves its place blank (#761).
 
 As before:
 
@@ -134,7 +147,6 @@ As before:
 - You cannot choose a file in a page's file field by hand yet.
 - Of the mouse, a page's scripts do not hear the right and middle buttons or a double click, and there is no touch.
 - The text of a page is read up to 4 MB, which `light://tuning` sets. A longer one loses its end, and the bar says so.
-- Escape does not close github.com's search (#591).
 - It draws what ember's UI draws: many pages look right, many do not.
 - On Linux a copy is text only: its markup does not reach the clipboard.
 - On macOS a page's scripts do not hear the keys of light's own menus, as Cmd+F, and hear nothing of a word while an
