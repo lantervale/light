@@ -30,6 +30,8 @@ type Script struct {
 	// Deferred is a script that runs after those the page has in line
 	// (defer, async, a module).
 	Deferred bool
+	// Coming is the text of a classic script the page does not wait for, nil for one that is here.
+	Coming *Coming
 	// Module is a module script: its text is its own, or what Address
 	// names, which is left for the page's scripts to fetch as a module
 	// is. Async is one that runs as soon as it and what it imports came.

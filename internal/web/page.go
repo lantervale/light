@@ -4,6 +4,7 @@
 package web
 
 import (
+	"context"
 	"crypto/tls"
 	"html"
 	"image"
@@ -89,6 +90,8 @@ type Page struct {
 	// answer is what a form sent with a POST was answered, nil for another page and where its
 	// site would have it stored nowhere.
 	answer *fetch.Answer
+	// letGo stops what is still asked for the page once its load ended (LetGo).
+	letGo context.CancelFunc
 	// extent is how much of it was read, nil for a page that is no
 	// Document.
 	extent *extent

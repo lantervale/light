@@ -418,9 +418,16 @@ const calls = {
   cameOpen() { cameOpen([document]); },
   uiWrote,
   // ready moves the document on in its load.
-  ready(state) {
-    document.readyState = state;
+  // parsed says the page was read: what is left of its scripts are those that wait for it.
+  parsed() {
+    document.readyState = "interactive";
     dispatch(document, trusted(new Event("readystatechange")));
+  },
+  ready(state) {
+    if (state !== "interactive") {
+      document.readyState = state;
+      dispatch(document, trusted(new Event("readystatechange")));
+    }
     if (state === "interactive") dispatch(document, trusted(new Event("DOMContentLoaded", { bubbles: true })));
     if (state === "complete") {
       dispatch(window, trusted(new Event("load")));

@@ -228,6 +228,8 @@ type builder struct {
 	charset string
 	// frames are the iframe elements built.
 	frames *Frames
+	// fetchingLate holds a place for each script under way that the page does not wait for.
+	fetchingLate chan struct{}
 	// policy is the page's as far as its HTML is read: a meta holds what comes after it.
 	policy policy.List
 	// pressed is the submitter last clicked, until ui submits its form.
@@ -244,6 +246,8 @@ func newBuilder(l *Loader, base *url.URL, links Links) *builder {
 		links:      links,
 		frames:     &Frames{},
 		watch:      &pictureWatch{},
+
+		fetchingLate: make(chan struct{}, fetchers),
 	}
 	if l.Scripts {
 		b.tree = &Tree{b: b, templates: map[*webdom.Node]*webdom.Node{}}
@@ -368,7 +372,8 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	_, deferred := lookup(n, "defer")
 	_, async := lookup(n, "async")
 	src, external := lookup(n, "src")
-	s.Deferred, s.Async = s.Module || external && (deferred || async), s.Module && async
+	s.Deferred = s.Module || external && (deferred || async)
+	s.Async = external && async || s.Module && async
 	if webdom.FirstChild(n) != nil && !external {
 		s.Source = cut(webdom.Text(webdom.FirstChild(n)))
 	}
@@ -400,6 +405,14 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 	if s.Refused = refusedBy(held, by, address); s.Refused != nil {
 		return
 	}
+	fetch := func(ctx context.Context) gotScript {
+		recorded := netlog.As(ctx, b.loader.by(), netlog.Script)
+		return b.loader.letScript(recorded, held, by, address, AskingOf(n))
+	}
+	if _, embedded := Embedded(address); s.Deferred && !embedded {
+		s.Coming = b.comes(ctx, b.preloads.askedScript(aheadOf(address, n)), fetch)
+		return
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -409,8 +422,7 @@ func (b *builder) script(ctx context.Context, n *webdom.Node, wg *sync.WaitGroup
 		if ahead := b.preloads.script(aheadOf(address, n)); ahead != nil && ahead.refused == nil {
 			got = ahead.gotScript
 		} else {
-			recorded := netlog.As(ctx, b.loader.by(), netlog.Script)
-			got = b.loader.letScript(recorded, held, by, address, AskingOf(n))
+			got = fetch(ctx)
 		}
 		s.Source, s.Address, s.Skipped, s.Refused = got.source, got.address, got.skipped, got.refused
 	}()

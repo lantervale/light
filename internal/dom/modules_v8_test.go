@@ -203,7 +203,7 @@ func TestModuleScriptsRunOnceThePageIsReadInItsOrder(t *testing.T) {
 		"/nomodule.js": js(`say("nomodule")`),
 	})
 	p := visit(t, s)
-	p.order("classic:loading dep first:true:loading deferred inline:dep::undefined ready loaded")
+	p.order("classic:loading dep first:true:interactive deferred inline:dep::undefined ready loaded")
 	if p.eval("raced") != "true" || s.count("/nomodule.js") != 0 || s.count("/dep.js") != 1 {
 		t.Errorf("the async module ran: %s; nomodule.js was asked for %d times and dep.js %d", p.eval("raced"),
 			s.count("/nomodule.js"), s.count("/dep.js"))

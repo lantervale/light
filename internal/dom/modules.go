@@ -2,6 +2,7 @@ package dom
 
 import (
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
 	"net/url"
@@ -107,6 +108,66 @@ func (r *Runtime) begin(s web.Script) {
 	})
 }
 
+// beginLate has a classic script the page does not wait for run once it came:
+// one marked async as soon as it did, another in its turn.
+func (r *Runtime) beginLate(s web.Script) {
+	if s.Async {
+		r.racing++
+		r.whenHere(s, func(here web.Script) {
+			r.runLate(here)
+			r.racing--
+			r.proceed()
+		})
+		return
+	}
+	next := &turn{}
+	r.later = append(r.later, next)
+	r.whenHere(s, func(here web.Script) {
+		next.ready, next.run = true, func() { r.runLate(here) }
+		r.proceed()
+	})
+}
+
+// whenHere gives s with its text: once the page's scripts in line ran for one
+// that is here, else at the frame after it came.
+func (r *Runtime) whenHere(s web.Script, then func(web.Script)) {
+	coming := s.Coming
+	if coming == nil || coming.Here() {
+		if coming != nil {
+			s = coming.Of(s)
+		}
+		r.arrivedAlready = append(r.arrivedAlready, func() { then(s) })
+		return
+	}
+	go func() {
+		<-coming.Done()
+		r.land(func() { then(coming.Of(s)) })
+	}()
+}
+
+// runLate runs a late script that came, or tells why it does not run.
+func (r *Runtime) runLate(s web.Script) {
+	if !r.lost(s) {
+		r.ranFrom(s.Source, s.Address, s.Node)
+	}
+}
+
+// lost reports whether the script s does not run, which its element and the
+// console are then told.
+func (r *Runtime) lost(s web.Script) bool {
+	switch {
+	case s.Refused != nil:
+		r.refused(s.Refused, s.Address)
+	case s.Skipped != "":
+		r.say("warn", fmt.Sprintf("A script was not run: %s.", s.Skipped), s.Address)
+	default:
+		return false
+	}
+	r.arrived(s.Node, errorEvent)
+
+	return true
+}
+
 // proceed runs the scripts whose turn has come, then tells the page it
 // is ready, and loaded once the modules that run when they can have.
 func (r *Runtime) proceed() {
@@ -115,6 +176,10 @@ func (r *Runtime) proceed() {
 	}
 	r.proceeding = true
 	defer func() { r.proceeding = false }()
+	if !r.toldParsed {
+		r.toldParsed = true
+		r.enter("parsed")
+	}
 	for len(r.later) > 0 && r.later[0].ready {
 		next := r.later[0]
 		r.later = r.later[1:]

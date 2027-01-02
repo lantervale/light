@@ -345,10 +345,14 @@ type Runtime struct {
 	waiting []func()
 	// loaded are the page's modules, later the scripts that wait their
 	// turn once the page is read, and racing how many modules run as
-	// soon as they came and have not yet (modules.go).
-	loaded moduleMap
-	later  []*turn
-	racing int
+	// soon as they came and have not yet (modules.go). arrivedAlready take
+	// the late scripts that were there as the page's scripts began.
+	loaded         moduleMap
+	later          []*turn
+	racing         int
+	arrivedAlready []func()
+	// toldParsed is whether the page was told that it was read.
+	toldParsed bool
 	// scripts are the script elements scripts put in the page (scripts.go).
 	scripts scriptsOf
 	// state is how far the page is in its load, starting while its
@@ -594,18 +598,13 @@ func (r *Runtime) start() {
 		r.holdText(s.Policy)
 		switch {
 		case s.Node != nil && !prepared[s.Node]:
-		case s.Refused != nil:
-			r.refused(s.Refused, s.Address)
-			r.arrived(s.Node, errorEvent)
-		case s.Skipped != "":
-			r.say("warn", fmt.Sprintf("A script was not run: %s.", s.Skipped), s.Address)
-			r.arrived(s.Node, errorEvent)
+		case r.lost(s):
 		case s.ImportMap:
 			r.mapImports(s.Source)
 		case s.Module:
 			r.begin(s)
 		case s.Deferred:
-			r.later = append(r.later, &turn{ready: true, run: func() { r.ranFrom(s.Source, s.Address, s.Node) }})
+			r.beginLate(s)
 		default:
 			r.ranFrom(s.Source, s.Address, s.Node)
 		}
@@ -615,8 +614,21 @@ func (r *Runtime) start() {
 	r.tellLinks(links[nil])
 	r.preload()
 	r.syncSheets()
+	r.runArrived()
 	r.starting = false
 	r.proceed()
+}
+
+// runArrived takes the late scripts that were there as the page's scripts began.
+func (r *Runtime) runArrived() {
+	arrived := r.arrivedAlready
+	r.arrivedAlready = nil
+	for _, take := range arrived {
+		if r.closed {
+			return
+		}
+		take()
+	}
 }
 
 // ranFrom runs a script the page names, then tells its element it
@@ -778,7 +790,7 @@ func (r *Runtime) frame() bool {
 	r.nextTimer = r.nextDue()
 
 	return r.fonts.waited || r.nextTimer >= 0 || len(r.waiting) > 0 || len(r.requests) > 0 || r.sheets.loading > 0 ||
-		len(r.later) > 0 || r.assisting.running != 0
+		len(r.later) > 0 || r.racing > 0 || r.assisting.running != 0
 }
 
 // nextDue is when, on the page's clock, the next timer or frame callback is due, below 0 for none.
@@ -796,7 +808,7 @@ func (r *Runtime) nextDue() float64 {
 // whose frames come on demand: now, for work left to this frame's
 // budget or waiting on the frame (a frame callback, a timer due, a
 // callback, a font); else at the next timer's time, zero for none. A
-// request or a sheet under way asks nothing: its answer wakes the host
+// request, a sheet or a script under way asks nothing: its answer wakes the host
 // as it lands (Host.Wake). The time is one of time.Now, which the host
 // waits by, not of the page's own clock. While the page's load waits for
 // a picture or a font, a frame is asked every showingEvery: one that
@@ -806,7 +818,7 @@ func (r *Runtime) Next() (bool, time.Time) {
 	if r.closed {
 		return false, time.Time{}
 	}
-	pending := r.fonts.waited || len(r.waiting) > 0 || len(r.later) > 0 || r.assisting.running != 0
+	pending := r.fonts.waited || len(r.waiting) > 0 || r.assisting.running != 0
 	if pending {
 		return true, time.Time{}
 	}
@@ -930,6 +942,7 @@ func (r *Runtime) Close() {
 	}
 	r.unbased()
 	r.unassisted()
+	r.page.LetGo()
 	if r.host.Objects != nil {
 		r.host.Objects.Forget()
 	}

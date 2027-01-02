@@ -54,8 +54,12 @@ func (p *preloads) sheet(address string) *preload {
 
 // script is the script at address asked for ahead, once it came; nil
 // when it was not.
-func (p *preloads) script(address string) *preload {
-	return p.came(p.take(func(p *preloads) map[string]*preload { return p.scripts }, address))
+func (p *preloads) script(address string) *preload { return p.came(p.askedScript(address)) }
+
+// askedScript is the script at address asked for ahead, whether or not it
+// came; nil when it was not.
+func (p *preloads) askedScript(address string) *preload {
+	return p.take(func(p *preloads) map[string]*preload { return p.scripts }, address)
 }
 
 // came is got once it came.
@@ -189,8 +193,12 @@ func (s *scanner) met(n *webdom.Node) {
 		address := s.b.resolveFrom(s.from, attr(n, "src"))
 		if address != "" && refusedBy(held, by, address) == nil {
 			s.scripts++
+			from := s.ctx
+			if isLate(n) {
+				from = outliving(s.ctx)
+			}
 			s.ask(s.p.scripts, aheadOf(address, n), func(got *preload) {
-				ctx := netlog.As(s.ctx, s.l.by(), netlog.Script)
+				ctx := netlog.As(from, s.l.by(), netlog.Script)
 				got.gotScript = s.l.letScript(ctx, held, by, address, AskingOf(n))
 			})
 		}

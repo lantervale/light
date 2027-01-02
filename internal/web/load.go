@@ -213,7 +213,9 @@ func (l *Loader) Local(address, source string, links Links) *Page {
 	if !opened(address) {
 		page.Space = localnet.Loopback
 	}
-	l.build(context.Background(), page, &fetch.Answer{Address: address, URL: at, Body: []byte(source),
+	ctx, letGo := withLate(context.Background())
+	page.letGo = letGo
+	l.build(ctx, page, &fetch.Answer{Address: address, URL: at, Body: []byte(source),
 		Space: page.Space}, links)
 	return page
 }
@@ -242,7 +244,7 @@ func (l *Loader) Again(ctx context.Context, address string, answer *fetch.Answer
 	again := *answer
 	again.Address, again.URL = address, at
 
-	page := guarded(ctx, address, func() *Page { return l.read(ctx, &again, links, nil) })
+	page := guarded(ctx, address, func(ctx context.Context) *Page { return l.read(ctx, &again, links, nil) })
 	page.answer = answer
 
 	return page
@@ -251,19 +253,25 @@ func (l *Loader) Again(ctx context.Context, address string, answer *fetch.Answer
 // guarded is the page that made makes, or one that says what broke it.
 //
 //nolint:nonamedreturns // a page that breaks the build is answered from the recover
-func guarded(ctx context.Context, address string, made func() *Page) (page *Page) {
+func guarded(ctx context.Context, address string, made func(context.Context) *Page) (page *Page) {
+	ctx, letGo := withLate(ctx)
 	defer func() {
 		if r := recover(); r != nil {
 			page = &Page{Address: address, Err: fmt.Errorf("the page broke light: %v", r)}
 		}
-		page.Timing = timingOf(ctx)
+		page.Timing, page.letGo = timingOf(ctx), letGo
+		if page.Err != nil {
+			letGo()
+		}
 	}()
 
-	return made()
+	return made(ctx)
 }
 
 func (l *Loader) load(ctx context.Context, address string, form *fetch.Form, links Links) *Page {
-	return guarded(ctx, address, func() *Page { return l.loadFollowing(ctx, address, form, links) })
+	return guarded(ctx, address, func(ctx context.Context) *Page {
+		return l.loadFollowing(ctx, address, form, links)
+	})
 }
 
 // loadFollowing is load, through the redirects and the refreshes on the way.

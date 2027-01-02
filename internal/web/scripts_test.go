@@ -9,6 +9,7 @@ import (
 
 	"github.com/lantervale/ember/dom"
 	"github.com/lantervale/ember/ui"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/lantervale/light/internal/webdom"
 	"github.com/lantervale/light/pkg/fetch"
@@ -71,6 +72,11 @@ func TestAPagesScriptsAreKeptInTheOrderTheyRun(t *testing.T) {
 	}, "/")
 	var ran, skipped []string
 	for _, s := range page.Scripts {
+		if late := s.Address; s.Coming != nil {
+			<-s.Coming.Done()
+			s = s.Coming.Of(s)
+			assert.Equal(t, late, s.Address)
+		}
 		if s.Skipped != "" {
 			skipped = append(skipped, s.Skipped)
 			continue
