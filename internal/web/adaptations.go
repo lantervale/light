@@ -223,8 +223,9 @@ var adaptations = []adaptation{
 	},
 	{
 		name: "quirks mode",
-		what: "A page with no doctype, or an old one, is in quirks mode: its body answers for the size and the " +
-			"scroll of the window, and the pictures of a table cell that holds nothing else, and has no width of " +
+		what: "A page with no doctype, or an old one, is in quirks mode: a table starts its text anew, a field's " +
+			"width holds its padding, a form has a margin under it and a floated picture one beside it, as in " +
+			"Chrome. Its body answers for the size and the scroll of the window, and the pictures of a table cell that holds nothing else, and has no width of " +
 			"its own, stay on one line. The other rules of quirks mode aren't followed.",
 	},
 	{

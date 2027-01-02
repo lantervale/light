@@ -501,6 +501,9 @@ const scriptedText = `@layer light-scripted {
 
 func (b *builder) document(ctx context.Context, root *webdom.Node) *ui.Document {
 	opts := options()
+	if b.quirks {
+		opts = append(opts, css.CSS(quirksText))
+	}
 	if b.loader.Exact {
 		opts = append(opts, css.CSS(exactText))
 	}
