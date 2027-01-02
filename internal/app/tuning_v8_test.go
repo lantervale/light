@@ -203,7 +203,8 @@ func TestTheKeptShadowsAreTunedOnTheirPageAndKept(t *testing.T) {
 	require.Equal(t, ui.DefaultKeptShadows, limit)
 
 	row := d.text("/{s}/element/" + d.find("#tune-kept-shadows-row") + "/text")
-	for _, said := range []string{"Kept shadows", "points", "100 MB", "Higher:", "Lower:", "0 keeps the last one alone"} {
+	words := []string{"Kept shadows", "points", "40 to 100 MB", "Higher:", "Lower:", "0 keeps the last one alone"}
+	for _, said := range words {
 		assert.Contains(t, row, said)
 	}
 

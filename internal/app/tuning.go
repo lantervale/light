@@ -105,8 +105,9 @@ func tunables() []tunable {
 		label: "Kept shadows",
 		unit:  "points",
 		does: "The shapes of blurred shadows kept for every page, so that one drawn before is not worked out again. " +
-			"The more rounded and blurred a shadow is, the more points its shape has. 1,048,576 points take 100 MB at " +
-			"most, and only where pages have that many: twelve ordinary ones, one after the other, came to 180,000.",
+			"The more rounded and blurred a shadow is, the more points its shape has. 1,048,576 points take " +
+			"some 40 to 100 MB, and only where pages have that many: twelve ordinary ones, one after the other, " +
+			"came to 180,000.",
 		higher: "Higher: several shadows larger than the screen stay kept side by side, for more memory.",
 		lower: "Lower: less memory; past it all are let go of but the last one, and a page with very large shadows " +
 			"moves less smoothly, as each is worked out again. 0 keeps the last one alone.",

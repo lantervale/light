@@ -62,7 +62,7 @@ const (
 	MaxPageText  = 64
 	MinLeftPages = 0
 	MaxLeftPages = 4096
-	// Points of the shapes of blurred shadows, up to a hundred bytes each.
+	// Points of the shapes of blurred shadows, some 40 to 100 bytes each.
 	MinKeptShadows = 0
 	MaxKeptShadows = 8 << 20
 )
