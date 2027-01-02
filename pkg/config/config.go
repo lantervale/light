@@ -62,6 +62,9 @@ const (
 	MaxPageText  = 64
 	MinLeftPages = 0
 	MaxLeftPages = 4096
+	// Points of the shapes of blurred shadows, up to a hundred bytes each.
+	MinKeptShadows = 0
+	MaxKeptShadows = 8 << 20
 )
 
 // The appearances light's own pages are drawn in.
@@ -165,6 +168,10 @@ type Config struct {
 	// LeftPages is how many megabytes the pages that a window's tabs left may
 	// hold together, 0 for none: memory against fetching a page gone back to.
 	LeftPages int `json:"left_pages_mb"`
+	// KeptShadows is how many points the shapes of the blurred shadows kept for
+	// every page may have, 0 for the last one alone: memory against working a
+	// shadow out again.
+	KeptShadows int `json:"kept_shadows_points"`
 	// Preset is how much quality and care light trades for speed, one of
 	// Presets: it sets the values below when it is chosen (WithPreset),
 	// each of which a person may then move, and rules those that are no
@@ -240,6 +247,7 @@ func Default() Config {
 		PageElements: 200_000,
 		PageText:     4,
 		LeftPages:    256,
+		KeptShadows:  1 << 20,
 		Preset:       PresetBalanced,
 		RenderScale:  FullScale,
 		ScriptMemory: NormalScriptMemory,
@@ -277,6 +285,7 @@ func (c Config) Valid() Config {
 	c.PageElements = within(c.PageElements, MinPageElements, MaxPageElements, d.PageElements)
 	c.PageText = within(c.PageText, MinPageText, MaxPageText, d.PageText)
 	c.LeftPages = within(c.LeftPages, MinLeftPages, MaxLeftPages, d.LeftPages)
+	c.KeptShadows = within(c.KeptShadows, MinKeptShadows, MaxKeptShadows, d.KeptShadows)
 	c.CategoryHours = within(c.CategoryHours, MinCategoryHours, MaxCategoryHours, d.CategoryHours)
 	return c.validPreset().validModel().validRecall().validTranslate()
 }
