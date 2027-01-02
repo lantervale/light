@@ -364,11 +364,11 @@ func TestAMillionPointsOfShadowsAreKeptUnlessSetWithinTheirBounds(t *testing.T) 
 		t.Fatalf("a file written before the setting reads %d, %v", older.KeptShadows, err)
 	}
 	for set, want := range map[int]int{
-		0:                         0,
-		5000:                      5000,
-		config.MaxKeptShadows:     config.MaxKeptShadows,
-		-1:                        1_048_576,
-		config.MaxKeptShadows + 1: 1_048_576,
+		0:         0,
+		5000:      5000,
+		4_194_304: 4_194_304,
+		-1:        1_048_576,
+		4_194_305: 1_048_576,
 	} {
 		c := config.Default()
 		c.KeptShadows = set

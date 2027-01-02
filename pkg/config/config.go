@@ -64,7 +64,7 @@ const (
 	MaxLeftPages = 4096
 	// Points of the shapes of blurred shadows, some 40 to 100 bytes each.
 	MinKeptShadows = 0
-	MaxKeptShadows = 8 << 20
+	MaxKeptShadows = 4 << 20
 )
 
 // The appearances light's own pages are drawn in.
