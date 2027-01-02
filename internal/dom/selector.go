@@ -524,6 +524,8 @@ func (r *reader) pseudo() (func(*webdom.Node, matcher) bool, error) {
 		test, err = r.unshadowed()
 	case "state":
 		test, err = r.state()
+	case "active-view-transition-type":
+		test, err = r.transitionTypes()
 	default:
 		err = errSelector
 	}
@@ -750,6 +752,7 @@ func states() map[string]func(*webdom.Node, matcher) bool {
 		all[pseudo] = func(n *webdom.Node, m matcher) bool { return m.shown != nil && m.shown(n, pseudo) }
 	}
 	maps.Copy(all, controlStates())
+	maps.Copy(all, chromeStates())
 	return all
 }
 
