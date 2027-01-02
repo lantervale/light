@@ -6,7 +6,6 @@ import (
 	"github.com/lantervale/ember/html"
 	"github.com/lantervale/ember/ui"
 
-	"github.com/lantervale/light/internal/web"
 	"github.com/lantervale/light/pkg/config"
 	"github.com/lantervale/light/pkg/search"
 	"github.com/lantervale/light/pkg/tabs"
@@ -104,15 +103,6 @@ func (s *Screen) pageNamed(name string) (site, bool) {
 	return site{}, false
 }
 
-// ownPages lists light's pages by their addresses.
-func (s *Screen) ownPages() *ui.Node {
-	list := html.Div(ui.ID("own-pages"), ui.Class("list"))
-	for _, page := range s.lists() {
-		list.Append(html.Div(s.link(tabs.Page(page.name), tabs.Page(page.name)), ui.Text(": "+page.summary)))
-	}
-	return list
-}
-
 // searches says what the start page's field does with what is typed.
 func (s *Screen) searches() string {
 	if e := s.engine(); e.ID != search.Own {
@@ -173,56 +163,6 @@ func examplesPage(s *Screen) []*ui.Node {
 		list,
 		html.P(s.link("Back to the guide", own+guideName)),
 	}
-}
-
-func aboutPage(s *Screen) []*ui.Node {
-	return []*ui.Node{
-		html.H1(ui.Text("About light")),
-		html.P(ui.Text("light is a small web browser made as a demo of ember: tabs, an address bar and a "+
-			"history over pages built in Go, and over the web. An http or https address is fetched with its "+
-			"stylesheets and pictures and built as a Document of its own; a picture, a text or a file is "+
-			"shown or saved by its type. The CSS is the subset ui knows; a page's scripts run in a build that "+
-			"has an engine for them, as far as "), s.link(scriptsPage, scriptsPage), ui.Text(" shows.")),
-		html.P(ui.Text("The tabs are the window's title bar (platform.OwnTitleBar): the empty part of " +
-			"the strip drags the window, and a double click there zooms it. The address of a link " +
-			"under the pointer, and the site a page is waited for, show in a bubble at the bottom-left.")),
-		html.P(ui.Text("A right click opens a menu for what is under the pointer; from it, or by their keys, "+
-			"come the page's source (view-source:), the "), s.link("history", historyPage),
-			ui.Text(" and the developer tools, whose Network tab lists every request of the tab.")),
-		html.P(ui.Text("Try one: "), s.link("https://example.com", "https://example.com"), ui.Text(".")),
-		html.H2(ui.Text("What it keeps")),
-		s.kept(),
-		html.H2(ui.Text("Its own pages")),
-		s.ownPages(),
-		html.H2(ui.Text("What it changes in a page")),
-		html.P(ui.Text("A site is written for a browser, so light adapts its page before ui has it:")),
-		adapted(),
-	}
-}
-
-// kept lists the files light keeps between runs, where they are.
-func (s *Screen) kept() *ui.Node {
-	list := html.Div(ui.ID("kept"), ui.Class("list"))
-	if s.opts.Dir == "" {
-		list.Append(html.Div(ui.Text("Nothing is kept: this run was given no folder.")))
-		return list
-	}
-	for _, file := range []struct {
-		what  string
-		store *store
-	}{{visited, s.history}, {bookmarked, s.markFile}, {saves + " list", s.saved}, {settings, s.settings}} {
-		list.Append(html.Div(html.Strong(ui.Text(file.what)), ui.Text(": "+file.store.path(s.opts.Dir))))
-	}
-	return list
-}
-
-// adapted lists the adaptations of a site's page.
-func adapted() *ui.Node {
-	list := html.Div(ui.ID("adaptations"), ui.Class("list"))
-	for _, a := range web.Adaptations() {
-		list.Append(html.Div(html.Strong(ui.Text(a.Name)), ui.Text(": "+a.What)))
-	}
-	return list
 }
 
 func (s *Screen) results(query string) []*ui.Node {
