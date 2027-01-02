@@ -483,6 +483,7 @@ class Animation extends EventTarget {
 // restyled has the styles follow the page before element is asked what runs on it. While the
 // animations step they followed already: each step changes a style, and no step which ones run.
 let stepping = false;
+afterStop(() => { stepping = false; });
 const restyled = (element) => {
   if (!stepping) host("restyled", element[REF]);
 };
