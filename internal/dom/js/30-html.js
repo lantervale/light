@@ -1073,16 +1073,13 @@ class Document extends Node {
   open() { return this; }
   close() {}
   exitFullscreen() { return Promise.resolve(); }
-  append(...items) {
-    if (this[PAGE] && this.documentElement) this.documentElement.append(...items);
-    else if (items.length) insert(this, nodesOf(items), null);
-  }
   contains(other) {
     return other === this || (other instanceof Node && other[REF] !== undefined && isAbove(this, other));
   }
 }
 withHandlers(Document.prototype);
 define(Document.prototype, {
-  prepend: parentMethods.prepend, replaceChildren: parentMethods.replaceChildren, moveBefore: parentMethods.moveBefore,
+  append: parentMethods.append, prepend: parentMethods.prepend, replaceChildren: parentMethods.replaceChildren,
+  moveBefore: parentMethods.moveBefore,
 });
 

@@ -52,6 +52,9 @@ const asksFor = (options, change) => {
   if (!options.attributes) return false;
   return !options.attributeFilter || options.attributeFilter.includes(change.attributeName);
 };
+// keepsOld reports whether options ask for the value there was before a change.
+const keepsOld = (options, change) =>
+  Boolean(change.type === "attributes" ? options.attributeOldValue : options.characterDataOldValue);
 // Followed are the nodes that left a subtree an observer watches, each by
 // its number with the options it is followed under: found by what stands
 // above a change, however many there are.
@@ -127,8 +130,9 @@ class MutationObserver {
     return records;
   }
   // _heard is the options under which the observer is told of a change,
-  // null when it is not. What the change took out of a subtree it watches
-  // is followed from then on, until it is next told of its records.
+  // null when it is not: those that keep the old value, if any do. What
+  // the change took out of a subtree it watches is followed from then on,
+  // until it is next told of its records.
   _heard(change, place) {
     const followed = this._followed.holding(place);
     const removed = change.type === "childList" ? change.removedNodes || [] : [];
@@ -136,12 +140,12 @@ class MutationObserver {
 
     for (const [target, options] of this._watched) {
       if (target !== change.target && !(options.subtree && place.isUnder(target))) continue;
-      if (told === null && asksFor(options, change)) told = options;
+      if (asksFor(options, change) && (told === null || keepsOld(options, change))) told = options;
       if (!options.subtree) continue;
       for (const node of removed) this._followed.add(node, options, target);
     }
     for (const { options, source } of followed) {
-      if (told === null && asksFor(options, change)) told = options;
+      if (asksFor(options, change) && (told === null || keepsOld(options, change))) told = options;
       for (const node of removed) this._followed.add(node, options, source);
     }
 
@@ -160,14 +164,13 @@ const observedHere = (change) => {
   for (const observer of observers) {
     const options = observer._heard(change, place);
     if (!options) continue;
-    const keepsOld = change.type === "attributes" ? options.attributeOldValue : options.characterDataOldValue;
     observer._records.push(mutationRecord({
       type: change.type, target: change.target,
       addedNodes: nodeList(Array.from(change.addedNodes || [])),
       removedNodes: nodeList(Array.from(change.removedNodes || [])),
       previousSibling: change.previousSibling || null, nextSibling: change.nextSibling || null,
       attributeName: change.attributeName || null, attributeNamespace: change.attributeNamespace || null,
-      oldValue: keepsOld && change.oldValue !== undefined ? change.oldValue : null,
+      oldValue: keepsOld(options, change) && change.oldValue !== undefined ? change.oldValue : null,
     }));
     queued = true;
   }
