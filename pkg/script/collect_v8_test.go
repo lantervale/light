@@ -15,7 +15,11 @@ func TestCollectFreesWhatAScriptHoldsNoMore(t *testing.T) {
 	ctx, err := script.New(script.Options{})
 	require.NoError(t, err)
 	t.Cleanup(ctx.Close)
-	_, err = ctx.Run(`globalThis.held = {}; globalThis.kept = new WeakRef(held); globalThis.gone = new WeakRef({});`, "page.js")
+	_, err = ctx.Run(`
+		globalThis.held = {};
+		globalThis.kept = new WeakRef(held);
+		globalThis.gone = new WeakRef({});
+	`, "page.js")
 	require.NoError(t, err)
 
 	ctx.Collect()

@@ -18,7 +18,11 @@ const roundsOfNodes = `<body><div id="out"></div><script>
 	const markup = "<b></b>".repeat(many), full = document.createElement("div");
 	full.innerHTML = markup;
 	const ways = {
-		createElement: () => { const all = []; for (let i = 0; i < many; i++) all.push(document.createElement("b")); return all; },
+		createElement: () => {
+			const all = [];
+			for (let i = 0; i < many; i++) all.push(document.createElement("b"));
+			return all;
+		},
 		innerHTML: () => { const holder = document.createElement("div"); holder.innerHTML = markup; return holder; },
 		cloneNode: () => full.cloneNode(true),
 	};
