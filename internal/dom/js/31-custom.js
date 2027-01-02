@@ -25,7 +25,7 @@ afterStop(() => {
 // with what settles each.
 const awaited = new Map();
 // CUSTOM is an element's state once its class built it, "custom", or
-// failed to, "failed": it is built once.
+// failed to, "failed": it is built once. One built is :defined, which a sheet asks too.
 const CUSTOM = Symbol("custom");
 // frozenCustoms are the states of those that take no mark, as one frozen by
 // its own constructor, and customsFroze whether there is any.
@@ -39,6 +39,7 @@ const markCustom = (element, state) => {
     frozenCustoms.set(element, state);
     customsFroze = true;
   }
+  if (state === "custom" && element[REF] !== undefined) host("markDefined", element[REF]);
 };
 
 const reservedNames = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri",
@@ -193,6 +194,7 @@ const takeBuilt = (target) => {
   if (!entry) {
     const made = madeElement(host("createNamed", name, "", pageRef));
     Object.setPrototypeOf(made, target.prototype);
+    markCustom(made, "custom");
     return made;
   }
   if (entry.taken) throw new TypeError("This custom element was already built");

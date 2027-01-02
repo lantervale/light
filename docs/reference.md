@@ -149,7 +149,8 @@ What does not, in short:
   copies a clonable one with its host. `getHTML` writes no shadow root.
 - **Custom elements without `attachInternals` or customized built-ins (`is`)**: one is built by its class when
   `createElement` or the page's markup makes it, or when its definition comes after it, and told as it enters or
-  leaves the page and of the attributes it observes.
+  leaves the page and of the attributes it observes. `:defined` holds for it from then on, in a sheet and for a
+  script.
 - **No HTTP cache**: every load asks for everything again, but for a page's fonts, which light keeps in memory.
 - **No sign-in by HTTP authentication** (401, 407), no file chosen by hand for a form.
 - **Content Security Policy for scripts alone**: a page's policies hold its scripts, but for `eval` and its like, and
