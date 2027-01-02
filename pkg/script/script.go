@@ -94,6 +94,9 @@ type Context interface {
 	// Outside tells the engine how many bytes of the host's memory stay for the objects of
 	// its scripts, all in all: it collects them in time for that, too.
 	Outside(bytes int64)
+	// Collect has the engine free all that its scripts hold no more, at once: it takes longer
+	// the more they hold, a tenth of a second for a large page.
+	Collect()
 	// Close frees the context; it is safe to call twice.
 	Close()
 }

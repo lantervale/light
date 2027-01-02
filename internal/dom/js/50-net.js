@@ -230,7 +230,9 @@ body(Response.prototype);
 // by: answered tells one how it ended.
 let lastRequest = 0;
 const asked = new Map();
-const ask = (request, api, settle) => {
+// ask sends request: settle is given what it came to. watched says that the page listens to how its
+// body is sent.
+const ask = (request, api, settle, watched = false) => {
   const id = ++lastRequest;
   asked.set(id, settle);
   const headers = {};
@@ -238,16 +240,28 @@ const ask = (request, api, settle) => {
   host("fetch", id, {
     api, method: request.method, url: request.url, headers,
     mode: request.mode, credentials: request.credentials, redirect: request.redirect, keepalive: request.keepalive, integrity: request.integrity,
+    watched,
   }, new Error().stack || "", request._bytes ? shared(request._bytes) : null);
   return id;
+};
+// landed are the bytes light holds for the script, which is told their size.
+const landed = (size) => {
+  const buffer = new SharedBuffer(size);
+  if (size) host("body", buffer);
+  return new Uint8Array(buffer).slice();
 };
 const answered = (id, failure, status, statusText, url, headers, size, type, redirected) => {
   const settle = asked.get(id);
   asked.delete(id);
   if (!settle) return;
-  const landed = new SharedBuffer(size);
-  if (size) host("body", landed);
-  settle(failure, { status, statusText, url, headers, bytes: new Uint8Array(landed).slice(), type, redirected });
+  settle(failure, { status, statusText, url, headers, bytes: landed(size), type, redirected });
+};
+
+// onTheWay are the requests that tell the page how they go, by their number.
+const onTheWay = new Map();
+const movesOf = (id, how, ...what) => {
+  const request = onTheWay.get(id);
+  if (request) request["_" + how](...what);
 };
 
 const fetch = (input, init) => new Promise((resolve, reject) => {
@@ -299,6 +313,26 @@ const beacon = (url, data) => {
 class XMLHttpRequestEventTarget extends EventTarget {}
 withHandlers(XMLHttpRequestEventTarget.prototype, ["loadstart", "progress", "abort", "error", "load", "timeout", "loadend", "readystatechange"]);
 class XMLHttpRequestUpload extends XMLHttpRequestEventTarget {}
+// isHeard says whether a script listens to a target.
+const isHeard = (target) => {
+  const set = handlers.get(target) || {};
+  return Array.from((listenersOf(target) || new Map()).values()).some((list) => list.length > 0) ||
+    Object.values(set).some((handler) => handler !== null);
+};
+// wholeLetters is bytes of UTF-8 without the start of a letter whose end has not come.
+const wholeLetters = (bytes) => {
+  for (let back = 1; back <= 3 && back <= bytes.length; back++) {
+    const byte = bytes[bytes.length - back];
+    if ((byte & 0xc0) === 0x80) continue;
+
+    const length = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : byte >= 0xc0 ? 2 : 1;
+    return length > back ? bytes.subarray(0, bytes.length - back) : bytes;
+  }
+  return bytes;
+};
+
+// An XMLHttpRequest counts its turns: one it was aborted or opened again in is over, and what was
+// still to be told of it is not.
 class XMLHttpRequest extends XMLHttpRequestEventTarget {
   constructor() {
     super();
@@ -318,6 +352,11 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this._mime = null;
     this._bytes = null;
     this._read = {};
+    this._turn = 0;
+    this._loaded = 0;
+    this._total = 0;
+    this._parts = [];
+    this._sending = null;
   }
   _state(state) {
     this.readyState = state;
@@ -330,6 +369,9 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
     this._answer = new Headers();
     this._bytes = null;
     this._read = {};
+    this._loaded = 0;
+    this._total = 0;
+    this._parts = [];
   }
   open(method, url, asynchronous = true) {
     method = sentAs(method, (why, name) => new DOMException(why, name));
@@ -361,10 +403,13 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
   // _text is the answer decoded: in the encoding its byte order mark
   // tells of, else the one its type names, else UTF-8.
   get _text() {
-    if (!this._bytes) return "";
+    const come = this._come;
+    if (!come) return "";
     if (this._read.text === undefined) {
       const named = /;\s*charset\s*=\s*"?([^\s;"]+)/i.exec(this._kind);
-      this._read.text = utf8.decode(this._bytes, named ? named[1] : "utf-8");
+      const encoding = named ? named[1] : "utf-8";
+      const cut = this.readyState < 4 && /^utf-?8$/i.test(encoding);
+      this._read.text = utf8.decode(cut ? wholeLetters(come) : come, encoding);
     }
     return this._read.text;
   }
@@ -381,51 +426,134 @@ class XMLHttpRequest extends XMLHttpRequestEventTarget {
       credentials: this.withCredentials ? "include" : "same-origin",
     });
     this._sent = true;
-    dispatch(this, trusted(new ProgressEvent("loadstart")));
-    if (!this._sent) return;
+    const turn = this._turn;
+    const heard = request._bytes !== null && isHeard(this.upload);
+    const near = parseURL(this._url).origin === location.origin;
+    this._sending = { heard, told: heard || near, ended: false, loaded: 0, total: 0, size: heard ? request._bytes.length : 0 };
+    this._tell("loadstart");
+    if (this._turn !== turn) return;
+    if (heard) {
+      dispatch(this.upload, trusted(new ProgressEvent("loadstart", { lengthComputable: true, total: this._sending.size })));
+      if (this._turn !== turn) return;
+    }
+
     if (this.timeout > 0) this._timer = soon(() => this._end("timeout"), this.timeout);
     this._id = ask(request, "XMLHttpRequest", (failure, answer) => {
+      onTheWay.delete(this._id);
       this._id = 0;
-      if (failure) {
-        this._end("error");
-        return;
-      }
-      clearTimeout(this._timer);
-      this._sent = false;
-      this.status = answer.status;
-      this.statusText = answer.statusText;
-      this.responseURL = answer.url;
-      this._answer = new Headers(answer.headers);
-      this._state(2);
-      this._state(3);
-      this._bytes = answer.bytes;
-      this._state(4);
-      const progress = { lengthComputable: true, loaded: answer.bytes.length, total: answer.bytes.length };
-      dispatch(this, trusted(new ProgressEvent("load", progress)));
-      dispatch(this, trusted(new ProgressEvent("loadend", progress)));
-    });
+      if (failure) this._end("error");
+      else this._ends(answer);
+    }, heard);
+    onTheWay.set(this._id, this);
+  }
+  _tell(type) {
+    const { _loaded: loaded, _total: total } = this;
+    dispatch(this, trusted(new ProgressEvent(type, { lengthComputable: total > 0 && loaded <= total, loaded, total })));
+  }
+  _tellUpload(type, { loaded, total }) {
+    dispatch(this.upload, trusted(new ProgressEvent(type, { lengthComputable: total > 0, loaded, total })));
+  }
+  // _sentUp is told how much of the body has gone.
+  _sentUp(loaded) {
+    const { _sending: sending, _turn: turn } = this;
+    if (!sending.heard || sending.ended || loaded <= sending.loaded) return;
+
+    Object.assign(sending, { loaded, total: sending.size });
+    this._tellUpload("progress", sending);
+    if (this._turn !== turn || loaded < sending.size) return;
+
+    sending.ended = true;
+    const whole = { lengthComputable: true, loaded, total: loaded };
+    dispatch(this.upload, trusted(new ProgressEvent("load", whole)));
+    dispatch(this.upload, trusted(new ProgressEvent("loadend", whole)));
+  }
+  // _begins has the page see the answer's headers, its body having gone whole.
+  _begins({ status, statusText, url, headers, bytes }) {
+    const turn = this._turn;
+    this._sentUp(this._sending.size);
+    if (this._turn !== turn || this.readyState > 1) return;
+
+    this.status = status;
+    this.statusText = statusText;
+    this.responseURL = url;
+    this._answer = new Headers(headers);
+    this._total = this._answer.has("content-encoding") ? 0 : Number(this._answer.get("content-length")) || 0;
+    if (/^data:/i.test(url)) this._total = bytes.length;
+    this._state(2);
+  }
+  // _came is told of the answer as it comes: more is what came of its body since. A listener to state 3
+  // that calls the request off hears a progress of nothing still, as in Chrome.
+  _came(head, more) {
+    const turn = this._turn;
+    this._begins(head);
+    if (this._turn !== turn || more.length === 0) return;
+
+    this._parts.push(more);
+    this._loaded += more.length;
+    this._read = {};
+    this._state(3);
+    this._tell("progress");
+  }
+  // _ends is given the whole answer.
+  _ends(answer) {
+    const turn = this._turn, size = answer.bytes.length;
+    this._begins(answer);
+    if (this._turn === turn && this._loaded === 0) this._came(answer, answer.bytes);
+    if (this._turn !== turn) return;
+
+    clearTimeout(this._timer);
+    this._sent = false;
+    this._bytes = answer.bytes;
+    this._parts = [];
+    this._read = {};
+    this.readyState = 4;
+    if (this._loaded < size) {
+      this._loaded = size;
+      this._tell("progress");
+      if (this._turn !== turn) return;
+    }
+
+    this._state(4);
+    if (this._turn !== turn) return;
+    this._tell("load");
+    this._tell("loadend");
+  }
+  // _come is what has come of the answer's body, null for nothing.
+  get _come() {
+    if (this._bytes) return this._bytes;
+    if (this._parts.length > 1) this._parts = [joined(this._parts)];
+    return this._parts[0] || null;
   }
   // _drop forgets the request on its way, which light then stops.
   _drop() {
     clearTimeout(this._timer);
+    this._turn++;
     this._sent = false;
     if (!this._id) return;
     asked.delete(this._id);
+    onTheWay.delete(this._id);
     host("abortFetch", this._id);
     this._id = 0;
   }
-  // _end ends a request that got no answer: how is error, timeout or
-  // abort.
+  // _end ends a request that got no whole answer: how is error, timeout
+  // or abort. All of it is told, also when a listener opens the next one meanwhile.
   _end(how) {
+    const sending = this._sending;
     this._drop();
     this._blank();
     this._state(4);
-    dispatch(this, trusted(new ProgressEvent(how)));
-    dispatch(this, trusted(new ProgressEvent("loadend")));
+    if (sending.told && !sending.ended) {
+      sending.ended = true;
+      this._tellUpload(how, sending);
+      this._tellUpload("loadend", sending);
+    }
+    this._tell(how);
+    this._tell("loadend");
   }
   abort() {
     if (this._sent) this._end("abort");
     if (this.readyState === 4) {
+      this._turn++;
       this._blank();
       this.readyState = 0;
     }

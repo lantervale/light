@@ -36,11 +36,6 @@ var sources embed.FS
 // origin names light's own script in errors and stacks.
 const origin = "light:dom"
 
-const (
-	// maxNodes is how many nodes a page's scripts may make.
-	maxNodes = 500_000
-)
-
 // Message is one line of the console: what a script printed, or an
 // exception nothing caught.
 type Message struct {
@@ -79,6 +74,11 @@ type Request struct {
 	// XMLHttpRequest and Line where in it, "" and 0 when unknown.
 	Source string
 	Line   int
+	// Sending is told how much of Body has gone, and Reading an answer before it is whole, its
+	// headers first: from any goroutine, nil when nothing listens. What Reading is given is not
+	// written to again.
+	Sending func(sent int64)
+	Reading func(head Response, read []byte)
 	// Integrity is the hashes one of which the answer has to have, "" for any answer.
 	Integrity string
 	// Allow, when set, is asked of every address of the request, the first and those it is redirected to,
@@ -457,6 +457,7 @@ func New(page *web.Page, host Host) (*Runtime, error) {
 	}
 	r.asking.handover = host.Kin.handover()
 	r.host = r.framed(host)
+	r.startCount()
 	r.ops = r.table()
 	// placing answers an insertion's two questions in one call (tree.go).
 	r.ops["placing"] = r.of(r.placing)

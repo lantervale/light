@@ -75,21 +75,27 @@ func (p *sweepPace) cutOften() bool {
 func (r *Runtime) sweep() {
 	nodes := len(r.nodes)
 	began := time.Now()
+	if r.count.crowded() {
+		r.ctx.Collect()
+	}
 	r.ctx.Allowed(sweepAtMost, func() { r.enter("sweep") })
+	r.recount()
 
 	took := time.Since(began)
 	r.sweepAt = time.Now().Add(r.pace.wait(took, nodes))
 }
 
 // weigh tells the engine how much memory stands behind its objects of nodes. It sees
-// those alone, which are small, and would leave a hundred thousand dropped nodes waiting.
+// those alone, which are small, and would leave a hundred thousand dropped nodes waiting:
+// those of markup hang on one object.
 func (r *Runtime) weigh() {
-	change := len(r.nodes) - r.weighed
+	nodes := max(len(r.nodes), r.count.added())
+	change := nodes - r.weighed
 	if max(change, -change) < weighEvery {
 		return
 	}
 
-	r.weighed = len(r.nodes)
+	r.weighed = nodes
 	r.ctx.Outside(int64(r.weighed) * nodeWeight)
 }
 

@@ -1309,8 +1309,9 @@ What does not:
 - **Requests**: an answer's bytes reach a script as they came (`arrayBuffer()`, `bytes()`, `blob()`, an
   `XMLHttpRequest` of type `arraybuffer` or `blob`), and are decoded where it asks for text: as UTF-8 by `text()`
   and `json()` whatever the answer says of its encoding, by the answer's charset (or `overrideMimeType`'s) for
-  `responseText`. It comes whole, with no stream (`body` is `null`) and no progress events while it comes or
-  while a body is sent; a request's body is no stream either. `formData()` reads an
+  `responseText`. A `fetch` is answered whole, with no stream (`body` is `null`); a request's body is no stream
+  either. An `XMLHttpRequest` tells of its answer as it comes and its `upload` of the body as it goes, by `progress`
+  every 50 ms at most, and `responseText` reads what has come. `formData()` reads an
   `application/x-www-form-urlencoded` body only, a `blob:` address of `URL.createObjectURL` is fetched by
   nothing, and a `TextDecoder` decodes UTF-8 only. No synchronous `XMLHttpRequest`, no `cache` modes and no HTTP cache, no `referrerPolicy` (the default policy is
   the only one), no `priority`. A page of no origin (`light://`, a file) may read only what is shared with all
@@ -1535,7 +1536,7 @@ What does not:
   read after the page scrolled; the standard has them follow the scroll again.
 - A script that runs long is not stopped in a person's light, which [asks](#a-page-that-is-slow); in a hidden or
   a driven run it is stopped after 2 seconds (`--script-budget` of `light drive`) and reported in the Console. A
-  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page holds 500,000 nodes at most.
+  page's timers get 8 ms a frame (4 ms on the Speed preset); what is left waits for the next. A page's scripts may hold 500,000 nodes beside those the page came with, however many they made and dropped; more are refused until it drops some.
 - A content security policy holds scripts alone.
 - A page with scripts is not kept when the tab leaves it: Back fetches it again. The scripts of a background tab
   wait until it is shown.

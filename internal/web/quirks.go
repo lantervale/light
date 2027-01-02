@@ -122,6 +122,37 @@ var (
 	}
 )
 
+// quirksText is the sheet under a page's own in quirks mode: what Chrome's has for it. Any rule of
+// the page's wins over its layer, which is the first. An hspace says a picture's margins itself.
+const quirksText = `@layer light-quirks {
+	table {
+		font-size: medium;
+		font-style: normal;
+		font-variant: normal;
+		font-weight: normal;
+		line-height: normal;
+		text-align: start;
+		white-space: normal;
+	}
+
+	input:not([type="image" i]),
+	textarea {
+		box-sizing: border-box;
+	}
+
+	form {
+		margin-block-end: 1em;
+	}
+
+	img[align="left" i]:not([hspace]) {
+		margin-right: 3px;
+	}
+
+	img[align="right" i]:not([hspace]) {
+		margin-left: 3px;
+	}
+}`
+
 // inCell are the elements a line of pictures in a table cell may be written
 // with, beside the pictures.
 //

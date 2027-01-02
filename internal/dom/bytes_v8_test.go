@@ -167,7 +167,7 @@ func TestAnXMLHttpRequestReadsItsAnswerAsTheTypeAskedFor(t *testing.T) {
 		</script>`, dom.Host{})
 	all := hex.EncodeToString(every())
 	expect(t, s.read(9), map[string]any{
-		"/bytes arraybuffer": all + "truetrue InvalidStateError 256/256 null InvalidStateError",
+		"/bytes arraybuffer": all + "truetrue InvalidStateError 256/0 null InvalidStateError",
 		"/bytes blob":        "256 image/png true InvalidStateError null InvalidStateError",
 		"/json json":         "é true InvalidStateError null InvalidStateError",
 		"/bytes json":        "null null InvalidStateError",
