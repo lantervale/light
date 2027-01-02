@@ -60,6 +60,7 @@ func (p *Profile) Options(build *Build, driven bool) app.Options {
 	return app.Options{
 		Dir: p.Folder(driven), Downloads: p.Downloads, DefaultDownloads: systemDownloads(),
 		Files: shell.System{}, Version: build.Version, Preview: !alone,
+		Commit: build.Commit, Date: build.Date, Ember: build.Ember,
 		Languages: identity.System(), Driven: alone,
 	}
 }

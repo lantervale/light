@@ -50,7 +50,7 @@ func TestTheWindowCarriesLightsMenusForTheTopBar(t *testing.T) {
 	if bar == nil {
 		t.Fatal("the window has no menus")
 	}
-	if got := titles(bar); !slices.Equal(got, []string{"File", "Edit", "View", "History"}) {
+	if got := titles(bar); !slices.Equal(got, []string{"File", "Edit", "View", "History", "Help"}) {
 		t.Fatalf("the bar holds %v", got)
 	}
 	want := map[string][]string{
@@ -70,6 +70,7 @@ func TestTheWindowCarriesLightsMenusForTheTopBar(t *testing.T) {
 		"Edit":    {findName, "Find next", "Find previous"},
 		"View":    {reloads, "-", "Zoom in", "Zoom out", "Actual size", "-", "View page source", "Developer tools"},
 		"History": {"Back", "Forward", "-", visited, saves, "-", "Bookmark this page", bookmarked},
+		"Help":    {"About light"},
 	}
 	for _, top := range bar.Items() {
 		if got := titles(top.Submenu()); !slices.Equal(got, want[top.Title()]) {
