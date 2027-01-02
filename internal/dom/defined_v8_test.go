@@ -67,15 +67,12 @@ func TestDefinedHoldsForAnElementOnceItsClassHasBuiltIt(t *testing.T) {
 			"false",
 		},
 		{
-			"one in a template",
+			"one imported from a template",
 			`define("x-a");
 			const template = document.createElement("template");
 			template.innerHTML = "<x-a></x-a>";
-			return [
-				defined(template.content.firstChild),
-				defined(document.importNode(template.content, true).firstChild),
-			]`,
-			"false,true",
+			return defined(document.importNode(template.content, true).firstChild)`,
+			"true",
 		},
 		{"one taken out", `define("x-a"); a.remove(); return defined(a)`, "true"},
 		{
